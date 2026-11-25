@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Search, Trash2, UserSearch, X } from 'lucide-react';
+import { FileSpreadsheet, Plus, Search, Trash2, UserSearch, X } from 'lucide-react';
 import { api } from '../api/client';
+import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmployeePickerModal } from '../components/EmployeePickerModal';
 import type { Asset, Branch, ConfigOption, Employee, NetworkNode } from '../types/taminnet';
@@ -67,7 +68,19 @@ export function NetworkView({
   const [saving, setSaving] = useState(false);
 
   const subnetPrefix = normalizeSubnetPrefix(branch.subnetPrefix || '172.31.11.');
-  const racks = configOptions.filter((o) => o.category === 'RACK').map((o) => o.optionValue);
+  const racks = useMemo(() => {
+    const base = configOptions.filter((o) => o.category === 'RACK').map((o) => o.optionValue);
+    return base.length > 0 ? base : ['رک شعبه اصلی', 'رک سوئیچ‌ها', 'رک شعبه ادغامی'];
+  }, [configOptions]);
+
+  const handleDownloadNetworkExcel = async () => {
+    try {
+      await api.downloadNetworkReport(branch.id, branch.branchCode);
+      onToast('گزارش اکسل شبکه و پچ‌پنل دانلود شد.');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در تهیه گزارش اکسل شبکه', 'error');
+    }
+  };
 
   const selectedPanel = panels.includes(activePanel) ? activePanel : panels[0] || '';
 
@@ -188,7 +201,15 @@ export function NetworkView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleDownloadNetworkExcel}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+            گزارش اکسل شبکه
+          </button>
           {selectedPanel && (
             <button
               type="button"
@@ -352,17 +373,12 @@ export function NetworkView({
 
               <div>
                 <label className="mb-1.5 block text-xs font-medium">رک محل استقرار</label>
-                <select
+                <ComboInput
                   value={nodeForm.rackLocation}
-                  onChange={(e) => setNodeForm({ ...nodeForm, rackLocation: e.target.value })}
-                  className="input-field w-full rounded-lg px-3 py-2 text-sm"
-                >
-                  {(racks.length > 0 ? racks : ['رک شعبه اصلی', 'رک سوئیچ‌ها', 'رک شعبه ادغامی']).map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setNodeForm({ ...nodeForm, rackLocation: val })}
+                  options={racks}
+                  placeholder="انتخاب یا تایپ نام رک"
+                />
               </div>
 
               {nodeForm.status !== 'idle' && (
@@ -511,17 +527,12 @@ export function NetworkView({
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-medium">رک محل استقرار</label>
-                <select
+                <ComboInput
                   value={newPanelForm.rackLocation}
-                  onChange={(e) => setNewPanelForm({ ...newPanelForm, rackLocation: e.target.value })}
-                  className="input-field w-full rounded-lg px-3 py-2 text-sm"
-                >
-                  {(racks.length > 0 ? racks : ['رک شعبه اصلی', 'رک سوئیچ‌ها', 'رک شعبه ادغامی']).map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setNewPanelForm({ ...newPanelForm, rackLocation: val })}
+                  options={racks}
+                  placeholder="انتخاب یا تایپ نام رک"
+                />
               </div>
               <div className="flex justify-end gap-3 pt-2">
                 <button

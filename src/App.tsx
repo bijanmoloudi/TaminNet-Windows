@@ -4,6 +4,7 @@ import {
   FileSpreadsheet,
   HardDrive,
   LayoutDashboard,
+  ListChecks,
   Network,
   Package,
   Settings,
@@ -19,6 +20,7 @@ import type {
   Branch,
   ConfigOption,
   Consumable,
+  ConsumableIssue,
   DashboardSummary,
   Employee,
   LocationItem,
@@ -28,11 +30,13 @@ import type {
 } from './types/taminnet';
 import { formatJalaliLong, toPersianDigits } from './utils/jalali';
 import { AssetsView } from './views/AssetsView';
+import { BranchesView } from './views/BranchesView';
 import { ConsumablesView } from './views/ConsumablesView';
 import { DashboardView } from './views/DashboardView';
 import { MaintenanceView } from './views/MaintenanceView';
 import { NetworkView } from './views/NetworkView';
 import { PeopleUnitsView } from './views/PeopleUnitsView';
+import { PresetsView } from './views/PresetsView';
 import { SettingsView } from './views/SettingsView';
 import { SyncView } from './views/SyncView';
 
@@ -46,17 +50,26 @@ type NavKey =
   | 'consumables'
   | 'people'
   | 'sync'
+  | 'branches'
+  | 'presets'
   | 'settings';
 
-const NAV_ITEMS: Array<{ key: NavKey; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { key: 'dashboard', label: 'پیشخوان شعبه', icon: LayoutDashboard },
-  { key: 'assets', label: 'اموال و تجهیزات', icon: HardDrive },
-  { key: 'network', label: 'پچ‌پنل و شبکه', icon: Network },
-  { key: 'maintenance', label: 'تعمیرات و سرویس', icon: Wrench },
-  { key: 'consumables', label: 'قطعات مصرفی', icon: Package },
-  { key: 'people', label: 'پرسنل و واحدها', icon: Users },
-  { key: 'sync', label: 'همگام‌سازی USB', icon: Usb },
-  { key: 'settings', label: 'تنظیمات', icon: Settings },
+const NAV_ITEMS: Array<{
+  key: NavKey;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  section?: 'ops' | 'admin';
+}> = [
+  { key: 'dashboard', label: 'پیشخوان شعبه', icon: LayoutDashboard, section: 'ops' },
+  { key: 'assets', label: 'اموال و تجهیزات', icon: HardDrive, section: 'ops' },
+  { key: 'network', label: 'پچ‌پنل و شبکه', icon: Network, section: 'ops' },
+  { key: 'maintenance', label: 'تعمیرات و سرویس', icon: Wrench, section: 'ops' },
+  { key: 'consumables', label: 'قطعات مصرفی', icon: Package, section: 'ops' },
+  { key: 'people', label: 'پرسنل و واحدها', icon: Users, section: 'ops' },
+  { key: 'sync', label: 'همگام‌سازی USB', icon: Usb, section: 'ops' },
+  { key: 'branches', label: 'مدیریت شعبات', icon: Building2, section: 'admin' },
+  { key: 'presets', label: 'تعاریف و انتخاب‌های سریع', icon: ListChecks, section: 'admin' },
+  { key: 'settings', label: 'تنظیمات اپلیکیشن', icon: Settings, section: 'admin' },
 ];
 
 function TaminNetShell() {
@@ -76,6 +89,7 @@ function TaminNetShell() {
   const [tickets, setTickets] = useState<MaintenanceTicket[]>([]);
   const [logs, setLogs] = useState<MaintenanceLog[]>([]);
   const [consumables, setConsumables] = useState<Consumable[]>([]);
+  const [consumableIssues, setConsumableIssues] = useState<ConsumableIssue[]>([]);
   const [configOptions, setConfigOptions] = useState<ConfigOption[]>([]);
   const [loadingBranchData, setLoadingBranchData] = useState(false);
 
@@ -112,7 +126,7 @@ function TaminNetShell() {
   const loadBranchData = useCallback(async (branchId: number) => {
     setLoadingBranchData(true);
     try {
-      const [sum, aList, eList, lList, nList, tList, mlList, cList, opts] = await Promise.all([
+      const [sum, aList, eList, lList, nList, tList, mlList, cList, ciList, opts] = await Promise.all([
         api.getDashboard(branchId),
         api.getAssets(branchId),
         api.getEmployees(branchId),
@@ -121,6 +135,7 @@ function TaminNetShell() {
         api.getTickets(branchId),
         api.getMaintenanceLogs(branchId),
         api.getConsumables(branchId),
+        api.getConsumableIssues(branchId),
         api.getConfigOptions(),
       ]);
       setSummary(sum);
@@ -131,6 +146,7 @@ function TaminNetShell() {
       setTickets(tList);
       setLogs(mlList);
       setConsumables(cList);
+      setConsumableIssues(ciList);
       setConfigOptions(opts);
     } finally {
       setLoadingBranchData(false);
@@ -250,31 +266,58 @@ function TaminNetShell() {
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-3">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.key;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => setActiveTab(item.key)}
-                className={`flex w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
-                  active
-                    ? 'bg-[var(--tamin-primary)] text-white'
-                    : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/70'
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </button>
-            );
-          })}
+        <nav className="flex-1 overflow-y-auto px-3 py-3">
+          <div className="space-y-1">
+            {NAV_ITEMS.filter((i) => i.section === 'ops').map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setActiveTab(item.key)}
+                  className={`flex w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
+                    active
+                      ? 'bg-[var(--tamin-primary)] text-white'
+                      : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/70'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="my-3 border-t border-slate-200 dark:border-slate-800" />
+
+          <div className="space-y-1">
+            {NAV_ITEMS.filter((i) => i.section === 'admin').map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setActiveTab(item.key)}
+                  className={`flex w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
+                    active
+                      ? 'bg-[var(--tamin-primary)] text-white'
+                      : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/70'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </nav>
 
-        {/* Quiet Jalali Date Footer */}
-        <div className="border-t border-slate-200 px-5 py-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-          {formatJalaliLong(Date.now())}
+        {/* Quiet Jalali Date & Version Footer */}
+        <div className="flex items-center justify-between border-t border-slate-200 px-5 py-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+          <span>{formatJalaliLong(Date.now())}</span>
+          <span className="font-code text-[11px]">v1.0</span>
         </div>
       </aside>
 
@@ -352,6 +395,10 @@ function TaminNetShell() {
             <ConsumablesView
               branch={activeBranch}
               consumables={consumables}
+              consumableIssues={consumableIssues}
+              employees={employees}
+              locations={locations}
+              assets={assets}
               configOptions={configOptions}
               onRefresh={refreshActiveBranch}
               onToast={showToast}
@@ -378,12 +425,28 @@ function TaminNetShell() {
             />
           )}
 
-          {activeTab === 'settings' && (
-            <SettingsView
+          {activeTab === 'branches' && (
+            <BranchesView
               branches={branches}
               activeBranch={activeBranch}
-              configOptions={configOptions}
               onSwitchBranch={handleSwitchBranch}
+              onRefreshAll={refreshActiveBranch}
+              onToast={showToast}
+            />
+          )}
+
+          {activeTab === 'presets' && (
+            <PresetsView
+              configOptions={configOptions}
+              onRefreshAll={refreshActiveBranch}
+              onToast={showToast}
+            />
+          )}
+
+          {activeTab === 'settings' && (
+            <SettingsView
+              activeBranch={activeBranch}
+              onNavigateSync={() => setActiveTab('sync')}
               onRefreshAll={refreshActiveBranch}
               onToast={showToast}
             />

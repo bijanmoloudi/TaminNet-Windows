@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import type { Asset, Branch, ConfigOption, Employee, LocationItem } from '../types/taminnet';
 import { toEnglishDigits, toPersianDigits } from '../utils/jalali';
@@ -528,18 +529,12 @@ export function PeopleUnitsView({
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-medium">سمت سازمانی</label>
-                  <input
-                    type="text"
-                    list="job-roles-list"
+                  <ComboInput
                     value={empForm.roleTitle}
-                    onChange={(e) => setEmpForm({ ...empForm, roleTitle: e.target.value })}
-                    className="input-field w-full rounded-lg px-3 py-2 text-sm"
+                    onChange={(val) => setEmpForm({ ...empForm, roleTitle: val })}
+                    options={jobRoles}
+                    placeholder="انتخاب یا تایپ سمت سازمانی"
                   />
-                  <datalist id="job-roles-list">
-                    {jobRoles.map((r) => (
-                      <option key={r} value={r} />
-                    ))}
-                  </datalist>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">

@@ -599,6 +599,25 @@ export async function initDatabase(): Promise<void> {
       FOREIGN KEY (branchId) REFERENCES branches(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS consumable_issues (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      branchId INTEGER NOT NULL,
+      consumableId INTEGER,
+      consumableName TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT '',
+      unit TEXT NOT NULL DEFAULT 'عدد',
+      quantity INTEGER NOT NULL DEFAULT 1,
+      employeeId INTEGER,
+      employeeName TEXT NOT NULL,
+      locationName TEXT NOT NULL DEFAULT '',
+      assetId INTEGER,
+      assetCode TEXT NOT NULL DEFAULT '',
+      assetTitle TEXT NOT NULL DEFAULT '',
+      issuedAt INTEGER NOT NULL,
+      notes TEXT NOT NULL DEFAULT '',
+      FOREIGN KEY (branchId) REFERENCES branches(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS config_options (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       category TEXT NOT NULL,
@@ -614,6 +633,10 @@ export async function initDatabase(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_logs_branch ON maintenance_logs(branchId);
     CREATE INDEX IF NOT EXISTS idx_nodes_branch_code ON network_nodes(branchId, nodeCode);
     CREATE INDEX IF NOT EXISTS idx_consumables_branch ON consumables(branchId);
+    CREATE INDEX IF NOT EXISTS idx_consumable_issues_branch ON consumable_issues(branchId);
+    CREATE INDEX IF NOT EXISTS idx_consumable_issues_consumable ON consumable_issues(consumableId);
+    CREATE INDEX IF NOT EXISTS idx_consumable_issues_employee ON consumable_issues(employeeId);
+    CREATE INDEX IF NOT EXISTS idx_consumable_issues_issued_at ON consumable_issues(issuedAt);
     CREATE INDEX IF NOT EXISTS idx_config_cat ON config_options(category, itemGroup);
   `);
 

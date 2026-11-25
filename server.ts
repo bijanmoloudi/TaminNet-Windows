@@ -14,14 +14,21 @@ import {
 } from './server/database';
 import { exportFullSyncPackage, mergeSyncPayload } from './server/syncEngine';
 import {
+  generateAssetsReportBuffer,
   generateBranchReportBuffer,
+  generateConsumableIssuesReportBuffer,
+  generateConsumablesReportBuffer,
   generateEmployeeTemplateBuffer,
   generateHandoverReceiptBuffer,
+  generateMaintenanceReportBuffer,
+  generateNetworkReportBuffer,
   parseEmployeesFromExcel,
 } from './server/excelService';
 import type {
   Asset,
   Branch,
+  Consumable,
+  ConsumableIssue,
   Employee,
   MaintenanceTicket,
   NetworkNode,
@@ -1020,8 +1027,122 @@ app.patch('/api/consumables/:id/adjust', (req, res) => {
 app.delete('/api/consumables/:id', (req, res) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) return res.status(400).json({ error: 'شناسه معتبر نیست.' });
+  db.prepare('UPDATE consumable_issues SET consumableId = NULL WHERE consumableId = ?').run(id);
   db.prepare('DELETE FROM consumables WHERE id = ?').run(id);
   res.json({ ok: true });
+});
+
+// ---------------------------------------------------------------------------
+// 8b. Consumable Issues (سوابق تحویل اقلام مصرفی به پرسنل — Schema v6)
+// ---------------------------------------------------------------------------
+app.get('/api/consumable-issues', (req, res) => {
+  const branchId = getBranchIdParam(req, res);
+  if (!branchId) return;
+  const rows = db
+    .prepare('SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC')
+    .all(branchId);
+  res.json(rows);
+});
+
+app.post('/api/consumable-issues', (req, res) => {
+  const branchId = getBranchIdParam(req, res);
+  if (!branchId) return;
+
+  const consumableId = req.body?.consumableId ? parsePositiveInt(req.body.consumableId) : null;
+  let consumableName = String(req.body?.consumableName ?? '').trim();
+  let category = String(req.body?.category ?? '').trim();
+  let unit = String(req.body?.unit ?? 'عدد').trim() || 'عدد';
+
+  if (consumableId) {
+    const cons = db
+      .prepare('SELECT * FROM consumables WHERE id = ? AND branchId = ?')
+      .get(consumableId, branchId) as Consumable | undefined;
+    if (cons) {
+      if (!consumableName) consumableName = cons.name;
+      if (!category) category = cons.category;
+      if (!req.body?.unit) unit = cons.unit || 'عدد';
+    }
+  }
+
+  const employeeName = String(req.body?.employeeName ?? '').trim();
+  if (!consumableName) return res.status(400).json({ error: 'نام کالای مصرفی الزامی است.' });
+  if (!employeeName) return res.status(400).json({ error: 'نام همکار تحویل‌گیرنده الزامی است.' });
+
+  const quantity = Math.max(1, Math.floor(Number(req.body?.quantity) || 1));
+  const employeeId = req.body?.employeeId ? parsePositiveInt(req.body.employeeId) : null;
+  const locationName = String(req.body?.locationName ?? '').trim();
+  const assetId = req.body?.assetId ? parsePositiveInt(req.body.assetId) : null;
+  const assetCode = normalizeAssetCode(String(req.body?.assetCode ?? ''));
+  const assetTitle = String(req.body?.assetTitle ?? '').trim();
+  const issuedAt = Number(req.body?.issuedAt) || Date.now();
+  const notes = String(req.body?.notes ?? '').trim();
+
+  const tx = db.transaction(() => {
+    const info = db
+      .prepare(
+        `INSERT INTO consumable_issues (
+          branchId, consumableId, consumableName, category, unit, quantity,
+          employeeId, employeeName, locationName, assetId, assetCode, assetTitle,
+          issuedAt, notes
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        branchId,
+        consumableId,
+        consumableName,
+        category,
+        unit,
+        quantity,
+        employeeId,
+        employeeName,
+        locationName,
+        assetId,
+        assetCode,
+        assetTitle,
+        issuedAt,
+        notes
+      );
+
+    // Automatically deduct stock (clamped at 0)
+    if (consumableId) {
+      db.prepare('UPDATE consumables SET quantity = MAX(0, quantity - ?), updatedAt = ? WHERE id = ? AND branchId = ?').run(
+        quantity,
+        Date.now(),
+        consumableId,
+        branchId
+      );
+    }
+
+    return Number(info.lastInsertRowid);
+  });
+
+  const createdId = tx();
+  res.status(201).json(db.prepare('SELECT * FROM consumable_issues WHERE id = ?').get(createdId));
+});
+
+app.delete('/api/consumable-issues/:id', (req, res) => {
+  const id = parsePositiveInt(req.params.id);
+  if (!id) return res.status(400).json({ error: 'شناسه معتبر نیست.' });
+
+  const issue = db.prepare('SELECT * FROM consumable_issues WHERE id = ?').get(id) as ConsumableIssue | undefined;
+  if (!issue) return res.status(404).json({ error: 'سابقه تحویل یافت نشد.' });
+
+  const restoreStock = req.query.restoreStock === '1' || req.query.restoreStock === 'true';
+
+  const tx = db.transaction(() => {
+    if (restoreStock && issue.consumableId) {
+      db.prepare('UPDATE consumables SET quantity = quantity + ?, updatedAt = ? WHERE id = ? AND branchId = ?').run(
+        Math.max(1, issue.quantity),
+        Date.now(),
+        issue.consumableId,
+        issue.branchId
+      );
+    }
+    db.prepare('DELETE FROM consumable_issues WHERE id = ?').run(id);
+  });
+
+  tx();
+  res.json({ ok: true, restoredStock: restoreStock && Boolean(issue.consumableId) });
 });
 
 // ---------------------------------------------------------------------------
@@ -1101,7 +1222,79 @@ app.post('/api/reports/handover-receipt', async (req, res) => {
     req.body?.documentNumber ? String(req.body.documentNumber) : undefined
   );
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', `attachment; filename="Handover-${branch.branchCode}-${employee.id}.xlsx"`);
+  res.setHeader('Content-Disposition', `attachment; filename="TaminNet_Handover_${branch.branchCode}_${employee.id}.xlsx"`);
+  res.send(buf);
+});
+
+app.get('/api/reports/assets-excel', async (req, res) => {
+  const branchId = getBranchIdParam(req, res);
+  if (!branchId) return;
+  const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as Branch | undefined;
+  if (!branch) return res.status(404).json({ error: 'شعبه یافت نشد.' });
+  const assets = db.prepare('SELECT * FROM assets WHERE branchId = ? ORDER BY assetCode ASC').all(branchId) as Asset[];
+  const buf = await generateAssetsReportBuffer(branch, assets);
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="TaminNet_Assets_${branch.branchCode}.xlsx"`);
+  res.send(buf);
+});
+
+app.get('/api/reports/network-excel', async (req, res) => {
+  const branchId = getBranchIdParam(req, res);
+  if (!branchId) return;
+  const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as Branch | undefined;
+  if (!branch) return res.status(404).json({ error: 'شعبه یافت نشد.' });
+  const nodes = db
+    .prepare('SELECT * FROM network_nodes WHERE branchId = ? ORDER BY patchPanel ASC, portNumber ASC')
+    .all(branchId) as NetworkNode[];
+  const buf = await generateNetworkReportBuffer(branch, nodes);
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="TaminNet_Network_${branch.branchCode}.xlsx"`);
+  res.send(buf);
+});
+
+app.get('/api/reports/maintenance-excel', async (req, res) => {
+  const branchId = getBranchIdParam(req, res);
+  if (!branchId) return;
+  const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as Branch | undefined;
+  if (!branch) return res.status(404).json({ error: 'شعبه یافت نشد.' });
+  const tickets = db
+    .prepare('SELECT * FROM maintenance_tickets WHERE branchId = ? ORDER BY sentDate DESC')
+    .all(branchId) as MaintenanceTicket[];
+  const buf = await generateMaintenanceReportBuffer(branch, tickets);
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="TaminNet_Maintenance_${branch.branchCode}.xlsx"`);
+  res.send(buf);
+});
+
+app.get('/api/reports/consumables-excel', async (req, res) => {
+  const branchId = getBranchIdParam(req, res);
+  if (!branchId) return;
+  const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as Branch | undefined;
+  if (!branch) return res.status(404).json({ error: 'شعبه یافت نشد.' });
+  const consumables = db
+    .prepare('SELECT * FROM consumables WHERE branchId = ? ORDER BY name ASC')
+    .all(branchId) as Consumable[];
+  const issues = db
+    .prepare('SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC')
+    .all(branchId) as ConsumableIssue[];
+  const buf = await generateConsumablesReportBuffer(branch, consumables, issues);
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="TaminNet_Consumables_${branch.branchCode}.xlsx"`);
+  res.send(buf);
+});
+
+app.get('/api/reports/consumable-issues-excel', async (req, res) => {
+  const branchId = getBranchIdParam(req, res);
+  if (!branchId) return;
+  const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as Branch | undefined;
+  if (!branch) return res.status(404).json({ error: 'شعبه یافت نشد.' });
+  const employeeName = typeof req.query.employeeName === 'string' ? req.query.employeeName.trim() : undefined;
+  const issues = db
+    .prepare('SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC')
+    .all(branchId) as ConsumableIssue[];
+  const buf = await generateConsumableIssuesReportBuffer(branch, issues, employeeName);
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="TaminNet_ConsumableIssues_${branch.branchCode}.xlsx"`);
   res.send(buf);
 });
 
@@ -1120,22 +1313,65 @@ app.get('/api/reports/branch-excel', async (req, res) => {
     .all(branchId) as MaintenanceTicket[];
   const consumables = db
     .prepare('SELECT * FROM consumables WHERE branchId = ? ORDER BY name ASC')
-    .all(branchId);
+    .all(branchId) as Consumable[];
+  const consumableIssues = db
+    .prepare('SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC')
+    .all(branchId) as ConsumableIssue[];
 
-  const buf = await generateBranchReportBuffer(branch, assets, nodes, tickets, consumables as never);
+  const buf = await generateBranchReportBuffer(branch, assets, nodes, tickets, consumables, consumableIssues);
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', `attachment; filename="TaminNet-Report-${branch.branchCode}.xlsx"`);
+  res.setHeader('Content-Disposition', `attachment; filename="TaminNet_Report_${branch.branchCode}.xlsx"`);
   res.send(buf);
 });
 
 // ---------------------------------------------------------------------------
-// 11. USB Sync Protocol (Schema v5) — MTP File & Direct ADB Loopback Bridge
+// 10b. Admin Cleanup & Factory Reset (protected by two-step confirmation in UI)
+// ---------------------------------------------------------------------------
+app.post('/api/admin/clear-branch-data', (req, res) => {
+  const branchId = getBranchIdParam(req, res);
+  if (!branchId) return;
+  const tx = db.transaction(() => {
+    db.prepare('DELETE FROM asset_transfers WHERE branchId = ?').run(branchId);
+    db.prepare('DELETE FROM maintenance_logs WHERE branchId = ?').run(branchId);
+    db.prepare('DELETE FROM maintenance_tickets WHERE branchId = ?').run(branchId);
+    db.prepare('DELETE FROM consumable_issues WHERE branchId = ?').run(branchId);
+    db.prepare('DELETE FROM assets WHERE branchId = ?').run(branchId);
+    db.prepare('DELETE FROM employees WHERE branchId = ?').run(branchId);
+    db.prepare('DELETE FROM consumables WHERE branchId = ?').run(branchId);
+    db.prepare(
+      "UPDATE network_nodes SET status='idle', connectedAssetId=NULL, connectedDeviceTitle='', ipAddress='', locationOrUser='' WHERE branchId = ?"
+    ).run(branchId);
+  });
+  tx();
+  res.json({ ok: true });
+});
+
+app.post('/api/admin/factory-reset', (_req, res) => {
+  const tx = db.transaction(() => {
+    db.prepare('DELETE FROM asset_transfers').run();
+    db.prepare('DELETE FROM maintenance_logs').run();
+    db.prepare('DELETE FROM maintenance_tickets').run();
+    db.prepare('DELETE FROM consumable_issues').run();
+    db.prepare('DELETE FROM assets').run();
+    db.prepare('DELETE FROM network_nodes').run();
+    db.prepare('DELETE FROM consumables').run();
+    db.prepare('DELETE FROM employees').run();
+    db.prepare('DELETE FROM locations').run();
+    db.prepare('DELETE FROM branches').run();
+  });
+  tx();
+  resetConfigOptionsToDefaults();
+  res.json({ ok: true });
+});
+
+// ---------------------------------------------------------------------------
+// 11. USB Sync Protocol (Schema v6) — MTP File & Direct ADB Loopback Bridge
 // ---------------------------------------------------------------------------
 app.get('/api/ping', (_req, res) => {
   res.json({
     app: 'TaminNet',
     platform: 'WINDOWS',
-    schemaVersion: 5,
+    schemaVersion: 6,
     device: os.hostname() || 'Windows-PC',
     pinRequired: false,
   });

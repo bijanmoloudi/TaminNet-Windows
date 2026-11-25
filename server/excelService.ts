@@ -3,6 +3,7 @@ import type {
   Asset,
   Branch,
   Consumable,
+  ConsumableIssue,
   Employee,
   MaintenanceTicket,
   NetworkNode,
@@ -24,10 +25,216 @@ const BORDER_HEADER: Partial<ExcelJS.Borders> = {
   right: { style: 'thin', color: { argb: 'FF053D70' } },
 };
 
+const HEADER_FILL: ExcelJS.Fill = {
+  type: 'pattern',
+  pattern: 'solid',
+  fgColor: { argb: 'FF053D70' },
+};
+
+const ZEBRA_FILL: ExcelJS.Fill = {
+  type: 'pattern',
+  pattern: 'solid',
+  fgColor: { argb: 'FFF8FAFC' },
+};
+
+const SUBHEADER_FILL: ExcelJS.Fill = {
+  type: 'pattern',
+  pattern: 'solid',
+  fgColor: { argb: 'FFEFF6FF' },
+};
+
+function getStatusStyle(status: string): { fill: string; color: string } | null {
+  if (['فعال', 'تعمیر شده', 'تحویل شده', 'موجودی کافی'].includes(status)) {
+    return { fill: 'FFDCFCE7', color: 'FF15803D' };
+  }
+  if (['در حال تعمیر', 'رزرو', 'نیازمند شارژ', 'فوری', 'در انتظار قطعه', 'ارسال به تعمیرگاه'].includes(status)) {
+    return { fill: 'FFFEF3C7', color: 'FFB45309' };
+  }
+  if (['اسقاط و راکد', 'بحرانی'].includes(status)) {
+    return { fill: 'FFFEE2E2', color: 'FFDC2626' };
+  }
+  if (['در انبار', 'آزاد', 'ثبت شده', 'در حال بررسی'].includes(status)) {
+    return { fill: 'FFE0F2FE', color: 'FF0369A1' };
+  }
+  return null;
+}
+
+function colLetter(index1Based: number): string {
+  let n = index1Based;
+  let str = '';
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    str = String.fromCharCode(65 + rem) + str;
+    n = Math.floor((n - 1) / 26);
+  }
+  return str;
+}
+
 /**
- * Generates official A4 RTL Handover Receipt (صورتجلسه تحویل اموال به همکار)
- * using B Nazanin and Tahoma fonts with 3-column signature & stamp block.
+ * Sets up official RTL print-ready A4 landscape worksheet with merged organizational header,
+ * frozen column header row, repeating print titles, and Persian page number footer.
  */
+function initOfficialLandscapeSheet(
+  wb: ExcelJS.Workbook,
+  sheetName: string,
+  reportTitle: string,
+  branch: Branch,
+  columns: Array<{ header: string; key: string; width: number }>
+): { ws: ExcelJS.Worksheet; headerRowIndex: number } {
+  const headerRowIndex = 5;
+  const lastCol = colLetter(columns.length);
+
+  const ws = wb.addWorksheet(sheetName, {
+    views: [{ rightToLeft: true, state: 'frozen', ySplit: headerRowIndex }],
+    pageSetup: {
+      paperSize: 9, // A4
+      orientation: 'landscape',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      margins: { left: 0.35, right: 0.35, top: 0.45, bottom: 0.55, header: 0.2, footer: 0.25 },
+      printTitlesRow: `1:${headerRowIndex}`,
+    },
+    headerFooter: {
+      oddFooter: '&Cصفحه &P از &N',
+    },
+  });
+
+  ws.columns = columns.map((c) => ({ key: c.key, width: c.width }));
+
+  // Row 1: Organization Title
+  ws.mergeCells(`A1:${lastCol}1`);
+  const c1 = ws.getCell('A1');
+  c1.value = branch.orgTitle || 'سازمان تأمین اجتماعی';
+  c1.font = { name: 'B Nazanin', size: 16, bold: true, color: { argb: 'FF053D70' } };
+  c1.alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getRow(1).height = 28;
+
+  // Row 2: Report Title + Branch
+  ws.mergeCells(`A2:${lastCol}2`);
+  const c2 = ws.getCell('A2');
+  c2.value = `${reportTitle} | ${branch.branchName} | کد شعبه ${toPersianDigits(branch.branchCode || '—')}`;
+  c2.font = { name: 'B Nazanin', size: 13, bold: true, color: { argb: 'FF0F172A' } };
+  c2.alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getRow(2).height = 24;
+
+  // Row 3: Province / IT Officer / Jalali Date
+  ws.mergeCells(`A3:${lastCol}3`);
+  const c3 = ws.getCell('A3');
+  c3.value = [
+    branch.province ? `استان ${branch.province}` : '',
+    branch.city ? `شهرستان ${branch.city}` : '',
+    branch.itOfficerName ? `مسئول فناوری اطلاعات: ${branch.itOfficerName}` : '',
+    `تاریخ گزارش: ${formatJalali(Date.now(), true)}`,
+  ]
+    .filter(Boolean)
+    .join('  |  ');
+  c3.font = { name: 'B Nazanin', size: 11, bold: true, color: { argb: 'FF334155' } };
+  c3.fill = SUBHEADER_FILL;
+  c3.alignment = { horizontal: 'center', vertical: 'middle' };
+  c3.border = BORDER_THIN;
+  ws.getRow(3).height = 22;
+
+  ws.getRow(4).height = 8;
+
+  // Row 5: Table Headers
+  const hRow = ws.getRow(headerRowIndex);
+  hRow.height = 28;
+  columns.forEach((col, i) => {
+    const cell = hRow.getCell(i + 1);
+    cell.value = col.header;
+    cell.font = { name: 'B Nazanin', size: 11.5, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = HEADER_FILL;
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    cell.border = BORDER_HEADER;
+  });
+
+  return { ws, headerRowIndex };
+}
+
+function styleDataRow(
+  row: ExcelJS.Row,
+  rowIdxZeroBased: number,
+  codeColIndexes: number[],
+  statusColIndexes: number[]
+): void {
+  row.height = 24;
+  row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+    cell.border = BORDER_THIN;
+    const isCode = codeColIndexes.includes(colNumber);
+    const isStatus = statusColIndexes.includes(colNumber);
+
+    if (isCode) {
+      cell.font = { name: 'Tahoma', size: 9.5, bold: true, color: { argb: 'FF0F172A' } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    } else {
+      cell.font = { name: 'B Nazanin', size: 11, color: { argb: 'FF0F172A' } };
+      cell.alignment = { horizontal: colNumber === 1 ? 'center' : 'right', vertical: 'middle', wrapText: true };
+    }
+
+    if (rowIdxZeroBased % 2 === 1) {
+      cell.fill = ZEBRA_FILL;
+    }
+
+    if (isStatus) {
+      const stStyle = getStatusStyle(String(cell.value ?? '').trim());
+      if (stStyle) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: stStyle.fill } };
+        cell.font = { name: 'B Nazanin', size: 11, bold: true, color: { argb: stStyle.color } };
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+      }
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 1. TaminNet_Assets_*.xlsx — گزارش جامع اموال و تجهیزات شعبه
+// ---------------------------------------------------------------------------
+export async function generateAssetsReportBuffer(branch: Branch, assets: Asset[]): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'تأمین نت';
+  wb.created = new Date();
+
+  const { ws } = initOfficialLandscapeSheet(wb, 'اموال و تجهیزات', 'گزارش جامع اموال و تجهیزات شعبه', branch, [
+    { header: 'ردیف', key: 'rowNum', width: 7 },
+    { header: 'کد اموال', key: 'assetCode', width: 16 },
+    { header: 'دسته‌بندی', key: 'category', width: 17 },
+    { header: 'شرح تجهیز', key: 'title', width: 28 },
+    { header: 'مشخصات فنی', key: 'specs', width: 34 },
+    { header: 'شماره سریال', key: 'serialNumber', width: 17 },
+    { header: 'نود شبکه', key: 'networkNode', width: 11 },
+    { header: 'نشانی IP', key: 'ipAddress', width: 16 },
+    { header: 'تحویل‌گیرنده', key: 'currentEmployeeName', width: 22 },
+    { header: 'واحد', key: 'currentLocationName', width: 22 },
+    { header: 'وضعیت', key: 'status', width: 14 },
+    { header: 'تاریخ تحویل', key: 'assignedDate', width: 13 },
+  ]);
+
+  assets.forEach((a, idx) => {
+    const r = ws.addRow({
+      rowNum: toPersianDigits(idx + 1),
+      assetCode: a.assetCode,
+      category: a.category === 'کامپیوتر' && a.computerType ? `${a.category} | ${a.computerType}` : a.category,
+      title: buildAssetDisplayTitle(a),
+      specs: buildAssetSpecSummary(a),
+      serialNumber: a.serialNumber || '—',
+      networkNode: a.networkNode || '—',
+      ipAddress: a.ipAddress || '—',
+      currentEmployeeName: a.currentEmployeeName || '—',
+      currentLocationName: a.currentLocationName || '—',
+      status: a.status,
+      assignedDate: formatJalali(a.assignedDate, true),
+    });
+    styleDataRow(r, idx, [2, 6, 7, 8], [11]);
+  });
+
+  const arrayBuffer = await wb.xlsx.writeBuffer();
+  return Buffer.from(arrayBuffer);
+}
+
+// ---------------------------------------------------------------------------
+// 2. TaminNet_Handover_*.xlsx — صورتجلسه رسمی تحویل اموال به همکار
+// ---------------------------------------------------------------------------
 export async function generateHandoverReceiptBuffer(
   branch: Branch,
   employee: Employee,
@@ -38,25 +245,30 @@ export async function generateHandoverReceiptBuffer(
   wb.creator = 'تأمین نت';
   wb.created = new Date();
 
+  const headerRowIdx = 10;
   const ws = wb.addWorksheet('صورتجلسه تحویل اموال', {
-    views: [{ rightToLeft: true }],
+    views: [{ rightToLeft: true, state: 'frozen', ySplit: headerRowIdx }],
     pageSetup: {
       paperSize: 9, // A4
       orientation: 'portrait',
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 0,
-      margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 },
+      margins: { left: 0.4, right: 0.4, top: 0.45, bottom: 0.55, header: 0.2, footer: 0.25 },
+      printTitlesRow: `${headerRowIdx}:${headerRowIdx}`,
+    },
+    headerFooter: {
+      oddFooter: '&Cصفحه &P از &N',
     },
   });
 
   ws.columns = [
     { key: 'rowNum', width: 7 },
     { key: 'assetCode', width: 16 },
-    { key: 'category', width: 16 },
+    { key: 'category', width: 17 },
     { key: 'title', width: 28 },
     { key: 'specs', width: 32 },
-    { key: 'serial', width: 18 },
+    { key: 'serial', width: 19 },
   ];
 
   // Official Org Header
@@ -70,18 +282,18 @@ export async function generateHandoverReceiptBuffer(
   ws.mergeCells('A2:F2');
   const r2 = ws.getCell('A2');
   r2.value = `صورتجلسه تحویل تجهیزات و اموال فناوری اطلاعات | ${branch.branchName} | کد شعبه ${toPersianDigits(branch.branchCode || '—')}`;
-  r2.font = { name: 'B Nazanin', size: 13, bold: true, color: { argb: 'FF1E293B' } };
+  r2.font = { name: 'B Nazanin', size: 13, bold: true, color: { argb: 'FF0F172A' } };
   r2.alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getRow(2).height = 24;
 
   ws.mergeCells('A3:C3');
   ws.getCell('A3').value = `تاریخ تنظیم: ${formatJalali(Date.now(), true)}`;
-  ws.getCell('A3').font = { name: 'Tahoma', size: 9, bold: true };
+  ws.getCell('A3').font = { name: 'B Nazanin', size: 11, bold: true };
   ws.getCell('A3').alignment = { horizontal: 'right', vertical: 'middle' };
 
   ws.mergeCells('D3:F3');
   ws.getCell('D3').value = `شماره صورتجلسه: ${toPersianDigits(documentNumber || `${branch.branchCode}-${Date.now().toString().slice(-5)}`)}`;
-  ws.getCell('D3').font = { name: 'Tahoma', size: 9, bold: true };
+  ws.getCell('D3').font = { name: 'Tahoma', size: 9.5, bold: true };
   ws.getCell('D3').alignment = { horizontal: 'left', vertical: 'middle' };
   ws.getRow(3).height = 20;
 
@@ -90,7 +302,7 @@ export async function generateHandoverReceiptBuffer(
   const sec1 = ws.getCell('A5');
   sec1.value = 'مشخصات همکار تحویل‌گیرنده';
   sec1.font = { name: 'B Nazanin', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
-  sec1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF053D70' } };
+  sec1.fill = HEADER_FILL;
   sec1.alignment = { horizontal: 'right', vertical: 'middle' };
   ws.getRow(5).height = 24;
 
@@ -117,20 +329,19 @@ export async function generateHandoverReceiptBuffer(
       const isLabel = col === 'A' || col === 'D';
       cell.font = { name: isLabel ? 'B Nazanin' : 'Tahoma', size: isLabel ? 11 : 9.5, bold: isLabel };
       if (isLabel) {
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+        cell.fill = SUBHEADER_FILL;
       }
     });
   });
 
   // Assets Table Header
-  const headerRowIdx = 10;
   ws.getRow(headerRowIdx).height = 26;
   const headers = ['ردیف', 'کد اموال', 'دسته‌بندی', 'شرح تجهیز', 'مشخصات فنی', 'شماره سریال / IP'];
   headers.forEach((h, i) => {
     const cell = ws.getRow(headerRowIdx).getCell(i + 1);
     cell.value = h;
-    cell.font = { name: 'B Nazanin', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF053D70' } };
+    cell.font = { name: 'B Nazanin', size: 11.5, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = HEADER_FILL;
     cell.alignment = { horizontal: 'center', vertical: 'middle' };
     cell.border = BORDER_HEADER;
   });
@@ -166,14 +377,15 @@ export async function generateHandoverReceiptBuffer(
       const cell = row.getCell(i + 1);
       cell.value = v;
       cell.border = BORDER_THIN;
-      cell.font = { name: i === 1 || i === 5 ? 'Tahoma' : 'B Nazanin', size: i === 1 || i === 5 ? 9.5 : 11 };
+      const isCodeCol = i === 1 || i === 5;
+      cell.font = { name: isCodeCol ? 'Tahoma' : 'B Nazanin', size: isCodeCol ? 9.5 : 11, bold: isCodeCol };
       cell.alignment = {
-        horizontal: i === 0 || i === 1 ? 'center' : 'right',
+        horizontal: i === 0 || isCodeCol ? 'center' : 'right',
         vertical: 'middle',
         wrapText: true,
       };
       if (idx % 2 === 1) {
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+        cell.fill = ZEBRA_FILL;
       }
     });
     currentRow++;
@@ -187,7 +399,7 @@ export async function generateHandoverReceiptBuffer(
     'اینجانب تحویل‌گیرنده تجهیزات فوق، اقلام مندرج در جدول بالا را به‌صورت سالم و کامل تحویل گرفته و متعهد می‌گردم ضمن نگهداری صحیح و استفاده صرفاً اداری، از هرگونه جابجایی، باز کردن قطعات یا واگذاری به غیر بدون هماهنگی کتبی واحد فناوری اطلاعات شعبه خودداری نمایم.';
   pledgeCell.font = { name: 'B Nazanin', size: 11 };
   pledgeCell.alignment = { horizontal: 'right', vertical: 'middle', wrapText: true };
-  pledgeCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+  pledgeCell.fill = ZEBRA_FILL;
   pledgeCell.border = BORDER_THIN;
   ws.getRow(currentRow).height = 24;
   ws.getRow(currentRow + 1).height = 24;
@@ -201,7 +413,7 @@ export async function generateHandoverReceiptBuffer(
 
   const sigTitles: Array<[string, string]> = [
     [`A${sigHeaderRow}`, `تحویل‌گیرنده: ${employee.fullName}`],
-    [`C${sigHeaderRow}`, `مسئول فناوری اطلاعات: ${branch.itOfficerName || '—'}`],
+    [`C${sigHeaderRow}`, `مسئول فناوری اطلاعات شعبه: ${branch.itOfficerName || '—'}`],
     [`E${sigHeaderRow}`, 'رئیس / معاون شعبه'],
   ];
   sigTitles.forEach(([ref, text]) => {
@@ -209,7 +421,7 @@ export async function generateHandoverReceiptBuffer(
     c.value = text;
     c.font = { name: 'B Nazanin', size: 11, bold: true };
     c.alignment = { horizontal: 'center', vertical: 'middle' };
-    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+    c.fill = SUBHEADER_FILL;
     c.border = BORDER_THIN;
   });
 
@@ -223,8 +435,8 @@ export async function generateHandoverReceiptBuffer(
   }
   [`A${sigBoxStart}`, `C${sigBoxStart}`, `E${sigBoxStart}`].forEach((ref) => {
     const c = ws.getCell(ref);
-    c.value = 'امضاء و تاریخ';
-    c.font = { name: 'B Nazanin', size: 10, color: { argb: 'FF64748B' } };
+    c.value = 'امضاء و مهر';
+    c.font = { name: 'B Nazanin', size: 10.5, color: { argb: 'FF64748B' } };
     c.alignment = { horizontal: 'center', vertical: 'bottom' };
     c.border = BORDER_THIN;
   });
@@ -233,48 +445,290 @@ export async function generateHandoverReceiptBuffer(
   return Buffer.from(arrayBuffer);
 }
 
-/**
- * Generates full branch RTL Excel workbook covering Assets, Network (NO VLAN / NO SwitchPort), Tickets, Consumables.
- */
-export async function generateBranchReportBuffer(
+// ---------------------------------------------------------------------------
+// 3. TaminNet_Maintenance_*.xlsx — گزارش تیکت‌ها و سوابق تعمیرات
+// ---------------------------------------------------------------------------
+export async function generateMaintenanceReportBuffer(
   branch: Branch,
-  assets: Asset[],
-  nodes: NetworkNode[],
-  tickets: MaintenanceTicket[],
-  consumables: Consumable[]
+  tickets: MaintenanceTicket[]
 ): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'تأمین نت';
   wb.created = new Date();
 
-  const styleHeader = (row: ExcelJS.Row) => {
-    row.height = 26;
-    row.eachCell((cell) => {
-      cell.font = { name: 'B Nazanin', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF053D70' } };
-      cell.alignment = { horizontal: 'center', vertical: 'middle' };
-      cell.border = BORDER_HEADER;
-    });
-  };
+  const { ws } = initOfficialLandscapeSheet(wb, 'تعمیرات و سرویس', 'گزارش تیکت‌ها و سوابق تعمیرات', branch, [
+    { header: 'ردیف', key: 'rowNum', width: 7 },
+    { header: 'شماره تیکت', key: 'ticketNumber', width: 17 },
+    { header: 'کد اموال', key: 'assetCode', width: 15 },
+    { header: 'عنوان تجهیز', key: 'assetTitle', width: 25 },
+    { header: 'شرح ایراد', key: 'issueDescription', width: 32 },
+    { header: 'نوع تعمیر', key: 'repairType', width: 18 },
+    { header: 'مرکز تعمیر', key: 'vendorOrServiceCenter', width: 22 },
+    { header: 'اولویت', key: 'priority', width: 12 },
+    { header: 'وضعیت', key: 'status', width: 16 },
+    { header: 'تاریخ ارسال', key: 'sentDate', width: 13 },
+    { header: 'تاریخ بازگشت', key: 'returnDate', width: 13 },
+    { header: 'هزینه (ریال)', key: 'costAmount', width: 16 },
+  ]);
 
-  // Sheet 1: Assets
-  const wsAssets = wb.addWorksheet('اموال و تجهیزات', { views: [{ rightToLeft: true }] });
-  wsAssets.columns = [
+  tickets.forEach((t, idx) => {
+    const r = ws.addRow({
+      rowNum: toPersianDigits(idx + 1),
+      ticketNumber: t.ticketNumber,
+      assetCode: t.assetCode || '—',
+      assetTitle: t.assetTitle || '—',
+      issueDescription: t.issueDescription,
+      repairType: t.repairType || '—',
+      vendorOrServiceCenter: t.vendorOrServiceCenter || '—',
+      priority: t.priority,
+      status: t.status,
+      sentDate: formatJalali(t.sentDate, true),
+      returnDate: formatJalali(t.returnDate, true),
+      costAmount: t.costAmount ? toPersianDigits(Math.round(t.costAmount).toLocaleString('en-US')) : '۰',
+    });
+    styleDataRow(r, idx, [2, 3], [8, 9]);
+  });
+
+  const arrayBuffer = await wb.xlsx.writeBuffer();
+  return Buffer.from(arrayBuffer);
+}
+
+// ---------------------------------------------------------------------------
+// 4. TaminNet_Network_*.xlsx — گزارش پچ‌پنل‌ها و نودهای شبکه (بدون VLAN و پورت سوئیچ)
+// ---------------------------------------------------------------------------
+export async function generateNetworkReportBuffer(branch: Branch, nodes: NetworkNode[]): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'تأمین نت';
+  wb.created = new Date();
+
+  const { ws } = initOfficialLandscapeSheet(wb, 'پچ‌پنل و شبکه', 'گزارش پچ‌پنل‌ها و نودهای شبکه شعبه', branch, [
+    { header: 'ردیف', key: 'rowNum', width: 7 },
+    { header: 'کد نود', key: 'nodeCode', width: 12 },
+    { header: 'پچ‌پنل', key: 'patchPanel', width: 10 },
+    { header: 'شماره پورت', key: 'portNumber', width: 12 },
+    { header: 'رک محل استقرار', key: 'rackLocation', width: 22 },
+    { header: 'وضعیت', key: 'status', width: 14 },
+    { header: 'تجهیز متصل', key: 'connectedDeviceTitle', width: 28 },
+    { header: 'نشانی IP', key: 'ipAddress', width: 17 },
+    { header: 'واحد / کاربر', key: 'locationOrUser', width: 26 },
+  ]);
+
+  const statusMap: Record<string, string> = { active: 'فعال', reserved: 'رزرو', idle: 'آزاد' };
+  nodes.forEach((n, idx) => {
+    const r = ws.addRow({
+      rowNum: toPersianDigits(idx + 1),
+      nodeCode: n.nodeCode,
+      patchPanel: n.patchPanel,
+      portNumber: toPersianDigits(n.portNumber),
+      rackLocation: n.rackLocation || 'رک شعبه اصلی',
+      status: statusMap[n.status] || n.status,
+      connectedDeviceTitle: n.connectedDeviceTitle || '—',
+      ipAddress: n.ipAddress || '—',
+      locationOrUser: n.locationOrUser || '—',
+    });
+    styleDataRow(r, idx, [2, 3, 8], [6]);
+  });
+
+  const arrayBuffer = await wb.xlsx.writeBuffer();
+  return Buffer.from(arrayBuffer);
+}
+
+function findLatestIssueForConsumable(
+  c: Consumable,
+  issues: ConsumableIssue[]
+): ConsumableIssue | undefined {
+  const cNameNorm = c.name.trim().toLowerCase();
+  let best: ConsumableIssue | undefined;
+  for (const iss of issues) {
+    const matches =
+      (iss.consumableId !== null && iss.consumableId === c.id) ||
+      iss.consumableName.trim().toLowerCase() === cNameNorm;
+    if (!matches) continue;
+    if (!best || iss.issuedAt > best.issuedAt) {
+      best = iss;
+    }
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------------------
+// 5. TaminNet_Consumables_*.xlsx — گزارش موجودی انبار و اقلام مصرفی
+//    همراه با ستون‌های «آخرین تحویل‌گیرنده» و «تاریخ آخرین تحویل»
+// ---------------------------------------------------------------------------
+export async function generateConsumablesReportBuffer(
+  branch: Branch,
+  consumables: Consumable[],
+  issues: ConsumableIssue[] = []
+): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'تأمین نت';
+  wb.created = new Date();
+
+  const { ws } = initOfficialLandscapeSheet(wb, 'قطعات مصرفی', 'گزارش موجودی انبار و اقلام مصرفی شعبه', branch, [
+    { header: 'ردیف', key: 'rowNum', width: 7 },
+    { header: 'نام کالا', key: 'name', width: 26 },
+    { header: 'دسته‌بندی', key: 'category', width: 18 },
+    { header: 'مدل سازگار', key: 'compatibleModel', width: 20 },
+    { header: 'موجودی فعلی', key: 'quantity', width: 13 },
+    { header: 'حداقل هشدار', key: 'minThreshold', width: 13 },
+    { header: 'واحد', key: 'unit', width: 11 },
+    { header: 'وضعیت انبار', key: 'stockStatus', width: 15 },
+    { header: 'آخرین تحویل‌گیرنده', key: 'lastRecipient', width: 22 },
+    { header: 'تاریخ آخرین تحویل', key: 'lastIssuedAt', width: 15 },
+    { header: 'بروزرسانی', key: 'updatedAt', width: 14 },
+    { header: 'توضیحات', key: 'notes', width: 24 },
+  ]);
+
+  consumables.forEach((c, idx) => {
+    const stockStatus = c.quantity <= c.minThreshold ? 'نیازمند شارژ' : 'موجودی کافی';
+    const latest = findLatestIssueForConsumable(c, issues);
+    const r = ws.addRow({
+      rowNum: toPersianDigits(idx + 1),
+      name: c.name,
+      category: c.category || '—',
+      compatibleModel: c.compatibleModel || '—',
+      quantity: toPersianDigits(c.quantity),
+      minThreshold: toPersianDigits(c.minThreshold),
+      unit: c.unit,
+      stockStatus,
+      lastRecipient: latest ? latest.employeeName : '—',
+      lastIssuedAt: latest ? formatJalali(latest.issuedAt, true) : '—',
+      updatedAt: formatJalali(c.updatedAt, true),
+      notes: c.notes || '—',
+    });
+    styleDataRow(r, idx, [4], [8]);
+  });
+
+  const arrayBuffer = await wb.xlsx.writeBuffer();
+  return Buffer.from(arrayBuffer);
+}
+
+// ---------------------------------------------------------------------------
+// 6. TaminNet_ConsumableIssues_*.xlsx — گزارش سوابق تحویل اقلام مصرفی به پرسنل
+//    با قابلیت خروجی کلی شعبه یا تفکیک‌شده برای هر همکار + کادر سه‌ستونه امضاء و مهر
+// ---------------------------------------------------------------------------
+export async function generateConsumableIssuesReportBuffer(
+  branch: Branch,
+  issues: ConsumableIssue[],
+  filterEmployeeName?: string
+): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'تأمین نت';
+  wb.created = new Date();
+
+  const cleanEmpFilter = filterEmployeeName ? filterEmployeeName.trim() : '';
+  const filtered = cleanEmpFilter
+    ? issues.filter((i) => i.employeeName.trim() === cleanEmpFilter)
+    : issues;
+
+  const title = cleanEmpFilter
+    ? `گزارش سوابق تحویل اقلام مصرفی به همکار: ${cleanEmpFilter}`
+    : 'گزارش جامع سوابق تحویل اقلام مصرفی به پرسنل شعبه';
+
+  const { ws } = initOfficialLandscapeSheet(wb, 'سوابق تحویل مصرفی', title, branch, [
+    { header: 'ردیف', key: 'rowNum', width: 7 },
+    { header: 'تاریخ تحویل', key: 'issuedAt', width: 14 },
+    { header: 'نام کالا', key: 'consumableName', width: 24 },
+    { header: 'دسته‌بندی', key: 'category', width: 17 },
+    { header: 'تعداد', key: 'quantity', width: 9 },
+    { header: 'واحد', key: 'unit', width: 10 },
+    { header: 'نام همکار تحویل‌گیرنده', key: 'employeeName', width: 22 },
+    { header: 'واحد / اتاق', key: 'locationName', width: 20 },
+    { header: 'کد اموال تجهیز مقصد', key: 'assetCode', width: 16 },
+    { header: 'عنوان تجهیز / پرینتر', key: 'assetTitle', width: 24 },
+    { header: 'توضیحات', key: 'notes', width: 24 },
+  ]);
+
+  filtered.forEach((iss, idx) => {
+    const r = ws.addRow({
+      rowNum: toPersianDigits(idx + 1),
+      issuedAt: formatJalali(iss.issuedAt, true),
+      consumableName: iss.consumableName,
+      category: iss.category || '—',
+      quantity: toPersianDigits(iss.quantity),
+      unit: iss.unit || 'عدد',
+      employeeName: iss.employeeName,
+      locationName: iss.locationName || '—',
+      assetCode: iss.assetCode || '—',
+      assetTitle: iss.assetTitle || '—',
+      notes: iss.notes || '—',
+    });
+    styleDataRow(r, idx, [9], []);
+  });
+
+  // 3-Column Signature & Stamp Box (تحویل‌گیرنده | مسئول فناوری اطلاعات شعبه | رئیس / معاون شعبه)
+  const sigHeaderRow = ws.lastRow ? ws.lastRow.number + 3 : 8;
+  ws.getRow(sigHeaderRow).height = 24;
+  ws.mergeCells(`A${sigHeaderRow}:C${sigHeaderRow}`);
+  ws.mergeCells(`D${sigHeaderRow}:G${sigHeaderRow}`);
+  ws.mergeCells(`H${sigHeaderRow}:K${sigHeaderRow}`);
+
+  const sigTitles: Array<[string, string]> = [
+    [`A${sigHeaderRow}`, cleanEmpFilter ? `تحویل‌گیرنده: ${cleanEmpFilter}` : 'تحویل‌گیرنده'],
+    [`D${sigHeaderRow}`, `مسئول فناوری اطلاعات شعبه: ${branch.itOfficerName || '—'}`],
+    [`H${sigHeaderRow}`, 'رئیس / معاون شعبه'],
+  ];
+  sigTitles.forEach(([addr, text]) => {
+    const c = ws.getCell(addr);
+    c.value = text;
+    c.font = { name: 'B Nazanin', size: 11, bold: true, color: { argb: 'FF053D70' } };
+    c.alignment = { horizontal: 'center', vertical: 'middle' };
+    c.fill = ZEBRA_FILL;
+    c.border = BORDER_THIN;
+  });
+
+  const sigBoxStart = sigHeaderRow + 1;
+  const sigBoxEnd = sigHeaderRow + 3;
+  ws.mergeCells(`A${sigBoxStart}:C${sigBoxEnd}`);
+  ws.mergeCells(`D${sigBoxStart}:G${sigBoxEnd}`);
+  ws.mergeCells(`H${sigBoxStart}:K${sigBoxEnd}`);
+  for (let r = sigBoxStart; r <= sigBoxEnd; r++) {
+    ws.getRow(r).height = 20;
+  }
+  [`A${sigBoxStart}`, `D${sigBoxStart}`, `H${sigBoxStart}`].forEach((addr) => {
+    const c = ws.getCell(addr);
+    c.value = 'محل امضاء، تاریخ و مهر';
+    c.font = { name: 'B Nazanin', size: 10, color: { argb: 'FF94A3B8' } };
+    c.alignment = { horizontal: 'center', vertical: 'bottom' };
+    c.border = BORDER_THIN;
+  });
+
+  const arrayBuffer = await wb.xlsx.writeBuffer();
+  return Buffer.from(arrayBuffer);
+}
+
+// ---------------------------------------------------------------------------
+// Combined Multi-Sheet Full Branch Workbook (all operational sheets formatted identically)
+// ---------------------------------------------------------------------------
+export async function generateBranchReportBuffer(
+  branch: Branch,
+  assets: Asset[],
+  nodes: NetworkNode[],
+  tickets: MaintenanceTicket[],
+  consumables: Consumable[],
+  consumableIssues: ConsumableIssue[] = []
+): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'تأمین نت';
+  wb.created = new Date();
+
+  const { ws: wsAssets } = initOfficialLandscapeSheet(wb, 'اموال و تجهیزات', 'گزارش جامع اموال و تجهیزات شعبه', branch, [
+    { header: 'ردیف', key: 'rowNum', width: 7 },
     { header: 'کد اموال', key: 'assetCode', width: 16 },
-    { header: 'دسته‌بندی', key: 'category', width: 16 },
+    { header: 'دسته‌بندی', key: 'category', width: 17 },
     { header: 'شرح تجهیز', key: 'title', width: 28 },
     { header: 'مشخصات فنی', key: 'specs', width: 34 },
-    { header: 'سریال', key: 'serialNumber', width: 18 },
-    { header: 'نود شبکه', key: 'networkNode', width: 12 },
+    { header: 'شماره سریال', key: 'serialNumber', width: 17 },
+    { header: 'نود شبکه', key: 'networkNode', width: 11 },
     { header: 'نشانی IP', key: 'ipAddress', width: 16 },
     { header: 'تحویل‌گیرنده', key: 'currentEmployeeName', width: 22 },
     { header: 'واحد', key: 'currentLocationName', width: 22 },
     { header: 'وضعیت', key: 'status', width: 14 },
-    { header: 'تاریخ تحویل', key: 'assignedDate', width: 14 },
-  ];
-  styleHeader(wsAssets.getRow(1));
-  assets.forEach((a) => {
+    { header: 'تاریخ تحویل', key: 'assignedDate', width: 13 },
+  ]);
+  assets.forEach((a, idx) => {
     const r = wsAssets.addRow({
+      rowNum: toPersianDigits(idx + 1),
       assetCode: a.assetCode,
       category: a.category === 'کامپیوتر' && a.computerType ? `${a.category} | ${a.computerType}` : a.category,
       title: buildAssetDisplayTitle(a),
@@ -287,63 +741,53 @@ export async function generateBranchReportBuffer(
       status: a.status,
       assignedDate: formatJalali(a.assignedDate, true),
     });
-    r.eachCell((c) => {
-      c.font = { name: 'Tahoma', size: 9.5 };
-      c.border = BORDER_THIN;
-      c.alignment = { horizontal: 'right', vertical: 'middle' };
-    });
+    styleDataRow(r, idx, [2, 6, 7, 8], [11]);
   });
 
-  // Sheet 2: Network Patch Panels (strictly NO VLAN, NO SwitchPort)
-  const wsNet = wb.addWorksheet('پچ‌پنل و شبکه', { views: [{ rightToLeft: true }] });
-  wsNet.columns = [
+  const { ws: wsNet } = initOfficialLandscapeSheet(wb, 'پچ‌پنل و شبکه', 'گزارش پچ‌پنل‌ها و نودهای شبکه شعبه', branch, [
+    { header: 'ردیف', key: 'rowNum', width: 7 },
     { header: 'کد نود', key: 'nodeCode', width: 12 },
     { header: 'پچ‌پنل', key: 'patchPanel', width: 10 },
     { header: 'شماره پورت', key: 'portNumber', width: 12 },
-    { header: 'رک', key: 'rackLocation', width: 20 },
+    { header: 'رک محل استقرار', key: 'rackLocation', width: 22 },
     { header: 'وضعیت', key: 'status', width: 14 },
     { header: 'تجهیز متصل', key: 'connectedDeviceTitle', width: 28 },
-    { header: 'نشانی IP', key: 'ipAddress', width: 16 },
-    { header: 'واحد / کاربر', key: 'locationOrUser', width: 24 },
-  ];
-  styleHeader(wsNet.getRow(1));
+    { header: 'نشانی IP', key: 'ipAddress', width: 17 },
+    { header: 'واحد / کاربر', key: 'locationOrUser', width: 26 },
+  ]);
   const statusMap: Record<string, string> = { active: 'فعال', reserved: 'رزرو', idle: 'آزاد' };
-  nodes.forEach((n) => {
+  nodes.forEach((n, idx) => {
     const r = wsNet.addRow({
+      rowNum: toPersianDigits(idx + 1),
       nodeCode: n.nodeCode,
       patchPanel: n.patchPanel,
-      portNumber: n.portNumber,
-      rackLocation: n.rackLocation,
+      portNumber: toPersianDigits(n.portNumber),
+      rackLocation: n.rackLocation || 'رک شعبه اصلی',
       status: statusMap[n.status] || n.status,
       connectedDeviceTitle: n.connectedDeviceTitle || '—',
       ipAddress: n.ipAddress || '—',
       locationOrUser: n.locationOrUser || '—',
     });
-    r.eachCell((c) => {
-      c.font = { name: 'Tahoma', size: 9.5 };
-      c.border = BORDER_THIN;
-      c.alignment = { horizontal: 'right', vertical: 'middle' };
-    });
+    styleDataRow(r, idx, [2, 3, 8], [6]);
   });
 
-  // Sheet 3: Maintenance Tickets
-  const wsTickets = wb.addWorksheet('تعمیرات و سرویس', { views: [{ rightToLeft: true }] });
-  wsTickets.columns = [
-    { header: 'شماره تیکت', key: 'ticketNumber', width: 16 },
+  const { ws: wsTickets } = initOfficialLandscapeSheet(wb, 'تعمیرات و سرویس', 'گزارش تیکت‌ها و سوابق تعمیرات', branch, [
+    { header: 'ردیف', key: 'rowNum', width: 7 },
+    { header: 'شماره تیکت', key: 'ticketNumber', width: 17 },
     { header: 'کد اموال', key: 'assetCode', width: 15 },
-    { header: 'عنوان تجهیز', key: 'assetTitle', width: 26 },
+    { header: 'عنوان تجهیز', key: 'assetTitle', width: 25 },
     { header: 'شرح ایراد', key: 'issueDescription', width: 32 },
     { header: 'نوع تعمیر', key: 'repairType', width: 18 },
     { header: 'مرکز تعمیر', key: 'vendorOrServiceCenter', width: 22 },
     { header: 'اولویت', key: 'priority', width: 12 },
     { header: 'وضعیت', key: 'status', width: 16 },
-    { header: 'تاریخ ارسال', key: 'sentDate', width: 14 },
-    { header: 'تاریخ بازگشت', key: 'returnDate', width: 14 },
+    { header: 'تاریخ ارسال', key: 'sentDate', width: 13 },
+    { header: 'تاریخ بازگشت', key: 'returnDate', width: 13 },
     { header: 'هزینه (ریال)', key: 'costAmount', width: 16 },
-  ];
-  styleHeader(wsTickets.getRow(1));
-  tickets.forEach((t) => {
+  ]);
+  tickets.forEach((t, idx) => {
     const r = wsTickets.addRow({
+      rowNum: toPersianDigits(idx + 1),
       ticketNumber: t.ticketNumber,
       assetCode: t.assetCode || '—',
       assetTitle: t.assetTitle || '—',
@@ -354,44 +798,79 @@ export async function generateBranchReportBuffer(
       status: t.status,
       sentDate: formatJalali(t.sentDate, true),
       returnDate: formatJalali(t.returnDate, true),
-      costAmount: t.costAmount || 0,
+      costAmount: t.costAmount ? toPersianDigits(Math.round(t.costAmount).toLocaleString('en-US')) : '۰',
     });
-    r.eachCell((c) => {
-      c.font = { name: 'Tahoma', size: 9.5 };
-      c.border = BORDER_THIN;
-      c.alignment = { horizontal: 'right', vertical: 'middle' };
-    });
+    styleDataRow(r, idx, [2, 3], [8, 9]);
   });
 
-  // Sheet 4: Consumables
-  const wsCons = wb.addWorksheet('قطعات مصرفی', { views: [{ rightToLeft: true }] });
-  wsCons.columns = [
+  const { ws: wsCons } = initOfficialLandscapeSheet(wb, 'قطعات مصرفی', 'گزارش موجودی انبار و اقلام مصرفی شعبه', branch, [
+    { header: 'ردیف', key: 'rowNum', width: 7 },
     { header: 'نام کالا', key: 'name', width: 26 },
-    { header: 'دسته‌بندی', key: 'category', width: 20 },
-    { header: 'مدل سازگار', key: 'compatibleModel', width: 22 },
-    { header: 'موجودی', key: 'quantity', width: 12 },
-    { header: 'حداقل هشدار', key: 'minThreshold', width: 14 },
-    { header: 'واحد', key: 'unit', width: 12 },
+    { header: 'دسته‌بندی', key: 'category', width: 18 },
+    { header: 'مدل سازگار', key: 'compatibleModel', width: 20 },
+    { header: 'موجودی فعلی', key: 'quantity', width: 13 },
+    { header: 'حداقل هشدار', key: 'minThreshold', width: 13 },
+    { header: 'واحد', key: 'unit', width: 11 },
+    { header: 'وضعیت انبار', key: 'stockStatus', width: 15 },
+    { header: 'آخرین تحویل‌گیرنده', key: 'lastRecipient', width: 22 },
+    { header: 'تاریخ آخرین تحویل', key: 'lastIssuedAt', width: 15 },
     { header: 'بروزرسانی', key: 'updatedAt', width: 14 },
-    { header: 'توضیحات', key: 'notes', width: 26 },
-  ];
-  styleHeader(wsCons.getRow(1));
-  consumables.forEach((c) => {
+    { header: 'توضیحات', key: 'notes', width: 24 },
+  ]);
+  consumables.forEach((c, idx) => {
+    const stockStatus = c.quantity <= c.minThreshold ? 'نیازمند شارژ' : 'موجودی کافی';
+    const latest = findLatestIssueForConsumable(c, consumableIssues);
     const r = wsCons.addRow({
+      rowNum: toPersianDigits(idx + 1),
       name: c.name,
       category: c.category || '—',
       compatibleModel: c.compatibleModel || '—',
-      quantity: c.quantity,
-      minThreshold: c.minThreshold,
+      quantity: toPersianDigits(c.quantity),
+      minThreshold: toPersianDigits(c.minThreshold),
       unit: c.unit,
+      stockStatus,
+      lastRecipient: latest ? latest.employeeName : '—',
+      lastIssuedAt: latest ? formatJalali(latest.issuedAt, true) : '—',
       updatedAt: formatJalali(c.updatedAt, true),
       notes: c.notes || '—',
     });
-    r.eachCell((cell) => {
-      cell.font = { name: 'Tahoma', size: 9.5 };
-      cell.border = BORDER_THIN;
-      cell.alignment = { horizontal: 'right', vertical: 'middle' };
+    styleDataRow(r, idx, [4], [8]);
+  });
+
+  const { ws: wsIssues } = initOfficialLandscapeSheet(
+    wb,
+    'سوابق تحویل مصرفی',
+    'گزارش سوابق تحویل اقلام مصرفی به پرسنل شعبه',
+    branch,
+    [
+      { header: 'ردیف', key: 'rowNum', width: 7 },
+      { header: 'تاریخ تحویل', key: 'issuedAt', width: 14 },
+      { header: 'نام کالا', key: 'consumableName', width: 24 },
+      { header: 'دسته‌بندی', key: 'category', width: 17 },
+      { header: 'تعداد', key: 'quantity', width: 9 },
+      { header: 'واحد', key: 'unit', width: 10 },
+      { header: 'نام همکار تحویل‌گیرنده', key: 'employeeName', width: 22 },
+      { header: 'واحد / اتاق', key: 'locationName', width: 20 },
+      { header: 'کد اموال تجهیز مقصد', key: 'assetCode', width: 16 },
+      { header: 'عنوان تجهیز / پرینتر', key: 'assetTitle', width: 24 },
+      { header: 'توضیحات', key: 'notes', width: 24 },
+    ]
+  );
+  consumableIssues.forEach((iss, idx) => {
+    const r = wsIssues.addRow({
+      rowNum: toPersianDigits(idx + 1),
+      issuedAt: formatJalali(iss.issuedAt, true),
+      consumableName: iss.consumableName,
+      category: iss.category || '—',
+      quantity: toPersianDigits(iss.quantity),
+      unit: iss.unit || 'عدد',
+      employeeName: iss.employeeName,
+      locationName: iss.locationName || '—',
+      assetCode: iss.assetCode || '—',
+      assetTitle: iss.assetTitle || '—',
+      notes: iss.notes || '—',
     });
+    styleDataRow(r, idx, [9], []);
   });
 
   const arrayBuffer = await wb.xlsx.writeBuffer();
@@ -403,7 +882,7 @@ export async function generateBranchReportBuffer(
  */
 export async function generateEmployeeTemplateBuffer(): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet('لیست پرسنل', { views: [{ rightToLeft: true }] });
+  const ws = wb.addWorksheet('لیست پرسنل', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
   ws.columns = [
     { header: 'نام و نام خانوادگی', key: 'fullName', width: 26 },
     { header: 'کد پرسنلی', key: 'personnelNumber', width: 16 },
@@ -417,7 +896,7 @@ export async function generateEmployeeTemplateBuffer(): Promise<Buffer> {
   header.height = 26;
   header.eachCell((cell) => {
     cell.font = { name: 'B Nazanin', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF053D70' } };
+    cell.fill = HEADER_FILL;
     cell.alignment = { horizontal: 'center', vertical: 'middle' };
     cell.border = BORDER_HEADER;
   });
@@ -455,7 +934,6 @@ export async function parseEmployeesFromExcel(buffer: Buffer): Promise<ParsedEmp
     else if (text.includes('داخلی') || text.includes('ext')) colMap.extensionNumber = colNumber;
   });
 
-  // Positional fallback if headers don't match Persian labels
   const idxFullName = colMap.fullName || 1;
   const idxPers = colMap.personnelNumber || 2;
   const idxNat = colMap.nationalCode || 3;

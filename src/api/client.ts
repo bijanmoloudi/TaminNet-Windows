@@ -4,6 +4,7 @@ import type {
   Branch,
   ConfigOption,
   Consumable,
+  ConsumableIssue,
   DashboardSummary,
   Employee,
   LocationItem,
@@ -154,7 +155,7 @@ export const api = {
     request<NetworkNode>(`/api/network-nodes/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteNetworkNode: (id: number) => request<{ ok: boolean }>(`/api/network-nodes/${id}`, { method: 'DELETE' }),
 
-  // Consumables
+  // Consumables & Consumable Issues (Schema v6)
   getConsumables: (branchId: number) => request<Consumable[]>(`/api/consumables?branchId=${branchId}`),
   createConsumable: (branchId: number, payload: Partial<Consumable>) =>
     request<Consumable>('/api/consumables', { method: 'POST', body: JSON.stringify({ ...payload, branchId }) }),
@@ -163,6 +164,19 @@ export const api = {
   adjustConsumable: (id: number, delta: number) =>
     request<Consumable>(`/api/consumables/${id}/adjust`, { method: 'PATCH', body: JSON.stringify({ delta }) }),
   deleteConsumable: (id: number) => request<{ ok: boolean }>(`/api/consumables/${id}`, { method: 'DELETE' }),
+
+  getConsumableIssues: (branchId: number) =>
+    request<ConsumableIssue[]>(`/api/consumable-issues?branchId=${branchId}`),
+  createConsumableIssue: (branchId: number, payload: Partial<ConsumableIssue>) =>
+    request<ConsumableIssue>('/api/consumable-issues', {
+      method: 'POST',
+      body: JSON.stringify({ ...payload, branchId }),
+    }),
+  deleteConsumableIssue: (id: number, restoreStock: boolean) =>
+    request<{ ok: boolean; restoredStock: boolean }>(
+      `/api/consumable-issues/${id}?restoreStock=${restoreStock ? '1' : '0'}`,
+      { method: 'DELETE' }
+    ),
 
   // Config Options
   getConfigOptions: () => request<ConfigOption[]>('/api/config-options'),
@@ -175,15 +189,41 @@ export const api = {
       body: JSON.stringify({ category }),
     }),
 
-  // Reports (RTL Excel)
+  // Reports (All 6 Official RTL A4 .xlsx Reports)
   downloadHandoverReceipt: (branchId: number, employeeId: number, assetIds?: number[], documentNumber?: string) =>
-    downloadFile('/api/reports/handover-receipt', `Handover-Receipt-${employeeId}.xlsx`, {
+    downloadFile('/api/reports/handover-receipt', `TaminNet_Handover_${employeeId}.xlsx`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ branchId, employeeId, assetIds, documentNumber }),
     }),
+  downloadAssetsReport: (branchId: number, branchCode: string) =>
+    downloadFile(`/api/reports/assets-excel?branchId=${branchId}`, `TaminNet_Assets_${branchCode}.xlsx`),
+  downloadNetworkReport: (branchId: number, branchCode: string) =>
+    downloadFile(`/api/reports/network-excel?branchId=${branchId}`, `TaminNet_Network_${branchCode}.xlsx`),
+  downloadMaintenanceReport: (branchId: number, branchCode: string) =>
+    downloadFile(`/api/reports/maintenance-excel?branchId=${branchId}`, `TaminNet_Maintenance_${branchCode}.xlsx`),
+  downloadConsumablesReport: (branchId: number, branchCode: string) =>
+    downloadFile(`/api/reports/consumables-excel?branchId=${branchId}`, `TaminNet_Consumables_${branchCode}.xlsx`),
+  downloadConsumableIssuesReport: (branchId: number, branchCode: string, employeeName?: string) => {
+    const cleanEmp = employeeName?.trim() || '';
+    const qs = cleanEmp ? `&employeeName=${encodeURIComponent(cleanEmp)}` : '';
+    const fileTag = cleanEmp ? `${branchCode}_${cleanEmp.replace(/\s+/g, '_')}` : branchCode;
+    return downloadFile(
+      `/api/reports/consumable-issues-excel?branchId=${branchId}${qs}`,
+      `TaminNet_ConsumableIssues_${fileTag}.xlsx`
+    );
+  },
   downloadBranchReport: (branchId: number, branchCode: string) =>
-    downloadFile(`/api/reports/branch-excel?branchId=${branchId}`, `TaminNet-Report-${branchCode}.xlsx`),
+    downloadFile(`/api/reports/branch-excel?branchId=${branchId}`, `TaminNet_Report_${branchCode}.xlsx`),
+
+  // Admin Reset / Cleanup
+  clearBranchData: (branchId: number) =>
+    request<{ ok: boolean }>('/api/admin/clear-branch-data', {
+      method: 'POST',
+      body: JSON.stringify({ branchId }),
+    }),
+  factoryReset: () =>
+    request<{ ok: boolean }>('/api/admin/factory-reset', { method: 'POST' }),
 
   // USB Sync
   downloadSyncPackage: (branchId?: number) =>

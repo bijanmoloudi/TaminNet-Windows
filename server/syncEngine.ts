@@ -103,8 +103,16 @@ export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | n
     )
     .all(branchId) as BranchBackupSnapshot['consumables'];
 
+  const consumableIssues = db
+    .prepare(
+      `SELECT consumableId, consumableName, category, unit, quantity, employeeId, employeeName,
+              locationName, assetId, assetCode, assetTitle, issuedAt, notes
+       FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC`
+    )
+    .all(branchId) as NonNullable<BranchBackupSnapshot['consumableIssues']>;
+
   return {
-    schemaVersion: 5,
+    schemaVersion: 6,
     exportedAt: Date.now(),
     branch: {
       branchCode: branch.branchCode,
@@ -124,6 +132,7 @@ export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | n
     maintenanceLogs,
     nodes,
     consumables,
+    consumableIssues,
   };
 }
 
@@ -144,7 +153,7 @@ export function exportFullSyncPackage(branchId?: number): TaminNetSyncPackage {
 
   return {
     packageType: 'TAMIN_NET_USB_SYNC',
-    schemaVersion: 5,
+    schemaVersion: 6,
     exportedAt: Date.now(),
     sourcePlatform: 'WINDOWS',
     sourceDevice: os.hostname() || 'Windows-PC',
@@ -171,6 +180,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
     ticketsUpdated: 0,
     consumablesAdded: 0,
     consumablesUpdated: 0,
+    consumableIssuesAdded: 0,
     transfersAdded: 0,
     maintenanceLogsAdded: 0,
     optionsAdded: 0,
@@ -193,7 +203,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
     // Single-branch BranchBackupSnapshot compatibility
     snapshots = [obj as unknown as BranchBackupSnapshot];
   } else {
-    throw new Error('فایل انتخاب‌شده قالب استاندارد تأمین نت (Schema v5) را ندارد.');
+    throw new Error('فایل انتخاب‌شده قالب استاندارد تأمین نت (Schema v6) را ندارد.');
   }
 
   // Incoming wins on conflict if PREFER_ANDROID (since this server is Windows)
@@ -672,8 +682,10 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
       // 2f. Consumables (match by (name, compatibleModel), newer updatedAt wins in SMART)
       const localCons = db.prepare('SELECT * FROM consumables WHERE branchId = ?').all(branchId) as Consumable[];
       const consByKey = new Map<string, Consumable>();
+      const consByName = new Map<string, Consumable>();
       for (const c of localCons) {
         consByKey.set(`${collapseSpaces(c.name).toLowerCase()}||${collapseSpaces(c.compatibleModel).toLowerCase()}`, c);
+        consByName.set(collapseSpaces(c.name).toLowerCase(), c);
       }
 
       for (const incC of snap.consumables || []) {
@@ -683,7 +695,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
         const key = `${cName.toLowerCase()}||${cModel.toLowerCase()}`;
         const existing = consByKey.get(key);
         if (!existing) {
-          db.prepare(
+          const res = db.prepare(
             `INSERT INTO consumables (branchId, name, category, compatibleModel, quantity, minThreshold, unit, notes, updatedAt)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
           ).run(
@@ -697,6 +709,20 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             normalizeStr(incC.notes),
             Number(incC.updatedAt) || Date.now()
           );
+          const createdCons: Consumable = {
+            id: Number(res.lastInsertRowid),
+            branchId,
+            name: cName,
+            category: normalizeStr(incC.category),
+            compatibleModel: cModel,
+            quantity: Number(incC.quantity) || 0,
+            minThreshold: Number(incC.minThreshold) || 2,
+            unit: normalizeStr(incC.unit) || 'عدد',
+            notes: normalizeStr(incC.notes),
+            updatedAt: Number(incC.updatedAt) || Date.now(),
+          };
+          consByKey.set(key, createdCons);
+          consByName.set(cName.toLowerCase(), createdCons);
           report.consumablesAdded++;
         } else {
           const preferInc =
@@ -717,6 +743,59 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             report.consumablesUpdated++;
           }
         }
+      }
+
+      // 2f-bis. Consumable Issues (Schema v6, dedup by (consumableName, employeeName, issuedAt, quantity))
+      // Gracefully handles older v5 sync packages where consumableIssues is undefined.
+      const existingIssues = db
+        .prepare('SELECT consumableName, employeeName, issuedAt, quantity FROM consumable_issues WHERE branchId = ?')
+        .all(branchId) as Array<{ consumableName: string; employeeName: string; issuedAt: number; quantity: number }>;
+      const issueKeys = new Set(
+        existingIssues.map(
+          (iss) =>
+            `${collapseSpaces(iss.consumableName).toLowerCase()}|${collapseSpaces(iss.employeeName).toLowerCase()}|${iss.issuedAt}|${iss.quantity}`
+        )
+      );
+
+      for (const incIss of snap.consumableIssues || []) {
+        const cName = collapseSpaces(incIss.consumableName);
+        const empName = collapseSpaces(incIss.employeeName);
+        const issuedAt = Number(incIss.issuedAt) || 0;
+        const qty = Math.max(1, Number(incIss.quantity) || 1);
+        if (!cName || !empName) continue;
+
+        const key = `${cName.toLowerCase()}|${empName.toLowerCase()}|${issuedAt}|${qty}`;
+        if (issueKeys.has(key)) continue;
+
+        const linkedCons = consByName.get(cName.toLowerCase());
+        const linkedEmp = empByName.get(empName);
+        const aCode = normalizeAssetCode(incIss.assetCode || '');
+        const linkedAsset = aCode ? assetByCode.get(aCode) : undefined;
+
+        db.prepare(
+          `INSERT INTO consumable_issues (
+            branchId, consumableId, consumableName, category, unit, quantity,
+            employeeId, employeeName, locationName, assetId, assetCode, assetTitle,
+            issuedAt, notes
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+          branchId,
+          linkedCons?.id ?? null,
+          cName,
+          normalizeStr(incIss.category) || linkedCons?.category || '',
+          normalizeStr(incIss.unit) || linkedCons?.unit || 'عدد',
+          qty,
+          linkedEmp?.id ?? null,
+          empName,
+          normalizeStr(incIss.locationName) || linkedEmp?.defaultLocation || '',
+          linkedAsset?.id ?? null,
+          aCode,
+          normalizeStr(incIss.assetTitle),
+          issuedAt || Date.now(),
+          normalizeStr(incIss.notes)
+        );
+        issueKeys.add(key);
+        report.consumableIssuesAdded++;
       }
 
       // 2g. Asset Transfers (dedup by (assetCode, transferDate, transferReason))

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { ClipboardList, Pencil, Plus, Search, Trash2, Wrench, X } from 'lucide-react';
+import { ClipboardList, FileSpreadsheet, Pencil, Plus, Search, Trash2, Wrench, X } from 'lucide-react';
 import { api } from '../api/client';
+import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import {
   REPAIR_LOCATIONS,
@@ -74,6 +75,15 @@ export function MaintenanceView({
 
   const repairTypes = configOptions.filter((o) => o.category === 'REPAIR_TYPE').map((o) => o.optionValue);
   const vendors = configOptions.filter((o) => o.category === 'REPAIR_VENDOR').map((o) => o.optionValue);
+
+  const handleDownloadMaintenanceExcel = async () => {
+    try {
+      await api.downloadMaintenanceReport(branch.id, branch.branchCode);
+      onToast('گزارش اکسل تعمیرات و سرویس دانلود شد.');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در تهیه گزارش اکسل تعمیرات', 'error');
+    }
+  };
 
   const filteredTickets = useMemo(() => {
     const q = toEnglishDigits(search).trim().toLowerCase();
@@ -213,7 +223,15 @@ export function MaintenanceView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleDownloadMaintenanceExcel}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+            گزارش اکسل تعمیرات
+          </button>
           <button
             type="button"
             onClick={() => setLogModalOpen(true)}
@@ -463,17 +481,12 @@ export function MaintenanceView({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1.5 block text-xs font-medium">نوع تعمیر</label>
-                  <select
+                  <ComboInput
                     value={form.repairType}
-                    onChange={(e) => setForm({ ...form, repairType: e.target.value })}
-                    className="input-field w-full rounded-lg px-3 py-2 text-sm"
-                  >
-                    {repairTypes.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setForm({ ...form, repairType: val })}
+                    options={repairTypes}
+                    placeholder="انتخاب یا تایپ نوع تعمیر"
+                  />
                 </div>
 
                 <div>
@@ -493,17 +506,12 @@ export function MaintenanceView({
 
                 <div>
                   <label className="mb-1.5 block text-xs font-medium">مرکز سرویس یا پیمانکار</label>
-                  <select
+                  <ComboInput
                     value={form.vendorOrServiceCenter}
-                    onChange={(e) => setForm({ ...form, vendorOrServiceCenter: e.target.value })}
-                    className="input-field w-full rounded-lg px-3 py-2 text-sm"
-                  >
-                    {vendors.map((v) => (
-                      <option key={v} value={v}>
-                        {v}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setForm({ ...form, vendorOrServiceCenter: val })}
+                    options={vendors}
+                    placeholder="انتخاب یا تایپ نام مرکز سرویس"
+                  />
                 </div>
 
                 <div>

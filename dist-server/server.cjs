@@ -95050,6 +95050,25 @@ async function initDatabase() {
       FOREIGN KEY (branchId) REFERENCES branches(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS consumable_issues (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      branchId INTEGER NOT NULL,
+      consumableId INTEGER,
+      consumableName TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT '',
+      unit TEXT NOT NULL DEFAULT '\u0639\u062F\u062F',
+      quantity INTEGER NOT NULL DEFAULT 1,
+      employeeId INTEGER,
+      employeeName TEXT NOT NULL,
+      locationName TEXT NOT NULL DEFAULT '',
+      assetId INTEGER,
+      assetCode TEXT NOT NULL DEFAULT '',
+      assetTitle TEXT NOT NULL DEFAULT '',
+      issuedAt INTEGER NOT NULL,
+      notes TEXT NOT NULL DEFAULT '',
+      FOREIGN KEY (branchId) REFERENCES branches(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS config_options (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       category TEXT NOT NULL,
@@ -95065,6 +95084,10 @@ async function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_logs_branch ON maintenance_logs(branchId);
     CREATE INDEX IF NOT EXISTS idx_nodes_branch_code ON network_nodes(branchId, nodeCode);
     CREATE INDEX IF NOT EXISTS idx_consumables_branch ON consumables(branchId);
+    CREATE INDEX IF NOT EXISTS idx_consumable_issues_branch ON consumable_issues(branchId);
+    CREATE INDEX IF NOT EXISTS idx_consumable_issues_consumable ON consumable_issues(consumableId);
+    CREATE INDEX IF NOT EXISTS idx_consumable_issues_employee ON consumable_issues(employeeId);
+    CREATE INDEX IF NOT EXISTS idx_consumable_issues_issued_at ON consumable_issues(issuedAt);
     CREATE INDEX IF NOT EXISTS idx_config_cat ON config_options(category, itemGroup);
   `);
   const countRow = db.prepare("SELECT COUNT(*) as c FROM config_options").get();
@@ -95379,8 +95402,13 @@ function exportBranchSnapshot(branchId) {
     `SELECT name, category, compatibleModel, quantity, minThreshold, unit, notes, updatedAt
        FROM consumables WHERE branchId = ? ORDER BY id`
   ).all(branchId);
+  const consumableIssues = db.prepare(
+    `SELECT consumableId, consumableName, category, unit, quantity, employeeId, employeeName,
+              locationName, assetId, assetCode, assetTitle, issuedAt, notes
+       FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC`
+  ).all(branchId);
   return {
-    schemaVersion: 5,
+    schemaVersion: 6,
     exportedAt: Date.now(),
     branch: {
       branchCode: branch.branchCode,
@@ -95399,7 +95427,8 @@ function exportBranchSnapshot(branchId) {
     tickets,
     maintenanceLogs,
     nodes,
-    consumables
+    consumables,
+    consumableIssues
   };
 }
 function exportFullSyncPackage(branchId) {
@@ -95412,7 +95441,7 @@ function exportFullSyncPackage(branchId) {
   const configOptions = db.prepare("SELECT category, itemGroup, optionValue FROM config_options ORDER BY category, itemGroup, optionValue").all();
   return {
     packageType: "TAMIN_NET_USB_SYNC",
-    schemaVersion: 5,
+    schemaVersion: 6,
     exportedAt: Date.now(),
     sourcePlatform: "WINDOWS",
     sourceDevice: import_os.default.hostname() || "Windows-PC",
@@ -95434,6 +95463,7 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
     ticketsUpdated: 0,
     consumablesAdded: 0,
     consumablesUpdated: 0,
+    consumableIssuesAdded: 0,
     transfersAdded: 0,
     maintenanceLogsAdded: 0,
     optionsAdded: 0
@@ -95452,7 +95482,7 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
   } else if (obj2.branch && typeof obj2.branch === "object") {
     snapshots = [obj2];
   } else {
-    throw new Error("\u0641\u0627\u06CC\u0644 \u0627\u0646\u062A\u062E\u0627\u0628\u200C\u0634\u062F\u0647 \u0642\u0627\u0644\u0628 \u0627\u0633\u062A\u0627\u0646\u062F\u0627\u0631\u062F \u062A\u0623\u0645\u06CC\u0646 \u0646\u062A (Schema v5) \u0631\u0627 \u0646\u062F\u0627\u0631\u062F.");
+    throw new Error("\u0641\u0627\u06CC\u0644 \u0627\u0646\u062A\u062E\u0627\u0628\u200C\u0634\u062F\u0647 \u0642\u0627\u0644\u0628 \u0627\u0633\u062A\u0627\u0646\u062F\u0627\u0631\u062F \u062A\u0623\u0645\u06CC\u0646 \u0646\u062A (Schema v6) \u0631\u0627 \u0646\u062F\u0627\u0631\u062F.");
   }
   const incomingAlwaysWins = policy === "PREFER_ANDROID";
   const localAlwaysWins = policy === "PREFER_WINDOWS";
@@ -95840,8 +95870,10 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
       }
       const localCons = db.prepare("SELECT * FROM consumables WHERE branchId = ?").all(branchId);
       const consByKey = /* @__PURE__ */ new Map();
+      const consByName = /* @__PURE__ */ new Map();
       for (const c of localCons) {
         consByKey.set(`${collapseSpaces(c.name).toLowerCase()}||${collapseSpaces(c.compatibleModel).toLowerCase()}`, c);
+        consByName.set(collapseSpaces(c.name).toLowerCase(), c);
       }
       for (const incC of snap.consumables || []) {
         const cName = collapseSpaces(incC.name);
@@ -95850,7 +95882,7 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
         const key = `${cName.toLowerCase()}||${cModel.toLowerCase()}`;
         const existing = consByKey.get(key);
         if (!existing) {
-          db.prepare(
+          const res = db.prepare(
             `INSERT INTO consumables (branchId, name, category, compatibleModel, quantity, minThreshold, unit, notes, updatedAt)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
           ).run(
@@ -95864,6 +95896,20 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
             normalizeStr(incC.notes),
             Number(incC.updatedAt) || Date.now()
           );
+          const createdCons = {
+            id: Number(res.lastInsertRowid),
+            branchId,
+            name: cName,
+            category: normalizeStr(incC.category),
+            compatibleModel: cModel,
+            quantity: Number(incC.quantity) || 0,
+            minThreshold: Number(incC.minThreshold) || 2,
+            unit: normalizeStr(incC.unit) || "\u0639\u062F\u062F",
+            notes: normalizeStr(incC.notes),
+            updatedAt: Number(incC.updatedAt) || Date.now()
+          };
+          consByKey.set(key, createdCons);
+          consByName.set(cName.toLowerCase(), createdCons);
           report.consumablesAdded++;
         } else {
           const preferInc = incomingAlwaysWins || !localAlwaysWins && (Number(incC.updatedAt) || 0) > (existing.updatedAt || 0);
@@ -95882,6 +95928,49 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
             report.consumablesUpdated++;
           }
         }
+      }
+      const existingIssues = db.prepare("SELECT consumableName, employeeName, issuedAt, quantity FROM consumable_issues WHERE branchId = ?").all(branchId);
+      const issueKeys = new Set(
+        existingIssues.map(
+          (iss) => `${collapseSpaces(iss.consumableName).toLowerCase()}|${collapseSpaces(iss.employeeName).toLowerCase()}|${iss.issuedAt}|${iss.quantity}`
+        )
+      );
+      for (const incIss of snap.consumableIssues || []) {
+        const cName = collapseSpaces(incIss.consumableName);
+        const empName = collapseSpaces(incIss.employeeName);
+        const issuedAt = Number(incIss.issuedAt) || 0;
+        const qty = Math.max(1, Number(incIss.quantity) || 1);
+        if (!cName || !empName) continue;
+        const key = `${cName.toLowerCase()}|${empName.toLowerCase()}|${issuedAt}|${qty}`;
+        if (issueKeys.has(key)) continue;
+        const linkedCons = consByName.get(cName.toLowerCase());
+        const linkedEmp = empByName.get(empName);
+        const aCode = normalizeAssetCode(incIss.assetCode || "");
+        const linkedAsset = aCode ? assetByCode.get(aCode) : void 0;
+        db.prepare(
+          `INSERT INTO consumable_issues (
+            branchId, consumableId, consumableName, category, unit, quantity,
+            employeeId, employeeName, locationName, assetId, assetCode, assetTitle,
+            issuedAt, notes
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+          branchId,
+          linkedCons?.id ?? null,
+          cName,
+          normalizeStr(incIss.category) || linkedCons?.category || "",
+          normalizeStr(incIss.unit) || linkedCons?.unit || "\u0639\u062F\u062F",
+          qty,
+          linkedEmp?.id ?? null,
+          empName,
+          normalizeStr(incIss.locationName) || linkedEmp?.defaultLocation || "",
+          linkedAsset?.id ?? null,
+          aCode,
+          normalizeStr(incIss.assetTitle),
+          issuedAt || Date.now(),
+          normalizeStr(incIss.notes)
+        );
+        issueKeys.add(key);
+        report.consumableIssuesAdded++;
       }
       const existingTransfers = db.prepare("SELECT assetCode, transferDate, transferReason FROM asset_transfers WHERE branchId = ?").all(branchId);
       const transferKeys = new Set(
@@ -95969,12 +96058,175 @@ var BORDER_HEADER = {
   bottom: { style: "medium", color: { argb: "FF053D70" } },
   right: { style: "thin", color: { argb: "FF053D70" } }
 };
+var HEADER_FILL = {
+  type: "pattern",
+  pattern: "solid",
+  fgColor: { argb: "FF053D70" }
+};
+var ZEBRA_FILL = {
+  type: "pattern",
+  pattern: "solid",
+  fgColor: { argb: "FFF8FAFC" }
+};
+var SUBHEADER_FILL = {
+  type: "pattern",
+  pattern: "solid",
+  fgColor: { argb: "FFEFF6FF" }
+};
+function getStatusStyle(status) {
+  if (["\u0641\u0639\u0627\u0644", "\u062A\u0639\u0645\u06CC\u0631 \u0634\u062F\u0647", "\u062A\u062D\u0648\u06CC\u0644 \u0634\u062F\u0647", "\u0645\u0648\u062C\u0648\u062F\u06CC \u06A9\u0627\u0641\u06CC"].includes(status)) {
+    return { fill: "FFDCFCE7", color: "FF15803D" };
+  }
+  if (["\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631", "\u0631\u0632\u0631\u0648", "\u0646\u06CC\u0627\u0632\u0645\u0646\u062F \u0634\u0627\u0631\u0698", "\u0641\u0648\u0631\u06CC", "\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u0642\u0637\u0639\u0647", "\u0627\u0631\u0633\u0627\u0644 \u0628\u0647 \u062A\u0639\u0645\u06CC\u0631\u06AF\u0627\u0647"].includes(status)) {
+    return { fill: "FFFEF3C7", color: "FFB45309" };
+  }
+  if (["\u0627\u0633\u0642\u0627\u0637 \u0648 \u0631\u0627\u06A9\u062F", "\u0628\u062D\u0631\u0627\u0646\u06CC"].includes(status)) {
+    return { fill: "FFFEE2E2", color: "FFDC2626" };
+  }
+  if (["\u062F\u0631 \u0627\u0646\u0628\u0627\u0631", "\u0622\u0632\u0627\u062F", "\u062B\u0628\u062A \u0634\u062F\u0647", "\u062F\u0631 \u062D\u0627\u0644 \u0628\u0631\u0631\u0633\u06CC"].includes(status)) {
+    return { fill: "FFE0F2FE", color: "FF0369A1" };
+  }
+  return null;
+}
+function colLetter(index1Based) {
+  let n = index1Based;
+  let str = "";
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    str = String.fromCharCode(65 + rem) + str;
+    n = Math.floor((n - 1) / 26);
+  }
+  return str;
+}
+function initOfficialLandscapeSheet(wb, sheetName, reportTitle, branch, columns) {
+  const headerRowIndex = 5;
+  const lastCol = colLetter(columns.length);
+  const ws = wb.addWorksheet(sheetName, {
+    views: [{ rightToLeft: true, state: "frozen", ySplit: headerRowIndex }],
+    pageSetup: {
+      paperSize: 9,
+      // A4
+      orientation: "landscape",
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      margins: { left: 0.35, right: 0.35, top: 0.45, bottom: 0.55, header: 0.2, footer: 0.25 },
+      printTitlesRow: `1:${headerRowIndex}`
+    },
+    headerFooter: {
+      oddFooter: "&C\u0635\u0641\u062D\u0647 &P \u0627\u0632 &N"
+    }
+  });
+  ws.columns = columns.map((c) => ({ key: c.key, width: c.width }));
+  ws.mergeCells(`A1:${lastCol}1`);
+  const c1 = ws.getCell("A1");
+  c1.value = branch.orgTitle || "\u0633\u0627\u0632\u0645\u0627\u0646 \u062A\u0623\u0645\u06CC\u0646 \u0627\u062C\u062A\u0645\u0627\u0639\u06CC";
+  c1.font = { name: "B Nazanin", size: 16, bold: true, color: { argb: "FF053D70" } };
+  c1.alignment = { horizontal: "center", vertical: "middle" };
+  ws.getRow(1).height = 28;
+  ws.mergeCells(`A2:${lastCol}2`);
+  const c2 = ws.getCell("A2");
+  c2.value = `${reportTitle} | ${branch.branchName} | \u06A9\u062F \u0634\u0639\u0628\u0647 ${toPersianDigits(branch.branchCode || "\u2014")}`;
+  c2.font = { name: "B Nazanin", size: 13, bold: true, color: { argb: "FF0F172A" } };
+  c2.alignment = { horizontal: "center", vertical: "middle" };
+  ws.getRow(2).height = 24;
+  ws.mergeCells(`A3:${lastCol}3`);
+  const c3 = ws.getCell("A3");
+  c3.value = [
+    branch.province ? `\u0627\u0633\u062A\u0627\u0646 ${branch.province}` : "",
+    branch.city ? `\u0634\u0647\u0631\u0633\u062A\u0627\u0646 ${branch.city}` : "",
+    branch.itOfficerName ? `\u0645\u0633\u0626\u0648\u0644 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A: ${branch.itOfficerName}` : "",
+    `\u062A\u0627\u0631\u06CC\u062E \u06AF\u0632\u0627\u0631\u0634: ${formatJalali(Date.now(), true)}`
+  ].filter(Boolean).join("  |  ");
+  c3.font = { name: "B Nazanin", size: 11, bold: true, color: { argb: "FF334155" } };
+  c3.fill = SUBHEADER_FILL;
+  c3.alignment = { horizontal: "center", vertical: "middle" };
+  c3.border = BORDER_THIN;
+  ws.getRow(3).height = 22;
+  ws.getRow(4).height = 8;
+  const hRow = ws.getRow(headerRowIndex);
+  hRow.height = 28;
+  columns.forEach((col, i) => {
+    const cell = hRow.getCell(i + 1);
+    cell.value = col.header;
+    cell.font = { name: "B Nazanin", size: 11.5, bold: true, color: { argb: "FFFFFFFF" } };
+    cell.fill = HEADER_FILL;
+    cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    cell.border = BORDER_HEADER;
+  });
+  return { ws, headerRowIndex };
+}
+function styleDataRow(row, rowIdxZeroBased, codeColIndexes, statusColIndexes) {
+  row.height = 24;
+  row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+    cell.border = BORDER_THIN;
+    const isCode = codeColIndexes.includes(colNumber);
+    const isStatus = statusColIndexes.includes(colNumber);
+    if (isCode) {
+      cell.font = { name: "Tahoma", size: 9.5, bold: true, color: { argb: "FF0F172A" } };
+      cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    } else {
+      cell.font = { name: "B Nazanin", size: 11, color: { argb: "FF0F172A" } };
+      cell.alignment = { horizontal: colNumber === 1 ? "center" : "right", vertical: "middle", wrapText: true };
+    }
+    if (rowIdxZeroBased % 2 === 1) {
+      cell.fill = ZEBRA_FILL;
+    }
+    if (isStatus) {
+      const stStyle = getStatusStyle(String(cell.value ?? "").trim());
+      if (stStyle) {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: stStyle.fill } };
+        cell.font = { name: "B Nazanin", size: 11, bold: true, color: { argb: stStyle.color } };
+        cell.alignment = { horizontal: "center", vertical: "middle" };
+      }
+    }
+  });
+}
+async function generateAssetsReportBuffer(branch, assets) {
+  const wb = new import_exceljs.default.Workbook();
+  wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
+  wb.created = /* @__PURE__ */ new Date();
+  const { ws } = initOfficialLandscapeSheet(wb, "\u0627\u0645\u0648\u0627\u0644 \u0648 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A", "\u06AF\u0632\u0627\u0631\u0634 \u062C\u0627\u0645\u0639 \u0627\u0645\u0648\u0627\u0644 \u0648 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0639\u0628\u0647", branch, [
+    { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
+    { header: "\u06A9\u062F \u0627\u0645\u0648\u0627\u0644", key: "assetCode", width: 16 },
+    { header: "\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC", key: "category", width: 17 },
+    { header: "\u0634\u0631\u062D \u062A\u062C\u0647\u06CC\u0632", key: "title", width: 28 },
+    { header: "\u0645\u0634\u062E\u0635\u0627\u062A \u0641\u0646\u06CC", key: "specs", width: 34 },
+    { header: "\u0634\u0645\u0627\u0631\u0647 \u0633\u0631\u06CC\u0627\u0644", key: "serialNumber", width: 17 },
+    { header: "\u0646\u0648\u062F \u0634\u0628\u06A9\u0647", key: "networkNode", width: 11 },
+    { header: "\u0646\u0634\u0627\u0646\u06CC IP", key: "ipAddress", width: 16 },
+    { header: "\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647", key: "currentEmployeeName", width: 22 },
+    { header: "\u0648\u0627\u062D\u062F", key: "currentLocationName", width: 22 },
+    { header: "\u0648\u0636\u0639\u06CC\u062A", key: "status", width: 14 },
+    { header: "\u062A\u0627\u0631\u06CC\u062E \u062A\u062D\u0648\u06CC\u0644", key: "assignedDate", width: 13 }
+  ]);
+  assets.forEach((a, idx) => {
+    const r = ws.addRow({
+      rowNum: toPersianDigits(idx + 1),
+      assetCode: a.assetCode,
+      category: a.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" && a.computerType ? `${a.category} | ${a.computerType}` : a.category,
+      title: buildAssetDisplayTitle(a),
+      specs: buildAssetSpecSummary(a),
+      serialNumber: a.serialNumber || "\u2014",
+      networkNode: a.networkNode || "\u2014",
+      ipAddress: a.ipAddress || "\u2014",
+      currentEmployeeName: a.currentEmployeeName || "\u2014",
+      currentLocationName: a.currentLocationName || "\u2014",
+      status: a.status,
+      assignedDate: formatJalali(a.assignedDate, true)
+    });
+    styleDataRow(r, idx, [2, 6, 7, 8], [11]);
+  });
+  const arrayBuffer = await wb.xlsx.writeBuffer();
+  return Buffer.from(arrayBuffer);
+}
 async function generateHandoverReceiptBuffer(branch, employee, assets, documentNumber) {
   const wb = new import_exceljs.default.Workbook();
   wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
   wb.created = /* @__PURE__ */ new Date();
+  const headerRowIdx = 10;
   const ws = wb.addWorksheet("\u0635\u0648\u0631\u062A\u062C\u0644\u0633\u0647 \u062A\u062D\u0648\u06CC\u0644 \u0627\u0645\u0648\u0627\u0644", {
-    views: [{ rightToLeft: true }],
+    views: [{ rightToLeft: true, state: "frozen", ySplit: headerRowIdx }],
     pageSetup: {
       paperSize: 9,
       // A4
@@ -95982,16 +96234,20 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 0,
-      margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 }
+      margins: { left: 0.4, right: 0.4, top: 0.45, bottom: 0.55, header: 0.2, footer: 0.25 },
+      printTitlesRow: `${headerRowIdx}:${headerRowIdx}`
+    },
+    headerFooter: {
+      oddFooter: "&C\u0635\u0641\u062D\u0647 &P \u0627\u0632 &N"
     }
   });
   ws.columns = [
     { key: "rowNum", width: 7 },
     { key: "assetCode", width: 16 },
-    { key: "category", width: 16 },
+    { key: "category", width: 17 },
     { key: "title", width: 28 },
     { key: "specs", width: 32 },
-    { key: "serial", width: 18 }
+    { key: "serial", width: 19 }
   ];
   ws.mergeCells("A1:F1");
   const r1 = ws.getCell("A1");
@@ -96002,23 +96258,23 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
   ws.mergeCells("A2:F2");
   const r2 = ws.getCell("A2");
   r2.value = `\u0635\u0648\u0631\u062A\u062C\u0644\u0633\u0647 \u062A\u062D\u0648\u06CC\u0644 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0648 \u0627\u0645\u0648\u0627\u0644 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A | ${branch.branchName} | \u06A9\u062F \u0634\u0639\u0628\u0647 ${toPersianDigits(branch.branchCode || "\u2014")}`;
-  r2.font = { name: "B Nazanin", size: 13, bold: true, color: { argb: "FF1E293B" } };
+  r2.font = { name: "B Nazanin", size: 13, bold: true, color: { argb: "FF0F172A" } };
   r2.alignment = { horizontal: "center", vertical: "middle" };
   ws.getRow(2).height = 24;
   ws.mergeCells("A3:C3");
   ws.getCell("A3").value = `\u062A\u0627\u0631\u06CC\u062E \u062A\u0646\u0638\u06CC\u0645: ${formatJalali(Date.now(), true)}`;
-  ws.getCell("A3").font = { name: "Tahoma", size: 9, bold: true };
+  ws.getCell("A3").font = { name: "B Nazanin", size: 11, bold: true };
   ws.getCell("A3").alignment = { horizontal: "right", vertical: "middle" };
   ws.mergeCells("D3:F3");
   ws.getCell("D3").value = `\u0634\u0645\u0627\u0631\u0647 \u0635\u0648\u0631\u062A\u062C\u0644\u0633\u0647: ${toPersianDigits(documentNumber || `${branch.branchCode}-${Date.now().toString().slice(-5)}`)}`;
-  ws.getCell("D3").font = { name: "Tahoma", size: 9, bold: true };
+  ws.getCell("D3").font = { name: "Tahoma", size: 9.5, bold: true };
   ws.getCell("D3").alignment = { horizontal: "left", vertical: "middle" };
   ws.getRow(3).height = 20;
   ws.mergeCells("A5:F5");
   const sec1 = ws.getCell("A5");
   sec1.value = "\u0645\u0634\u062E\u0635\u0627\u062A \u0647\u0645\u06A9\u0627\u0631 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647";
   sec1.font = { name: "B Nazanin", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
-  sec1.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF053D70" } };
+  sec1.fill = HEADER_FILL;
   sec1.alignment = { horizontal: "right", vertical: "middle" };
   ws.getRow(5).height = 24;
   const infoRows = [
@@ -96042,18 +96298,17 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
       const isLabel = col === "A" || col === "D";
       cell.font = { name: isLabel ? "B Nazanin" : "Tahoma", size: isLabel ? 11 : 9.5, bold: isLabel };
       if (isLabel) {
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } };
+        cell.fill = SUBHEADER_FILL;
       }
     });
   });
-  const headerRowIdx = 10;
   ws.getRow(headerRowIdx).height = 26;
   const headers = ["\u0631\u062F\u06CC\u0641", "\u06A9\u062F \u0627\u0645\u0648\u0627\u0644", "\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC", "\u0634\u0631\u062D \u062A\u062C\u0647\u06CC\u0632", "\u0645\u0634\u062E\u0635\u0627\u062A \u0641\u0646\u06CC", "\u0634\u0645\u0627\u0631\u0647 \u0633\u0631\u06CC\u0627\u0644 / IP"];
   headers.forEach((h, i) => {
     const cell = ws.getRow(headerRowIdx).getCell(i + 1);
     cell.value = h;
-    cell.font = { name: "B Nazanin", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
-    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF053D70" } };
+    cell.font = { name: "B Nazanin", size: 11.5, bold: true, color: { argb: "FFFFFFFF" } };
+    cell.fill = HEADER_FILL;
     cell.alignment = { horizontal: "center", vertical: "middle" };
     cell.border = BORDER_HEADER;
   });
@@ -96081,14 +96336,15 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
       const cell = row.getCell(i + 1);
       cell.value = v;
       cell.border = BORDER_THIN;
-      cell.font = { name: i === 1 || i === 5 ? "Tahoma" : "B Nazanin", size: i === 1 || i === 5 ? 9.5 : 11 };
+      const isCodeCol = i === 1 || i === 5;
+      cell.font = { name: isCodeCol ? "Tahoma" : "B Nazanin", size: isCodeCol ? 9.5 : 11, bold: isCodeCol };
       cell.alignment = {
-        horizontal: i === 0 || i === 1 ? "center" : "right",
+        horizontal: i === 0 || isCodeCol ? "center" : "right",
         vertical: "middle",
         wrapText: true
       };
       if (idx % 2 === 1) {
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
+        cell.fill = ZEBRA_FILL;
       }
     });
     currentRow++;
@@ -96099,7 +96355,7 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
   pledgeCell.value = "\u0627\u06CC\u0646\u062C\u0627\u0646\u0628 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0641\u0648\u0642\u060C \u0627\u0642\u0644\u0627\u0645 \u0645\u0646\u062F\u0631\u062C \u062F\u0631 \u062C\u062F\u0648\u0644 \u0628\u0627\u0644\u0627 \u0631\u0627 \u0628\u0647\u200C\u0635\u0648\u0631\u062A \u0633\u0627\u0644\u0645 \u0648 \u06A9\u0627\u0645\u0644 \u062A\u062D\u0648\u06CC\u0644 \u06AF\u0631\u0641\u062A\u0647 \u0648 \u0645\u062A\u0639\u0647\u062F \u0645\u06CC\u200C\u06AF\u0631\u062F\u0645 \u0636\u0645\u0646 \u0646\u06AF\u0647\u062F\u0627\u0631\u06CC \u0635\u062D\u06CC\u062D \u0648 \u0627\u0633\u062A\u0641\u0627\u062F\u0647 \u0635\u0631\u0641\u0627\u064B \u0627\u062F\u0627\u0631\u06CC\u060C \u0627\u0632 \u0647\u0631\u06AF\u0648\u0646\u0647 \u062C\u0627\u0628\u062C\u0627\u06CC\u06CC\u060C \u0628\u0627\u0632 \u06A9\u0631\u062F\u0646 \u0642\u0637\u0639\u0627\u062A \u06CC\u0627 \u0648\u0627\u06AF\u0630\u0627\u0631\u06CC \u0628\u0647 \u063A\u06CC\u0631 \u0628\u062F\u0648\u0646 \u0647\u0645\u0627\u0647\u0646\u06AF\u06CC \u06A9\u062A\u0628\u06CC \u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0634\u0639\u0628\u0647 \u062E\u0648\u062F\u062F\u0627\u0631\u06CC \u0646\u0645\u0627\u06CC\u0645.";
   pledgeCell.font = { name: "B Nazanin", size: 11 };
   pledgeCell.alignment = { horizontal: "right", vertical: "middle", wrapText: true };
-  pledgeCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
+  pledgeCell.fill = ZEBRA_FILL;
   pledgeCell.border = BORDER_THIN;
   ws.getRow(currentRow).height = 24;
   ws.getRow(currentRow + 1).height = 24;
@@ -96110,7 +96366,7 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
   ws.mergeCells(`E${sigHeaderRow}:F${sigHeaderRow}`);
   const sigTitles = [
     [`A${sigHeaderRow}`, `\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647: ${employee.fullName}`],
-    [`C${sigHeaderRow}`, `\u0645\u0633\u0626\u0648\u0644 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A: ${branch.itOfficerName || "\u2014"}`],
+    [`C${sigHeaderRow}`, `\u0645\u0633\u0626\u0648\u0644 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0634\u0639\u0628\u0647: ${branch.itOfficerName || "\u2014"}`],
     [`E${sigHeaderRow}`, "\u0631\u0626\u06CC\u0633 / \u0645\u0639\u0627\u0648\u0646 \u0634\u0639\u0628\u0647"]
   ];
   sigTitles.forEach(([ref, text]) => {
@@ -96118,7 +96374,7 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
     c.value = text;
     c.font = { name: "B Nazanin", size: 11, bold: true };
     c.alignment = { horizontal: "center", vertical: "middle" };
-    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } };
+    c.fill = SUBHEADER_FILL;
     c.border = BORDER_THIN;
   });
   const sigBoxStart = sigHeaderRow + 1;
@@ -96131,44 +96387,230 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
   }
   [`A${sigBoxStart}`, `C${sigBoxStart}`, `E${sigBoxStart}`].forEach((ref) => {
     const c = ws.getCell(ref);
-    c.value = "\u0627\u0645\u0636\u0627\u0621 \u0648 \u062A\u0627\u0631\u06CC\u062E";
-    c.font = { name: "B Nazanin", size: 10, color: { argb: "FF64748B" } };
+    c.value = "\u0627\u0645\u0636\u0627\u0621 \u0648 \u0645\u0647\u0631";
+    c.font = { name: "B Nazanin", size: 10.5, color: { argb: "FF64748B" } };
     c.alignment = { horizontal: "center", vertical: "bottom" };
     c.border = BORDER_THIN;
   });
   const arrayBuffer = await wb.xlsx.writeBuffer();
   return Buffer.from(arrayBuffer);
 }
-async function generateBranchReportBuffer(branch, assets, nodes, tickets, consumables) {
+async function generateMaintenanceReportBuffer(branch, tickets) {
   const wb = new import_exceljs.default.Workbook();
   wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
   wb.created = /* @__PURE__ */ new Date();
-  const styleHeader = (row) => {
-    row.height = 26;
-    row.eachCell((cell) => {
-      cell.font = { name: "B Nazanin", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
-      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF053D70" } };
-      cell.alignment = { horizontal: "center", vertical: "middle" };
-      cell.border = BORDER_HEADER;
+  const { ws } = initOfficialLandscapeSheet(wb, "\u062A\u0639\u0645\u06CC\u0631\u0627\u062A \u0648 \u0633\u0631\u0648\u06CC\u0633", "\u06AF\u0632\u0627\u0631\u0634 \u062A\u06CC\u06A9\u062A\u200C\u0647\u0627 \u0648 \u0633\u0648\u0627\u0628\u0642 \u062A\u0639\u0645\u06CC\u0631\u0627\u062A", branch, [
+    { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
+    { header: "\u0634\u0645\u0627\u0631\u0647 \u062A\u06CC\u06A9\u062A", key: "ticketNumber", width: 17 },
+    { header: "\u06A9\u062F \u0627\u0645\u0648\u0627\u0644", key: "assetCode", width: 15 },
+    { header: "\u0639\u0646\u0648\u0627\u0646 \u062A\u062C\u0647\u06CC\u0632", key: "assetTitle", width: 25 },
+    { header: "\u0634\u0631\u062D \u0627\u06CC\u0631\u0627\u062F", key: "issueDescription", width: 32 },
+    { header: "\u0646\u0648\u0639 \u062A\u0639\u0645\u06CC\u0631", key: "repairType", width: 18 },
+    { header: "\u0645\u0631\u06A9\u0632 \u062A\u0639\u0645\u06CC\u0631", key: "vendorOrServiceCenter", width: 22 },
+    { header: "\u0627\u0648\u0644\u0648\u06CC\u062A", key: "priority", width: 12 },
+    { header: "\u0648\u0636\u0639\u06CC\u062A", key: "status", width: 16 },
+    { header: "\u062A\u0627\u0631\u06CC\u062E \u0627\u0631\u0633\u0627\u0644", key: "sentDate", width: 13 },
+    { header: "\u062A\u0627\u0631\u06CC\u062E \u0628\u0627\u0632\u06AF\u0634\u062A", key: "returnDate", width: 13 },
+    { header: "\u0647\u0632\u06CC\u0646\u0647 (\u0631\u06CC\u0627\u0644)", key: "costAmount", width: 16 }
+  ]);
+  tickets.forEach((t, idx) => {
+    const r = ws.addRow({
+      rowNum: toPersianDigits(idx + 1),
+      ticketNumber: t.ticketNumber,
+      assetCode: t.assetCode || "\u2014",
+      assetTitle: t.assetTitle || "\u2014",
+      issueDescription: t.issueDescription,
+      repairType: t.repairType || "\u2014",
+      vendorOrServiceCenter: t.vendorOrServiceCenter || "\u2014",
+      priority: t.priority,
+      status: t.status,
+      sentDate: formatJalali(t.sentDate, true),
+      returnDate: formatJalali(t.returnDate, true),
+      costAmount: t.costAmount ? toPersianDigits(Math.round(t.costAmount).toLocaleString("en-US")) : "\u06F0"
     });
-  };
-  const wsAssets = wb.addWorksheet("\u0627\u0645\u0648\u0627\u0644 \u0648 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A", { views: [{ rightToLeft: true }] });
-  wsAssets.columns = [
+    styleDataRow(r, idx, [2, 3], [8, 9]);
+  });
+  const arrayBuffer = await wb.xlsx.writeBuffer();
+  return Buffer.from(arrayBuffer);
+}
+async function generateNetworkReportBuffer(branch, nodes) {
+  const wb = new import_exceljs.default.Workbook();
+  wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
+  wb.created = /* @__PURE__ */ new Date();
+  const { ws } = initOfficialLandscapeSheet(wb, "\u067E\u0686\u200C\u067E\u0646\u0644 \u0648 \u0634\u0628\u06A9\u0647", "\u06AF\u0632\u0627\u0631\u0634 \u067E\u0686\u200C\u067E\u0646\u0644\u200C\u0647\u0627 \u0648 \u0646\u0648\u062F\u0647\u0627\u06CC \u0634\u0628\u06A9\u0647 \u0634\u0639\u0628\u0647", branch, [
+    { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
+    { header: "\u06A9\u062F \u0646\u0648\u062F", key: "nodeCode", width: 12 },
+    { header: "\u067E\u0686\u200C\u067E\u0646\u0644", key: "patchPanel", width: 10 },
+    { header: "\u0634\u0645\u0627\u0631\u0647 \u067E\u0648\u0631\u062A", key: "portNumber", width: 12 },
+    { header: "\u0631\u06A9 \u0645\u062D\u0644 \u0627\u0633\u062A\u0642\u0631\u0627\u0631", key: "rackLocation", width: 22 },
+    { header: "\u0648\u0636\u0639\u06CC\u062A", key: "status", width: 14 },
+    { header: "\u062A\u062C\u0647\u06CC\u0632 \u0645\u062A\u0635\u0644", key: "connectedDeviceTitle", width: 28 },
+    { header: "\u0646\u0634\u0627\u0646\u06CC IP", key: "ipAddress", width: 17 },
+    { header: "\u0648\u0627\u062D\u062F / \u06A9\u0627\u0631\u0628\u0631", key: "locationOrUser", width: 26 }
+  ]);
+  const statusMap = { active: "\u0641\u0639\u0627\u0644", reserved: "\u0631\u0632\u0631\u0648", idle: "\u0622\u0632\u0627\u062F" };
+  nodes.forEach((n, idx) => {
+    const r = ws.addRow({
+      rowNum: toPersianDigits(idx + 1),
+      nodeCode: n.nodeCode,
+      patchPanel: n.patchPanel,
+      portNumber: toPersianDigits(n.portNumber),
+      rackLocation: n.rackLocation || "\u0631\u06A9 \u0634\u0639\u0628\u0647 \u0627\u0635\u0644\u06CC",
+      status: statusMap[n.status] || n.status,
+      connectedDeviceTitle: n.connectedDeviceTitle || "\u2014",
+      ipAddress: n.ipAddress || "\u2014",
+      locationOrUser: n.locationOrUser || "\u2014"
+    });
+    styleDataRow(r, idx, [2, 3, 8], [6]);
+  });
+  const arrayBuffer = await wb.xlsx.writeBuffer();
+  return Buffer.from(arrayBuffer);
+}
+function findLatestIssueForConsumable(c, issues) {
+  const cNameNorm = c.name.trim().toLowerCase();
+  let best;
+  for (const iss of issues) {
+    const matches = iss.consumableId !== null && iss.consumableId === c.id || iss.consumableName.trim().toLowerCase() === cNameNorm;
+    if (!matches) continue;
+    if (!best || iss.issuedAt > best.issuedAt) {
+      best = iss;
+    }
+  }
+  return best;
+}
+async function generateConsumablesReportBuffer(branch, consumables, issues = []) {
+  const wb = new import_exceljs.default.Workbook();
+  wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
+  wb.created = /* @__PURE__ */ new Date();
+  const { ws } = initOfficialLandscapeSheet(wb, "\u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC", "\u06AF\u0632\u0627\u0631\u0634 \u0645\u0648\u062C\u0648\u062F\u06CC \u0627\u0646\u0628\u0627\u0631 \u0648 \u0627\u0642\u0644\u0627\u0645 \u0645\u0635\u0631\u0641\u06CC \u0634\u0639\u0628\u0647", branch, [
+    { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
+    { header: "\u0646\u0627\u0645 \u06A9\u0627\u0644\u0627", key: "name", width: 26 },
+    { header: "\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC", key: "category", width: 18 },
+    { header: "\u0645\u062F\u0644 \u0633\u0627\u0632\u06AF\u0627\u0631", key: "compatibleModel", width: 20 },
+    { header: "\u0645\u0648\u062C\u0648\u062F\u06CC \u0641\u0639\u0644\u06CC", key: "quantity", width: 13 },
+    { header: "\u062D\u062F\u0627\u0642\u0644 \u0647\u0634\u062F\u0627\u0631", key: "minThreshold", width: 13 },
+    { header: "\u0648\u0627\u062D\u062F", key: "unit", width: 11 },
+    { header: "\u0648\u0636\u0639\u06CC\u062A \u0627\u0646\u0628\u0627\u0631", key: "stockStatus", width: 15 },
+    { header: "\u0622\u062E\u0631\u06CC\u0646 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647", key: "lastRecipient", width: 22 },
+    { header: "\u062A\u0627\u0631\u06CC\u062E \u0622\u062E\u0631\u06CC\u0646 \u062A\u062D\u0648\u06CC\u0644", key: "lastIssuedAt", width: 15 },
+    { header: "\u0628\u0631\u0648\u0632\u0631\u0633\u0627\u0646\u06CC", key: "updatedAt", width: 14 },
+    { header: "\u062A\u0648\u0636\u06CC\u062D\u0627\u062A", key: "notes", width: 24 }
+  ]);
+  consumables.forEach((c, idx) => {
+    const stockStatus = c.quantity <= c.minThreshold ? "\u0646\u06CC\u0627\u0632\u0645\u0646\u062F \u0634\u0627\u0631\u0698" : "\u0645\u0648\u062C\u0648\u062F\u06CC \u06A9\u0627\u0641\u06CC";
+    const latest = findLatestIssueForConsumable(c, issues);
+    const r = ws.addRow({
+      rowNum: toPersianDigits(idx + 1),
+      name: c.name,
+      category: c.category || "\u2014",
+      compatibleModel: c.compatibleModel || "\u2014",
+      quantity: toPersianDigits(c.quantity),
+      minThreshold: toPersianDigits(c.minThreshold),
+      unit: c.unit,
+      stockStatus,
+      lastRecipient: latest ? latest.employeeName : "\u2014",
+      lastIssuedAt: latest ? formatJalali(latest.issuedAt, true) : "\u2014",
+      updatedAt: formatJalali(c.updatedAt, true),
+      notes: c.notes || "\u2014"
+    });
+    styleDataRow(r, idx, [4], [8]);
+  });
+  const arrayBuffer = await wb.xlsx.writeBuffer();
+  return Buffer.from(arrayBuffer);
+}
+async function generateConsumableIssuesReportBuffer(branch, issues, filterEmployeeName) {
+  const wb = new import_exceljs.default.Workbook();
+  wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
+  wb.created = /* @__PURE__ */ new Date();
+  const cleanEmpFilter = filterEmployeeName ? filterEmployeeName.trim() : "";
+  const filtered = cleanEmpFilter ? issues.filter((i) => i.employeeName.trim() === cleanEmpFilter) : issues;
+  const title = cleanEmpFilter ? `\u06AF\u0632\u0627\u0631\u0634 \u0633\u0648\u0627\u0628\u0642 \u062A\u062D\u0648\u06CC\u0644 \u0627\u0642\u0644\u0627\u0645 \u0645\u0635\u0631\u0641\u06CC \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631: ${cleanEmpFilter}` : "\u06AF\u0632\u0627\u0631\u0634 \u062C\u0627\u0645\u0639 \u0633\u0648\u0627\u0628\u0642 \u062A\u062D\u0648\u06CC\u0644 \u0627\u0642\u0644\u0627\u0645 \u0645\u0635\u0631\u0641\u06CC \u0628\u0647 \u067E\u0631\u0633\u0646\u0644 \u0634\u0639\u0628\u0647";
+  const { ws } = initOfficialLandscapeSheet(wb, "\u0633\u0648\u0627\u0628\u0642 \u062A\u062D\u0648\u06CC\u0644 \u0645\u0635\u0631\u0641\u06CC", title, branch, [
+    { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
+    { header: "\u062A\u0627\u0631\u06CC\u062E \u062A\u062D\u0648\u06CC\u0644", key: "issuedAt", width: 14 },
+    { header: "\u0646\u0627\u0645 \u06A9\u0627\u0644\u0627", key: "consumableName", width: 24 },
+    { header: "\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC", key: "category", width: 17 },
+    { header: "\u062A\u0639\u062F\u0627\u062F", key: "quantity", width: 9 },
+    { header: "\u0648\u0627\u062D\u062F", key: "unit", width: 10 },
+    { header: "\u0646\u0627\u0645 \u0647\u0645\u06A9\u0627\u0631 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647", key: "employeeName", width: 22 },
+    { header: "\u0648\u0627\u062D\u062F / \u0627\u062A\u0627\u0642", key: "locationName", width: 20 },
+    { header: "\u06A9\u062F \u0627\u0645\u0648\u0627\u0644 \u062A\u062C\u0647\u06CC\u0632 \u0645\u0642\u0635\u062F", key: "assetCode", width: 16 },
+    { header: "\u0639\u0646\u0648\u0627\u0646 \u062A\u062C\u0647\u06CC\u0632 / \u067E\u0631\u06CC\u0646\u062A\u0631", key: "assetTitle", width: 24 },
+    { header: "\u062A\u0648\u0636\u06CC\u062D\u0627\u062A", key: "notes", width: 24 }
+  ]);
+  filtered.forEach((iss, idx) => {
+    const r = ws.addRow({
+      rowNum: toPersianDigits(idx + 1),
+      issuedAt: formatJalali(iss.issuedAt, true),
+      consumableName: iss.consumableName,
+      category: iss.category || "\u2014",
+      quantity: toPersianDigits(iss.quantity),
+      unit: iss.unit || "\u0639\u062F\u062F",
+      employeeName: iss.employeeName,
+      locationName: iss.locationName || "\u2014",
+      assetCode: iss.assetCode || "\u2014",
+      assetTitle: iss.assetTitle || "\u2014",
+      notes: iss.notes || "\u2014"
+    });
+    styleDataRow(r, idx, [9], []);
+  });
+  const sigHeaderRow = ws.lastRow ? ws.lastRow.number + 3 : 8;
+  ws.getRow(sigHeaderRow).height = 24;
+  ws.mergeCells(`A${sigHeaderRow}:C${sigHeaderRow}`);
+  ws.mergeCells(`D${sigHeaderRow}:G${sigHeaderRow}`);
+  ws.mergeCells(`H${sigHeaderRow}:K${sigHeaderRow}`);
+  const sigTitles = [
+    [`A${sigHeaderRow}`, cleanEmpFilter ? `\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647: ${cleanEmpFilter}` : "\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647"],
+    [`D${sigHeaderRow}`, `\u0645\u0633\u0626\u0648\u0644 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0634\u0639\u0628\u0647: ${branch.itOfficerName || "\u2014"}`],
+    [`H${sigHeaderRow}`, "\u0631\u0626\u06CC\u0633 / \u0645\u0639\u0627\u0648\u0646 \u0634\u0639\u0628\u0647"]
+  ];
+  sigTitles.forEach(([addr, text]) => {
+    const c = ws.getCell(addr);
+    c.value = text;
+    c.font = { name: "B Nazanin", size: 11, bold: true, color: { argb: "FF053D70" } };
+    c.alignment = { horizontal: "center", vertical: "middle" };
+    c.fill = ZEBRA_FILL;
+    c.border = BORDER_THIN;
+  });
+  const sigBoxStart = sigHeaderRow + 1;
+  const sigBoxEnd = sigHeaderRow + 3;
+  ws.mergeCells(`A${sigBoxStart}:C${sigBoxEnd}`);
+  ws.mergeCells(`D${sigBoxStart}:G${sigBoxEnd}`);
+  ws.mergeCells(`H${sigBoxStart}:K${sigBoxEnd}`);
+  for (let r = sigBoxStart; r <= sigBoxEnd; r++) {
+    ws.getRow(r).height = 20;
+  }
+  [`A${sigBoxStart}`, `D${sigBoxStart}`, `H${sigBoxStart}`].forEach((addr) => {
+    const c = ws.getCell(addr);
+    c.value = "\u0645\u062D\u0644 \u0627\u0645\u0636\u0627\u0621\u060C \u062A\u0627\u0631\u06CC\u062E \u0648 \u0645\u0647\u0631";
+    c.font = { name: "B Nazanin", size: 10, color: { argb: "FF94A3B8" } };
+    c.alignment = { horizontal: "center", vertical: "bottom" };
+    c.border = BORDER_THIN;
+  });
+  const arrayBuffer = await wb.xlsx.writeBuffer();
+  return Buffer.from(arrayBuffer);
+}
+async function generateBranchReportBuffer(branch, assets, nodes, tickets, consumables, consumableIssues = []) {
+  const wb = new import_exceljs.default.Workbook();
+  wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
+  wb.created = /* @__PURE__ */ new Date();
+  const { ws: wsAssets } = initOfficialLandscapeSheet(wb, "\u0627\u0645\u0648\u0627\u0644 \u0648 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A", "\u06AF\u0632\u0627\u0631\u0634 \u062C\u0627\u0645\u0639 \u0627\u0645\u0648\u0627\u0644 \u0648 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0639\u0628\u0647", branch, [
+    { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
     { header: "\u06A9\u062F \u0627\u0645\u0648\u0627\u0644", key: "assetCode", width: 16 },
-    { header: "\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC", key: "category", width: 16 },
+    { header: "\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC", key: "category", width: 17 },
     { header: "\u0634\u0631\u062D \u062A\u062C\u0647\u06CC\u0632", key: "title", width: 28 },
     { header: "\u0645\u0634\u062E\u0635\u0627\u062A \u0641\u0646\u06CC", key: "specs", width: 34 },
-    { header: "\u0633\u0631\u06CC\u0627\u0644", key: "serialNumber", width: 18 },
-    { header: "\u0646\u0648\u062F \u0634\u0628\u06A9\u0647", key: "networkNode", width: 12 },
+    { header: "\u0634\u0645\u0627\u0631\u0647 \u0633\u0631\u06CC\u0627\u0644", key: "serialNumber", width: 17 },
+    { header: "\u0646\u0648\u062F \u0634\u0628\u06A9\u0647", key: "networkNode", width: 11 },
     { header: "\u0646\u0634\u0627\u0646\u06CC IP", key: "ipAddress", width: 16 },
     { header: "\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647", key: "currentEmployeeName", width: 22 },
     { header: "\u0648\u0627\u062D\u062F", key: "currentLocationName", width: 22 },
     { header: "\u0648\u0636\u0639\u06CC\u062A", key: "status", width: 14 },
-    { header: "\u062A\u0627\u0631\u06CC\u062E \u062A\u062D\u0648\u06CC\u0644", key: "assignedDate", width: 14 }
-  ];
-  styleHeader(wsAssets.getRow(1));
-  assets.forEach((a) => {
+    { header: "\u062A\u0627\u0631\u06CC\u062E \u062A\u062D\u0648\u06CC\u0644", key: "assignedDate", width: 13 }
+  ]);
+  assets.forEach((a, idx) => {
     const r = wsAssets.addRow({
+      rowNum: toPersianDigits(idx + 1),
       assetCode: a.assetCode,
       category: a.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" && a.computerType ? `${a.category} | ${a.computerType}` : a.category,
       title: buildAssetDisplayTitle(a),
@@ -96181,59 +96623,51 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
       status: a.status,
       assignedDate: formatJalali(a.assignedDate, true)
     });
-    r.eachCell((c) => {
-      c.font = { name: "Tahoma", size: 9.5 };
-      c.border = BORDER_THIN;
-      c.alignment = { horizontal: "right", vertical: "middle" };
-    });
+    styleDataRow(r, idx, [2, 6, 7, 8], [11]);
   });
-  const wsNet = wb.addWorksheet("\u067E\u0686\u200C\u067E\u0646\u0644 \u0648 \u0634\u0628\u06A9\u0647", { views: [{ rightToLeft: true }] });
-  wsNet.columns = [
+  const { ws: wsNet } = initOfficialLandscapeSheet(wb, "\u067E\u0686\u200C\u067E\u0646\u0644 \u0648 \u0634\u0628\u06A9\u0647", "\u06AF\u0632\u0627\u0631\u0634 \u067E\u0686\u200C\u067E\u0646\u0644\u200C\u0647\u0627 \u0648 \u0646\u0648\u062F\u0647\u0627\u06CC \u0634\u0628\u06A9\u0647 \u0634\u0639\u0628\u0647", branch, [
+    { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
     { header: "\u06A9\u062F \u0646\u0648\u062F", key: "nodeCode", width: 12 },
     { header: "\u067E\u0686\u200C\u067E\u0646\u0644", key: "patchPanel", width: 10 },
     { header: "\u0634\u0645\u0627\u0631\u0647 \u067E\u0648\u0631\u062A", key: "portNumber", width: 12 },
-    { header: "\u0631\u06A9", key: "rackLocation", width: 20 },
+    { header: "\u0631\u06A9 \u0645\u062D\u0644 \u0627\u0633\u062A\u0642\u0631\u0627\u0631", key: "rackLocation", width: 22 },
     { header: "\u0648\u0636\u0639\u06CC\u062A", key: "status", width: 14 },
     { header: "\u062A\u062C\u0647\u06CC\u0632 \u0645\u062A\u0635\u0644", key: "connectedDeviceTitle", width: 28 },
-    { header: "\u0646\u0634\u0627\u0646\u06CC IP", key: "ipAddress", width: 16 },
-    { header: "\u0648\u0627\u062D\u062F / \u06A9\u0627\u0631\u0628\u0631", key: "locationOrUser", width: 24 }
-  ];
-  styleHeader(wsNet.getRow(1));
+    { header: "\u0646\u0634\u0627\u0646\u06CC IP", key: "ipAddress", width: 17 },
+    { header: "\u0648\u0627\u062D\u062F / \u06A9\u0627\u0631\u0628\u0631", key: "locationOrUser", width: 26 }
+  ]);
   const statusMap = { active: "\u0641\u0639\u0627\u0644", reserved: "\u0631\u0632\u0631\u0648", idle: "\u0622\u0632\u0627\u062F" };
-  nodes.forEach((n) => {
+  nodes.forEach((n, idx) => {
     const r = wsNet.addRow({
+      rowNum: toPersianDigits(idx + 1),
       nodeCode: n.nodeCode,
       patchPanel: n.patchPanel,
-      portNumber: n.portNumber,
-      rackLocation: n.rackLocation,
+      portNumber: toPersianDigits(n.portNumber),
+      rackLocation: n.rackLocation || "\u0631\u06A9 \u0634\u0639\u0628\u0647 \u0627\u0635\u0644\u06CC",
       status: statusMap[n.status] || n.status,
       connectedDeviceTitle: n.connectedDeviceTitle || "\u2014",
       ipAddress: n.ipAddress || "\u2014",
       locationOrUser: n.locationOrUser || "\u2014"
     });
-    r.eachCell((c) => {
-      c.font = { name: "Tahoma", size: 9.5 };
-      c.border = BORDER_THIN;
-      c.alignment = { horizontal: "right", vertical: "middle" };
-    });
+    styleDataRow(r, idx, [2, 3, 8], [6]);
   });
-  const wsTickets = wb.addWorksheet("\u062A\u0639\u0645\u06CC\u0631\u0627\u062A \u0648 \u0633\u0631\u0648\u06CC\u0633", { views: [{ rightToLeft: true }] });
-  wsTickets.columns = [
-    { header: "\u0634\u0645\u0627\u0631\u0647 \u062A\u06CC\u06A9\u062A", key: "ticketNumber", width: 16 },
+  const { ws: wsTickets } = initOfficialLandscapeSheet(wb, "\u062A\u0639\u0645\u06CC\u0631\u0627\u062A \u0648 \u0633\u0631\u0648\u06CC\u0633", "\u06AF\u0632\u0627\u0631\u0634 \u062A\u06CC\u06A9\u062A\u200C\u0647\u0627 \u0648 \u0633\u0648\u0627\u0628\u0642 \u062A\u0639\u0645\u06CC\u0631\u0627\u062A", branch, [
+    { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
+    { header: "\u0634\u0645\u0627\u0631\u0647 \u062A\u06CC\u06A9\u062A", key: "ticketNumber", width: 17 },
     { header: "\u06A9\u062F \u0627\u0645\u0648\u0627\u0644", key: "assetCode", width: 15 },
-    { header: "\u0639\u0646\u0648\u0627\u0646 \u062A\u062C\u0647\u06CC\u0632", key: "assetTitle", width: 26 },
+    { header: "\u0639\u0646\u0648\u0627\u0646 \u062A\u062C\u0647\u06CC\u0632", key: "assetTitle", width: 25 },
     { header: "\u0634\u0631\u062D \u0627\u06CC\u0631\u0627\u062F", key: "issueDescription", width: 32 },
     { header: "\u0646\u0648\u0639 \u062A\u0639\u0645\u06CC\u0631", key: "repairType", width: 18 },
     { header: "\u0645\u0631\u06A9\u0632 \u062A\u0639\u0645\u06CC\u0631", key: "vendorOrServiceCenter", width: 22 },
     { header: "\u0627\u0648\u0644\u0648\u06CC\u062A", key: "priority", width: 12 },
     { header: "\u0648\u0636\u0639\u06CC\u062A", key: "status", width: 16 },
-    { header: "\u062A\u0627\u0631\u06CC\u062E \u0627\u0631\u0633\u0627\u0644", key: "sentDate", width: 14 },
-    { header: "\u062A\u0627\u0631\u06CC\u062E \u0628\u0627\u0632\u06AF\u0634\u062A", key: "returnDate", width: 14 },
+    { header: "\u062A\u0627\u0631\u06CC\u062E \u0627\u0631\u0633\u0627\u0644", key: "sentDate", width: 13 },
+    { header: "\u062A\u0627\u0631\u06CC\u062E \u0628\u0627\u0632\u06AF\u0634\u062A", key: "returnDate", width: 13 },
     { header: "\u0647\u0632\u06CC\u0646\u0647 (\u0631\u06CC\u0627\u0644)", key: "costAmount", width: 16 }
-  ];
-  styleHeader(wsTickets.getRow(1));
-  tickets.forEach((t) => {
+  ]);
+  tickets.forEach((t, idx) => {
     const r = wsTickets.addRow({
+      rowNum: toPersianDigits(idx + 1),
       ticketNumber: t.ticketNumber,
       assetCode: t.assetCode || "\u2014",
       assetTitle: t.assetTitle || "\u2014",
@@ -96244,49 +96678,84 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
       status: t.status,
       sentDate: formatJalali(t.sentDate, true),
       returnDate: formatJalali(t.returnDate, true),
-      costAmount: t.costAmount || 0
+      costAmount: t.costAmount ? toPersianDigits(Math.round(t.costAmount).toLocaleString("en-US")) : "\u06F0"
     });
-    r.eachCell((c) => {
-      c.font = { name: "Tahoma", size: 9.5 };
-      c.border = BORDER_THIN;
-      c.alignment = { horizontal: "right", vertical: "middle" };
-    });
+    styleDataRow(r, idx, [2, 3], [8, 9]);
   });
-  const wsCons = wb.addWorksheet("\u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC", { views: [{ rightToLeft: true }] });
-  wsCons.columns = [
+  const { ws: wsCons } = initOfficialLandscapeSheet(wb, "\u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC", "\u06AF\u0632\u0627\u0631\u0634 \u0645\u0648\u062C\u0648\u062F\u06CC \u0627\u0646\u0628\u0627\u0631 \u0648 \u0627\u0642\u0644\u0627\u0645 \u0645\u0635\u0631\u0641\u06CC \u0634\u0639\u0628\u0647", branch, [
+    { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
     { header: "\u0646\u0627\u0645 \u06A9\u0627\u0644\u0627", key: "name", width: 26 },
-    { header: "\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC", key: "category", width: 20 },
-    { header: "\u0645\u062F\u0644 \u0633\u0627\u0632\u06AF\u0627\u0631", key: "compatibleModel", width: 22 },
-    { header: "\u0645\u0648\u062C\u0648\u062F\u06CC", key: "quantity", width: 12 },
-    { header: "\u062D\u062F\u0627\u0642\u0644 \u0647\u0634\u062F\u0627\u0631", key: "minThreshold", width: 14 },
-    { header: "\u0648\u0627\u062D\u062F", key: "unit", width: 12 },
+    { header: "\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC", key: "category", width: 18 },
+    { header: "\u0645\u062F\u0644 \u0633\u0627\u0632\u06AF\u0627\u0631", key: "compatibleModel", width: 20 },
+    { header: "\u0645\u0648\u062C\u0648\u062F\u06CC \u0641\u0639\u0644\u06CC", key: "quantity", width: 13 },
+    { header: "\u062D\u062F\u0627\u0642\u0644 \u0647\u0634\u062F\u0627\u0631", key: "minThreshold", width: 13 },
+    { header: "\u0648\u0627\u062D\u062F", key: "unit", width: 11 },
+    { header: "\u0648\u0636\u0639\u06CC\u062A \u0627\u0646\u0628\u0627\u0631", key: "stockStatus", width: 15 },
+    { header: "\u0622\u062E\u0631\u06CC\u0646 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647", key: "lastRecipient", width: 22 },
+    { header: "\u062A\u0627\u0631\u06CC\u062E \u0622\u062E\u0631\u06CC\u0646 \u062A\u062D\u0648\u06CC\u0644", key: "lastIssuedAt", width: 15 },
     { header: "\u0628\u0631\u0648\u0632\u0631\u0633\u0627\u0646\u06CC", key: "updatedAt", width: 14 },
-    { header: "\u062A\u0648\u0636\u06CC\u062D\u0627\u062A", key: "notes", width: 26 }
-  ];
-  styleHeader(wsCons.getRow(1));
-  consumables.forEach((c) => {
+    { header: "\u062A\u0648\u0636\u06CC\u062D\u0627\u062A", key: "notes", width: 24 }
+  ]);
+  consumables.forEach((c, idx) => {
+    const stockStatus = c.quantity <= c.minThreshold ? "\u0646\u06CC\u0627\u0632\u0645\u0646\u062F \u0634\u0627\u0631\u0698" : "\u0645\u0648\u062C\u0648\u062F\u06CC \u06A9\u0627\u0641\u06CC";
+    const latest = findLatestIssueForConsumable(c, consumableIssues);
     const r = wsCons.addRow({
+      rowNum: toPersianDigits(idx + 1),
       name: c.name,
       category: c.category || "\u2014",
       compatibleModel: c.compatibleModel || "\u2014",
-      quantity: c.quantity,
-      minThreshold: c.minThreshold,
+      quantity: toPersianDigits(c.quantity),
+      minThreshold: toPersianDigits(c.minThreshold),
       unit: c.unit,
+      stockStatus,
+      lastRecipient: latest ? latest.employeeName : "\u2014",
+      lastIssuedAt: latest ? formatJalali(latest.issuedAt, true) : "\u2014",
       updatedAt: formatJalali(c.updatedAt, true),
       notes: c.notes || "\u2014"
     });
-    r.eachCell((cell) => {
-      cell.font = { name: "Tahoma", size: 9.5 };
-      cell.border = BORDER_THIN;
-      cell.alignment = { horizontal: "right", vertical: "middle" };
+    styleDataRow(r, idx, [4], [8]);
+  });
+  const { ws: wsIssues } = initOfficialLandscapeSheet(
+    wb,
+    "\u0633\u0648\u0627\u0628\u0642 \u062A\u062D\u0648\u06CC\u0644 \u0645\u0635\u0631\u0641\u06CC",
+    "\u06AF\u0632\u0627\u0631\u0634 \u0633\u0648\u0627\u0628\u0642 \u062A\u062D\u0648\u06CC\u0644 \u0627\u0642\u0644\u0627\u0645 \u0645\u0635\u0631\u0641\u06CC \u0628\u0647 \u067E\u0631\u0633\u0646\u0644 \u0634\u0639\u0628\u0647",
+    branch,
+    [
+      { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
+      { header: "\u062A\u0627\u0631\u06CC\u062E \u062A\u062D\u0648\u06CC\u0644", key: "issuedAt", width: 14 },
+      { header: "\u0646\u0627\u0645 \u06A9\u0627\u0644\u0627", key: "consumableName", width: 24 },
+      { header: "\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC", key: "category", width: 17 },
+      { header: "\u062A\u0639\u062F\u0627\u062F", key: "quantity", width: 9 },
+      { header: "\u0648\u0627\u062D\u062F", key: "unit", width: 10 },
+      { header: "\u0646\u0627\u0645 \u0647\u0645\u06A9\u0627\u0631 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647", key: "employeeName", width: 22 },
+      { header: "\u0648\u0627\u062D\u062F / \u0627\u062A\u0627\u0642", key: "locationName", width: 20 },
+      { header: "\u06A9\u062F \u0627\u0645\u0648\u0627\u0644 \u062A\u062C\u0647\u06CC\u0632 \u0645\u0642\u0635\u062F", key: "assetCode", width: 16 },
+      { header: "\u0639\u0646\u0648\u0627\u0646 \u062A\u062C\u0647\u06CC\u0632 / \u067E\u0631\u06CC\u0646\u062A\u0631", key: "assetTitle", width: 24 },
+      { header: "\u062A\u0648\u0636\u06CC\u062D\u0627\u062A", key: "notes", width: 24 }
+    ]
+  );
+  consumableIssues.forEach((iss, idx) => {
+    const r = wsIssues.addRow({
+      rowNum: toPersianDigits(idx + 1),
+      issuedAt: formatJalali(iss.issuedAt, true),
+      consumableName: iss.consumableName,
+      category: iss.category || "\u2014",
+      quantity: toPersianDigits(iss.quantity),
+      unit: iss.unit || "\u0639\u062F\u062F",
+      employeeName: iss.employeeName,
+      locationName: iss.locationName || "\u2014",
+      assetCode: iss.assetCode || "\u2014",
+      assetTitle: iss.assetTitle || "\u2014",
+      notes: iss.notes || "\u2014"
     });
+    styleDataRow(r, idx, [9], []);
   });
   const arrayBuffer = await wb.xlsx.writeBuffer();
   return Buffer.from(arrayBuffer);
 }
 async function generateEmployeeTemplateBuffer() {
   const wb = new import_exceljs.default.Workbook();
-  const ws = wb.addWorksheet("\u0644\u06CC\u0633\u062A \u067E\u0631\u0633\u0646\u0644", { views: [{ rightToLeft: true }] });
+  const ws = wb.addWorksheet("\u0644\u06CC\u0633\u062A \u067E\u0631\u0633\u0646\u0644", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
   ws.columns = [
     { header: "\u0646\u0627\u0645 \u0648 \u0646\u0627\u0645 \u062E\u0627\u0646\u0648\u0627\u062F\u06AF\u06CC", key: "fullName", width: 26 },
     { header: "\u06A9\u062F \u067E\u0631\u0633\u0646\u0644\u06CC", key: "personnelNumber", width: 16 },
@@ -96300,7 +96769,7 @@ async function generateEmployeeTemplateBuffer() {
   header.height = 26;
   header.eachCell((cell) => {
     cell.font = { name: "B Nazanin", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
-    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF053D70" } };
+    cell.fill = HEADER_FILL;
     cell.alignment = { horizontal: "center", vertical: "middle" };
     cell.border = BORDER_HEADER;
   });
@@ -97153,8 +97622,97 @@ app.patch("/api/consumables/:id/adjust", (req, res) => {
 app.delete("/api/consumables/:id", (req, res) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) return res.status(400).json({ error: "\u0634\u0646\u0627\u0633\u0647 \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A." });
+  db.prepare("UPDATE consumable_issues SET consumableId = NULL WHERE consumableId = ?").run(id);
   db.prepare("DELETE FROM consumables WHERE id = ?").run(id);
   res.json({ ok: true });
+});
+app.get("/api/consumable-issues", (req, res) => {
+  const branchId = getBranchIdParam(req, res);
+  if (!branchId) return;
+  const rows = db.prepare("SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC").all(branchId);
+  res.json(rows);
+});
+app.post("/api/consumable-issues", (req, res) => {
+  const branchId = getBranchIdParam(req, res);
+  if (!branchId) return;
+  const consumableId = req.body?.consumableId ? parsePositiveInt(req.body.consumableId) : null;
+  let consumableName = String(req.body?.consumableName ?? "").trim();
+  let category = String(req.body?.category ?? "").trim();
+  let unit = String(req.body?.unit ?? "\u0639\u062F\u062F").trim() || "\u0639\u062F\u062F";
+  if (consumableId) {
+    const cons = db.prepare("SELECT * FROM consumables WHERE id = ? AND branchId = ?").get(consumableId, branchId);
+    if (cons) {
+      if (!consumableName) consumableName = cons.name;
+      if (!category) category = cons.category;
+      if (!req.body?.unit) unit = cons.unit || "\u0639\u062F\u062F";
+    }
+  }
+  const employeeName = String(req.body?.employeeName ?? "").trim();
+  if (!consumableName) return res.status(400).json({ error: "\u0646\u0627\u0645 \u06A9\u0627\u0644\u0627\u06CC \u0645\u0635\u0631\u0641\u06CC \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A." });
+  if (!employeeName) return res.status(400).json({ error: "\u0646\u0627\u0645 \u0647\u0645\u06A9\u0627\u0631 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647 \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A." });
+  const quantity = Math.max(1, Math.floor(Number(req.body?.quantity) || 1));
+  const employeeId = req.body?.employeeId ? parsePositiveInt(req.body.employeeId) : null;
+  const locationName = String(req.body?.locationName ?? "").trim();
+  const assetId = req.body?.assetId ? parsePositiveInt(req.body.assetId) : null;
+  const assetCode = normalizeAssetCode(String(req.body?.assetCode ?? ""));
+  const assetTitle = String(req.body?.assetTitle ?? "").trim();
+  const issuedAt = Number(req.body?.issuedAt) || Date.now();
+  const notes = String(req.body?.notes ?? "").trim();
+  const tx = db.transaction(() => {
+    const info = db.prepare(
+      `INSERT INTO consumable_issues (
+          branchId, consumableId, consumableName, category, unit, quantity,
+          employeeId, employeeName, locationName, assetId, assetCode, assetTitle,
+          issuedAt, notes
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      branchId,
+      consumableId,
+      consumableName,
+      category,
+      unit,
+      quantity,
+      employeeId,
+      employeeName,
+      locationName,
+      assetId,
+      assetCode,
+      assetTitle,
+      issuedAt,
+      notes
+    );
+    if (consumableId) {
+      db.prepare("UPDATE consumables SET quantity = MAX(0, quantity - ?), updatedAt = ? WHERE id = ? AND branchId = ?").run(
+        quantity,
+        Date.now(),
+        consumableId,
+        branchId
+      );
+    }
+    return Number(info.lastInsertRowid);
+  });
+  const createdId = tx();
+  res.status(201).json(db.prepare("SELECT * FROM consumable_issues WHERE id = ?").get(createdId));
+});
+app.delete("/api/consumable-issues/:id", (req, res) => {
+  const id = parsePositiveInt(req.params.id);
+  if (!id) return res.status(400).json({ error: "\u0634\u0646\u0627\u0633\u0647 \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A." });
+  const issue = db.prepare("SELECT * FROM consumable_issues WHERE id = ?").get(id);
+  if (!issue) return res.status(404).json({ error: "\u0633\u0627\u0628\u0642\u0647 \u062A\u062D\u0648\u06CC\u0644 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+  const restoreStock = req.query.restoreStock === "1" || req.query.restoreStock === "true";
+  const tx = db.transaction(() => {
+    if (restoreStock && issue.consumableId) {
+      db.prepare("UPDATE consumables SET quantity = quantity + ?, updatedAt = ? WHERE id = ? AND branchId = ?").run(
+        Math.max(1, issue.quantity),
+        Date.now(),
+        issue.consumableId,
+        issue.branchId
+      );
+    }
+    db.prepare("DELETE FROM consumable_issues WHERE id = ?").run(id);
+  });
+  tx();
+  res.json({ ok: true, restoredStock: restoreStock && Boolean(issue.consumableId) });
 });
 app.get("/api/config-options", (_req, res) => {
   const rows = db.prepare("SELECT * FROM config_options ORDER BY category ASC, itemGroup ASC, optionValue ASC").all();
@@ -97207,7 +97765,64 @@ app.post("/api/reports/handover-receipt", async (req, res) => {
     req.body?.documentNumber ? String(req.body.documentNumber) : void 0
   );
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.setHeader("Content-Disposition", `attachment; filename="Handover-${branch.branchCode}-${employee.id}.xlsx"`);
+  res.setHeader("Content-Disposition", `attachment; filename="TaminNet_Handover_${branch.branchCode}_${employee.id}.xlsx"`);
+  res.send(buf);
+});
+app.get("/api/reports/assets-excel", async (req, res) => {
+  const branchId = getBranchIdParam(req, res);
+  if (!branchId) return;
+  const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
+  if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+  const assets = db.prepare("SELECT * FROM assets WHERE branchId = ? ORDER BY assetCode ASC").all(branchId);
+  const buf = await generateAssetsReportBuffer(branch, assets);
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename="TaminNet_Assets_${branch.branchCode}.xlsx"`);
+  res.send(buf);
+});
+app.get("/api/reports/network-excel", async (req, res) => {
+  const branchId = getBranchIdParam(req, res);
+  if (!branchId) return;
+  const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
+  if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+  const nodes = db.prepare("SELECT * FROM network_nodes WHERE branchId = ? ORDER BY patchPanel ASC, portNumber ASC").all(branchId);
+  const buf = await generateNetworkReportBuffer(branch, nodes);
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename="TaminNet_Network_${branch.branchCode}.xlsx"`);
+  res.send(buf);
+});
+app.get("/api/reports/maintenance-excel", async (req, res) => {
+  const branchId = getBranchIdParam(req, res);
+  if (!branchId) return;
+  const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
+  if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+  const tickets = db.prepare("SELECT * FROM maintenance_tickets WHERE branchId = ? ORDER BY sentDate DESC").all(branchId);
+  const buf = await generateMaintenanceReportBuffer(branch, tickets);
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename="TaminNet_Maintenance_${branch.branchCode}.xlsx"`);
+  res.send(buf);
+});
+app.get("/api/reports/consumables-excel", async (req, res) => {
+  const branchId = getBranchIdParam(req, res);
+  if (!branchId) return;
+  const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
+  if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+  const consumables = db.prepare("SELECT * FROM consumables WHERE branchId = ? ORDER BY name ASC").all(branchId);
+  const issues = db.prepare("SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC").all(branchId);
+  const buf = await generateConsumablesReportBuffer(branch, consumables, issues);
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename="TaminNet_Consumables_${branch.branchCode}.xlsx"`);
+  res.send(buf);
+});
+app.get("/api/reports/consumable-issues-excel", async (req, res) => {
+  const branchId = getBranchIdParam(req, res);
+  if (!branchId) return;
+  const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
+  if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+  const employeeName = typeof req.query.employeeName === "string" ? req.query.employeeName.trim() : void 0;
+  const issues = db.prepare("SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC").all(branchId);
+  const buf = await generateConsumableIssuesReportBuffer(branch, issues, employeeName);
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename="TaminNet_ConsumableIssues_${branch.branchCode}.xlsx"`);
   res.send(buf);
 });
 app.get("/api/reports/branch-excel", async (req, res) => {
@@ -97219,16 +97834,52 @@ app.get("/api/reports/branch-excel", async (req, res) => {
   const nodes = db.prepare("SELECT * FROM network_nodes WHERE branchId = ? ORDER BY patchPanel ASC, portNumber ASC").all(branchId);
   const tickets = db.prepare("SELECT * FROM maintenance_tickets WHERE branchId = ? ORDER BY sentDate DESC").all(branchId);
   const consumables = db.prepare("SELECT * FROM consumables WHERE branchId = ? ORDER BY name ASC").all(branchId);
-  const buf = await generateBranchReportBuffer(branch, assets, nodes, tickets, consumables);
+  const consumableIssues = db.prepare("SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC").all(branchId);
+  const buf = await generateBranchReportBuffer(branch, assets, nodes, tickets, consumables, consumableIssues);
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.setHeader("Content-Disposition", `attachment; filename="TaminNet-Report-${branch.branchCode}.xlsx"`);
+  res.setHeader("Content-Disposition", `attachment; filename="TaminNet_Report_${branch.branchCode}.xlsx"`);
   res.send(buf);
+});
+app.post("/api/admin/clear-branch-data", (req, res) => {
+  const branchId = getBranchIdParam(req, res);
+  if (!branchId) return;
+  const tx = db.transaction(() => {
+    db.prepare("DELETE FROM asset_transfers WHERE branchId = ?").run(branchId);
+    db.prepare("DELETE FROM maintenance_logs WHERE branchId = ?").run(branchId);
+    db.prepare("DELETE FROM maintenance_tickets WHERE branchId = ?").run(branchId);
+    db.prepare("DELETE FROM consumable_issues WHERE branchId = ?").run(branchId);
+    db.prepare("DELETE FROM assets WHERE branchId = ?").run(branchId);
+    db.prepare("DELETE FROM employees WHERE branchId = ?").run(branchId);
+    db.prepare("DELETE FROM consumables WHERE branchId = ?").run(branchId);
+    db.prepare(
+      "UPDATE network_nodes SET status='idle', connectedAssetId=NULL, connectedDeviceTitle='', ipAddress='', locationOrUser='' WHERE branchId = ?"
+    ).run(branchId);
+  });
+  tx();
+  res.json({ ok: true });
+});
+app.post("/api/admin/factory-reset", (_req, res) => {
+  const tx = db.transaction(() => {
+    db.prepare("DELETE FROM asset_transfers").run();
+    db.prepare("DELETE FROM maintenance_logs").run();
+    db.prepare("DELETE FROM maintenance_tickets").run();
+    db.prepare("DELETE FROM consumable_issues").run();
+    db.prepare("DELETE FROM assets").run();
+    db.prepare("DELETE FROM network_nodes").run();
+    db.prepare("DELETE FROM consumables").run();
+    db.prepare("DELETE FROM employees").run();
+    db.prepare("DELETE FROM locations").run();
+    db.prepare("DELETE FROM branches").run();
+  });
+  tx();
+  resetConfigOptionsToDefaults();
+  res.json({ ok: true });
 });
 app.get("/api/ping", (_req, res) => {
   res.json({
     app: "TaminNet",
     platform: "WINDOWS",
-    schemaVersion: 5,
+    schemaVersion: 6,
     device: import_os2.default.hostname() || "Windows-PC",
     pinRequired: false
   });

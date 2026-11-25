@@ -166,6 +166,24 @@ export interface Consumable {
   updatedAt: number;
 }
 
+export interface ConsumableIssue {
+  id: number;
+  branchId: number;
+  consumableId: number | null;
+  consumableName: string;
+  category: string;
+  unit: string;
+  quantity: number;
+  employeeId: number | null;
+  employeeName: string;
+  locationName: string;
+  assetId: number | null;
+  assetCode: string;
+  assetTitle: string;
+  issuedAt: number;
+  notes: string;
+}
+
 export interface ConfigOption {
   id: number;
   category: string;
@@ -185,11 +203,12 @@ export interface BranchBackupSnapshot {
   maintenanceLogs: Array<Omit<MaintenanceLog, 'id' | 'branchId' | 'assetId' | 'ticketId'>>;
   nodes: Array<Omit<NetworkNode, 'id' | 'branchId' | 'connectedAssetId'>>;
   consumables: Array<Omit<Consumable, 'id' | 'branchId'>>;
+  consumableIssues?: Array<Omit<ConsumableIssue, 'id' | 'branchId'>>;
 }
 
 export interface TaminNetSyncPackage {
   packageType: 'TAMIN_NET_USB_SYNC';
-  schemaVersion: 5;
+  schemaVersion: 6;
   exportedAt: number;
   sourcePlatform: 'WINDOWS' | 'ANDROID';
   sourceDevice: string;
@@ -210,6 +229,7 @@ export interface SyncMergeReport {
   ticketsUpdated: number;
   consumablesAdded: number;
   consumablesUpdated: number;
+  consumableIssuesAdded: number;
   transfersAdded: number;
   maintenanceLogsAdded: number;
   optionsAdded: number;

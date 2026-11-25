@@ -137,6 +137,7 @@ export function SyncView({ branch, onRefresh, onToast }: SyncViewProps) {
       ['تیکت بروزرسانی‌شده', rep.ticketsUpdated],
       ['مصرفی جدید', rep.consumablesAdded],
       ['مصرفی بروزرسانی‌شده', rep.consumablesUpdated],
+      ['سابقه تحویل مصرفی جدید', rep.consumableIssuesAdded ?? 0],
       ['تاریخچه انتقال جدید', rep.transfersAdded],
       ['لاگ سرویس جدید', rep.maintenanceLogsAdded],
       ['تعاریف پایه جدید', rep.optionsAdded],
@@ -158,7 +159,7 @@ export function SyncView({ branch, onRefresh, onToast }: SyncViewProps) {
       <div>
         <h2 className="text-[1.43rem] font-bold">همگام‌سازی دوطرفه USB با نسخه اندروید</h2>
         <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-          پروتکل استاندارد TaminNetSyncPackage | نسخه دیتابیس v5 | کاملاً آفلاین بدون نیاز به اینترنت
+          پروتکل استاندارد TaminNetSyncPackage | نسخه ۱.۰ | دیتابیس Schema v6 | کاملاً آفلاین بدون نیاز به اینترنت
         </p>
       </div>
 

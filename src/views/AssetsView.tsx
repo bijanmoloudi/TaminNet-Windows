@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
-  Barcode,
   FileSpreadsheet,
   History,
   Pencil,
@@ -12,9 +11,9 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmployeePickerModal } from '../components/EmployeePickerModal';
-import { PlateScannerModal } from '../components/PlateScannerModal';
 import {
   ASSET_CATEGORIES,
   ASSET_STATUSES,
@@ -97,7 +96,6 @@ export function AssetsView({
   const [saving, setSaving] = useState(false);
 
   const [empPickerTarget, setEmpPickerTarget] = useState<'form' | 'transfer' | null>(null);
-  const [scannerTarget, setScannerTarget] = useState<'search' | 'form' | null>(null);
 
   const [transferAsset, setTransferAsset] = useState<Asset | null>(null);
   const [transferForm, setTransferForm] = useState({
@@ -259,6 +257,15 @@ export function AssetsView({
     }
   };
 
+  const handleExportAssetsExcel = async () => {
+    try {
+      await api.downloadAssetsReport(branch.id, branch.branchCode);
+      onToast('گزارش اکسل اموال و تجهیزات شعبه دانلود شد.');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در تولید گزارش اکسل', 'error');
+    }
+  };
+
   const isComputer = form.category === 'کامپیوتر';
   const isCase = isComputer && form.computerType === 'کیس';
   const isMonitor = form.category === 'مانیتور';
@@ -290,11 +297,11 @@ export function AssetsView({
         <div className="flex items-center gap-2.5">
           <button
             type="button"
-            onClick={() => setScannerTarget('search')}
+            onClick={handleExportAssetsExcel}
             className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
           >
-            <Barcode className="h-4 w-4" />
-            جستجو با بارکد / پلاک
+            <FileSpreadsheet className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+            گزارش اکسل اموال
           </button>
           <button
             type="button"
@@ -489,7 +496,7 @@ export function AssetsView({
         )}
       </div>
 
-      {/* Add / Edit Asset Modal */}
+      {/* Add / Edit Asset Modal — Clean Editable Comboboxes (No Cluttered Chips, No Barcode Scanner) */}
       {formOpen && (
         <div
           className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]"
@@ -517,25 +524,15 @@ export function AssetsView({
                   <label className="mb-1.5 block text-xs font-medium">
                     کد اموال <span className="text-red-600">*</span>
                   </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={form.assetCode || ''}
-                      onChange={(e) => setForm({ ...form, assetCode: normalizeAssetCode(e.target.value) })}
-                      placeholder={`${branch.branchCode}/1234`}
-                      className="input-field font-code flex-1 rounded-lg px-3 py-2 text-left text-sm font-semibold"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setScannerTarget('form')}
-                      title="اسکن بارکد یا پلاک"
-                      className="rounded-lg border border-slate-300 px-3 py-2 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                    >
-                      <Barcode className="h-4 w-4" />
-                    </button>
-                  </div>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={form.assetCode || ''}
+                    onChange={(e) => setForm({ ...form, assetCode: normalizeAssetCode(e.target.value) })}
+                    placeholder={`${branch.branchCode}/1234`}
+                    className="input-field font-code w-full rounded-lg px-3.5 py-2 text-left text-sm font-semibold"
+                    required
+                  />
                 </div>
 
                 <div>
@@ -561,7 +558,7 @@ export function AssetsView({
                 </div>
               </div>
 
-              {/* Category quick-select */}
+              {/* Category selector */}
               <div>
                 <label className="mb-1.5 block text-xs font-medium">
                   دسته‌بندی <span className="text-red-600">*</span>
@@ -617,271 +614,136 @@ export function AssetsView({
                 </div>
               )}
 
-              {/* Brand & Model (HIDDEN when Computer -> Case) */}
+              {/* Brand & Model Editable Comboboxes (HIDDEN when Computer -> Case) */}
               {!isCase && (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 border-t border-slate-200 pt-4 sm:grid-cols-2 dark:border-slate-800">
                   <div>
                     <label className="mb-1.5 block text-xs font-medium">برند</label>
-                    <input
-                      type="text"
-                      dir="ltr"
+                    <ComboInput
                       value={form.brand || ''}
-                      onChange={(e) => setForm({ ...form, brand: e.target.value, model: '' })}
+                      onChange={(val) => setForm({ ...form, brand: val, model: val === form.brand ? form.model : '' })}
+                      options={brandsForCategory}
                       placeholder="HP"
-                      className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
+                      ltr
                     />
-                    {brandsForCategory.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1">
-                        {brandsForCategory.map((b) => (
-                          <button
-                            key={b}
-                            type="button"
-                            onClick={() => setForm({ ...form, brand: b, model: form.brand === b ? form.model : '' })}
-                            className={`rounded border px-2 py-0.5 text-xs font-code ${
-                              form.brand === b
-                                ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
-                                : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'
-                            }`}
-                          >
-                            {b}
-                          </button>
-                        ))}
-                      </div>
-                    )}
                   </div>
 
                   <div>
                     <label className="mb-1.5 block text-xs font-medium">مدل</label>
-                    <input
-                      type="text"
-                      dir="ltr"
+                    <ComboInput
                       value={form.model || ''}
-                      onChange={(e) => setForm({ ...form, model: e.target.value })}
+                      onChange={(val) => setForm({ ...form, model: val })}
+                      options={modelsForBrand}
                       placeholder="LaserJet Pro M404dn"
-                      className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
+                      ltr
                     />
-                    {modelsForBrand.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1">
-                        {modelsForBrand.map((m) => (
-                          <button
-                            key={m}
-                            type="button"
-                            onClick={() => setForm({ ...form, model: m })}
-                            className={`rounded border px-2 py-0.5 text-xs font-code ${
-                              form.model === m
-                                ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
-                                : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'
-                            }`}
-                          >
-                            {m}
-                          </button>
-                        ))}
-                      </div>
-                    )}
                   </div>
                 </div>
               )}
 
-              {/* Computer Hardware Specifications (ONLY for کامپیوتر) */}
+              {/* Computer Hardware Specifications using Clean Editable Comboboxes */}
               {isComputer && (
                 <div className="grid grid-cols-1 gap-4 border-t border-slate-200 pt-4 sm:grid-cols-2 dark:border-slate-800">
                   {isCase && (
                     <>
                       <div>
                         <label className="mb-1.5 block text-xs font-medium">نام کیس</label>
-                        <input
-                          type="text"
-                          dir="ltr"
+                        <ComboInput
                           value={form.caseName || ''}
-                          onChange={(e) => setForm({ ...form, caseName: e.target.value })}
+                          onChange={(val) => setForm({ ...form, caseName: val })}
+                          options={getOptions('HARDWARE', 'CASE_NAME')}
                           placeholder="Green Ava"
-                          className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
+                          ltr
                         />
-                        <div className="mt-1.5 flex flex-wrap gap-1">
-                          {getOptions('HARDWARE', 'CASE_NAME').map((opt) => (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={() => setForm({ ...form, caseName: opt })}
-                              className="rounded border border-slate-200 px-2 py-0.5 text-xs font-code text-slate-600 hover:border-[var(--tamin-primary)] dark:border-slate-700 dark:text-slate-300"
-                            >
-                              {opt}
-                            </button>
-                          ))}
-                        </div>
                       </div>
 
                       <div>
                         <label className="mb-1.5 block text-xs font-medium">مادربورد</label>
-                        <input
-                          type="text"
-                          dir="ltr"
+                        <ComboInput
                           value={form.motherboard || ''}
-                          onChange={(e) => setForm({ ...form, motherboard: e.target.value })}
+                          onChange={(val) => setForm({ ...form, motherboard: val })}
+                          options={getOptions('HARDWARE', 'MOTHERBOARD')}
                           placeholder="ASUS PRIME H610M-K"
-                          className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
+                          ltr
                         />
-                        <div className="mt-1.5 flex flex-wrap gap-1">
-                          {getOptions('HARDWARE', 'MOTHERBOARD').map((opt) => (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={() => setForm({ ...form, motherboard: opt })}
-                              className="rounded border border-slate-200 px-2 py-0.5 text-xs font-code text-slate-600 hover:border-[var(--tamin-primary)] dark:border-slate-700 dark:text-slate-300"
-                            >
-                              {opt}
-                            </button>
-                          ))}
-                        </div>
                       </div>
                     </>
                   )}
 
                   <div>
                     <label className="mb-1.5 block text-xs font-medium">پردازنده</label>
-                    <input
-                      type="text"
-                      dir="ltr"
+                    <ComboInput
                       value={form.cpuType || ''}
-                      onChange={(e) => setForm({ ...form, cpuType: e.target.value })}
+                      onChange={(val) => setForm({ ...form, cpuType: val })}
+                      options={getOptions('HARDWARE', 'CPU_TYPE')}
                       placeholder="Core i5"
-                      className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
+                      ltr
                     />
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {getOptions('HARDWARE', 'CPU_TYPE').map((opt) => (
-                        <button
-                          key={opt}
-                          type="button"
-                          onClick={() => setForm({ ...form, cpuType: opt })}
-                          className="rounded border border-slate-200 px-2 py-0.5 text-xs font-code text-slate-600 hover:border-[var(--tamin-primary)] dark:border-slate-700 dark:text-slate-300"
-                        >
-                          {opt}
-                        </button>
-                      ))}
-                    </div>
                   </div>
 
                   <div>
                     <label className="mb-1.5 block text-xs font-medium">نسل پردازنده</label>
-                    <input
-                      type="text"
-                      dir="ltr"
+                    <ComboInput
                       value={form.cpuSeries || ''}
-                      onChange={(e) => setForm({ ...form, cpuSeries: e.target.value })}
+                      onChange={(val) => setForm({ ...form, cpuSeries: val })}
+                      options={getOptions('HARDWARE', 'CPU_SERIES')}
                       placeholder="Gen 12"
-                      className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
+                      ltr
                     />
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {getOptions('HARDWARE', 'CPU_SERIES').map((opt) => (
-                        <button
-                          key={opt}
-                          type="button"
-                          onClick={() => setForm({ ...form, cpuSeries: opt })}
-                          className="rounded border border-slate-200 px-2 py-0.5 text-xs font-code text-slate-600 hover:border-[var(--tamin-primary)] dark:border-slate-700 dark:text-slate-300"
-                        >
-                          {opt}
-                        </button>
-                      ))}
-                    </div>
                   </div>
 
                   <div>
                     <label className="mb-1.5 block text-xs font-medium">حافظه RAM</label>
-                    <input
-                      type="text"
-                      dir="ltr"
+                    <ComboInput
                       value={form.ramSize || ''}
-                      onChange={(e) => setForm({ ...form, ramSize: e.target.value })}
+                      onChange={(val) => setForm({ ...form, ramSize: val })}
+                      options={getOptions('HARDWARE', 'RAM_SIZE')}
                       placeholder="8 GB"
-                      className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
+                      ltr
                     />
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {getOptions('HARDWARE', 'RAM_SIZE').map((opt) => (
-                        <button
-                          key={opt}
-                          type="button"
-                          onClick={() => setForm({ ...form, ramSize: opt })}
-                          className="rounded border border-slate-200 px-2 py-0.5 text-xs font-code text-slate-600 hover:border-[var(--tamin-primary)] dark:border-slate-700 dark:text-slate-300"
-                        >
-                          {opt}
-                        </button>
-                      ))}
-                    </div>
                   </div>
 
                   <div>
                     <label className="mb-1.5 block text-xs font-medium">هارد / SSD</label>
-                    <input
-                      type="text"
-                      dir="ltr"
+                    <ComboInput
                       value={form.storageDetails || ''}
-                      onChange={(e) => setForm({ ...form, storageDetails: e.target.value })}
+                      onChange={(val) => setForm({ ...form, storageDetails: val })}
+                      options={getOptions('HARDWARE', 'STORAGE')}
                       placeholder="256 GB SSD"
-                      className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
+                      ltr
                     />
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {getOptions('HARDWARE', 'STORAGE').map((opt) => (
-                        <button
-                          key={opt}
-                          type="button"
-                          onClick={() => setForm({ ...form, storageDetails: opt })}
-                          className="rounded border border-slate-200 px-2 py-0.5 text-xs font-code text-slate-600 hover:border-[var(--tamin-primary)] dark:border-slate-700 dark:text-slate-300"
-                        >
-                          {opt}
-                        </button>
-                      ))}
-                    </div>
                   </div>
                 </div>
               )}
 
               {/* Category-Specific Single Fields */}
               {isMonitor && (
-                <div>
+                <div className="sm:w-1/2">
                   <label className="mb-1.5 block text-xs font-medium">سایز نمایشگر</label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {getOptions('HARDWARE', 'MONITOR_SIZE').map((sz) => (
-                      <button
-                        key={sz}
-                        type="button"
-                        onClick={() => setForm({ ...form, screenSize: sz })}
-                        className={`rounded-lg border px-3 py-1.5 text-xs ${
-                          form.screenSize === sz
-                            ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
-                            : 'border-slate-200 dark:border-slate-700'
-                        }`}
-                      >
-                        {sz}
-                      </button>
-                    ))}
-                  </div>
+                  <ComboInput
+                    value={form.screenSize || ''}
+                    onChange={(val) => setForm({ ...form, screenSize: val })}
+                    options={getOptions('HARDWARE', 'MONITOR_SIZE')}
+                    placeholder="22 اینچ"
+                  />
                 </div>
               )}
 
               {isUps && (
-                <div>
+                <div className="sm:w-1/2">
                   <label className="mb-1.5 block text-xs font-medium">توان خروجی</label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {getOptions('HARDWARE', 'UPS_RATING').map((rt) => (
-                      <button
-                        key={rt}
-                        type="button"
-                        onClick={() => setForm({ ...form, powerRating: rt })}
-                        className={`rounded-lg border px-3 py-1.5 text-xs font-code ${
-                          form.powerRating === rt
-                            ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
-                            : 'border-slate-200 dark:border-slate-700'
-                        }`}
-                      >
-                        {rt}
-                      </button>
-                    ))}
-                  </div>
+                  <ComboInput
+                    value={form.powerRating || ''}
+                    onChange={(val) => setForm({ ...form, powerRating: val })}
+                    options={getOptions('HARDWARE', 'UPS_RATING')}
+                    placeholder="1500 VA"
+                    ltr
+                  />
                 </div>
               )}
 
               {isVoip && (
-                <div>
+                <div className="sm:w-1/2">
                   <label className="mb-1.5 block text-xs font-medium">شماره داخلی VoIP</label>
                   <input
                     type="text"
@@ -889,7 +751,7 @@ export function AssetsView({
                     value={form.voipExtension || ''}
                     onChange={(e) => setForm({ ...form, voipExtension: toEnglishDigits(e.target.value) })}
                     placeholder="104"
-                    className="input-field font-code w-48 rounded-lg px-3 py-2 text-left text-sm"
+                    className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
                   />
                 </div>
               )}
@@ -904,6 +766,17 @@ export function AssetsView({
                       dir="ltr"
                       value={form.serialNumber || ''}
                       onChange={(e) => setForm({ ...form, serialNumber: toEnglishDigits(e.target.value) })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          const cleanSerial = toEnglishDigits((e.currentTarget.value || '').trim());
+                          setForm((prev) => ({ ...prev, serialNumber: cleanSerial }));
+                          if (cleanSerial) {
+                            onToast('شماره سریال از بارکدخوان دریافت شد.');
+                          }
+                        }
+                      }}
+                      placeholder="S/N"
                       className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
                     />
                   </div>
@@ -1092,17 +965,11 @@ export function AssetsView({
 
               <div>
                 <label className="mb-1.5 block text-xs font-medium">علت انتقال</label>
-                <select
+                <ComboInput
                   value={transferForm.transferReason}
-                  onChange={(e) => setTransferForm({ ...transferForm, transferReason: e.target.value })}
-                  className="input-field w-full rounded-lg px-3 py-2 text-sm"
-                >
-                  {transferReasons.map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setTransferForm({ ...transferForm, transferReason: val })}
+                  options={transferReasons}
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -1221,20 +1088,6 @@ export function AssetsView({
           }
         }}
         onClose={() => setEmpPickerTarget(null)}
-      />
-
-      {/* USB Barcode & Green-Ink Plate Scanner */}
-      <PlateScannerModal
-        open={scannerTarget !== null}
-        branchCode={branch.branchCode}
-        onDetected={(code) => {
-          if (scannerTarget === 'search') {
-            setSearch(code);
-          } else if (scannerTarget === 'form') {
-            setForm((prev) => ({ ...prev, assetCode: code }));
-          }
-        }}
-        onClose={() => setScannerTarget(null)}
       />
 
       {/* Delete Confirmation */}
