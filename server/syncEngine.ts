@@ -1,0 +1,804 @@
+import os from 'os';
+import { db, ensureConfigOption, seedBranchDefaults } from './database';
+import type {
+  Asset,
+  AssetTransfer,
+  Branch,
+  BranchBackupSnapshot,
+  ConfigOption,
+  Consumable,
+  Employee,
+  LocationItem,
+  MaintenanceLog,
+  MaintenanceTicket,
+  NetworkNode,
+  SyncMergeReport,
+  SyncPolicy,
+  TaminNetSyncPackage,
+} from '../src/types/taminnet';
+import { normalizeAssetCode, sanitizeAssetByCategory } from '../src/utils/format';
+
+function normalizeStr(s: unknown): string {
+  return String(s ?? '').trim();
+}
+
+function collapseSpaces(s: unknown): string {
+  return String(s ?? '').trim().replace(/\s+/g, ' ');
+}
+
+function chooseValue<T extends string>(
+  localVal: T,
+  incomingVal: T,
+  preferIncoming: boolean
+): T {
+  const l = (localVal || '').trim();
+  const i = (incomingVal || '').trim();
+  if (preferIncoming) {
+    return (i || l) as T;
+  }
+  return (l || i) as T;
+}
+
+export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | null {
+  const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as Branch | undefined;
+  if (!branch) return null;
+
+  const locations = db
+    .prepare('SELECT name, floor, building, roomCode, isStorage, isDefault FROM locations WHERE branchId = ? ORDER BY id')
+    .all(branchId) as BranchBackupSnapshot['locations'];
+
+  const employees = db
+    .prepare(
+      'SELECT fullName, personnelNumber, nationalCode, defaultLocation, roleTitle, phoneNumber, extensionNumber, createdAt FROM employees WHERE branchId = ? ORDER BY id'
+    )
+    .all(branchId) as BranchBackupSnapshot['employees'];
+
+  const assets = db
+    .prepare(
+      `SELECT assetCode, category, computerType, brand, model, screenSize, cpuType, cpuSeries, ramSize,
+              storageDetails, motherboard, caseName, powerRating, serialNumber, networkNode, ipAddress,
+              macAddress, voipExtension, isNetworkEnabled, status, currentEmployeeName, currentLocationName,
+              assignedDate, lastMaintenanceDate, notes
+       FROM assets WHERE branchId = ? ORDER BY id`
+    )
+    .all(branchId) as BranchBackupSnapshot['assets'];
+
+  const transfers = db
+    .prepare(
+      `SELECT assetCode, fromEmployeeName, toEmployeeName, fromLocation, toLocation,
+              transferDate, transferReason, documentNumber
+       FROM asset_transfers WHERE branchId = ? ORDER BY transferDate ASC, id ASC`
+    )
+    .all(branchId) as BranchBackupSnapshot['transfers'];
+
+  const tickets = db
+    .prepare(
+      `SELECT ticketNumber, assetCode, assetTitle, employeeName, locationName, issueDescription,
+              repairType, repairLocation, vendorOrServiceCenter, priority, status, sentDate,
+              returnDate, costAmount, solutionNotes
+       FROM maintenance_tickets WHERE branchId = ? ORDER BY id`
+    )
+    .all(branchId) as BranchBackupSnapshot['tickets'];
+
+  const maintenanceLogs = db
+    .prepare(
+      `SELECT assetCode, ticketNumber, actionTitle, statusSnapshot, technicianName, partsUsed,
+              costAmount, notes, loggedAt
+       FROM maintenance_logs WHERE branchId = ? ORDER BY loggedAt ASC, id ASC`
+    )
+    .all(branchId) as BranchBackupSnapshot['maintenanceLogs'];
+
+  const nodes = db
+    .prepare(
+      `SELECT patchPanel, portNumber, nodeCode, status, connectedDeviceTitle, ipAddress,
+              vlan, switchPort, locationOrUser, rackLocation
+       FROM network_nodes WHERE branchId = ? ORDER BY patchPanel, portNumber`
+    )
+    .all(branchId) as BranchBackupSnapshot['nodes'];
+
+  const consumables = db
+    .prepare(
+      `SELECT name, category, compatibleModel, quantity, minThreshold, unit, notes, updatedAt
+       FROM consumables WHERE branchId = ? ORDER BY id`
+    )
+    .all(branchId) as BranchBackupSnapshot['consumables'];
+
+  return {
+    schemaVersion: 5,
+    exportedAt: Date.now(),
+    branch: {
+      branchCode: branch.branchCode,
+      branchName: branch.branchName,
+      province: branch.province,
+      city: branch.city,
+      orgTitle: branch.orgTitle,
+      itOfficerName: branch.itOfficerName,
+      subnetPrefix: branch.subnetPrefix,
+      createdAt: branch.createdAt,
+    },
+    locations,
+    employees,
+    assets,
+    transfers,
+    tickets,
+    maintenanceLogs,
+    nodes,
+    consumables,
+  };
+}
+
+export function exportFullSyncPackage(branchId?: number): TaminNetSyncPackage {
+  const branchRows = branchId
+    ? (db.prepare('SELECT id FROM branches WHERE id = ?').all(branchId) as Array<{ id: number }>)
+    : (db.prepare('SELECT id FROM branches ORDER BY id').all() as Array<{ id: number }>);
+
+  const branches: BranchBackupSnapshot[] = [];
+  for (const row of branchRows) {
+    const snap = exportBranchSnapshot(row.id);
+    if (snap) branches.push(snap);
+  }
+
+  const configOptions = db
+    .prepare('SELECT category, itemGroup, optionValue FROM config_options ORDER BY category, itemGroup, optionValue')
+    .all() as Array<{ category: string; itemGroup: string; optionValue: string }>;
+
+  return {
+    packageType: 'TAMIN_NET_USB_SYNC',
+    schemaVersion: 5,
+    exportedAt: Date.now(),
+    sourcePlatform: 'WINDOWS',
+    sourceDevice: os.hostname() || 'Windows-PC',
+    branches,
+    configOptions,
+  };
+}
+
+/**
+ * Deterministic Smart Merge supporting both TaminNetSyncPackage (multi-branch)
+ * and BranchBackupSnapshot (single-branch).
+ */
+export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMART'): SyncMergeReport {
+  const report: SyncMergeReport = {
+    branchesMatched: 0,
+    branchesCreated: 0,
+    locationsAdded: 0,
+    employeesAdded: 0,
+    employeesUpdated: 0,
+    assetsAdded: 0,
+    assetsUpdated: 0,
+    nodesUpdated: 0,
+    ticketsAdded: 0,
+    ticketsUpdated: 0,
+    consumablesAdded: 0,
+    consumablesUpdated: 0,
+    transfersAdded: 0,
+    maintenanceLogsAdded: 0,
+    optionsAdded: 0,
+  };
+
+  if (!rawPayload || typeof rawPayload !== 'object') {
+    throw new Error('ساختار فایل همگام‌سازی معتبر نیست.');
+  }
+
+  const obj = rawPayload as Record<string, unknown>;
+  let snapshots: BranchBackupSnapshot[] = [];
+  let incomingOptions: Array<{ category: string; itemGroup: string; optionValue: string }> = [];
+
+  if (Array.isArray(obj.branches)) {
+    snapshots = obj.branches as BranchBackupSnapshot[];
+    if (Array.isArray(obj.configOptions)) {
+      incomingOptions = obj.configOptions as Array<{ category: string; itemGroup: string; optionValue: string }>;
+    }
+  } else if (obj.branch && typeof obj.branch === 'object') {
+    // Single-branch BranchBackupSnapshot compatibility
+    snapshots = [obj as unknown as BranchBackupSnapshot];
+  } else {
+    throw new Error('فایل انتخاب‌شده قالب استاندارد تأمین نت (Schema v5) را ندارد.');
+  }
+
+  // Incoming wins on conflict if PREFER_ANDROID (since this server is Windows)
+  const incomingAlwaysWins = policy === 'PREFER_ANDROID';
+  const localAlwaysWins = policy === 'PREFER_WINDOWS';
+
+  const tx = db.transaction(() => {
+    // 1. Merge config options without duplicates
+    for (const opt of incomingOptions) {
+      if (opt && opt.category && opt.optionValue) {
+        if (ensureConfigOption(normalizeStr(opt.category), normalizeStr(opt.itemGroup || 'ALL'), normalizeStr(opt.optionValue))) {
+          report.optionsAdded++;
+        }
+      }
+    }
+
+    // 2. Merge each branch snapshot
+    for (const snap of snapshots) {
+      if (!snap || !snap.branch) continue;
+      const b = snap.branch;
+      const code = normalizeStr(b.branchCode);
+      const name = collapseSpaces(b.branchName);
+      if (!name && !code) continue;
+
+      let existingBranch: Branch | undefined;
+      if (code) {
+        existingBranch = db.prepare('SELECT * FROM branches WHERE branchCode = ?').get(code) as Branch | undefined;
+      }
+      if (!existingBranch && name) {
+        existingBranch = db.prepare('SELECT * FROM branches WHERE TRIM(branchName) = ?').get(name) as Branch | undefined;
+      }
+
+      let branchId: number;
+      if (!existingBranch) {
+        const res = db
+          .prepare(
+            `INSERT INTO branches (branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, createdAt)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .run(
+            code,
+            name || `شعبه ${code}`,
+            normalizeStr(b.province),
+            normalizeStr(b.city),
+            normalizeStr(b.orgTitle) || 'سازمان تأمین اجتماعی',
+            normalizeStr(b.itOfficerName),
+            normalizeStr(b.subnetPrefix),
+            Number(b.createdAt) || Date.now()
+          );
+        branchId = Number(res.lastInsertRowid);
+        seedBranchDefaults(branchId);
+        report.branchesCreated++;
+      } else {
+        branchId = existingBranch.id;
+        report.branchesMatched++;
+        const preferInc = incomingAlwaysWins;
+        db.prepare(
+          `UPDATE branches SET branchCode = ?, branchName = ?, province = ?, city = ?, orgTitle = ?, itOfficerName = ?, subnetPrefix = ?
+           WHERE id = ?`
+        ).run(
+          chooseValue(existingBranch.branchCode, code, preferInc),
+          chooseValue(existingBranch.branchName, name, preferInc),
+          chooseValue(existingBranch.province, normalizeStr(b.province), preferInc),
+          chooseValue(existingBranch.city, normalizeStr(b.city), preferInc),
+          chooseValue(existingBranch.orgTitle, normalizeStr(b.orgTitle), preferInc),
+          chooseValue(existingBranch.itOfficerName, normalizeStr(b.itOfficerName), preferInc),
+          chooseValue(existingBranch.subnetPrefix, normalizeStr(b.subnetPrefix), preferInc),
+          branchId
+        );
+      }
+
+      // 2a. Locations (match by trimmed/collapsed name)
+      const localLocations = db.prepare('SELECT * FROM locations WHERE branchId = ?').all(branchId) as LocationItem[];
+      const locByName = new Map<string, LocationItem>();
+      for (const l of localLocations) {
+        locByName.set(collapseSpaces(l.name), l);
+      }
+      for (const incLoc of snap.locations || []) {
+        const locName = collapseSpaces(incLoc.name);
+        if (!locName) continue;
+        if (!locByName.has(locName)) {
+          const res = db
+            .prepare(
+              'INSERT INTO locations (branchId, name, floor, building, roomCode, isStorage, isDefault) VALUES (?, ?, ?, ?, ?, ?, ?)'
+            )
+            .run(
+              branchId,
+              locName,
+              normalizeStr(incLoc.floor) || 'همکف',
+              normalizeStr(incLoc.building),
+              normalizeStr(incLoc.roomCode),
+              incLoc.isStorage ? 1 : 0,
+              incLoc.isDefault ? 1 : 0
+            );
+          locByName.set(locName, {
+            id: Number(res.lastInsertRowid),
+            branchId,
+            name: locName,
+            floor: normalizeStr(incLoc.floor) || 'همکف',
+            building: normalizeStr(incLoc.building),
+            roomCode: normalizeStr(incLoc.roomCode),
+            isStorage: incLoc.isStorage ? 1 : 0,
+            isDefault: incLoc.isDefault ? 1 : 0,
+          });
+          report.locationsAdded++;
+        }
+      }
+
+      // 2b. Employees (match personnelNumber -> nationalCode -> fullName)
+      const localEmps = db.prepare('SELECT * FROM employees WHERE branchId = ?').all(branchId) as Employee[];
+      const empByPers = new Map<string, Employee>();
+      const empByNat = new Map<string, Employee>();
+      const empByName = new Map<string, Employee>();
+      const indexEmp = (e: Employee) => {
+        if (e.personnelNumber.trim()) empByPers.set(e.personnelNumber.trim(), e);
+        if (e.nationalCode.trim()) empByNat.set(e.nationalCode.trim(), e);
+        if (e.fullName.trim()) empByName.set(collapseSpaces(e.fullName), e);
+      };
+      localEmps.forEach(indexEmp);
+
+      for (const incEmp of snap.employees || []) {
+        const fullName = collapseSpaces(incEmp.fullName);
+        if (!fullName) continue;
+        const pNum = normalizeStr(incEmp.personnelNumber);
+        const nCode = normalizeStr(incEmp.nationalCode);
+        const existing =
+          (pNum ? empByPers.get(pNum) : undefined) ||
+          (nCode ? empByNat.get(nCode) : undefined) ||
+          empByName.get(fullName);
+
+        if (!existing) {
+          const res = db
+            .prepare(
+              `INSERT INTO employees (branchId, fullName, personnelNumber, nationalCode, defaultLocation, roleTitle, phoneNumber, extensionNumber, createdAt)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            )
+            .run(
+              branchId,
+              fullName,
+              pNum,
+              nCode,
+              normalizeStr(incEmp.defaultLocation),
+              normalizeStr(incEmp.roleTitle),
+              normalizeStr(incEmp.phoneNumber),
+              normalizeStr(incEmp.extensionNumber),
+              Number(incEmp.createdAt) || Date.now()
+            );
+          const created: Employee = {
+            id: Number(res.lastInsertRowid),
+            branchId,
+            fullName,
+            personnelNumber: pNum,
+            nationalCode: nCode,
+            defaultLocation: normalizeStr(incEmp.defaultLocation),
+            roleTitle: normalizeStr(incEmp.roleTitle),
+            phoneNumber: normalizeStr(incEmp.phoneNumber),
+            extensionNumber: normalizeStr(incEmp.extensionNumber),
+            createdAt: Number(incEmp.createdAt) || Date.now(),
+          };
+          indexEmp(created);
+          report.employeesAdded++;
+        } else {
+          const preferInc = incomingAlwaysWins;
+          const nextFullName = chooseValue(existing.fullName, fullName, preferInc);
+          const nextPNum = chooseValue(existing.personnelNumber, pNum, preferInc);
+          const nextNCode = chooseValue(existing.nationalCode, nCode, preferInc);
+          const nextLoc = chooseValue(existing.defaultLocation, normalizeStr(incEmp.defaultLocation), preferInc);
+          const nextRole = chooseValue(existing.roleTitle, normalizeStr(incEmp.roleTitle), preferInc);
+          const nextPhone = chooseValue(existing.phoneNumber, normalizeStr(incEmp.phoneNumber), preferInc);
+          const nextExt = chooseValue(existing.extensionNumber, normalizeStr(incEmp.extensionNumber), preferInc);
+
+          const changed =
+            nextFullName !== existing.fullName ||
+            nextPNum !== existing.personnelNumber ||
+            nextNCode !== existing.nationalCode ||
+            nextLoc !== existing.defaultLocation ||
+            nextRole !== existing.roleTitle ||
+            nextPhone !== existing.phoneNumber ||
+            nextExt !== existing.extensionNumber;
+
+          if (changed) {
+            db.prepare(
+              `UPDATE employees SET fullName=?, personnelNumber=?, nationalCode=?, defaultLocation=?, roleTitle=?, phoneNumber=?, extensionNumber=? WHERE id=?`
+            ).run(nextFullName, nextPNum, nextNCode, nextLoc, nextRole, nextPhone, nextExt, existing.id);
+            existing.fullName = nextFullName;
+            existing.personnelNumber = nextPNum;
+            existing.nationalCode = nextNCode;
+            existing.defaultLocation = nextLoc;
+            existing.roleTitle = nextRole;
+            existing.phoneNumber = nextPhone;
+            existing.extensionNumber = nextExt;
+            indexEmp(existing);
+            report.employeesUpdated++;
+          }
+        }
+      }
+
+      // 2c. Assets (match by normalized assetCode)
+      const localAssets = db.prepare('SELECT * FROM assets WHERE branchId = ?').all(branchId) as Asset[];
+      const assetByCode = new Map<string, Asset>();
+      for (const a of localAssets) {
+        assetByCode.set(normalizeAssetCode(a.assetCode), a);
+      }
+
+      for (const rawIncAsset of snap.assets || []) {
+        const incAsset = sanitizeAssetByCategory(rawIncAsset);
+        const codeKey = normalizeAssetCode(incAsset.assetCode || '');
+        if (!codeKey) continue;
+
+        const empMatch = incAsset.currentEmployeeName
+          ? empByName.get(collapseSpaces(incAsset.currentEmployeeName))
+          : undefined;
+        const existing = assetByCode.get(codeKey);
+
+        if (!existing) {
+          const res = db
+            .prepare(
+              `INSERT INTO assets (
+                branchId, assetCode, category, computerType, brand, model, screenSize,
+                cpuType, cpuSeries, ramSize, storageDetails, motherboard, caseName, powerRating,
+                serialNumber, networkNode, ipAddress, macAddress, voipExtension, isNetworkEnabled,
+                status, currentEmployeeId, currentEmployeeName, currentLocationName,
+                assignedDate, lastMaintenanceDate, notes
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            )
+            .run(
+              branchId,
+              codeKey,
+              normalizeStr(incAsset.category) || 'کامپیوتر',
+              normalizeStr(incAsset.computerType),
+              normalizeStr(incAsset.brand),
+              normalizeStr(incAsset.model),
+              normalizeStr(incAsset.screenSize),
+              normalizeStr(incAsset.cpuType),
+              normalizeStr(incAsset.cpuSeries),
+              normalizeStr(incAsset.ramSize),
+              normalizeStr(incAsset.storageDetails),
+              normalizeStr(incAsset.motherboard),
+              normalizeStr(incAsset.caseName),
+              normalizeStr(incAsset.powerRating),
+              normalizeStr(incAsset.serialNumber),
+              normalizeStr(incAsset.networkNode),
+              normalizeStr(incAsset.ipAddress),
+              normalizeStr(incAsset.macAddress),
+              normalizeStr(incAsset.voipExtension),
+              incAsset.isNetworkEnabled ? 1 : 0,
+              normalizeStr(incAsset.status) || 'فعال',
+              empMatch ? empMatch.id : null,
+              normalizeStr(incAsset.currentEmployeeName),
+              normalizeStr(incAsset.currentLocationName),
+              incAsset.assignedDate ?? null,
+              incAsset.lastMaintenanceDate ?? null,
+              normalizeStr(incAsset.notes)
+            );
+          const inserted = db.prepare('SELECT * FROM assets WHERE id = ?').get(Number(res.lastInsertRowid)) as Asset;
+          assetByCode.set(codeKey, inserted);
+          report.assetsAdded++;
+        } else {
+          const localFresh = Math.max(existing.assignedDate || 0, existing.lastMaintenanceDate || 0);
+          const incFresh = Math.max(incAsset.assignedDate || 0, incAsset.lastMaintenanceDate || 0);
+          const preferInc = incomingAlwaysWins || (!localAlwaysWins && incFresh > localFresh);
+
+          const merged = sanitizeAssetByCategory({
+            category: chooseValue(existing.category, normalizeStr(incAsset.category), preferInc),
+            computerType: chooseValue(existing.computerType, normalizeStr(incAsset.computerType), preferInc),
+            brand: chooseValue(existing.brand, normalizeStr(incAsset.brand), preferInc),
+            model: chooseValue(existing.model, normalizeStr(incAsset.model), preferInc),
+            screenSize: chooseValue(existing.screenSize, normalizeStr(incAsset.screenSize), preferInc),
+            cpuType: chooseValue(existing.cpuType, normalizeStr(incAsset.cpuType), preferInc),
+            cpuSeries: chooseValue(existing.cpuSeries, normalizeStr(incAsset.cpuSeries), preferInc),
+            ramSize: chooseValue(existing.ramSize, normalizeStr(incAsset.ramSize), preferInc),
+            storageDetails: chooseValue(existing.storageDetails, normalizeStr(incAsset.storageDetails), preferInc),
+            motherboard: chooseValue(existing.motherboard, normalizeStr(incAsset.motherboard), preferInc),
+            caseName: chooseValue(existing.caseName, normalizeStr(incAsset.caseName), preferInc),
+            powerRating: chooseValue(existing.powerRating, normalizeStr(incAsset.powerRating), preferInc),
+            serialNumber: chooseValue(existing.serialNumber, normalizeStr(incAsset.serialNumber), preferInc),
+            networkNode: chooseValue(existing.networkNode, normalizeStr(incAsset.networkNode), preferInc),
+            ipAddress: chooseValue(existing.ipAddress, normalizeStr(incAsset.ipAddress), preferInc),
+            macAddress: chooseValue(existing.macAddress, normalizeStr(incAsset.macAddress), preferInc),
+            voipExtension: chooseValue(existing.voipExtension, normalizeStr(incAsset.voipExtension), preferInc),
+            status: chooseValue(existing.status, normalizeStr(incAsset.status), preferInc),
+            currentEmployeeName: chooseValue(existing.currentEmployeeName, normalizeStr(incAsset.currentEmployeeName), preferInc),
+            currentLocationName: chooseValue(existing.currentLocationName, normalizeStr(incAsset.currentLocationName), preferInc),
+            notes: chooseValue(existing.notes, normalizeStr(incAsset.notes), preferInc),
+          });
+          const nextIsNet = preferInc
+            ? (incAsset.isNetworkEnabled ? 1 : existing.isNetworkEnabled)
+            : (existing.isNetworkEnabled || (incAsset.isNetworkEnabled ? 1 : 0));
+          const nextAssigned = preferInc ? (incAsset.assignedDate ?? existing.assignedDate) : (existing.assignedDate ?? incAsset.assignedDate ?? null);
+          const nextMaint = Math.max(existing.lastMaintenanceDate || 0, incAsset.lastMaintenanceDate || 0) || null;
+          const nextEmpId = merged.currentEmployeeName
+            ? (empByName.get(collapseSpaces(merged.currentEmployeeName))?.id ?? existing.currentEmployeeId)
+            : null;
+
+          const changed =
+            merged.category !== existing.category ||
+            merged.computerType !== existing.computerType ||
+            merged.brand !== existing.brand ||
+            merged.model !== existing.model ||
+            merged.cpuType !== existing.cpuType ||
+            merged.ramSize !== existing.ramSize ||
+            merged.caseName !== existing.caseName ||
+            merged.motherboard !== existing.motherboard ||
+            merged.networkNode !== existing.networkNode ||
+            merged.ipAddress !== existing.ipAddress ||
+            merged.status !== existing.status ||
+            merged.currentEmployeeName !== existing.currentEmployeeName ||
+            merged.currentLocationName !== existing.currentLocationName ||
+            merged.notes !== existing.notes;
+
+          if (changed) {
+            db.prepare(
+              `UPDATE assets SET
+                category=?, computerType=?, brand=?, model=?, screenSize=?,
+                cpuType=?, cpuSeries=?, ramSize=?, storageDetails=?, motherboard=?, caseName=?, powerRating=?,
+                serialNumber=?, networkNode=?, ipAddress=?, macAddress=?, voipExtension=?, isNetworkEnabled=?,
+                status=?, currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?,
+                assignedDate=?, lastMaintenanceDate=?, notes=?
+               WHERE id=?`
+            ).run(
+              merged.category || 'کامپیوتر',
+              merged.computerType || '',
+              merged.brand || '',
+              merged.model || '',
+              merged.screenSize || '',
+              merged.cpuType || '',
+              merged.cpuSeries || '',
+              merged.ramSize || '',
+              merged.storageDetails || '',
+              merged.motherboard || '',
+              merged.caseName || '',
+              merged.powerRating || '',
+              merged.serialNumber || '',
+              merged.networkNode || '',
+              merged.ipAddress || '',
+              merged.macAddress || '',
+              merged.voipExtension || '',
+              nextIsNet,
+              merged.status || 'فعال',
+              nextEmpId,
+              merged.currentEmployeeName || '',
+              merged.currentLocationName || '',
+              nextAssigned,
+              nextMaint,
+              merged.notes || '',
+              existing.id
+            );
+            report.assetsUpdated++;
+          }
+        }
+      }
+
+      // 2d. Network Nodes (match by nodeCode; active > reserved > idle in SMART)
+      const localNodes = db.prepare('SELECT * FROM network_nodes WHERE branchId = ?').all(branchId) as NetworkNode[];
+      const nodeByCode = new Map<string, NetworkNode>();
+      for (const n of localNodes) {
+        nodeByCode.set(n.nodeCode.toUpperCase(), n);
+      }
+
+      const rankNodeStatus = (st: string) => (st === 'active' ? 3 : st === 'reserved' ? 2 : 1);
+
+      for (const incNode of snap.nodes || []) {
+        const code = normalizeStr(incNode.nodeCode).toUpperCase();
+        if (!code) continue;
+        const incStatus = (incNode.status === 'active' || incNode.status === 'reserved' ? incNode.status : 'idle') as NetworkNode['status'];
+        const existing = nodeByCode.get(code);
+        if (!existing) {
+          db.prepare(
+            `INSERT INTO network_nodes (branchId, patchPanel, portNumber, nodeCode, status, connectedAssetId, connectedDeviceTitle, ipAddress, vlan, switchPort, locationOrUser, rackLocation)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, ?)`
+          ).run(
+            branchId,
+            normalizeStr(incNode.patchPanel).toUpperCase() || code.slice(0, 1),
+            Number(incNode.portNumber) || Number(code.replace(/\D/g, '')) || 1,
+            code,
+            incStatus,
+            null,
+            normalizeStr(incNode.connectedDeviceTitle),
+            normalizeStr(incNode.ipAddress),
+            normalizeStr(incNode.locationOrUser),
+            normalizeStr(incNode.rackLocation) || 'رک شعبه اصلی'
+          );
+          report.nodesUpdated++;
+        } else {
+          const preferInc =
+            incomingAlwaysWins ||
+            (!localAlwaysWins && rankNodeStatus(incStatus) > rankNodeStatus(existing.status));
+          const nextStatus = preferInc ? incStatus : existing.status;
+          const nextTitle = chooseValue(existing.connectedDeviceTitle, normalizeStr(incNode.connectedDeviceTitle), preferInc);
+          const nextIp = chooseValue(existing.ipAddress, normalizeStr(incNode.ipAddress), preferInc);
+          const nextLoc = chooseValue(existing.locationOrUser, normalizeStr(incNode.locationOrUser), preferInc);
+          const nextRack = chooseValue(existing.rackLocation, normalizeStr(incNode.rackLocation), preferInc);
+
+          if (
+            nextStatus !== existing.status ||
+            nextTitle !== existing.connectedDeviceTitle ||
+            nextIp !== existing.ipAddress ||
+            nextLoc !== existing.locationOrUser ||
+            nextRack !== existing.rackLocation
+          ) {
+            db.prepare(
+              `UPDATE network_nodes SET status=?, connectedDeviceTitle=?, ipAddress=?, locationOrUser=?, rackLocation=? WHERE id=?`
+            ).run(nextStatus, nextTitle, nextIp, nextLoc, nextRack, existing.id);
+            report.nodesUpdated++;
+          }
+        }
+      }
+
+      // 2e. Maintenance Tickets (match by ticketNumber)
+      const localTickets = db.prepare('SELECT * FROM maintenance_tickets WHERE branchId = ?').all(branchId) as MaintenanceTicket[];
+      const ticketByNum = new Map<string, MaintenanceTicket>();
+      for (const t of localTickets) {
+        ticketByNum.set(t.ticketNumber.trim(), t);
+      }
+
+      for (const incT of snap.tickets || []) {
+        const tNum = normalizeStr(incT.ticketNumber);
+        if (!tNum) continue;
+        const linkedAsset = incT.assetCode ? assetByCode.get(normalizeAssetCode(incT.assetCode)) : undefined;
+        const existing = ticketByNum.get(tNum);
+
+        if (!existing) {
+          const res = db
+            .prepare(
+              `INSERT INTO maintenance_tickets (
+                branchId, ticketNumber, assetId, assetCode, assetTitle, employeeName, locationName,
+                issueDescription, repairType, repairLocation, vendorOrServiceCenter, priority, status,
+                sentDate, returnDate, costAmount, solutionNotes
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            )
+            .run(
+              branchId,
+              tNum,
+              linkedAsset?.id ?? null,
+              normalizeAssetCode(incT.assetCode || ''),
+              normalizeStr(incT.assetTitle),
+              normalizeStr(incT.employeeName),
+              normalizeStr(incT.locationName),
+              normalizeStr(incT.issueDescription),
+              normalizeStr(incT.repairType),
+              normalizeStr(incT.repairLocation) || 'داخل شعبه',
+              normalizeStr(incT.vendorOrServiceCenter),
+              normalizeStr(incT.priority) || 'عادی',
+              normalizeStr(incT.status) || 'ثبت شده',
+              Number(incT.sentDate) || Date.now(),
+              incT.returnDate ?? null,
+              Number(incT.costAmount) || 0,
+              normalizeStr(incT.solutionNotes)
+            );
+          const inserted = db.prepare('SELECT * FROM maintenance_tickets WHERE id = ?').get(Number(res.lastInsertRowid)) as MaintenanceTicket;
+          ticketByNum.set(tNum, inserted);
+          report.ticketsAdded++;
+        } else {
+          const preferInc =
+            incomingAlwaysWins ||
+            (!localAlwaysWins && (Number(incT.returnDate || 0) > Number(existing.returnDate || 0)));
+          const nextStatus = chooseValue(existing.status, normalizeStr(incT.status), preferInc);
+          const nextSolution = chooseValue(existing.solutionNotes, normalizeStr(incT.solutionNotes), preferInc);
+          const nextReturn = preferInc ? (incT.returnDate ?? existing.returnDate) : (existing.returnDate ?? incT.returnDate ?? null);
+          const nextCost = preferInc ? (Number(incT.costAmount) || existing.costAmount) : (existing.costAmount || Number(incT.costAmount) || 0);
+
+          if (
+            nextStatus !== existing.status ||
+            nextSolution !== existing.solutionNotes ||
+            nextReturn !== existing.returnDate ||
+            nextCost !== existing.costAmount
+          ) {
+            db.prepare(
+              `UPDATE maintenance_tickets SET status=?, solutionNotes=?, returnDate=?, costAmount=? WHERE id=?`
+            ).run(nextStatus, nextSolution, nextReturn, nextCost, existing.id);
+            report.ticketsUpdated++;
+          }
+        }
+      }
+
+      // 2f. Consumables (match by (name, compatibleModel), newer updatedAt wins in SMART)
+      const localCons = db.prepare('SELECT * FROM consumables WHERE branchId = ?').all(branchId) as Consumable[];
+      const consByKey = new Map<string, Consumable>();
+      for (const c of localCons) {
+        consByKey.set(`${collapseSpaces(c.name).toLowerCase()}||${collapseSpaces(c.compatibleModel).toLowerCase()}`, c);
+      }
+
+      for (const incC of snap.consumables || []) {
+        const cName = collapseSpaces(incC.name);
+        if (!cName) continue;
+        const cModel = collapseSpaces(incC.compatibleModel);
+        const key = `${cName.toLowerCase()}||${cModel.toLowerCase()}`;
+        const existing = consByKey.get(key);
+        if (!existing) {
+          db.prepare(
+            `INSERT INTO consumables (branchId, name, category, compatibleModel, quantity, minThreshold, unit, notes, updatedAt)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ).run(
+            branchId,
+            cName,
+            normalizeStr(incC.category),
+            cModel,
+            Number(incC.quantity) || 0,
+            Number(incC.minThreshold) || 2,
+            normalizeStr(incC.unit) || 'عدد',
+            normalizeStr(incC.notes),
+            Number(incC.updatedAt) || Date.now()
+          );
+          report.consumablesAdded++;
+        } else {
+          const preferInc =
+            incomingAlwaysWins ||
+            (!localAlwaysWins && (Number(incC.updatedAt) || 0) > (existing.updatedAt || 0));
+          if (preferInc) {
+            db.prepare(
+              `UPDATE consumables SET category=?, quantity=?, minThreshold=?, unit=?, notes=?, updatedAt=? WHERE id=?`
+            ).run(
+              chooseValue(existing.category, normalizeStr(incC.category), true),
+              Number(incC.quantity) ?? existing.quantity,
+              Number(incC.minThreshold) ?? existing.minThreshold,
+              chooseValue(existing.unit, normalizeStr(incC.unit), true),
+              chooseValue(existing.notes, normalizeStr(incC.notes), true),
+              Number(incC.updatedAt) || Date.now(),
+              existing.id
+            );
+            report.consumablesUpdated++;
+          }
+        }
+      }
+
+      // 2g. Asset Transfers (dedup by (assetCode, transferDate, transferReason))
+      const existingTransfers = db
+        .prepare('SELECT assetCode, transferDate, transferReason FROM asset_transfers WHERE branchId = ?')
+        .all(branchId) as Array<{ assetCode: string; transferDate: number; transferReason: string }>;
+      const transferKeys = new Set(
+        existingTransfers.map((t) => `${normalizeAssetCode(t.assetCode)}|${t.transferDate}|${collapseSpaces(t.transferReason)}`)
+      );
+
+      for (const incTr of snap.transfers || []) {
+        const aCode = normalizeAssetCode(incTr.assetCode || '');
+        const tDate = Number(incTr.transferDate) || 0;
+        const reason = collapseSpaces(incTr.transferReason);
+        const key = `${aCode}|${tDate}|${reason}`;
+        if (!aCode || transferKeys.has(key)) continue;
+        const linkedAsset = assetByCode.get(aCode);
+        if (!linkedAsset) continue;
+        const fromEmp = incTr.fromEmployeeName ? empByName.get(collapseSpaces(incTr.fromEmployeeName)) : undefined;
+        const toEmp = incTr.toEmployeeName ? empByName.get(collapseSpaces(incTr.toEmployeeName)) : undefined;
+
+        db.prepare(
+          `INSERT INTO asset_transfers (branchId, assetId, assetCode, fromEmployeeId, fromEmployeeName, toEmployeeId, toEmployeeName, fromLocation, toLocation, transferDate, transferReason, documentNumber)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+          branchId,
+          linkedAsset.id,
+          aCode,
+          fromEmp?.id ?? null,
+          normalizeStr(incTr.fromEmployeeName),
+          toEmp?.id ?? null,
+          normalizeStr(incTr.toEmployeeName),
+          normalizeStr(incTr.fromLocation),
+          normalizeStr(incTr.toLocation),
+          tDate || Date.now(),
+          reason,
+          normalizeStr(incTr.documentNumber)
+        );
+        transferKeys.add(key);
+        report.transfersAdded++;
+      }
+
+      // 2h. Maintenance Logs (dedup by (assetCode, loggedAt, actionTitle))
+      const existingLogs = db
+        .prepare('SELECT assetCode, loggedAt, actionTitle FROM maintenance_logs WHERE branchId = ?')
+        .all(branchId) as Array<{ assetCode: string; loggedAt: number; actionTitle: string }>;
+      const logKeys = new Set(
+        existingLogs.map((l) => `${normalizeAssetCode(l.assetCode)}|${l.loggedAt}|${collapseSpaces(l.actionTitle)}`)
+      );
+
+      for (const incLog of snap.maintenanceLogs || []) {
+        const aCode = normalizeAssetCode(incLog.assetCode || '');
+        const loggedAt = Number(incLog.loggedAt) || 0;
+        const actionTitle = collapseSpaces(incLog.actionTitle);
+        const key = `${aCode}|${loggedAt}|${actionTitle}`;
+        if (!actionTitle || logKeys.has(key)) continue;
+        const linkedAsset = aCode ? assetByCode.get(aCode) : undefined;
+        const linkedTicket = incLog.ticketNumber ? ticketByNum.get(normalizeStr(incLog.ticketNumber)) : undefined;
+
+        db.prepare(
+          `INSERT INTO maintenance_logs (branchId, assetId, assetCode, ticketId, ticketNumber, actionTitle, statusSnapshot, technicianName, partsUsed, costAmount, notes, loggedAt)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+          branchId,
+          linkedAsset?.id ?? null,
+          aCode,
+          linkedTicket?.id ?? null,
+          normalizeStr(incLog.ticketNumber),
+          actionTitle,
+          normalizeStr(incLog.statusSnapshot),
+          normalizeStr(incLog.technicianName),
+          normalizeStr(incLog.partsUsed),
+          Number(incLog.costAmount) || 0,
+          normalizeStr(incLog.notes),
+          loggedAt || Date.now()
+        );
+        logKeys.add(key);
+        report.maintenanceLogsAdded++;
+      }
+    }
+  });
+
+  tx();
+  return report;
+}
