@@ -15,6 +15,7 @@
     "node_modules/better-sqlite3/**/*"
   ],
   "win": {
+    "signAndEditExecutable": false,
     "target": [
       {
         "target": "nsis",
@@ -31,7 +32,7 @@
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "shortcutName": "تأمین نت"
+    "shortcutName": "TaminNet"
   },
   "portable": {
     "artifactName": "TaminNet-Portable-${version}.exe"

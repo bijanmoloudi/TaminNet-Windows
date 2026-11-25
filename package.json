@@ -2,6 +2,7 @@
   "name": "taminnet-desktop",
   "private": true,
   "version": "1.0.0",
+  "author": "TaminNet",
   "description": "سامانه دسکتاپ ویندوزی تأمین نت — مدیریت اموال، شبکه و تعمیرات فناوری اطلاعات شعب",
   "main": "electron/main.cjs",
   "type": "module",

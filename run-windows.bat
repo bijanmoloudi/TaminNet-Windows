@@ -2,7 +2,7 @@
 chcp 65001 >nul
 title TaminNet Desktop - Windows Launcher
 echo ====================================================
-echo   TaminNet Desktop (تامین نت - نسخه دسکتاپ ویندوز)
+echo   TaminNet Desktop - Windows Launcher
 echo ====================================================
 echo.
 
@@ -16,7 +16,7 @@ if %errorlevel% neq 0 (
 
 if not exist "node_modules" (
     echo Installing packages for first run...
-    call npm install
+    call npm install --legacy-peer-deps
     if %errorlevel% neq 0 (
         echo [ERROR] npm install failed.
         pause

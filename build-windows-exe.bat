@@ -2,24 +2,24 @@
 chcp 65001 >nul
 title TaminNet Desktop - Build Windows EXE Installer
 echo ========================================================
-echo   Building TaminNet Windows Installer (.exe) & Portable
+echo   Building TaminNet Windows Setup and Portable EXE
 echo ========================================================
 echo.
 
 where node >nul 2>nul
 if %errorlevel% neq 0 (
-    echo [ERROR] Node.js 20 LTS is required to build the .exe file.
+    echo [ERROR] Node.js 20 LTS is required to build the EXE file.
     echo Download from: https://nodejs.org
     pause
     exit /b 1
 )
 
 echo [1/4] Installing project dependencies...
-call npm install
+call npm install --legacy-peer-deps
 if %errorlevel% neq 0 goto :fail
 
 echo [2/4] Installing Electron and Electron Builder...
-call npm install -D electron electron-builder
+call npm install -D electron electron-builder --legacy-peer-deps
 if %errorlevel% neq 0 goto :fail
 
 echo [3/4] Building frontend and embedded SQLite server...
@@ -28,13 +28,13 @@ if %errorlevel% neq 0 goto :fail
 call npm run build:server
 if %errorlevel% neq 0 goto :fail
 
-echo [4/4] Packaging Windows Installer (.exe) and Portable (.exe)...
+echo [4/4] Packaging Windows Setup EXE and Portable EXE...
 call npx electron-builder --win --config electron-builder.json
 if %errorlevel% neq 0 goto :fail
 
 echo.
 echo ========================================================
-echo   SUCCESS! Your Windows .exe files are ready in:
+echo   SUCCESS! Your Windows EXE files are ready in:
 echo   %cd%\release\
 echo ========================================================
 explorer "%cd%\release"
