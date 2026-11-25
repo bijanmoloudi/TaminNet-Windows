@@ -1,6 +1,12 @@
-import Database from 'better-sqlite3';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
+import initSqlJs, { type BindParams, type Database as SqlJsDatabase, type SqlValue } from 'sql.js';
+
+const CURRENT_DIR =
+  typeof __dirname !== 'undefined'
+    ? __dirname
+    : path.dirname(fileURLToPath(import.meta.url));
 
 const DATA_DIR = process.env.TAMINNET_DATA_DIR
   ? path.resolve(process.env.TAMINNET_DATA_DIR)
@@ -10,10 +16,160 @@ if (!fs.existsSync(DATA_DIR)) {
 }
 
 const DB_PATH = path.join(DATA_DIR, 'taminnet.db');
-export const db = new Database(DB_PATH);
 
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+function normalizeParams(params: unknown[]): SqlValue[] {
+  return params.map((p) => {
+    if (p === undefined || p === null) return null;
+    if (typeof p === 'boolean') return p ? 1 : 0;
+    if (typeof p === 'number' || typeof p === 'string' || p instanceof Uint8Array) return p;
+    return String(p);
+  });
+}
+
+class SqlJsAdapter {
+  private raw: SqlJsDatabase | null = null;
+  private txDepth = 0;
+
+  private ensureRaw(): SqlJsDatabase {
+    if (!this.raw) {
+      throw new Error('Database has not been initialized. Call await initDatabase() first.');
+    }
+    return this.raw;
+  }
+
+  async open(): Promise<void> {
+    if (this.raw) return;
+
+    const wasmCandidates = [
+      path.join(CURRENT_DIR, 'sql-wasm.wasm'),
+      path.resolve(process.cwd(), 'dist-server', 'sql-wasm.wasm'),
+      path.resolve(process.cwd(), 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm'),
+      path.resolve(CURRENT_DIR, '..', 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm'),
+    ];
+    const foundWasm = wasmCandidates.find((p) => fs.existsSync(p));
+    let wasmBinary: ArrayBuffer | undefined;
+    if (foundWasm) {
+      const buf = fs.readFileSync(foundWasm);
+      wasmBinary = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
+    }
+
+    const SQL = await initSqlJs(wasmBinary ? { wasmBinary } : undefined);
+    if (fs.existsSync(DB_PATH)) {
+      const fileData = fs.readFileSync(DB_PATH);
+      this.raw = new SQL.Database(fileData);
+    } else {
+      this.raw = new SQL.Database();
+    }
+    this.raw.run('PRAGMA foreign_keys = ON;');
+  }
+
+  persist(): void {
+    const raw = this.ensureRaw();
+    const data = Buffer.from(raw.export());
+    const tmpPath = `${DB_PATH}.tmp`;
+    try {
+      fs.writeFileSync(tmpPath, data);
+      fs.renameSync(tmpPath, DB_PATH);
+    } catch {
+      fs.writeFileSync(DB_PATH, data);
+    }
+  }
+
+  exec(sql: string): void {
+    const raw = this.ensureRaw();
+    raw.exec(sql);
+    if (this.txDepth === 0) {
+      this.persist();
+    }
+  }
+
+  prepare(sql: string) {
+    const self = this;
+    return {
+      get(...params: unknown[]): unknown {
+        const raw = self.ensureRaw();
+        const stmt = raw.prepare(sql);
+        try {
+          if (params.length > 0) stmt.bind(normalizeParams(params) as BindParams);
+          if (!stmt.step()) return undefined;
+          return stmt.getAsObject();
+        } finally {
+          stmt.free();
+        }
+      },
+      all(...params: unknown[]): unknown[] {
+        const raw = self.ensureRaw();
+        const stmt = raw.prepare(sql);
+        const rows: unknown[] = [];
+        try {
+          if (params.length > 0) stmt.bind(normalizeParams(params) as BindParams);
+          while (stmt.step()) {
+            rows.push(stmt.getAsObject());
+          }
+          return rows;
+        } finally {
+          stmt.free();
+        }
+      },
+      run(...params: unknown[]): { lastInsertRowid: number; changes: number } {
+        const raw = self.ensureRaw();
+        const stmt = raw.prepare(sql);
+        try {
+          if (params.length > 0) stmt.bind(normalizeParams(params) as BindParams);
+          stmt.step();
+        } finally {
+          stmt.free();
+        }
+        const metaStmt = raw.prepare('SELECT last_insert_rowid() AS id, changes() AS c');
+        let lastInsertRowid = 0;
+        let changes = 0;
+        try {
+          if (metaStmt.step()) {
+            const row = metaStmt.getAsObject() as { id?: number; c?: number };
+            lastInsertRowid = Number(row.id ?? 0);
+            changes = Number(row.c ?? 0);
+          }
+        } finally {
+          metaStmt.free();
+        }
+        if (self.txDepth === 0) {
+          self.persist();
+        }
+        return { lastInsertRowid, changes };
+      },
+    };
+  }
+
+  transaction<T>(fn: () => T): () => T {
+    return () => {
+      const raw = this.ensureRaw();
+      const isOuter = this.txDepth === 0;
+      if (isOuter) raw.run('BEGIN TRANSACTION;');
+      this.txDepth++;
+      try {
+        const result = fn();
+        this.txDepth--;
+        if (isOuter) {
+          raw.run('COMMIT;');
+          this.persist();
+        }
+        return result;
+      } catch (err) {
+        this.txDepth--;
+        if (isOuter) {
+          try {
+            raw.run('ROLLBACK;');
+          } catch {
+            // ignore rollback error
+          }
+        }
+        throw err;
+      }
+    };
+  }
+}
+
+export const db = new SqlJsAdapter();
 
 export const STANDARD_LOCATIONS: Array<{ name: string; floor: string; isStorage: number }> = [
   { name: 'ریاست شعبه', floor: 'همکف', isStorage: 0 },
@@ -283,7 +439,8 @@ export const DEFAULT_CONFIG_OPTIONS: Array<{ category: string; itemGroup: string
   { category: 'CONSUMABLE_UNIT', itemGroup: 'ALL', optionValue: 'جفت' },
 ];
 
-export function initDatabase(): void {
+export async function initDatabase(): Promise<void> {
+  await db.open();
   db.exec(`
     CREATE TABLE IF NOT EXISTS branches (
       id INTEGER PRIMARY KEY AUTOINCREMENT,

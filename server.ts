@@ -40,8 +40,6 @@ const CURRENT_DIR =
     ? __dirname
     : path.dirname(fileURLToPath(import.meta.url));
 
-initDatabase();
-
 const app = express();
 app.use(express.json({ limit: '25mb' }));
 app.use(express.raw({ type: 'application/octet-stream', limit: '15mb' }));
@@ -1264,6 +1262,7 @@ app.post('/api/sync/adb/full-sync', async (req, res) => {
 // Vite Dev Middleware / Production Static Serving
 // ---------------------------------------------------------------------------
 export async function startServer(requestedPort?: number): Promise<{ port: number }> {
+  await initDatabase();
   const port = requestedPort ?? (Number(process.env.PORT) || 3000);
 
   if (process.env.NODE_ENV !== 'production' && process.env.TAMINNET_EMBEDDED !== '1') {

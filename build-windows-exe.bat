@@ -14,6 +14,10 @@ if %errorlevel% neq 0 (
     exit /b 1
 )
 
+if exist "node_modules\better-sqlite3" (
+    rmdir /s /q "node_modules\better-sqlite3"
+)
+
 echo [1/4] Installing project dependencies...
 call npm install --legacy-peer-deps
 if %errorlevel% neq 0 goto :fail
