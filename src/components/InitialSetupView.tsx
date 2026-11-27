@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Building2, Upload, ShieldCheck } from 'lucide-react';
 import { api } from '../api/client';
+import { ComboInput } from './ComboInput';
+import { IP_PREFIX_PRESETS } from '../constants/branchPresets';
 import type { Branch } from '../types/taminnet';
 import { normalizeBranchCode, normalizeSubnetPrefix } from '../utils/format';
 
@@ -12,11 +14,10 @@ interface InitialSetupViewProps {
 export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSetupViewProps) {
   const [branchCode, setBranchCode] = useState('');
   const [branchName, setBranchName] = useState('');
-  const [province, setProvince] = useState('');
   const [city, setCity] = useState('');
   const [orgTitle, setOrgTitle] = useState('سازمان تأمین اجتماعی');
   const [itOfficerName, setItOfficerName] = useState('');
-  const [subnetPrefix, setSubnetPrefix] = useState('172.31.11.');
+  const [subnetPrefix, setSubnetPrefix] = useState('172.31.');
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState('');
@@ -38,7 +39,7 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
       const created = await api.createBranch({
         branchCode: code,
         branchName: branchName.trim(),
-        province: province.trim(),
+        province: 'یزد',
         city: city.trim(),
         orgTitle: orgTitle.trim() || 'سازمان تأمین اجتماعی',
         itOfficerName: itOfficerName.trim(),
@@ -144,33 +145,12 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium">استان</label>
-            <input
-              type="text"
-              value={province}
-              onChange={(e) => setProvince(e.target.value)}
-              placeholder="یزد"
-              className="input-field w-full rounded-lg px-3.5 py-2.5 text-sm"
-            />
-          </div>
-
-          <div>
             <label className="mb-1.5 block text-xs font-medium">شهرستان</label>
             <input
               type="text"
               value={city}
               onChange={(e) => setCity(e.target.value)}
               placeholder="اردکان"
-              className="input-field w-full rounded-lg px-3.5 py-2.5 text-sm"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-xs font-medium">عنوان سازمان</label>
-            <input
-              type="text"
-              value={orgTitle}
-              onChange={(e) => setOrgTitle(e.target.value)}
               className="input-field w-full rounded-lg px-3.5 py-2.5 text-sm"
             />
           </div>
@@ -186,15 +166,24 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
             />
           </div>
 
-          <div className="sm:col-span-2">
-            <label className="mb-1.5 block text-xs font-medium">پیشوند شبکه IP شعبه</label>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium">عنوان سازمان</label>
             <input
               type="text"
-              dir="ltr"
+              value={orgTitle}
+              onChange={(e) => setOrgTitle(e.target.value)}
+              className="input-field w-full rounded-lg px-3.5 py-2.5 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium">پیشوند شبکه IP شعبه</label>
+            <ComboInput
               value={subnetPrefix}
-              onChange={(e) => setSubnetPrefix(e.target.value)}
-              placeholder="172.31.11."
-              className="input-field font-code w-full rounded-lg px-3.5 py-2.5 text-left text-sm"
+              onChange={setSubnetPrefix}
+              options={IP_PREFIX_PRESETS}
+              placeholder="172.31."
+              ltr
             />
           </div>
 

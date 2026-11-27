@@ -143,7 +143,7 @@ export interface NetworkNode {
   patchPanel: string;
   portNumber: number;
   nodeCode: string;
-  status: 'idle' | 'active' | 'reserved';
+  status: 'idle' | 'active' | 'reserved' | 'faulty';
   connectedAssetId: number | null;
   connectedDeviceTitle: string;
   ipAddress: string;
@@ -164,7 +164,21 @@ export interface Consumable {
   unit: string;
   notes: string;
   updatedAt: number;
+  lastRestockedAt?: number;
+  // Schema v7 serial tracking fields
+  serialNumber: string;
+  brand: string;
+  model: string;
+  connectionType: string;
+  status: string;
+  currentEmployeeId: number | null;
+  currentEmployeeName: string;
+  currentLocationName: string;
+  currentAssetCode: string;
+  currentAssetTitle: string;
 }
+
+export type ConsumableActionType = 'تحویل به همکار' | 'جابجایی بین همکاران' | 'عودت به انبار';
 
 export interface ConsumableIssue {
   id: number;
@@ -182,6 +196,10 @@ export interface ConsumableIssue {
   assetTitle: string;
   issuedAt: number;
   notes: string;
+  // Schema v7 serial timeline fields
+  serialNumber: string;
+  actionType: string;
+  fromEmployeeName: string;
 }
 
 export interface ConfigOption {
@@ -208,7 +226,7 @@ export interface BranchBackupSnapshot {
 
 export interface TaminNetSyncPackage {
   packageType: 'TAMIN_NET_USB_SYNC';
-  schemaVersion: 6;
+  schemaVersion: 7;
   exportedAt: number;
   sourcePlatform: 'WINDOWS' | 'ANDROID';
   sourceDevice: string;
@@ -235,6 +253,11 @@ export interface SyncMergeReport {
   optionsAdded: number;
 }
 
+export interface IpConflict {
+  ip: string;
+  items: string[];
+}
+
 export interface DashboardSummary {
   totalAssets: number;
   activeAssets: number;
@@ -248,6 +271,7 @@ export interface DashboardSummary {
   activePorts: number;
   reservedPorts: number;
   lowStockConsumables: number;
+  ipConflicts: IpConflict[];
   categoryCounts: Array<{ category: string; count: number }>;
   recentTransfers: AssetTransfer[];
   recentTickets: MaintenanceTicket[];
@@ -259,35 +283,48 @@ export const ASSET_CATEGORIES = [
   'چاپگر',
   'اسکنر',
   'تلفن VoIP',
-  'یو‌پی‌اس',
+  'UPS',
   'تجهیزات شبکه',
+  'تبلت و لپ‌تاپ',
   'سایر',
 ] as const;
 
 export const COMPUTER_TYPES = [
   'کیس',
+  'مینی‌کیس',
   'آل‌این‌وان',
-  'لپ‌تاپ',
   'تین‌کلاینت',
   'سرور',
 ] as const;
 
 export const ASSET_STATUSES = [
-  'فعال',
-  'در انبار',
+  'فعال - تحویل',
+  'موجود در انبار',
+  'در انتظار تعمیر',
   'در حال تعمیر',
-  'اسقاط و راکد',
+  'اسقاطی',
+] as const;
+
+export const CONSUMABLE_STATUSES = [
+  'موجود در انبار',
+  'تحویل به همکار',
+  'خراب / اسقاط',
+] as const;
+
+export const CONNECTION_TYPES = ['باسیم', 'بی‌سیم'] as const;
+
+export const ISSUE_ACTION_TYPES = [
+  'تحویل به همکار',
+  'جابجایی بین همکاران',
+  'عودت به انبار',
 ] as const;
 
 export const TICKET_STATUSES = [
-  'ثبت شده',
-  'در حال بررسی',
-  'ارسال به تعمیرگاه',
-  'در انتظار قطعه',
-  'تعمیر شده',
-  'تحویل شده',
+  'در انتظار تعمیر',
+  'در حال تعمیر',
+  'تکمیل شده',
 ] as const;
 
-export const TICKET_PRIORITIES = ['عادی', 'فوری', 'بحرانی'] as const;
+export const TICKET_PRIORITIES = ['عادی', 'فوری', 'حیاتی'] as const;
 
-export const REPAIR_LOCATIONS = ['داخل شعبه', 'تعمیرگاه مجاز', 'اداره کل استان'] as const;
+export const REPAIR_LOCATIONS = ['درون‌سازمانی', 'برون‌سپاری'] as const;

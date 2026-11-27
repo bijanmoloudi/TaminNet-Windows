@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Plus } from 'lucide-react';
+import { Check, ChevronDown, Plus, X } from 'lucide-react';
 
 interface ComboInputProps {
   value: string;
   onChange: (value: string) => void;
-  options: string[];
+  options: readonly string[];
+  onCreateOption?: (newValue: string) => Promise<void> | void;
   placeholder?: string;
   ltr?: boolean;
   required?: boolean;
@@ -12,14 +13,18 @@ interface ComboInputProps {
   className?: string;
 }
 
+const HAS_PERSIAN_RE = /[\u0600-\u06FF]/;
+
 /**
- * Editable Combobox for desktop forms:
- * Allows both browsing/filtering predefined options AND typing a brand-new custom value cleanly.
+ * Editable Windows-style Combobox for desktop forms:
+ * Allows browsing/filtering predefined options AND typing/saving custom values to SQLite.
+ * Automatically preserves crisp Persian typography for RTL placeholders even in LTR code fields.
  */
 export function ComboInput({
   value,
   onChange,
   options,
+  onCreateOption,
   placeholder = '',
   ltr = false,
   required = false,
@@ -27,7 +32,9 @@ export function ComboInput({
   className = '',
 }: ComboInputProps) {
   const [open, setOpen] = useState(false);
+  const [isFiltering, setIsFiltering] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState(0);
+  const [savingNew, setSavingNew] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -48,10 +55,9 @@ export function ComboInput({
 
   const filtered = useMemo(() => {
     const q = value.trim().toLowerCase();
-    if (!q) return uniqueOptions;
-    const exactOrContains = uniqueOptions.filter((o) => o.toLowerCase().includes(q));
-    return exactOrContains;
-  }, [uniqueOptions, value]);
+    if (!isFiltering || !q) return uniqueOptions;
+    return uniqueOptions.filter((o) => o.toLowerCase().includes(q));
+  }, [uniqueOptions, value, isFiltering]);
 
   const isCustomNewValue = useMemo(() => {
     const clean = value.trim();
@@ -64,6 +70,7 @@ export function ComboInput({
     const handleOutside = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false);
+        setIsFiltering(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
@@ -71,18 +78,41 @@ export function ComboInput({
   }, [open]);
 
   useEffect(() => {
-    setHighlightIndex(0);
-  }, [value, open]);
+    if (open) {
+      const idx = filtered.findIndex((o) => o.toLowerCase() === value.trim().toLowerCase());
+      setHighlightIndex(idx >= 0 ? idx : 0);
+    } else {
+      setHighlightIndex(0);
+    }
+  }, [value, open, filtered]);
 
   const selectValue = (nextVal: string) => {
     onChange(nextVal);
     setOpen(false);
+    setIsFiltering(false);
+  };
+
+  const commitNewOption = async () => {
+    const trimmed = value.trim();
+    if (!trimmed) return;
+    onChange(trimmed);
+    setOpen(false);
+    setIsFiltering(false);
+    if (onCreateOption) {
+      try {
+        setSavingNew(true);
+        await onCreateOption(trimmed);
+      } finally {
+        setSavingNew(false);
+      }
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (!open) {
+        setIsFiltering(false);
         setOpen(true);
       } else if (filtered.length > 0) {
         setHighlightIndex((i) => (i + 1) % filtered.length);
@@ -96,13 +126,23 @@ export function ComboInput({
       if (filtered.length > 0 && highlightIndex < filtered.length) {
         e.preventDefault();
         selectValue(filtered[highlightIndex]);
+      } else if (isCustomNewValue) {
+        e.preventDefault();
+        void commitNewOption();
       } else {
         setOpen(false);
+        setIsFiltering(false);
       }
     } else if (e.key === 'Escape') {
       setOpen(false);
+      setIsFiltering(false);
     }
   };
+
+  const hasValue = value.trim().length > 0;
+  const valueIsPersian = hasValue && HAS_PERSIAN_RE.test(value);
+  const placeholderIsPersian = !hasValue && HAS_PERSIAN_RE.test(placeholder);
+  const useLtrInput = ltr && !valueIsPersian && !placeholderIsPersian;
 
   return (
     <div ref={containerRef} className={`relative ${className}`}>
@@ -110,40 +150,72 @@ export function ComboInput({
         <input
           ref={inputRef}
           type="text"
-          dir={ltr ? 'ltr' : 'rtl'}
+          dir={useLtrInput ? 'ltr' : 'rtl'}
           value={value}
           required={required}
           placeholder={placeholder}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            setIsFiltering(false);
+            setOpen(true);
+          }}
+          onClick={() => {
+            setIsFiltering(false);
+            setOpen(true);
+          }}
           onChange={(e) => {
             onChange(e.target.value);
+            setIsFiltering(true);
             if (!open) setOpen(true);
           }}
           onKeyDown={handleKeyDown}
-          className={`input-field w-full rounded-lg py-2 text-sm ${
-            ltr ? 'font-code pl-9 pr-3 text-left' : 'pl-9 pr-3 text-right'
+          className={`input-field h-[38px] w-full rounded-lg text-sm ${
+            useLtrInput
+              ? 'font-code pl-14 pr-3 text-left'
+              : 'font-persian pl-14 pr-3 text-right'
           }`}
         />
-        <button
-          type="button"
-          tabIndex={-1}
-          onClick={() => {
-            setOpen((prev) => !prev);
-            inputRef.current?.focus();
-          }}
-          aria-label="نمایش گزینه‌ها"
-          className="absolute left-1.5 flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-        >
-          <ChevronDown className={`h-4 w-4 transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
-        </button>
+
+        <div className="absolute left-1.5 flex items-center gap-0.5">
+          {hasValue && (
+            <button
+              type="button"
+              tabIndex={-1}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                onChange('');
+                setIsFiltering(false);
+                inputRef.current?.focus();
+              }}
+              aria-label="پاک کردن مقدار"
+              className="flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <button
+            type="button"
+            tabIndex={-1}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              setIsFiltering(false);
+              setOpen((prev) => !prev);
+              inputRef.current?.focus();
+            }}
+            aria-label="نمایش گزینه‌ها"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+          >
+            <ChevronDown className={`h-4 w-4 transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
+          </button>
+        </div>
       </div>
 
       {open && (
-        <div className="surface-panel absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-lg py-1 shadow-lg">
+        <div className="surface-dialog absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-lg py-1">
           {filtered.length > 0 ? (
             filtered.map((opt, idx) => {
               const selected = opt.toLowerCase() === value.trim().toLowerCase();
               const highlighted = idx === highlightIndex;
+              const optIsLtr = ltr && !HAS_PERSIAN_RE.test(opt);
               return (
                 <button
                   key={opt}
@@ -154,10 +226,10 @@ export function ComboInput({
                   }}
                   onMouseEnter={() => setHighlightIndex(idx)}
                   className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-xs transition-colors ${
-                    ltr ? 'font-code text-left' : 'text-right'
+                    optIsLtr ? 'font-code text-left' : 'font-persian text-right'
                   } ${
                     highlighted
-                      ? 'bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)] font-semibold'
+                      ? 'bg-[var(--tamin-primary-soft)] font-semibold text-[var(--tamin-primary)]'
                       : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800/70'
                   }`}
                 >
@@ -167,22 +239,25 @@ export function ComboInput({
               );
             })
           ) : (
-            <div className="px-3 py-2.5 text-xs text-slate-500 dark:text-slate-400">
-              {isCustomNewValue ? '' : emptyText}
-            </div>
+            !isCustomNewValue && (
+              <div className="px-3 py-2.5 text-xs text-slate-500 dark:text-slate-400">{emptyText}</div>
+            )
           )}
 
           {isCustomNewValue && (
             <button
               type="button"
+              disabled={savingNew}
               onMouseDown={(e) => {
                 e.preventDefault();
-                selectValue(value.trim());
+                void commitNewOption();
               }}
-              className="flex w-full items-center gap-2 border-t border-slate-100 px-3 py-2 text-right text-xs font-medium text-[var(--tamin-primary)] hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/70"
+              className="flex w-full items-center gap-2 border-t border-slate-100 bg-slate-50/70 px-3 py-2 text-right text-xs font-semibold text-[var(--tamin-primary)] hover:bg-[var(--tamin-primary-soft)] dark:border-slate-800 dark:bg-slate-900/50"
             >
               <Plus className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">ثبت مقدار جدید: {value.trim()}</span>
+              <span className="truncate">
+                {savingNew ? 'در حال ذخیره...' : `ثبت و ذخیره مقدار جدید: ${value.trim()}`}
+              </span>
             </button>
           )}
         </div>

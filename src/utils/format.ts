@@ -42,8 +42,8 @@ export function composeIpAddress(subnetPrefix: string, lastOctet: string): strin
 }
 
 export function formatCurrencyRial(amount: number | null | undefined): string {
-  if (!amount || amount <= 0) return '۰ ریال';
-  return `${toPersianDigits(Math.round(amount).toLocaleString('en-US'))} ریال`;
+  if (!amount || amount <= 0) return '۰ تومان';
+  return `${toPersianDigits(Math.round(amount).toLocaleString('en-US'))} تومان`;
 }
 
 export function buildAssetDisplayTitle(asset: Pick<
@@ -59,11 +59,16 @@ export function buildAssetDisplayTitle(asset: Pick<
     ].filter(Boolean);
     return parts.join(' | ');
   }
+  const typeLabel = asset.computerType
+    ? asset.category === 'کامپیوتر'
+      ? asset.computerType
+      : `${asset.category} (${asset.computerType})`
+    : asset.category;
   const parts = [
-    asset.category === 'کامپیوتر' && asset.computerType ? asset.computerType : asset.category,
+    typeLabel,
     [asset.brand, asset.model].filter(Boolean).join(' '),
     asset.category === 'مانیتور' && asset.screenSize ? asset.screenSize : '',
-    asset.category === 'یو‌پی‌اس' && asset.powerRating ? asset.powerRating : '',
+    (asset.category === 'UPS' || asset.category === 'یو‌پی‌اس') && asset.powerRating ? asset.powerRating : '',
   ].filter(Boolean);
   return parts.join(' | ');
 }
@@ -83,13 +88,15 @@ export function buildAssetSpecSummary(asset: Asset): string {
   if (asset.category === 'مانیتور') {
     return [asset.brand, asset.model, asset.screenSize].filter(Boolean).join(' | ') || '—';
   }
-  if (asset.category === 'یو‌پی‌اس') {
-    return [asset.brand, asset.model, asset.powerRating].filter(Boolean).join(' | ') || '—';
+  if (asset.category === 'UPS' || asset.category === 'یو‌پی‌اس') {
+    return [asset.computerType, asset.brand, asset.model, asset.powerRating].filter(Boolean).join(' | ') || '—';
   }
   if (asset.category === 'تلفن VoIP') {
     return [asset.brand, asset.model, asset.voipExtension ? `داخلی ${asset.voipExtension}` : ''].filter(Boolean).join(' | ') || '—';
   }
-  return [asset.brand, asset.model, asset.serialNumber ? `سریال ${asset.serialNumber}` : ''].filter(Boolean).join(' | ') || '—';
+  return [asset.computerType, asset.brand, asset.model, asset.serialNumber ? `سریال ${asset.serialNumber}` : '']
+    .filter(Boolean)
+    .join(' | ') || '—';
 }
 
 export function sanitizeAssetByCategory<T extends Partial<Asset>>(input: T): T {
@@ -97,6 +104,7 @@ export function sanitizeAssetByCategory<T extends Partial<Asset>>(input: T): T {
   const category = out.category || '';
   const isComputer = category === 'کامپیوتر';
   const isCase = isComputer && out.computerType === 'کیس';
+  const isUps = category === 'UPS' || category === 'یو‌پی‌اس';
 
   if (out.assetCode !== undefined) {
     out.assetCode = normalizeAssetCode(out.assetCode);
@@ -114,8 +122,8 @@ export function sanitizeAssetByCategory<T extends Partial<Asset>>(input: T): T {
     out.voipExtension = toEnglishDigits(out.voipExtension).trim();
   }
 
+  // NOTE: computerType stores universal Equipment SubType (زیرگروه) across all categories!
   if (!isComputer) {
-    out.computerType = '';
     out.cpuType = '';
     out.cpuSeries = '';
     out.ramSize = '';
@@ -130,7 +138,7 @@ export function sanitizeAssetByCategory<T extends Partial<Asset>>(input: T): T {
   if (category !== 'مانیتور') {
     out.screenSize = '';
   }
-  if (category !== 'یو‌پی‌اس') {
+  if (!isUps) {
     out.powerRating = '';
   }
   if (category !== 'تلفن VoIP') {

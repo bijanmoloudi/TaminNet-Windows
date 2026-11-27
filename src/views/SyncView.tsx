@@ -159,7 +159,7 @@ export function SyncView({ branch, onRefresh, onToast }: SyncViewProps) {
       <div>
         <h2 className="text-[1.43rem] font-bold">همگام‌سازی دوطرفه USB با نسخه اندروید</h2>
         <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-          پروتکل استاندارد TaminNetSyncPackage | نسخه ۱.۰ | دیتابیس Schema v6 | کاملاً آفلاین بدون نیاز به اینترنت
+          پروتکل استاندارد TaminNetSyncPackage | نسخه ۱.۲ | دیتابیس Schema v7 | کاملاً آفلاین بدون نیاز به اینترنت
         </p>
       </div>
 
@@ -200,14 +200,14 @@ export function SyncView({ branch, onRefresh, onToast }: SyncViewProps) {
               <div>
                 <h3 className="text-[1.14rem] font-semibold">روش اول | اتصال مستقیم با کابل USB</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  پل امن محلی روی <span className="font-code">127.0.0.1:8765</span> از طریق ADB Forward
+                  پل امن محلی روی <span className="font-code">127.0.0.1:18475</span> از طریق ADB Forward و هدر <span className="font-code">X-Sync-Token</span>
                 </p>
               </div>
             </div>
 
             <ol className="mt-4 space-y-2 text-xs leading-6 text-slate-600 dark:text-slate-300">
               <li>۱. گوشی را با کابل USB به رایانه وصل کرده و در اپلیکیشن اندروید گزینه «روشن کردن پل USB» را بزنید.</li>
-              <li>۲. دکمه بررسی اتصال را کلیک کنید تا پورت محلی <span className="font-code">8765</span> متصل شود.</li>
+              <li>۲. دکمه بررسی اتصال را کلیک کنید تا پورت محلی <span className="font-code">18475</span> متصل شود.</li>
               <li>۳. کد امنیتی ۴ رقمی نمایش‌داده‌شده در گوشی را وارد کرده و «همگام‌سازی کامل دوطرفه» را اجرا کنید.</li>
             </ol>
 

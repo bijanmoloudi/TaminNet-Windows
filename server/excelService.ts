@@ -44,16 +44,39 @@ const SUBHEADER_FILL: ExcelJS.Fill = {
 };
 
 function getStatusStyle(status: string): { fill: string; color: string } | null {
-  if (['فعال', 'تعمیر شده', 'تحویل شده', 'موجودی کافی'].includes(status)) {
+  if (
+    [
+      'فعال',
+      'فعال - تحویل',
+      'تکمیل شده',
+      'تعمیر شده',
+      'تحویل شده',
+      'موجودی کافی',
+      'موجود در انبار',
+      'عودت به انبار',
+    ].includes(status)
+  ) {
     return { fill: 'FFDCFCE7', color: 'FF15803D' };
   }
-  if (['در حال تعمیر', 'رزرو', 'نیازمند شارژ', 'فوری', 'در انتظار قطعه', 'ارسال به تعمیرگاه'].includes(status)) {
+  if (
+    [
+      'در انتظار تعمیر',
+      'در حال تعمیر',
+      'رزرو',
+      'نیازمند شارژ',
+      'فوری',
+      'در انتظار قطعه',
+      'ارسال به تعمیرگاه',
+      'جابجایی همکار',
+      'جابجایی بین همکاران',
+    ].includes(status)
+  ) {
     return { fill: 'FFFEF3C7', color: 'FFB45309' };
   }
-  if (['اسقاط و راکد', 'بحرانی'].includes(status)) {
+  if (['اسقاطی', 'اسقاط و راکد', 'خراب / اسقاط', 'بحرانی', 'حیاتی', 'معیوب'].includes(status)) {
     return { fill: 'FFFEE2E2', color: 'FFDC2626' };
   }
-  if (['در انبار', 'آزاد', 'ثبت شده', 'در حال بررسی'].includes(status)) {
+  if (['در انبار', 'آزاد', 'ثبت شده', 'در حال بررسی', 'تحویل به همکار', 'تحویل اولیه'].includes(status)) {
     return { fill: 'FFE0F2FE', color: 'FF0369A1' };
   }
   return null;
@@ -92,6 +115,8 @@ function initOfficialLandscapeSheet(
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 0,
+      horizontalDpi: 300,
+      verticalDpi: 300,
       margins: { left: 0.35, right: 0.35, top: 0.45, bottom: 0.55, header: 0.2, footer: 0.25 },
       printTitlesRow: `1:${headerRowIndex}`,
     },
@@ -118,12 +143,10 @@ function initOfficialLandscapeSheet(
   c2.alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getRow(2).height = 24;
 
-  // Row 3: Province / IT Officer / Jalali Date
+  // Row 3: Branch Metadata (IT Officer / Jalali Date — no province)
   ws.mergeCells(`A3:${lastCol}3`);
   const c3 = ws.getCell('A3');
   c3.value = [
-    branch.province ? `استان ${branch.province}` : '',
-    branch.city ? `شهرستان ${branch.city}` : '',
     branch.itOfficerName ? `مسئول فناوری اطلاعات: ${branch.itOfficerName}` : '',
     `تاریخ گزارش: ${formatJalali(Date.now(), true)}`,
   ]
@@ -143,7 +166,7 @@ function initOfficialLandscapeSheet(
   columns.forEach((col, i) => {
     const cell = hRow.getCell(i + 1);
     cell.value = col.header;
-    cell.font = { name: 'B Nazanin', size: 11.5, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.font = { name: 'B Nazanin', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
     cell.fill = HEADER_FILL;
     cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
     cell.border = BORDER_HEADER;
@@ -165,7 +188,7 @@ function styleDataRow(
     const isStatus = statusColIndexes.includes(colNumber);
 
     if (isCode) {
-      cell.font = { name: 'Tahoma', size: 9.5, bold: true, color: { argb: 'FF0F172A' } };
+      cell.font = { name: 'Tahoma', size: 10, bold: true, color: { argb: 'FF0F172A' } };
       cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
     } else {
       cell.font = { name: 'B Nazanin', size: 11, color: { argb: 'FF0F172A' } };
@@ -214,7 +237,7 @@ export async function generateAssetsReportBuffer(branch: Branch, assets: Asset[]
     const r = ws.addRow({
       rowNum: toPersianDigits(idx + 1),
       assetCode: a.assetCode,
-      category: a.category === 'کامپیوتر' && a.computerType ? `${a.category} | ${a.computerType}` : a.category,
+      category: a.computerType ? `${a.category} | ${a.computerType}` : a.category,
       title: buildAssetDisplayTitle(a),
       specs: buildAssetSpecSummary(a),
       serialNumber: a.serialNumber || '—',
@@ -229,7 +252,7 @@ export async function generateAssetsReportBuffer(branch: Branch, assets: Asset[]
   });
 
   const arrayBuffer = await wb.xlsx.writeBuffer();
-  return Buffer.from(arrayBuffer);
+  return Buffer.from(new Uint8Array(arrayBuffer));
 }
 
 // ---------------------------------------------------------------------------
@@ -254,6 +277,8 @@ export async function generateHandoverReceiptBuffer(
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 0,
+      horizontalDpi: 300,
+      verticalDpi: 300,
       margins: { left: 0.4, right: 0.4, top: 0.45, bottom: 0.55, header: 0.2, footer: 0.25 },
       printTitlesRow: `${headerRowIdx}:${headerRowIdx}`,
     },
@@ -293,7 +318,7 @@ export async function generateHandoverReceiptBuffer(
 
   ws.mergeCells('D3:F3');
   ws.getCell('D3').value = `شماره صورتجلسه: ${toPersianDigits(documentNumber || `${branch.branchCode}-${Date.now().toString().slice(-5)}`)}`;
-  ws.getCell('D3').font = { name: 'Tahoma', size: 9.5, bold: true };
+  ws.getCell('D3').font = { name: 'Tahoma', size: 10, bold: true };
   ws.getCell('D3').alignment = { horizontal: 'left', vertical: 'middle' };
   ws.getRow(3).height = 20;
 
@@ -327,7 +352,7 @@ export async function generateHandoverReceiptBuffer(
       cell.border = BORDER_THIN;
       cell.alignment = { horizontal: 'right', vertical: 'middle' };
       const isLabel = col === 'A' || col === 'D';
-      cell.font = { name: isLabel ? 'B Nazanin' : 'Tahoma', size: isLabel ? 11 : 9.5, bold: isLabel };
+      cell.font = { name: isLabel ? 'B Nazanin' : 'Tahoma', size: isLabel ? 11 : 10, bold: isLabel };
       if (isLabel) {
         cell.fill = SUBHEADER_FILL;
       }
@@ -340,7 +365,7 @@ export async function generateHandoverReceiptBuffer(
   headers.forEach((h, i) => {
     const cell = ws.getRow(headerRowIdx).getCell(i + 1);
     cell.value = h;
-    cell.font = { name: 'B Nazanin', size: 11.5, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.font = { name: 'B Nazanin', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
     cell.fill = HEADER_FILL;
     cell.alignment = { horizontal: 'center', vertical: 'middle' };
     cell.border = BORDER_HEADER;
@@ -367,7 +392,7 @@ export async function generateHandoverReceiptBuffer(
     const vals = [
       toPersianDigits(idx + 1),
       asset.assetCode,
-      asset.category === 'کامپیوتر' && asset.computerType ? `${asset.category} | ${asset.computerType}` : asset.category,
+      asset.computerType ? `${asset.category} | ${asset.computerType}` : asset.category,
       title,
       specs,
       serialOrIp,
@@ -378,7 +403,7 @@ export async function generateHandoverReceiptBuffer(
       cell.value = v;
       cell.border = BORDER_THIN;
       const isCodeCol = i === 1 || i === 5;
-      cell.font = { name: isCodeCol ? 'Tahoma' : 'B Nazanin', size: isCodeCol ? 9.5 : 11, bold: isCodeCol };
+      cell.font = { name: isCodeCol ? 'Tahoma' : 'B Nazanin', size: isCodeCol ? 10 : 11, bold: isCodeCol };
       cell.alignment = {
         horizontal: i === 0 || isCodeCol ? 'center' : 'right',
         vertical: 'middle',
@@ -436,13 +461,13 @@ export async function generateHandoverReceiptBuffer(
   [`A${sigBoxStart}`, `C${sigBoxStart}`, `E${sigBoxStart}`].forEach((ref) => {
     const c = ws.getCell(ref);
     c.value = 'امضاء و مهر';
-    c.font = { name: 'B Nazanin', size: 10.5, color: { argb: 'FF64748B' } };
+    c.font = { name: 'B Nazanin', size: 10, color: { argb: 'FF64748B' } };
     c.alignment = { horizontal: 'center', vertical: 'bottom' };
     c.border = BORDER_THIN;
   });
 
   const arrayBuffer = await wb.xlsx.writeBuffer();
-  return Buffer.from(arrayBuffer);
+  return Buffer.from(new Uint8Array(arrayBuffer));
 }
 
 // ---------------------------------------------------------------------------
@@ -468,7 +493,7 @@ export async function generateMaintenanceReportBuffer(
     { header: 'وضعیت', key: 'status', width: 16 },
     { header: 'تاریخ ارسال', key: 'sentDate', width: 13 },
     { header: 'تاریخ بازگشت', key: 'returnDate', width: 13 },
-    { header: 'هزینه (ریال)', key: 'costAmount', width: 16 },
+    { header: 'هزینه (تومان)', key: 'costAmount', width: 16 },
   ]);
 
   tickets.forEach((t, idx) => {
@@ -490,7 +515,7 @@ export async function generateMaintenanceReportBuffer(
   });
 
   const arrayBuffer = await wb.xlsx.writeBuffer();
-  return Buffer.from(arrayBuffer);
+  return Buffer.from(new Uint8Array(arrayBuffer));
 }
 
 // ---------------------------------------------------------------------------
@@ -513,14 +538,14 @@ export async function generateNetworkReportBuffer(branch: Branch, nodes: Network
     { header: 'واحد / کاربر', key: 'locationOrUser', width: 26 },
   ]);
 
-  const statusMap: Record<string, string> = { active: 'فعال', reserved: 'رزرو', idle: 'آزاد' };
+  const statusMap: Record<string, string> = { active: 'فعال', reserved: 'رزرو', idle: 'آزاد', faulty: 'معیوب' };
   nodes.forEach((n, idx) => {
     const r = ws.addRow({
       rowNum: toPersianDigits(idx + 1),
       nodeCode: n.nodeCode,
       patchPanel: n.patchPanel,
       portNumber: toPersianDigits(n.portNumber),
-      rackLocation: n.rackLocation || 'رک شعبه اصلی',
+      rackLocation: n.rackLocation || 'رک سوئیچ‌ها',
       status: statusMap[n.status] || n.status,
       connectedDeviceTitle: n.connectedDeviceTitle || '—',
       ipAddress: n.ipAddress || '—',
@@ -530,82 +555,61 @@ export async function generateNetworkReportBuffer(branch: Branch, nodes: Network
   });
 
   const arrayBuffer = await wb.xlsx.writeBuffer();
-  return Buffer.from(arrayBuffer);
-}
-
-function findLatestIssueForConsumable(
-  c: Consumable,
-  issues: ConsumableIssue[]
-): ConsumableIssue | undefined {
-  const cNameNorm = c.name.trim().toLowerCase();
-  let best: ConsumableIssue | undefined;
-  for (const iss of issues) {
-    const matches =
-      (iss.consumableId !== null && iss.consumableId === c.id) ||
-      iss.consumableName.trim().toLowerCase() === cNameNorm;
-    if (!matches) continue;
-    if (!best || iss.issuedAt > best.issuedAt) {
-      best = iss;
-    }
-  }
-  return best;
+  return Buffer.from(new Uint8Array(arrayBuffer));
 }
 
 // ---------------------------------------------------------------------------
-// 5. TaminNet_Consumables_*.xlsx — گزارش موجودی انبار و اقلام مصرفی
-//    همراه با ستون‌های «آخرین تحویل‌گیرنده» و «تاریخ آخرین تحویل»
+// 5. TaminNet_Consumables_*.xlsx — گزارش انبار قطعات مصرفی سریال‌دار (Spec v1.1)
+//    ردیف | شماره سریال | نوع کالا | نام کالا | برند / مدل | نوع اتصال | چاپگرهای سازگار | وضعیت فعلی | تحویل‌گیرنده فعلی | واحد | توضیحات
 // ---------------------------------------------------------------------------
 export async function generateConsumablesReportBuffer(
   branch: Branch,
   consumables: Consumable[],
-  issues: ConsumableIssue[] = []
+  _issues: ConsumableIssue[] = []
 ): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'تأمین نت';
   wb.created = new Date();
 
-  const { ws } = initOfficialLandscapeSheet(wb, 'قطعات مصرفی', 'گزارش موجودی انبار و اقلام مصرفی شعبه', branch, [
+  const { ws } = initOfficialLandscapeSheet(wb, 'انبار قطعات مصرفی', 'گزارش انبار قطعات مصرفی سریال‌دار شعبه', branch, [
     { header: 'ردیف', key: 'rowNum', width: 7 },
-    { header: 'نام کالا', key: 'name', width: 26 },
-    { header: 'دسته‌بندی', key: 'category', width: 18 },
-    { header: 'مدل سازگار', key: 'compatibleModel', width: 20 },
-    { header: 'موجودی فعلی', key: 'quantity', width: 13 },
-    { header: 'حداقل هشدار', key: 'minThreshold', width: 13 },
-    { header: 'واحد', key: 'unit', width: 11 },
-    { header: 'وضعیت انبار', key: 'stockStatus', width: 15 },
-    { header: 'آخرین تحویل‌گیرنده', key: 'lastRecipient', width: 22 },
-    { header: 'تاریخ آخرین تحویل', key: 'lastIssuedAt', width: 15 },
-    { header: 'بروزرسانی', key: 'updatedAt', width: 14 },
+    { header: 'شماره سریال', key: 'serialNumber', width: 18 },
+    { header: 'نوع کالا', key: 'category', width: 14 },
+    { header: 'نام کالا', key: 'name', width: 22 },
+    { header: 'برند / مدل', key: 'brandModel', width: 20 },
+    { header: 'نوع اتصال', key: 'connectionType', width: 13 },
+    { header: 'چاپگرهای سازگار', key: 'compatibleModel', width: 28 },
+    { header: 'وضعیت فعلی', key: 'status', width: 16 },
+    { header: 'تحویل‌گیرنده فعلی', key: 'currentEmployeeName', width: 22 },
+    { header: 'واحد', key: 'currentLocationName', width: 20 },
     { header: 'توضیحات', key: 'notes', width: 24 },
   ]);
 
   consumables.forEach((c, idx) => {
-    const stockStatus = c.quantity <= c.minThreshold ? 'نیازمند شارژ' : 'موجودی کافی';
-    const latest = findLatestIssueForConsumable(c, issues);
+    const brandModel = [c.brand, c.model].filter(Boolean).join(' ') || '—';
     const r = ws.addRow({
       rowNum: toPersianDigits(idx + 1),
-      name: c.name,
+      serialNumber: c.serialNumber || '—',
       category: c.category || '—',
+      name: c.name,
+      brandModel,
+      connectionType: c.connectionType || '—',
       compatibleModel: c.compatibleModel || '—',
-      quantity: toPersianDigits(c.quantity),
-      minThreshold: toPersianDigits(c.minThreshold),
-      unit: c.unit,
-      stockStatus,
-      lastRecipient: latest ? latest.employeeName : '—',
-      lastIssuedAt: latest ? formatJalali(latest.issuedAt, true) : '—',
-      updatedAt: formatJalali(c.updatedAt, true),
+      status: c.status || 'موجود در انبار',
+      currentEmployeeName: c.currentEmployeeName || 'انبار فناوری اطلاعات',
+      currentLocationName: c.currentLocationName || '—',
       notes: c.notes || '—',
     });
-    styleDataRow(r, idx, [4], [8]);
+    styleDataRow(r, idx, [2, 5, 7], [8]);
   });
 
   const arrayBuffer = await wb.xlsx.writeBuffer();
-  return Buffer.from(arrayBuffer);
+  return Buffer.from(new Uint8Array(arrayBuffer));
 }
 
 // ---------------------------------------------------------------------------
-// 6. TaminNet_ConsumableIssues_*.xlsx — گزارش سوابق تحویل اقلام مصرفی به پرسنل
-//    با قابلیت خروجی کلی شعبه یا تفکیک‌شده برای هر همکار + کادر سه‌ستونه امضاء و مهر
+// 6. TaminNet_ConsumableIssues_*.xlsx — گزارش سوابق و تایم‌لاین تحویل مصرفی (Spec v1.1)
+//    ردیف | تاریخ تحویل | نوع عملیات | شماره سریال | نوع کالا | نام کالا | مبدأ / تحویل‌دهنده | تحویل‌گیرنده | واحد | کد اموال دستگاه | دستگاه مرتبط | توضیحات
 // ---------------------------------------------------------------------------
 export async function generateConsumableIssuesReportBuffer(
   branch: Branch,
@@ -618,55 +622,59 @@ export async function generateConsumableIssuesReportBuffer(
 
   const cleanEmpFilter = filterEmployeeName ? filterEmployeeName.trim() : '';
   const filtered = cleanEmpFilter
-    ? issues.filter((i) => i.employeeName.trim() === cleanEmpFilter)
+    ? issues.filter(
+        (i) => i.employeeName.trim() === cleanEmpFilter || (i.fromEmployeeName || '').trim() === cleanEmpFilter
+      )
     : issues;
 
   const title = cleanEmpFilter
-    ? `گزارش سوابق تحویل اقلام مصرفی به همکار: ${cleanEmpFilter}`
-    : 'گزارش جامع سوابق تحویل اقلام مصرفی به پرسنل شعبه';
+    ? `گزارش سوابق و تایم‌لاین قطعات مصرفی همکار: ${cleanEmpFilter}`
+    : 'گزارش جامع سوابق و تایم‌لاین تحویل قطعات مصرفی شعبه';
 
   const { ws } = initOfficialLandscapeSheet(wb, 'سوابق تحویل مصرفی', title, branch, [
     { header: 'ردیف', key: 'rowNum', width: 7 },
-    { header: 'تاریخ تحویل', key: 'issuedAt', width: 14 },
-    { header: 'نام کالا', key: 'consumableName', width: 24 },
-    { header: 'دسته‌بندی', key: 'category', width: 17 },
-    { header: 'تعداد', key: 'quantity', width: 9 },
-    { header: 'واحد', key: 'unit', width: 10 },
-    { header: 'نام همکار تحویل‌گیرنده', key: 'employeeName', width: 22 },
-    { header: 'واحد / اتاق', key: 'locationName', width: 20 },
-    { header: 'کد اموال تجهیز مقصد', key: 'assetCode', width: 16 },
-    { header: 'عنوان تجهیز / پرینتر', key: 'assetTitle', width: 24 },
-    { header: 'توضیحات', key: 'notes', width: 24 },
+    { header: 'تاریخ تحویل', key: 'issuedAt', width: 13 },
+    { header: 'نوع عملیات', key: 'actionType', width: 15 },
+    { header: 'شماره سریال', key: 'serialNumber', width: 17 },
+    { header: 'نوع کالا', key: 'category', width: 12 },
+    { header: 'نام کالا', key: 'consumableName', width: 20 },
+    { header: 'مبدأ / تحویل‌دهنده', key: 'fromEmployeeName', width: 20 },
+    { header: 'تحویل‌گیرنده', key: 'employeeName', width: 20 },
+    { header: 'واحد', key: 'locationName', width: 18 },
+    { header: 'کد اموال دستگاه', key: 'assetCode', width: 15 },
+    { header: 'دستگاه مرتبط', key: 'assetTitle', width: 22 },
+    { header: 'توضیحات', key: 'notes', width: 22 },
   ]);
 
   filtered.forEach((iss, idx) => {
     const r = ws.addRow({
       rowNum: toPersianDigits(idx + 1),
       issuedAt: formatJalali(iss.issuedAt, true),
-      consumableName: iss.consumableName,
+      actionType: iss.actionType || 'تحویل به همکار',
+      serialNumber: iss.serialNumber || '—',
       category: iss.category || '—',
-      quantity: toPersianDigits(iss.quantity),
-      unit: iss.unit || 'عدد',
+      consumableName: iss.consumableName,
+      fromEmployeeName: iss.fromEmployeeName || 'انبار فناوری اطلاعات',
       employeeName: iss.employeeName,
       locationName: iss.locationName || '—',
       assetCode: iss.assetCode || '—',
       assetTitle: iss.assetTitle || '—',
       notes: iss.notes || '—',
     });
-    styleDataRow(r, idx, [9], []);
+    styleDataRow(r, idx, [4, 10], [3]);
   });
 
-  // 3-Column Signature & Stamp Box (تحویل‌گیرنده | مسئول فناوری اطلاعات شعبه | رئیس / معاون شعبه)
+  // 3-Column Signature & Stamp Box across 12 columns (A..D | E..H | I..L)
   const sigHeaderRow = ws.lastRow ? ws.lastRow.number + 3 : 8;
   ws.getRow(sigHeaderRow).height = 24;
-  ws.mergeCells(`A${sigHeaderRow}:C${sigHeaderRow}`);
-  ws.mergeCells(`D${sigHeaderRow}:G${sigHeaderRow}`);
-  ws.mergeCells(`H${sigHeaderRow}:K${sigHeaderRow}`);
+  ws.mergeCells(`A${sigHeaderRow}:D${sigHeaderRow}`);
+  ws.mergeCells(`E${sigHeaderRow}:H${sigHeaderRow}`);
+  ws.mergeCells(`I${sigHeaderRow}:L${sigHeaderRow}`);
 
   const sigTitles: Array<[string, string]> = [
     [`A${sigHeaderRow}`, cleanEmpFilter ? `تحویل‌گیرنده: ${cleanEmpFilter}` : 'تحویل‌گیرنده'],
-    [`D${sigHeaderRow}`, `مسئول فناوری اطلاعات شعبه: ${branch.itOfficerName || '—'}`],
-    [`H${sigHeaderRow}`, 'رئیس / معاون شعبه'],
+    [`E${sigHeaderRow}`, `مسئول فناوری اطلاعات شعبه: ${branch.itOfficerName || '—'}`],
+    [`I${sigHeaderRow}`, 'رئیس / معاون شعبه'],
   ];
   sigTitles.forEach(([addr, text]) => {
     const c = ws.getCell(addr);
@@ -679,13 +687,13 @@ export async function generateConsumableIssuesReportBuffer(
 
   const sigBoxStart = sigHeaderRow + 1;
   const sigBoxEnd = sigHeaderRow + 3;
-  ws.mergeCells(`A${sigBoxStart}:C${sigBoxEnd}`);
-  ws.mergeCells(`D${sigBoxStart}:G${sigBoxEnd}`);
-  ws.mergeCells(`H${sigBoxStart}:K${sigBoxEnd}`);
+  ws.mergeCells(`A${sigBoxStart}:D${sigBoxEnd}`);
+  ws.mergeCells(`E${sigBoxStart}:H${sigBoxEnd}`);
+  ws.mergeCells(`I${sigBoxStart}:L${sigBoxEnd}`);
   for (let r = sigBoxStart; r <= sigBoxEnd; r++) {
     ws.getRow(r).height = 20;
   }
-  [`A${sigBoxStart}`, `D${sigBoxStart}`, `H${sigBoxStart}`].forEach((addr) => {
+  [`A${sigBoxStart}`, `E${sigBoxStart}`, `I${sigBoxStart}`].forEach((addr) => {
     const c = ws.getCell(addr);
     c.value = 'محل امضاء، تاریخ و مهر';
     c.font = { name: 'B Nazanin', size: 10, color: { argb: 'FF94A3B8' } };
@@ -694,7 +702,7 @@ export async function generateConsumableIssuesReportBuffer(
   });
 
   const arrayBuffer = await wb.xlsx.writeBuffer();
-  return Buffer.from(arrayBuffer);
+  return Buffer.from(new Uint8Array(arrayBuffer));
 }
 
 // ---------------------------------------------------------------------------
@@ -730,7 +738,7 @@ export async function generateBranchReportBuffer(
     const r = wsAssets.addRow({
       rowNum: toPersianDigits(idx + 1),
       assetCode: a.assetCode,
-      category: a.category === 'کامپیوتر' && a.computerType ? `${a.category} | ${a.computerType}` : a.category,
+      category: a.computerType ? `${a.category} | ${a.computerType}` : a.category,
       title: buildAssetDisplayTitle(a),
       specs: buildAssetSpecSummary(a),
       serialNumber: a.serialNumber || '—',
@@ -755,14 +763,14 @@ export async function generateBranchReportBuffer(
     { header: 'نشانی IP', key: 'ipAddress', width: 17 },
     { header: 'واحد / کاربر', key: 'locationOrUser', width: 26 },
   ]);
-  const statusMap: Record<string, string> = { active: 'فعال', reserved: 'رزرو', idle: 'آزاد' };
+  const statusMap: Record<string, string> = { active: 'فعال', reserved: 'رزرو', idle: 'آزاد', faulty: 'معیوب' };
   nodes.forEach((n, idx) => {
     const r = wsNet.addRow({
       rowNum: toPersianDigits(idx + 1),
       nodeCode: n.nodeCode,
       patchPanel: n.patchPanel,
       portNumber: toPersianDigits(n.portNumber),
-      rackLocation: n.rackLocation || 'رک شعبه اصلی',
+      rackLocation: n.rackLocation || 'رک سوئیچ‌ها',
       status: statusMap[n.status] || n.status,
       connectedDeviceTitle: n.connectedDeviceTitle || '—',
       ipAddress: n.ipAddress || '—',
@@ -783,7 +791,7 @@ export async function generateBranchReportBuffer(
     { header: 'وضعیت', key: 'status', width: 16 },
     { header: 'تاریخ ارسال', key: 'sentDate', width: 13 },
     { header: 'تاریخ بازگشت', key: 'returnDate', width: 13 },
-    { header: 'هزینه (ریال)', key: 'costAmount', width: 16 },
+    { header: 'هزینه (تومان)', key: 'costAmount', width: 16 },
   ]);
   tickets.forEach((t, idx) => {
     const r = wsTickets.addRow({
@@ -803,78 +811,77 @@ export async function generateBranchReportBuffer(
     styleDataRow(r, idx, [2, 3], [8, 9]);
   });
 
-  const { ws: wsCons } = initOfficialLandscapeSheet(wb, 'قطعات مصرفی', 'گزارش موجودی انبار و اقلام مصرفی شعبه', branch, [
+  const { ws: wsCons } = initOfficialLandscapeSheet(wb, 'انبار قطعات مصرفی', 'گزارش انبار قطعات مصرفی سریال‌دار شعبه', branch, [
     { header: 'ردیف', key: 'rowNum', width: 7 },
-    { header: 'نام کالا', key: 'name', width: 26 },
-    { header: 'دسته‌بندی', key: 'category', width: 18 },
-    { header: 'مدل سازگار', key: 'compatibleModel', width: 20 },
-    { header: 'موجودی فعلی', key: 'quantity', width: 13 },
-    { header: 'حداقل هشدار', key: 'minThreshold', width: 13 },
-    { header: 'واحد', key: 'unit', width: 11 },
-    { header: 'وضعیت انبار', key: 'stockStatus', width: 15 },
-    { header: 'آخرین تحویل‌گیرنده', key: 'lastRecipient', width: 22 },
-    { header: 'تاریخ آخرین تحویل', key: 'lastIssuedAt', width: 15 },
-    { header: 'بروزرسانی', key: 'updatedAt', width: 14 },
+    { header: 'شماره سریال', key: 'serialNumber', width: 18 },
+    { header: 'نوع کالا', key: 'category', width: 14 },
+    { header: 'نام کالا', key: 'name', width: 22 },
+    { header: 'برند / مدل', key: 'brandModel', width: 20 },
+    { header: 'نوع اتصال', key: 'connectionType', width: 13 },
+    { header: 'چاپگرهای سازگار', key: 'compatibleModel', width: 28 },
+    { header: 'وضعیت فعلی', key: 'status', width: 16 },
+    { header: 'تحویل‌گیرنده فعلی', key: 'currentEmployeeName', width: 22 },
+    { header: 'واحد', key: 'currentLocationName', width: 20 },
     { header: 'توضیحات', key: 'notes', width: 24 },
   ]);
   consumables.forEach((c, idx) => {
-    const stockStatus = c.quantity <= c.minThreshold ? 'نیازمند شارژ' : 'موجودی کافی';
-    const latest = findLatestIssueForConsumable(c, consumableIssues);
+    const brandModel = [c.brand, c.model].filter(Boolean).join(' ') || '—';
     const r = wsCons.addRow({
       rowNum: toPersianDigits(idx + 1),
-      name: c.name,
+      serialNumber: c.serialNumber || '—',
       category: c.category || '—',
+      name: c.name,
+      brandModel,
+      connectionType: c.connectionType || '—',
       compatibleModel: c.compatibleModel || '—',
-      quantity: toPersianDigits(c.quantity),
-      minThreshold: toPersianDigits(c.minThreshold),
-      unit: c.unit,
-      stockStatus,
-      lastRecipient: latest ? latest.employeeName : '—',
-      lastIssuedAt: latest ? formatJalali(latest.issuedAt, true) : '—',
-      updatedAt: formatJalali(c.updatedAt, true),
+      status: c.status || 'موجود در انبار',
+      currentEmployeeName: c.currentEmployeeName || 'انبار فناوری اطلاعات',
+      currentLocationName: c.currentLocationName || '—',
       notes: c.notes || '—',
     });
-    styleDataRow(r, idx, [4], [8]);
+    styleDataRow(r, idx, [2, 5, 7], [8]);
   });
 
   const { ws: wsIssues } = initOfficialLandscapeSheet(
     wb,
     'سوابق تحویل مصرفی',
-    'گزارش سوابق تحویل اقلام مصرفی به پرسنل شعبه',
+    'گزارش جامع سوابق و تایم‌لاین تحویل قطعات مصرفی شعبه',
     branch,
     [
       { header: 'ردیف', key: 'rowNum', width: 7 },
-      { header: 'تاریخ تحویل', key: 'issuedAt', width: 14 },
-      { header: 'نام کالا', key: 'consumableName', width: 24 },
-      { header: 'دسته‌بندی', key: 'category', width: 17 },
-      { header: 'تعداد', key: 'quantity', width: 9 },
-      { header: 'واحد', key: 'unit', width: 10 },
-      { header: 'نام همکار تحویل‌گیرنده', key: 'employeeName', width: 22 },
-      { header: 'واحد / اتاق', key: 'locationName', width: 20 },
-      { header: 'کد اموال تجهیز مقصد', key: 'assetCode', width: 16 },
-      { header: 'عنوان تجهیز / پرینتر', key: 'assetTitle', width: 24 },
-      { header: 'توضیحات', key: 'notes', width: 24 },
+      { header: 'تاریخ تحویل', key: 'issuedAt', width: 13 },
+      { header: 'نوع عملیات', key: 'actionType', width: 15 },
+      { header: 'شماره سریال', key: 'serialNumber', width: 17 },
+      { header: 'نوع کالا', key: 'category', width: 12 },
+      { header: 'نام کالا', key: 'consumableName', width: 20 },
+      { header: 'مبدأ / تحویل‌دهنده', key: 'fromEmployeeName', width: 20 },
+      { header: 'تحویل‌گیرنده', key: 'employeeName', width: 20 },
+      { header: 'واحد', key: 'locationName', width: 18 },
+      { header: 'کد اموال دستگاه', key: 'assetCode', width: 15 },
+      { header: 'دستگاه مرتبط', key: 'assetTitle', width: 22 },
+      { header: 'توضیحات', key: 'notes', width: 22 },
     ]
   );
   consumableIssues.forEach((iss, idx) => {
     const r = wsIssues.addRow({
       rowNum: toPersianDigits(idx + 1),
       issuedAt: formatJalali(iss.issuedAt, true),
-      consumableName: iss.consumableName,
+      actionType: iss.actionType || 'تحویل به همکار',
+      serialNumber: iss.serialNumber || '—',
       category: iss.category || '—',
-      quantity: toPersianDigits(iss.quantity),
-      unit: iss.unit || 'عدد',
+      consumableName: iss.consumableName,
+      fromEmployeeName: iss.fromEmployeeName || 'انبار فناوری اطلاعات',
       employeeName: iss.employeeName,
       locationName: iss.locationName || '—',
       assetCode: iss.assetCode || '—',
       assetTitle: iss.assetTitle || '—',
       notes: iss.notes || '—',
     });
-    styleDataRow(r, idx, [9], []);
+    styleDataRow(r, idx, [4, 10], [3]);
   });
 
   const arrayBuffer = await wb.xlsx.writeBuffer();
-  return Buffer.from(arrayBuffer);
+  return Buffer.from(new Uint8Array(arrayBuffer));
 }
 
 /**
@@ -882,7 +889,15 @@ export async function generateBranchReportBuffer(
  */
 export async function generateEmployeeTemplateBuffer(): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet('لیست پرسنل', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
+  const ws = wb.addWorksheet('لیست پرسنل', {
+    views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }],
+    pageSetup: {
+      paperSize: 9,
+      orientation: 'landscape',
+      horizontalDpi: 300,
+      verticalDpi: 300,
+    },
+  });
   ws.columns = [
     { header: 'نام و نام خانوادگی', key: 'fullName', width: 26 },
     { header: 'کد پرسنلی', key: 'personnelNumber', width: 16 },
@@ -902,7 +917,7 @@ export async function generateEmployeeTemplateBuffer(): Promise<Buffer> {
   });
 
   const arrayBuffer = await wb.xlsx.writeBuffer();
-  return Buffer.from(arrayBuffer);
+  return Buffer.from(new Uint8Array(arrayBuffer));
 }
 
 export interface ParsedEmployeeRow {

@@ -11,7 +11,9 @@ import {
   initDatabase,
   resetConfigOptionsToDefaults,
   seedBranchDefaults,
+  seedStandardLocationsForBranch,
 } from './server/database';
+import { resolveBrandItemGroup, resolveModelItemGroup } from './src/constants/branchPresets';
 import { exportFullSyncPackage, mergeSyncPayload } from './server/syncEngine';
 import {
   generateAssetsReportBuffer,
@@ -51,9 +53,23 @@ const app = express();
 app.use(express.json({ limit: '25mb' }));
 app.use(express.raw({ type: 'application/octet-stream', limit: '15mb' }));
 
-// Strict allowlisted loopback URL for Android ADB Bridge (prevents SSRF)
-const ADB_BRIDGE_BASE_URL = 'http://127.0.0.1:8765';
+// Strict allowlisted loopback URL for Android ADB Bridge v1.1 (prevents SSRF)
+const ADB_BRIDGE_PORT = 18475;
+const ADB_BRIDGE_BASE_URL = `http://127.0.0.1:${ADB_BRIDGE_PORT}`;
 const VALID_POLICIES = new Set<SyncPolicy>(['SMART', 'PREFER_WINDOWS', 'PREFER_ANDROID']);
+
+function normalizeSyncPolicy(raw: unknown): SyncPolicy {
+  const upper = String(raw || 'SMART').trim().toUpperCase();
+  if (upper === 'PREFER_WINDOWS' || upper === 'WINDOWS_WINS') return 'PREFER_WINDOWS';
+  if (upper === 'PREFER_ANDROID' || upper === 'ANDROID_WINS') return 'PREFER_ANDROID';
+  return 'SMART';
+}
+
+function toAndroidSyncPolicy(policy: SyncPolicy): 'MERGE_LATEST' | 'WINDOWS_WINS' | 'ANDROID_WINS' {
+  if (policy === 'PREFER_WINDOWS') return 'WINDOWS_WINS';
+  if (policy === 'PREFER_ANDROID') return 'ANDROID_WINS';
+  return 'MERGE_LATEST';
+}
 
 function parsePositiveInt(val: unknown): number | null {
   const n = Number(val);
@@ -99,7 +115,7 @@ app.post('/api/branches', (req, res) => {
     return res.status(409).json({ error: 'شعبه‌ای با این کد قبلاً ثبت شده است.' });
   }
 
-  const province = String(req.body?.province ?? '').trim();
+  const province = String(req.body?.province ?? '').trim() || 'یزد';
   const city = String(req.body?.city ?? '').trim();
   const orgTitle = String(req.body?.orgTitle ?? '').trim() || 'سازمان تأمین اجتماعی';
   const itOfficerName = String(req.body?.itOfficerName ?? '').trim();
@@ -141,7 +157,7 @@ app.put('/api/branches/:id', (req, res) => {
   ).run(
     branchCode,
     branchName,
-    String(req.body?.province ?? '').trim(),
+    String(req.body?.province ?? '').trim() || 'یزد',
     String(req.body?.city ?? '').trim(),
     String(req.body?.orgTitle ?? '').trim() || 'سازمان تأمین اجتماعی',
     String(req.body?.itOfficerName ?? '').trim(),
@@ -170,10 +186,10 @@ app.get('/api/dashboard', (req, res) => {
     .prepare(
       `SELECT
         COUNT(*) as totalAssets,
-        SUM(CASE WHEN status = 'فعال' THEN 1 ELSE 0 END) as activeAssets,
-        SUM(CASE WHEN status = 'در حال تعمیر' THEN 1 ELSE 0 END) as inRepairAssets,
-        SUM(CASE WHEN status = 'در انبار' THEN 1 ELSE 0 END) as storageAssets,
-        SUM(CASE WHEN status = 'اسقاط و راکد' THEN 1 ELSE 0 END) as decommissionedAssets
+        SUM(CASE WHEN status IN ('فعال - تحویل', 'فعال') THEN 1 ELSE 0 END) as activeAssets,
+        SUM(CASE WHEN status IN ('در انتظار تعمیر', 'در حال تعمیر') THEN 1 ELSE 0 END) as inRepairAssets,
+        SUM(CASE WHEN status IN ('موجود در انبار', 'در انبار') THEN 1 ELSE 0 END) as storageAssets,
+        SUM(CASE WHEN status IN ('اسقاطی', 'اسقاط و راکد') THEN 1 ELSE 0 END) as decommissionedAssets
        FROM assets WHERE branchId = ?`
     )
     .get(branchId) as Record<string, number>;
@@ -182,7 +198,7 @@ app.get('/api/dashboard', (req, res) => {
   const locCount = (db.prepare('SELECT COUNT(*) as c FROM locations WHERE branchId = ?').get(branchId) as { c: number }).c;
   const openTickets = (
     db
-      .prepare("SELECT COUNT(*) as c FROM maintenance_tickets WHERE branchId = ? AND status NOT IN ('تعمیر شده', 'تحویل شده')")
+      .prepare("SELECT COUNT(*) as c FROM maintenance_tickets WHERE branchId = ? AND status NOT IN ('تکمیل شده', 'تعمیر شده', 'تحویل شده')")
       .get(branchId) as { c: number }
   ).c;
 
@@ -197,9 +213,9 @@ app.get('/api/dashboard', (req, res) => {
     .get(branchId) as Record<string, number>;
 
   const lowStockConsumables = (
-    db.prepare('SELECT COUNT(*) as c FROM consumables WHERE branchId = ? AND quantity <= minThreshold').get(branchId) as {
-      c: number;
-    }
+    db
+      .prepare("SELECT COUNT(*) as c FROM consumables WHERE branchId = ? AND status = 'موجود در انبار'")
+      .get(branchId) as { c: number }
   ).c;
 
   const categoryCounts = db
@@ -213,6 +229,40 @@ app.get('/api/dashboard', (req, res) => {
   const recentTickets = db
     .prepare('SELECT * FROM maintenance_tickets WHERE branchId = ? ORDER BY sentDate DESC, id DESC LIMIT 6')
     .all(branchId);
+
+  // Real-time IP conflict detection across assets and unlinked network nodes
+  const ipMap = new Map<string, string[]>();
+  const ipAssets = db
+    .prepare("SELECT id, assetCode, category, brand, model, ipAddress FROM assets WHERE branchId = ? AND TRIM(ipAddress) != ''")
+    .all(branchId) as Array<{ id: number; assetCode: string; category: string; brand: string; model: string; ipAddress: string }>;
+  const linkedAssetIdsByIp = new Set<string>();
+  for (const a of ipAssets) {
+    const ip = toEnglishDigits(a.ipAddress).trim();
+    if (!ip) continue;
+    const label = `${a.assetCode} (${[a.category, a.brand, a.model].filter(Boolean).join(' ')})`;
+    const list = ipMap.get(ip) || [];
+    list.push(label);
+    ipMap.set(ip, list);
+    linkedAssetIdsByIp.add(`${ip}::${a.id}`);
+  }
+  const ipNodes = db
+    .prepare("SELECT nodeCode, connectedAssetId, connectedDeviceTitle, ipAddress FROM network_nodes WHERE branchId = ? AND TRIM(ipAddress) != ''")
+    .all(branchId) as Array<{ nodeCode: string; connectedAssetId: number | null; connectedDeviceTitle: string; ipAddress: string }>;
+  for (const n of ipNodes) {
+    const ip = toEnglishDigits(n.ipAddress).trim();
+    if (!ip) continue;
+    // Do not count the same linked asset + port as a duplicate conflict
+    if (n.connectedAssetId && linkedAssetIdsByIp.has(`${ip}::${n.connectedAssetId}`)) {
+      continue;
+    }
+    const label = `نود ${n.nodeCode}${n.connectedDeviceTitle ? ` (${n.connectedDeviceTitle})` : ''}`;
+    const list = ipMap.get(ip) || [];
+    list.push(label);
+    ipMap.set(ip, list);
+  }
+  const ipConflicts = Array.from(ipMap.entries())
+    .filter(([, items]) => items.length > 1)
+    .map(([ipAddress, items]) => ({ ipAddress, items }));
 
   res.json({
     totalAssets: assetStats.totalAssets || 0,
@@ -230,6 +280,7 @@ app.get('/api/dashboard', (req, res) => {
     categoryCounts,
     recentTransfers,
     recentTickets,
+    ipConflicts,
   });
 });
 
@@ -290,9 +341,10 @@ app.put('/api/employees/:id', (req, res) => {
     toEnglishDigits(String(req.body?.extensionNumber ?? '')).trim(),
     id
   );
-  // Keep asset employee display name synced
+  // Keep asset and consumable employee display names synced
   if (prev.fullName !== fullName) {
     db.prepare('UPDATE assets SET currentEmployeeName = ? WHERE currentEmployeeId = ?').run(fullName, id);
+    db.prepare('UPDATE consumables SET currentEmployeeName = ? WHERE currentEmployeeId = ?').run(fullName, id);
   }
   const updated = db.prepare('SELECT * FROM employees WHERE id = ?').get(id);
   res.json(updated);
@@ -307,10 +359,15 @@ app.delete('/api/employees/:id', (req, res) => {
 });
 
 app.get('/api/employees/template', async (_req, res) => {
-  const buf = await generateEmployeeTemplateBuffer();
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', 'attachment; filename="TaminNet-Employees-Template.xlsx"');
-  res.send(buf);
+  try {
+    const buf = await generateEmployeeTemplateBuffer();
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', 'attachment; filename="TaminNet-Employees-Template.xlsx"');
+    res.setHeader('Content-Length', String(buf.length));
+    res.end(buf);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'خطا در تولید فایل نمونه اکسل' });
+  }
 });
 
 app.post('/api/employees/import', async (req, res) => {
@@ -436,6 +493,13 @@ app.delete('/api/locations/:id', (req, res) => {
   res.json({ ok: true });
 });
 
+app.post('/api/locations/seed-defaults', (req, res) => {
+  const branchId = getBranchIdParam(req, res);
+  if (!branchId) return;
+  const added = seedStandardLocationsForBranch(branchId);
+  res.json({ added });
+});
+
 // ---------------------------------------------------------------------------
 // 5. Assets + Auto-Learn Brand/Model + Transfers + Handover Receipt Excel
 // ---------------------------------------------------------------------------
@@ -471,13 +535,18 @@ function autoLearnAssetOptions(asset: Partial<Asset>): void {
   const isCase = asset.category === 'کامپیوتر' && asset.computerType === 'کیس';
   if (!isCase) {
     if (asset.brand && asset.category) {
-      ensureConfigOption('BRAND', asset.category, asset.brand);
+      const brandGroup = resolveBrandItemGroup(asset.category, asset.computerType);
+      ensureConfigOption('BRAND', brandGroup, asset.brand);
+      if (brandGroup !== asset.category) {
+        ensureConfigOption('BRAND', asset.category, asset.brand);
+      }
     }
-    if (asset.brand && asset.model) {
-      ensureConfigOption('MODEL', asset.brand, asset.model);
+    if (asset.brand && asset.model && asset.category) {
+      const modelGroup = resolveModelItemGroup(asset.category, asset.brand, asset.computerType);
+      ensureConfigOption('MODEL', modelGroup, asset.model);
     }
   }
-  if (asset.category === 'کامپیوتر') {
+  if (asset.category === 'کامپیوتر' || asset.category === 'تبلت و لپ‌تاپ') {
     if (asset.caseName) ensureConfigOption('HARDWARE', 'CASE_NAME', asset.caseName);
     if (asset.motherboard) ensureConfigOption('HARDWARE', 'MOTHERBOARD', asset.motherboard);
     if (asset.cpuType) ensureConfigOption('HARDWARE', 'CPU_TYPE', asset.cpuType);
@@ -485,6 +554,8 @@ function autoLearnAssetOptions(asset: Partial<Asset>): void {
     if (asset.ramSize) ensureConfigOption('HARDWARE', 'RAM_SIZE', asset.ramSize);
     if (asset.storageDetails) ensureConfigOption('HARDWARE', 'STORAGE', asset.storageDetails);
   }
+  if (asset.screenSize) ensureConfigOption('HARDWARE', 'MONITOR_SIZE', asset.screenSize);
+  if (asset.powerRating) ensureConfigOption('HARDWARE', 'UPS_RATING', asset.powerRating);
 }
 
 app.get('/api/assets', (req, res) => {
@@ -537,7 +608,7 @@ app.post('/api/assets', (req, res) => {
       String(clean.macAddress || '').trim(),
       String(clean.voipExtension || '').trim(),
       clean.isNetworkEnabled ? 1 : 0,
-      String(clean.status || 'فعال').trim(),
+      String(clean.status || (clean.currentEmployeeName ? 'فعال - تحویل' : 'موجود در انبار')).trim(),
       clean.currentEmployeeId ? Number(clean.currentEmployeeId) : null,
       String(clean.currentEmployeeName || '').trim(),
       String(clean.currentLocationName || '').trim(),
@@ -554,7 +625,7 @@ app.post('/api/assets', (req, res) => {
   if (created.currentEmployeeName || created.currentLocationName) {
     db.prepare(
       `INSERT INTO asset_transfers (branchId, assetId, assetCode, fromEmployeeId, fromEmployeeName, toEmployeeId, toEmployeeName, fromLocation, toLocation, transferDate, transferReason, documentNumber)
-       VALUES (?, ?, ?, NULL, '', ?, ?, 'انبار فناوری اطلاعات', ?, ?, 'تحویل اولیه به همکار', '')`
+       VALUES (?, ?, ?, NULL, '', ?, ?, 'انبار فناوری اطلاعات', ?, ?, 'تخصیص به همکار', '')`
     ).run(
       branchId,
       created.id,
@@ -647,10 +718,11 @@ app.post('/api/assets/:id/transfer', (req, res) => {
   const toEmployeeId = req.body?.toEmployeeId ? Number(req.body.toEmployeeId) : null;
   const toEmployeeName = String(req.body?.toEmployeeName ?? '').trim();
   const toLocation = String(req.body?.toLocation ?? '').trim();
-  const transferReason = String(req.body?.transferReason ?? '').trim() || 'جابجایی داخلی واحد';
+  const transferReason = String(req.body?.transferReason ?? '').trim() || 'جابجایی بین واحدها';
   const documentNumber = toEnglishDigits(String(req.body?.documentNumber ?? '')).trim();
   const newStatus = String(req.body?.status ?? asset.status).trim();
   const transferDate = Number(req.body?.transferDate) || Date.now();
+  const returningToStorage = !toEmployeeId && !toEmployeeName && (newStatus === 'موجود در انبار' || newStatus === 'اسقاطی');
 
   const tx = db.transaction(() => {
     db.prepare(
@@ -671,9 +743,15 @@ app.post('/api/assets/:id/transfer', (req, res) => {
       documentNumber
     );
 
-    db.prepare(
-      `UPDATE assets SET currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?, assignedDate=?, status=? WHERE id=?`
-    ).run(toEmployeeId, toEmployeeName, toLocation, transferDate, newStatus, asset.id);
+    if (returningToStorage) {
+      db.prepare(
+        `UPDATE assets SET currentEmployeeId=NULL, currentEmployeeName='', currentLocationName=?, assignedDate=?, status=?, networkNode='' WHERE id=?`
+      ).run(toLocation || 'انبار فناوری اطلاعات', transferDate, newStatus, asset.id);
+    } else {
+      db.prepare(
+        `UPDATE assets SET currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?, assignedDate=?, status=? WHERE id=?`
+      ).run(toEmployeeId, toEmployeeName, toLocation, transferDate, newStatus, asset.id);
+    }
   });
 
   tx();
@@ -722,7 +800,7 @@ app.post('/api/tickets', (req, res) => {
 
   const assetId = req.body?.assetId ? Number(req.body.assetId) : null;
   const sentDate = Number(req.body?.sentDate) || Date.now();
-  const status = String(req.body?.status || 'ثبت شده').trim();
+  const status = String(req.body?.status || 'در انتظار تعمیر').trim();
 
   const info = db
     .prepare(
@@ -742,7 +820,7 @@ app.post('/api/tickets', (req, res) => {
       String(req.body?.locationName ?? '').trim(),
       issueDescription,
       String(req.body?.repairType ?? '').trim(),
-      String(req.body?.repairLocation ?? 'داخل شعبه').trim(),
+      String(req.body?.repairLocation ?? 'درون‌سازمانی').trim(),
       String(req.body?.vendorOrServiceCenter ?? '').trim(),
       String(req.body?.priority ?? 'عادی').trim(),
       status,
@@ -753,8 +831,10 @@ app.post('/api/tickets', (req, res) => {
     );
 
   const ticketId = Number(info.lastInsertRowid);
-  if (assetId && status !== 'تعمیر شده' && status !== 'تحویل شده') {
-    db.prepare("UPDATE assets SET status='در حال تعمیر', lastMaintenanceDate=? WHERE id=?").run(sentDate, assetId);
+  const isClosedOnCreate = ['تکمیل شده', 'تعمیر شده', 'تحویل شده'].includes(status);
+  if (assetId && !isClosedOnCreate) {
+    const assetRepairStatus = status === 'در حال تعمیر' ? 'در حال تعمیر' : 'در انتظار تعمیر';
+    db.prepare('UPDATE assets SET status=?, lastMaintenanceDate=? WHERE id=?').run(assetRepairStatus, sentDate, assetId);
   }
   db.prepare(
     `INSERT INTO maintenance_logs (branchId, assetId, assetCode, ticketId, ticketNumber, actionTitle, statusSnapshot, technicianName, partsUsed, costAmount, notes, loggedAt)
@@ -783,7 +863,7 @@ app.put('/api/tickets/:id', (req, res) => {
   if (!prev) return res.status(404).json({ error: 'تیکت یافت نشد.' });
 
   const status = String(req.body?.status || prev.status).trim();
-  const isClosed = status === 'تعمیر شده' || status === 'تحویل شده';
+  const isClosed = ['تکمیل شده', 'تعمیر شده', 'تحویل شده'].includes(status);
   const returnDate = req.body?.returnDate !== undefined ? req.body.returnDate : isClosed ? Date.now() : prev.returnDate;
 
   db.prepare(
@@ -806,9 +886,21 @@ app.put('/api/tickets/:id', (req, res) => {
 
   if (prev.assetId) {
     if (isClosed) {
-      db.prepare("UPDATE assets SET status='فعال', lastMaintenanceDate=? WHERE id=?").run(Date.now(), prev.assetId);
+      const targetAsset = db
+        .prepare('SELECT currentEmployeeId, currentEmployeeName FROM assets WHERE id = ?')
+        .get(prev.assetId) as { currentEmployeeId: number | null; currentEmployeeName: string } | undefined;
+      const restoredStatus =
+        targetAsset && (targetAsset.currentEmployeeId || targetAsset.currentEmployeeName)
+          ? 'فعال - تحویل'
+          : 'موجود در انبار';
+      db.prepare('UPDATE assets SET status=?, lastMaintenanceDate=? WHERE id=?').run(
+        restoredStatus,
+        Date.now(),
+        prev.assetId
+      );
     } else {
-      db.prepare("UPDATE assets SET status='در حال تعمیر' WHERE id=?").run(prev.assetId);
+      const assetRepairStatus = status === 'در حال تعمیر' ? 'در حال تعمیر' : 'در انتظار تعمیر';
+      db.prepare('UPDATE assets SET status=? WHERE id=?').run(assetRepairStatus, prev.assetId);
     }
   }
 
@@ -925,14 +1017,15 @@ app.put('/api/network-nodes/:id', (req, res) => {
   const prev = db.prepare('SELECT * FROM network_nodes WHERE id = ?').get(id) as NetworkNode | undefined;
   if (!prev) return res.status(404).json({ error: 'پورت یافت نشد.' });
 
-  const status = ['idle', 'active', 'reserved'].includes(String(req.body?.status))
+  const status = ['idle', 'active', 'reserved', 'faulty'].includes(String(req.body?.status))
     ? String(req.body.status)
     : prev.status;
-  const connectedAssetId = status === 'idle' ? null : (req.body?.connectedAssetId ? Number(req.body.connectedAssetId) : null);
-  const connectedDeviceTitle = status === 'idle' ? '' : String(req.body?.connectedDeviceTitle ?? '').trim();
-  const ipAddress = status === 'idle' ? '' : toEnglishDigits(String(req.body?.ipAddress ?? '')).trim();
-  const locationOrUser = status === 'idle' ? '' : String(req.body?.locationOrUser ?? '').trim();
-  const rackLocation = String(req.body?.rackLocation ?? prev.rackLocation).trim() || 'رک شعبه اصلی';
+  const clearBinding = status === 'idle' || status === 'faulty';
+  const connectedAssetId = clearBinding ? null : (req.body?.connectedAssetId ? Number(req.body.connectedAssetId) : null);
+  const connectedDeviceTitle = clearBinding ? '' : String(req.body?.connectedDeviceTitle ?? '').trim();
+  const ipAddress = clearBinding ? '' : toEnglishDigits(String(req.body?.ipAddress ?? '')).trim();
+  const locationOrUser = clearBinding ? '' : String(req.body?.locationOrUser ?? '').trim();
+  const rackLocation = String(req.body?.rackLocation ?? prev.rackLocation).trim() || 'رک سوئیچ‌ها';
 
   db.prepare(
     `UPDATE network_nodes
@@ -958,58 +1051,304 @@ app.delete('/api/network-nodes/:id', (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// 8. Consumables
+// 8. Serial-Based Consumables Inventory & Lifecycle (Schema v7)
 // ---------------------------------------------------------------------------
+function buildConsumableAutoName(category: string, brand: string, model: string, connectionType: string, customName: string): string {
+  const cleanCustom = customName.trim();
+  if (cleanCustom) return cleanCustom;
+  if (category === 'ماوس' || category === 'کیبورد') {
+    return [category, brand, model, connectionType].filter(Boolean).join(' ');
+  }
+  if (category === 'کارتریج') {
+    return [category, model || brand].filter(Boolean).join(' ');
+  }
+  return [category, brand, model].filter(Boolean).join(' ');
+}
+
 app.get('/api/consumables', (req, res) => {
   const branchId = getBranchIdParam(req, res);
   if (!branchId) return;
-  const rows = db.prepare('SELECT * FROM consumables WHERE branchId = ? ORDER BY name ASC').all(branchId);
+  const rows = db.prepare('SELECT * FROM consumables WHERE branchId = ? ORDER BY updatedAt DESC, id DESC').all(branchId);
   res.json(rows);
 });
 
 app.post('/api/consumables', (req, res) => {
   const branchId = getBranchIdParam(req, res);
   if (!branchId) return;
-  const name = String(req.body?.name ?? '').trim();
+
+  const category = String(req.body?.category ?? 'ماوس').trim() || 'ماوس';
+  const serialNumber = toEnglishDigits(String(req.body?.serialNumber ?? '')).trim();
+  if (!serialNumber) {
+    return res.status(400).json({ error: 'ثبت شماره سریال برای رهگیری قطعه مصرفی الزامی است.' });
+  }
+
+  const dup = db
+    .prepare('SELECT id FROM consumables WHERE branchId = ? AND UPPER(serialNumber) = UPPER(?)')
+    .get(branchId, serialNumber);
+  if (dup) {
+    return res.status(409).json({ error: 'قطعه‌ای با این شماره سریال قبلاً در انبار شعبه ثبت شده است.' });
+  }
+
+  const brand = String(req.body?.brand ?? '').trim();
+  const model = String(req.body?.model ?? '').trim();
+  const connectionType = (category === 'ماوس' || category === 'کیبورد')
+    ? (String(req.body?.connectionType ?? '').trim() || 'باسیم')
+    : '';
+  const compatibleModel = String(req.body?.compatibleModel ?? '').trim();
+  const name = buildConsumableAutoName(category, brand, model, connectionType, String(req.body?.name ?? ''));
   if (!name) return res.status(400).json({ error: 'نام قطعه مصرفی الزامی است.' });
+
+  const status = ['موجود در انبار', 'تحویل به همکار', 'خراب / اسقاط'].includes(String(req.body?.status ?? ''))
+    ? String(req.body?.status)
+    : 'موجود در انبار';
+
+  const now = Date.now();
   const info = db
     .prepare(
-      `INSERT INTO consumables (branchId, name, category, compatibleModel, quantity, minThreshold, unit, notes, updatedAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO consumables (
+        branchId, name, category, compatibleModel, quantity, minThreshold, unit, notes, updatedAt,
+        serialNumber, brand, model, connectionType, status,
+        currentEmployeeId, currentEmployeeName, currentLocationName, currentAssetCode, currentAssetTitle
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, '', '', '', '')`
     )
     .run(
       branchId,
       name,
-      String(req.body?.category ?? '').trim(),
-      String(req.body?.compatibleModel ?? '').trim(),
-      Math.max(0, Number(req.body?.quantity) || 0),
-      Math.max(0, Number(req.body?.minThreshold) || 2),
+      category,
+      compatibleModel,
+      status === 'موجود در انبار' ? 1 : 0,
+      0,
       String(req.body?.unit ?? 'عدد').trim() || 'عدد',
       String(req.body?.notes ?? '').trim(),
-      Date.now()
+      now,
+      serialNumber,
+      brand,
+      model,
+      connectionType,
+      status
     );
+
+  // Auto-learn consumable brand / cartridge model / custom category
+  if (category) ensureConfigOption('CONSUMABLE_CAT', 'ALL', category);
+  if ((category === 'ماوس' || category === 'کیبورد') && brand) {
+    ensureConfigOption('BRAND', category, brand);
+  }
+  if (category === 'کارتریج' && model) {
+    ensureConfigOption('MODEL', 'کارتریج', model);
+  }
+
   res.status(201).json(db.prepare('SELECT * FROM consumables WHERE id = ?').get(Number(info.lastInsertRowid)));
 });
 
 app.put('/api/consumables/:id', (req, res) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) return res.status(400).json({ error: 'شناسه معتبر نیست.' });
-  const name = String(req.body?.name ?? '').trim();
+  const prev = db.prepare('SELECT * FROM consumables WHERE id = ?').get(id) as Consumable | undefined;
+  if (!prev) return res.status(404).json({ error: 'قطعه مصرفی یافت نشد.' });
+
+  const category = String(req.body?.category ?? prev.category).trim() || 'ماوس';
+  const serialNumber = toEnglishDigits(String(req.body?.serialNumber ?? prev.serialNumber ?? '')).trim();
+  if (!serialNumber) {
+    return res.status(400).json({ error: 'ثبت شماره سریال برای قطعه مصرفی الزامی است.' });
+  }
+
+  const dup = db
+    .prepare('SELECT id FROM consumables WHERE branchId = ? AND UPPER(serialNumber) = UPPER(?) AND id != ?')
+    .get(prev.branchId, serialNumber, id);
+  if (dup) {
+    return res.status(409).json({ error: 'قطعه دیگری با این شماره سریال در شعبه وجود دارد.' });
+  }
+
+  const brand = String(req.body?.brand ?? prev.brand ?? '').trim();
+  const model = String(req.body?.model ?? prev.model ?? '').trim();
+  const connectionType = (category === 'ماوس' || category === 'کیبورد')
+    ? (String(req.body?.connectionType ?? prev.connectionType ?? '').trim() || 'باسیم')
+    : '';
+  const compatibleModel = String(req.body?.compatibleModel ?? prev.compatibleModel ?? '').trim();
+  const name = buildConsumableAutoName(category, brand, model, connectionType, String(req.body?.name ?? ''));
   if (!name) return res.status(400).json({ error: 'نام قطعه مصرفی الزامی است.' });
+
+  const nextStatus = ['موجود در انبار', 'تحویل به همکار', 'خراب / اسقاط'].includes(String(req.body?.status ?? ''))
+    ? String(req.body?.status)
+    : prev.status || 'موجود در انبار';
+
+  const clearHolder = nextStatus !== 'تحویل به همکار';
+
   db.prepare(
-    `UPDATE consumables SET name=?, category=?, compatibleModel=?, quantity=?, minThreshold=?, unit=?, notes=?, updatedAt=? WHERE id=?`
+    `UPDATE consumables SET
+      name=?, category=?, compatibleModel=?, quantity=?, unit=?, notes=?, updatedAt=?,
+      serialNumber=?, brand=?, model=?, connectionType=?, status=?,
+      currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?, currentAssetCode=?, currentAssetTitle=?
+     WHERE id=?`
   ).run(
     name,
-    String(req.body?.category ?? '').trim(),
-    String(req.body?.compatibleModel ?? '').trim(),
-    Math.max(0, Number(req.body?.quantity) || 0),
-    Math.max(0, Number(req.body?.minThreshold) || 2),
-    String(req.body?.unit ?? 'عدد').trim() || 'عدد',
-    String(req.body?.notes ?? '').trim(),
+    category,
+    compatibleModel,
+    nextStatus === 'موجود در انبار' ? 1 : 0,
+    String(req.body?.unit ?? prev.unit ?? 'عدد').trim() || 'عدد',
+    String(req.body?.notes ?? prev.notes ?? '').trim(),
     Date.now(),
+    serialNumber,
+    brand,
+    model,
+    connectionType,
+    nextStatus,
+    clearHolder ? null : prev.currentEmployeeId,
+    clearHolder ? '' : prev.currentEmployeeName,
+    clearHolder ? '' : prev.currentLocationName,
+    clearHolder ? '' : prev.currentAssetCode,
+    clearHolder ? '' : prev.currentAssetTitle,
     id
   );
+
+  // Sync updated serialNumber onto historical issue entries for this consumable
+  if (prev.serialNumber !== serialNumber) {
+    db.prepare('UPDATE consumable_issues SET serialNumber = ? WHERE consumableId = ?').run(serialNumber, id);
+  }
+
+  if ((category === 'ماوس' || category === 'کیبورد') && brand) {
+    ensureConfigOption('BRAND', category, brand);
+  }
+  if (category === 'کارتریج' && model) {
+    ensureConfigOption('MODEL', 'کارتریج', model);
+  }
+
   res.json(db.prepare('SELECT * FROM consumables WHERE id = ?').get(id));
+});
+
+/**
+ * Transactional Issue / Transfer for a Serial-Tracked Consumable.
+ * STRICTLY requires selecting an existing employee from the branch's employees table.
+ */
+app.post('/api/consumables/:id/issue', (req, res) => {
+  const id = parsePositiveInt(req.params.id);
+  if (!id) return res.status(400).json({ error: 'شناسه قطعه معتبر نیست.' });
+  const item = db.prepare('SELECT * FROM consumables WHERE id = ?').get(id) as Consumable | undefined;
+  if (!item) return res.status(404).json({ error: 'قطعه مصرفی یافت نشد.' });
+
+  const employeeId = parsePositiveInt(req.body?.employeeId);
+  if (!employeeId) {
+    return res.status(400).json({ error: 'انتخاب همکار تحویل‌گیرنده از فهرست پرسنل شعبه الزامی است.' });
+  }
+  const emp = db
+    .prepare('SELECT * FROM employees WHERE id = ? AND branchId = ?')
+    .get(employeeId, item.branchId) as Employee | undefined;
+  if (!emp) {
+    return res.status(404).json({ error: 'همکار انتخاب‌شده در فهرست پرسنل این شعبه یافت نشد.' });
+  }
+
+  const isTransfer = item.status === 'تحویل به همکار' && Boolean(item.currentEmployeeName);
+  if (isTransfer && item.currentEmployeeId === emp.id) {
+    return res.status(400).json({ error: 'این قطعه هم‌اکنون در اختیار همین همکار است.' });
+  }
+
+  const actionType = isTransfer ? 'جابجایی بین همکاران' : 'تحویل به همکار';
+  const fromEmployeeName = isTransfer ? item.currentEmployeeName : 'انبار فناوری اطلاعات';
+  const locationName = String(req.body?.locationName ?? '').trim() || emp.defaultLocation || '';
+  const assetId = req.body?.assetId ? parsePositiveInt(req.body.assetId) : null;
+  const assetCode = normalizeAssetCode(String(req.body?.assetCode ?? ''));
+  const assetTitle = String(req.body?.assetTitle ?? '').trim();
+  const notes = String(req.body?.notes ?? '').trim();
+  const issuedAt = Number(req.body?.issuedAt) || Date.now();
+
+  const tx = db.transaction(() => {
+    db.prepare(
+      `UPDATE consumables SET
+        status='تحویل به همکار', quantity=0, updatedAt=?,
+        currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?,
+        currentAssetCode=?, currentAssetTitle=?
+       WHERE id=?`
+    ).run(issuedAt, emp.id, emp.fullName, locationName, assetCode, assetTitle, item.id);
+
+    const info = db
+      .prepare(
+        `INSERT INTO consumable_issues (
+          branchId, consumableId, consumableName, category, unit, quantity,
+          employeeId, employeeName, locationName, assetId, assetCode, assetTitle,
+          issuedAt, notes, serialNumber, actionType, fromEmployeeName
+        ) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        item.branchId,
+        item.id,
+        item.name,
+        item.category,
+        item.unit || 'عدد',
+        emp.id,
+        emp.fullName,
+        locationName,
+        assetId,
+        assetCode,
+        assetTitle,
+        issuedAt,
+        notes,
+        item.serialNumber || '',
+        actionType,
+        fromEmployeeName
+      );
+
+    return Number(info.lastInsertRowid);
+  });
+
+  const issueId = tx();
+  res.status(201).json({
+    consumable: db.prepare('SELECT * FROM consumables WHERE id = ?').get(item.id),
+    issue: db.prepare('SELECT * FROM consumable_issues WHERE id = ?').get(issueId),
+  });
+});
+
+/**
+ * Transactional Return to IT Storage for a Serial-Tracked Consumable.
+ */
+app.post('/api/consumables/:id/return', (req, res) => {
+  const id = parsePositiveInt(req.params.id);
+  if (!id) return res.status(400).json({ error: 'شناسه قطعه معتبر نیست.' });
+  const item = db.prepare('SELECT * FROM consumables WHERE id = ?').get(id) as Consumable | undefined;
+  if (!item) return res.status(404).json({ error: 'قطعه مصرفی یافت نشد.' });
+
+  const fromEmployeeName = item.currentEmployeeName || 'نامشخص';
+  const nextStatus = req.body?.markFaulty ? 'خراب / اسقاط' : 'موجود در انبار';
+  const notes = String(req.body?.notes ?? '').trim();
+  const returnedAt = Date.now();
+
+  const tx = db.transaction(() => {
+    db.prepare(
+      `UPDATE consumables SET
+        status=?, quantity=?, updatedAt=?,
+        currentEmployeeId=NULL, currentEmployeeName='', currentLocationName='',
+        currentAssetCode='', currentAssetTitle=?
+       WHERE id=?`
+    ).run(nextStatus, nextStatus === 'موجود در انبار' ? 1 : 0, returnedAt, '', item.id);
+
+    const info = db
+      .prepare(
+        `INSERT INTO consumable_issues (
+          branchId, consumableId, consumableName, category, unit, quantity,
+          employeeId, employeeName, locationName, assetId, assetCode, assetTitle,
+          issuedAt, notes, serialNumber, actionType, fromEmployeeName
+        ) VALUES (?, ?, ?, ?, ?, 1, NULL, 'انبار فناوری اطلاعات', 'انبار فناوری اطلاعات', NULL, ?, ?, ?, ?, ?, 'عودت به انبار', ?)`
+      )
+      .run(
+        item.branchId,
+        item.id,
+        item.name,
+        item.category,
+        item.unit || 'عدد',
+        item.currentAssetCode || '',
+        item.currentAssetTitle || '',
+        returnedAt,
+        notes,
+        item.serialNumber || '',
+        fromEmployeeName
+      );
+    return Number(info.lastInsertRowid);
+  });
+
+  const issueId = tx();
+  res.json({
+    consumable: db.prepare('SELECT * FROM consumables WHERE id = ?').get(item.id),
+    issue: db.prepare('SELECT * FROM consumable_issues WHERE id = ?').get(issueId),
+  });
 });
 
 app.patch('/api/consumables/:id/adjust', (req, res) => {
@@ -1033,7 +1372,7 @@ app.delete('/api/consumables/:id', (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// 8b. Consumable Issues (سوابق تحویل اقلام مصرفی به پرسنل — Schema v6)
+// 8b. Consumable Issues & Serial Timeline (Schema v7)
 // ---------------------------------------------------------------------------
 app.get('/api/consumable-issues', (req, res) => {
   const branchId = getBranchIdParam(req, res);
@@ -1052,6 +1391,9 @@ app.post('/api/consumable-issues', (req, res) => {
   let consumableName = String(req.body?.consumableName ?? '').trim();
   let category = String(req.body?.category ?? '').trim();
   let unit = String(req.body?.unit ?? 'عدد').trim() || 'عدد';
+  let serialNumber = toEnglishDigits(String(req.body?.serialNumber ?? '')).trim();
+  let fromEmployeeName = String(req.body?.fromEmployeeName ?? '').trim() || 'انبار فناوری اطلاعات';
+  let actionType = String(req.body?.actionType ?? '').trim() || 'تحویل به همکار';
 
   if (consumableId) {
     const cons = db
@@ -1061,16 +1403,32 @@ app.post('/api/consumable-issues', (req, res) => {
       if (!consumableName) consumableName = cons.name;
       if (!category) category = cons.category;
       if (!req.body?.unit) unit = cons.unit || 'عدد';
+      if (!serialNumber) serialNumber = cons.serialNumber || '';
+      if (!req.body?.fromEmployeeName) {
+        fromEmployeeName = cons.currentEmployeeName || 'انبار فناوری اطلاعات';
+      }
+      if (!req.body?.actionType && cons.status === 'تحویل به همکار' && cons.currentEmployeeName) {
+        actionType = 'جابجایی بین همکاران';
+      }
     }
   }
 
-  const employeeName = String(req.body?.employeeName ?? '').trim();
+  const employeeId = req.body?.employeeId ? parsePositiveInt(req.body.employeeId) : null;
+  let employeeName = String(req.body?.employeeName ?? '').trim();
+  let locationName = String(req.body?.locationName ?? '').trim();
+  if (employeeId) {
+    const emp = db
+      .prepare('SELECT * FROM employees WHERE id = ? AND branchId = ?')
+      .get(employeeId, branchId) as Employee | undefined;
+    if (emp) {
+      employeeName = emp.fullName;
+      if (!locationName) locationName = emp.defaultLocation;
+    }
+  }
   if (!consumableName) return res.status(400).json({ error: 'نام کالای مصرفی الزامی است.' });
-  if (!employeeName) return res.status(400).json({ error: 'نام همکار تحویل‌گیرنده الزامی است.' });
+  if (!employeeName) return res.status(400).json({ error: 'انتخاب همکار تحویل‌گیرنده الزامی است.' });
 
   const quantity = Math.max(1, Math.floor(Number(req.body?.quantity) || 1));
-  const employeeId = req.body?.employeeId ? parsePositiveInt(req.body.employeeId) : null;
-  const locationName = String(req.body?.locationName ?? '').trim();
   const assetId = req.body?.assetId ? parsePositiveInt(req.body.assetId) : null;
   const assetCode = normalizeAssetCode(String(req.body?.assetCode ?? ''));
   const assetTitle = String(req.body?.assetTitle ?? '').trim();
@@ -1083,8 +1441,8 @@ app.post('/api/consumable-issues', (req, res) => {
         `INSERT INTO consumable_issues (
           branchId, consumableId, consumableName, category, unit, quantity,
           employeeId, employeeName, locationName, assetId, assetCode, assetTitle,
-          issuedAt, notes
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          issuedAt, notes, serialNumber, actionType, fromEmployeeName
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         branchId,
@@ -1100,17 +1458,20 @@ app.post('/api/consumable-issues', (req, res) => {
         assetCode,
         assetTitle,
         issuedAt,
-        notes
+        notes,
+        serialNumber,
+        actionType,
+        fromEmployeeName
       );
 
-    // Automatically deduct stock (clamped at 0)
     if (consumableId) {
-      db.prepare('UPDATE consumables SET quantity = MAX(0, quantity - ?), updatedAt = ? WHERE id = ? AND branchId = ?').run(
-        quantity,
-        Date.now(),
-        consumableId,
-        branchId
-      );
+      db.prepare(
+        `UPDATE consumables SET
+          status='تحویل به همکار', quantity=0, updatedAt=?,
+          currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?,
+          currentAssetCode=?, currentAssetTitle=?
+         WHERE id=? AND branchId=?`
+      ).run(issuedAt, employeeId, employeeName, locationName, assetCode, assetTitle, consumableId, branchId);
     }
 
     return Number(info.lastInsertRowid);
@@ -1131,12 +1492,13 @@ app.delete('/api/consumable-issues/:id', (req, res) => {
 
   const tx = db.transaction(() => {
     if (restoreStock && issue.consumableId) {
-      db.prepare('UPDATE consumables SET quantity = quantity + ?, updatedAt = ? WHERE id = ? AND branchId = ?').run(
-        Math.max(1, issue.quantity),
-        Date.now(),
-        issue.consumableId,
-        issue.branchId
-      );
+      db.prepare(
+        `UPDATE consumables SET
+          status='موجود در انبار', quantity=1, updatedAt=?,
+          currentEmployeeId=NULL, currentEmployeeName='', currentLocationName='',
+          currentAssetCode='', currentAssetTitle=''
+         WHERE id=? AND branchId=?`
+      ).run(Date.now(), issue.consumableId, issue.branchId);
     }
     db.prepare('DELETE FROM consumable_issues WHERE id = ?').run(id);
   });
@@ -1170,6 +1532,34 @@ app.post('/api/config-options', (req, res) => {
   res.status(201).json(db.prepare('SELECT * FROM config_options WHERE id = ?').get(Number(info.lastInsertRowid)));
 });
 
+app.put('/api/config-options/:id', (req, res) => {
+  const id = parsePositiveInt(req.params.id);
+  if (!id) return res.status(400).json({ error: 'شناسه معتبر نیست.' });
+  const optionValue = String(req.body?.optionValue ?? '').trim();
+  if (!optionValue) {
+    return res.status(400).json({ error: 'عنوان گزینه نمی‌تواند خالی باشد.' });
+  }
+  const existing = db.prepare('SELECT * FROM config_options WHERE id = ?').get(id) as
+    | { id: number; category: string; itemGroup: string; optionValue: string }
+    | undefined;
+  if (!existing) return res.status(404).json({ error: 'گزینه مورد نظر یافت نشد.' });
+
+  const duplicate = db
+    .prepare(
+      'SELECT id FROM config_options WHERE category=? AND itemGroup=? AND LOWER(optionValue)=LOWER(?) AND id != ?'
+    )
+    .get(existing.category, existing.itemGroup, optionValue, id);
+  if (duplicate) {
+    return res.status(409).json({ error: 'این عنوان قبلاً ثبت شده است.' });
+  }
+
+  db.prepare('UPDATE config_options SET optionValue = ? WHERE id = ?').run(optionValue, id);
+  if (existing.category === 'JOB_ROLE' && existing.optionValue !== optionValue) {
+    db.prepare('UPDATE employees SET roleTitle = ? WHERE roleTitle = ?').run(optionValue, existing.optionValue);
+  }
+  res.json(db.prepare('SELECT * FROM config_options WHERE id = ?').get(id));
+});
+
 app.delete('/api/config-options/:id', (req, res) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) return res.status(400).json({ error: 'شناسه معتبر نیست.' });
@@ -1187,141 +1577,163 @@ app.post('/api/config-options/reset', (req, res) => {
 // ---------------------------------------------------------------------------
 // 10. Official RTL Excel Exports
 // ---------------------------------------------------------------------------
-app.post('/api/reports/handover-receipt', async (req, res) => {
-  const branchId = getBranchIdParam(req, res);
-  if (!branchId) return;
-  const employeeId = parsePositiveInt(req.body?.employeeId);
-  if (!employeeId) return res.status(400).json({ error: 'انتخاب همکار الزامی است.' });
-
-  const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as Branch | undefined;
-  const employee = db.prepare('SELECT * FROM employees WHERE id = ? AND branchId = ?').get(employeeId, branchId) as
-    | Employee
-    | undefined;
-  if (!branch || !employee) return res.status(404).json({ error: 'شعبه یا همکار یافت نشد.' });
-
-  const requestedAssetIds = Array.isArray(req.body?.assetIds)
-    ? req.body.assetIds.map(Number).filter((n: number) => Number.isInteger(n) && n > 0)
-    : [];
-
-  let assets: Asset[];
-  if (requestedAssetIds.length > 0) {
-    const placeholders = requestedAssetIds.map(() => '?').join(',');
-    assets = db
-      .prepare(`SELECT * FROM assets WHERE branchId = ? AND id IN (${placeholders}) ORDER BY assetCode ASC`)
-      .all(branchId, ...requestedAssetIds) as Asset[];
-  } else {
-    assets = db
-      .prepare('SELECT * FROM assets WHERE branchId = ? AND currentEmployeeId = ? ORDER BY assetCode ASC')
-      .all(branchId, employeeId) as Asset[];
-  }
-
-  const buf = await generateHandoverReceiptBuffer(
-    branch,
-    employee,
-    assets,
-    req.body?.documentNumber ? String(req.body.documentNumber) : undefined
-  );
+function sendExcelBuffer(res: Response, buf: Buffer, filename: string): void {
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', `attachment; filename="TaminNet_Handover_${branch.branchCode}_${employee.id}.xlsx"`);
-  res.send(buf);
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.setHeader('Content-Length', String(buf.length));
+  res.setHeader('Cache-Control', 'no-store');
+  res.end(buf);
+}
+
+app.post('/api/reports/handover-receipt', async (req, res) => {
+  try {
+    const branchId = getBranchIdParam(req, res);
+    if (!branchId) return;
+    const employeeId = parsePositiveInt(req.body?.employeeId);
+    if (!employeeId) return res.status(400).json({ error: 'انتخاب همکار الزامی است.' });
+
+    const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as Branch | undefined;
+    const employee = db.prepare('SELECT * FROM employees WHERE id = ? AND branchId = ?').get(employeeId, branchId) as
+      | Employee
+      | undefined;
+    if (!branch || !employee) return res.status(404).json({ error: 'شعبه یا همکار یافت نشد.' });
+
+    const requestedAssetIds = Array.isArray(req.body?.assetIds)
+      ? req.body.assetIds.map(Number).filter((n: number) => Number.isInteger(n) && n > 0)
+      : [];
+
+    let assets: Asset[];
+    if (requestedAssetIds.length > 0) {
+      const placeholders = requestedAssetIds.map(() => '?').join(',');
+      assets = db
+        .prepare(`SELECT * FROM assets WHERE branchId = ? AND id IN (${placeholders}) ORDER BY assetCode ASC`)
+        .all(branchId, ...requestedAssetIds) as Asset[];
+    } else {
+      assets = db
+        .prepare('SELECT * FROM assets WHERE branchId = ? AND currentEmployeeId = ? ORDER BY assetCode ASC')
+        .all(branchId, employeeId) as Asset[];
+    }
+
+    const buf = await generateHandoverReceiptBuffer(
+      branch,
+      employee,
+      assets,
+      req.body?.documentNumber ? String(req.body.documentNumber) : undefined
+    );
+    sendExcelBuffer(res, buf, `TaminNet_Handover_${branch.branchCode}_${employee.id}.xlsx`);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'خطا در تولید صورتجلسه اکسل' });
+  }
 });
 
 app.get('/api/reports/assets-excel', async (req, res) => {
-  const branchId = getBranchIdParam(req, res);
-  if (!branchId) return;
-  const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as Branch | undefined;
-  if (!branch) return res.status(404).json({ error: 'شعبه یافت نشد.' });
-  const assets = db.prepare('SELECT * FROM assets WHERE branchId = ? ORDER BY assetCode ASC').all(branchId) as Asset[];
-  const buf = await generateAssetsReportBuffer(branch, assets);
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', `attachment; filename="TaminNet_Assets_${branch.branchCode}.xlsx"`);
-  res.send(buf);
+  try {
+    const branchId = getBranchIdParam(req, res);
+    if (!branchId) return;
+    const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as Branch | undefined;
+    if (!branch) return res.status(404).json({ error: 'شعبه یافت نشد.' });
+    const assets = db.prepare('SELECT * FROM assets WHERE branchId = ? ORDER BY assetCode ASC').all(branchId) as Asset[];
+    const buf = await generateAssetsReportBuffer(branch, assets);
+    sendExcelBuffer(res, buf, `TaminNet_Assets_${branch.branchCode}.xlsx`);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'خطا در تولید گزارش اکسل اموال' });
+  }
 });
 
 app.get('/api/reports/network-excel', async (req, res) => {
-  const branchId = getBranchIdParam(req, res);
-  if (!branchId) return;
-  const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as Branch | undefined;
-  if (!branch) return res.status(404).json({ error: 'شعبه یافت نشد.' });
-  const nodes = db
-    .prepare('SELECT * FROM network_nodes WHERE branchId = ? ORDER BY patchPanel ASC, portNumber ASC')
-    .all(branchId) as NetworkNode[];
-  const buf = await generateNetworkReportBuffer(branch, nodes);
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', `attachment; filename="TaminNet_Network_${branch.branchCode}.xlsx"`);
-  res.send(buf);
+  try {
+    const branchId = getBranchIdParam(req, res);
+    if (!branchId) return;
+    const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as Branch | undefined;
+    if (!branch) return res.status(404).json({ error: 'شعبه یافت نشد.' });
+    const nodes = db
+      .prepare('SELECT * FROM network_nodes WHERE branchId = ? ORDER BY patchPanel ASC, portNumber ASC')
+      .all(branchId) as NetworkNode[];
+    const buf = await generateNetworkReportBuffer(branch, nodes);
+    sendExcelBuffer(res, buf, `TaminNet_Network_${branch.branchCode}.xlsx`);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'خطا در تولید گزارش اکسل شبکه' });
+  }
 });
 
 app.get('/api/reports/maintenance-excel', async (req, res) => {
-  const branchId = getBranchIdParam(req, res);
-  if (!branchId) return;
-  const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as Branch | undefined;
-  if (!branch) return res.status(404).json({ error: 'شعبه یافت نشد.' });
-  const tickets = db
-    .prepare('SELECT * FROM maintenance_tickets WHERE branchId = ? ORDER BY sentDate DESC')
-    .all(branchId) as MaintenanceTicket[];
-  const buf = await generateMaintenanceReportBuffer(branch, tickets);
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', `attachment; filename="TaminNet_Maintenance_${branch.branchCode}.xlsx"`);
-  res.send(buf);
+  try {
+    const branchId = getBranchIdParam(req, res);
+    if (!branchId) return;
+    const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as Branch | undefined;
+    if (!branch) return res.status(404).json({ error: 'شعبه یافت نشد.' });
+    const tickets = db
+      .prepare('SELECT * FROM maintenance_tickets WHERE branchId = ? ORDER BY sentDate DESC')
+      .all(branchId) as MaintenanceTicket[];
+    const buf = await generateMaintenanceReportBuffer(branch, tickets);
+    sendExcelBuffer(res, buf, `TaminNet_Maintenance_${branch.branchCode}.xlsx`);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'خطا در تولید گزارش اکسل تعمیرات' });
+  }
 });
 
 app.get('/api/reports/consumables-excel', async (req, res) => {
-  const branchId = getBranchIdParam(req, res);
-  if (!branchId) return;
-  const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as Branch | undefined;
-  if (!branch) return res.status(404).json({ error: 'شعبه یافت نشد.' });
-  const consumables = db
-    .prepare('SELECT * FROM consumables WHERE branchId = ? ORDER BY name ASC')
-    .all(branchId) as Consumable[];
-  const issues = db
-    .prepare('SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC')
-    .all(branchId) as ConsumableIssue[];
-  const buf = await generateConsumablesReportBuffer(branch, consumables, issues);
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', `attachment; filename="TaminNet_Consumables_${branch.branchCode}.xlsx"`);
-  res.send(buf);
+  try {
+    const branchId = getBranchIdParam(req, res);
+    if (!branchId) return;
+    const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as Branch | undefined;
+    if (!branch) return res.status(404).json({ error: 'شعبه یافت نشد.' });
+    const consumables = db
+      .prepare('SELECT * FROM consumables WHERE branchId = ? ORDER BY name ASC')
+      .all(branchId) as Consumable[];
+    const issues = db
+      .prepare('SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC')
+      .all(branchId) as ConsumableIssue[];
+    const buf = await generateConsumablesReportBuffer(branch, consumables, issues);
+    sendExcelBuffer(res, buf, `TaminNet_Consumables_${branch.branchCode}.xlsx`);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'خطا در تولید گزارش اکسل قطعات مصرفی' });
+  }
 });
 
 app.get('/api/reports/consumable-issues-excel', async (req, res) => {
-  const branchId = getBranchIdParam(req, res);
-  if (!branchId) return;
-  const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as Branch | undefined;
-  if (!branch) return res.status(404).json({ error: 'شعبه یافت نشد.' });
-  const employeeName = typeof req.query.employeeName === 'string' ? req.query.employeeName.trim() : undefined;
-  const issues = db
-    .prepare('SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC')
-    .all(branchId) as ConsumableIssue[];
-  const buf = await generateConsumableIssuesReportBuffer(branch, issues, employeeName);
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', `attachment; filename="TaminNet_ConsumableIssues_${branch.branchCode}.xlsx"`);
-  res.send(buf);
+  try {
+    const branchId = getBranchIdParam(req, res);
+    if (!branchId) return;
+    const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as Branch | undefined;
+    if (!branch) return res.status(404).json({ error: 'شعبه یافت نشد.' });
+    const employeeName = typeof req.query.employeeName === 'string' ? req.query.employeeName.trim() : undefined;
+    const issues = db
+      .prepare('SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC')
+      .all(branchId) as ConsumableIssue[];
+    const buf = await generateConsumableIssuesReportBuffer(branch, issues, employeeName);
+    sendExcelBuffer(res, buf, `TaminNet_ConsumableIssues_${branch.branchCode}.xlsx`);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'خطا در تولید گزارش سوابق تحویل مصرفی' });
+  }
 });
 
 app.get('/api/reports/branch-excel', async (req, res) => {
-  const branchId = getBranchIdParam(req, res);
-  if (!branchId) return;
-  const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as Branch | undefined;
-  if (!branch) return res.status(404).json({ error: 'شعبه یافت نشد.' });
+  try {
+    const branchId = getBranchIdParam(req, res);
+    if (!branchId) return;
+    const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as Branch | undefined;
+    if (!branch) return res.status(404).json({ error: 'شعبه یافت نشد.' });
 
-  const assets = db.prepare('SELECT * FROM assets WHERE branchId = ? ORDER BY assetCode ASC').all(branchId) as Asset[];
-  const nodes = db
-    .prepare('SELECT * FROM network_nodes WHERE branchId = ? ORDER BY patchPanel ASC, portNumber ASC')
-    .all(branchId) as NetworkNode[];
-  const tickets = db
-    .prepare('SELECT * FROM maintenance_tickets WHERE branchId = ? ORDER BY sentDate DESC')
-    .all(branchId) as MaintenanceTicket[];
-  const consumables = db
-    .prepare('SELECT * FROM consumables WHERE branchId = ? ORDER BY name ASC')
-    .all(branchId) as Consumable[];
-  const consumableIssues = db
-    .prepare('SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC')
-    .all(branchId) as ConsumableIssue[];
+    const assets = db.prepare('SELECT * FROM assets WHERE branchId = ? ORDER BY assetCode ASC').all(branchId) as Asset[];
+    const nodes = db
+      .prepare('SELECT * FROM network_nodes WHERE branchId = ? ORDER BY patchPanel ASC, portNumber ASC')
+      .all(branchId) as NetworkNode[];
+    const tickets = db
+      .prepare('SELECT * FROM maintenance_tickets WHERE branchId = ? ORDER BY sentDate DESC')
+      .all(branchId) as MaintenanceTicket[];
+    const consumables = db
+      .prepare('SELECT * FROM consumables WHERE branchId = ? ORDER BY name ASC')
+      .all(branchId) as Consumable[];
+    const consumableIssues = db
+      .prepare('SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC')
+      .all(branchId) as ConsumableIssue[];
 
-  const buf = await generateBranchReportBuffer(branch, assets, nodes, tickets, consumables, consumableIssues);
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', `attachment; filename="TaminNet_Report_${branch.branchCode}.xlsx"`);
-  res.send(buf);
+    const buf = await generateBranchReportBuffer(branch, assets, nodes, tickets, consumables, consumableIssues);
+    sendExcelBuffer(res, buf, `TaminNet_Report_${branch.branchCode}.xlsx`);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'خطا در تولید گزارش جامع اکسل شعبه' });
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -1365,19 +1777,32 @@ app.post('/api/admin/factory-reset', (_req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// 11. USB Sync Protocol (Schema v6) — MTP File & Direct ADB Loopback Bridge
+// 11. USB Sync Protocol v1.1 (Schema v7) — MTP File & Direct ADB Bridge (Port 18475)
 // ---------------------------------------------------------------------------
-app.get('/api/ping', (_req, res) => {
-  res.json({
+function getLocalSyncStatus() {
+  const branchCount = (db.prepare('SELECT COUNT(*) as c FROM branches').get() as { c: number }).c;
+  const assetCount = (db.prepare('SELECT COUNT(*) as c FROM assets').get() as { c: number }).c;
+  return {
     app: 'TaminNet',
+    version: '1.2',
     platform: 'WINDOWS',
-    schemaVersion: 6,
+    schemaVersion: 7,
     device: os.hostname() || 'Windows-PC',
+    branchCount,
+    assetCount,
     pinRequired: false,
-  });
+  };
+}
+
+app.get('/api/ping', (_req, res) => {
+  res.json(getLocalSyncStatus());
 });
 
-app.get('/api/sync/export', (req, res) => {
+app.get('/api/v1/status', (_req, res) => {
+  res.json(getLocalSyncStatus());
+});
+
+app.get(['/api/sync/export', '/api/v1/export'], (req, res) => {
   const branchId = req.query.branchId ? parsePositiveInt(req.query.branchId) : undefined;
   const pkg = exportFullSyncPackage(branchId || undefined);
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -1387,29 +1812,34 @@ app.get('/api/sync/export', (req, res) => {
   res.json(pkg);
 });
 
-app.post('/api/sync/merge', (req, res) => {
-  const rawPolicy = String(req.query.policy || 'SMART').toUpperCase() as SyncPolicy;
-  const policy: SyncPolicy = VALID_POLICIES.has(rawPolicy) ? rawPolicy : 'SMART';
+app.post(['/api/sync/merge', '/api/v1/sync'], (req, res) => {
+  const policy = normalizeSyncPolicy(req.query.policy);
   try {
     const report = mergeSyncPayload(req.body, policy);
-    res.json({ status: 'ok', policy, report });
+    const mergedPackage = req.path === '/api/v1/sync' ? exportFullSyncPackage() : undefined;
+    res.json({ status: 'ok', policy, report, ...(mergedPackage ? { data: mergedPackage } : {}) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'خطا در ادغام بسته همگام‌سازی' });
   }
 });
 
-// Safe ADB forward command (fixed static arguments, shell: false)
+// Safe ADB forward command (fixed static arguments, shell: false, port 18475)
 function runAdbForward(): Promise<{ ok: boolean; output: string }> {
   return new Promise((resolve) => {
     const localAdb = path.resolve(process.cwd(), 'platform-tools', process.platform === 'win32' ? 'adb.exe' : 'adb');
     const binary = fs.existsSync(localAdb) ? localAdb : 'adb';
-    execFile(binary, ['forward', 'tcp:8765', 'tcp:8765'], { timeout: 5000, shell: false }, (err, stdout, stderr) => {
-      if (err) {
-        resolve({ ok: false, output: stderr || err.message });
-      } else {
-        resolve({ ok: true, output: stdout.trim() || '8765' });
+    execFile(
+      binary,
+      ['forward', `tcp:${ADB_BRIDGE_PORT}`, `tcp:${ADB_BRIDGE_PORT}`],
+      { timeout: 5000, shell: false },
+      (err, stdout, stderr) => {
+        if (err) {
+          resolve({ ok: false, output: stderr || err.message });
+        } else {
+          resolve({ ok: true, output: stdout.trim() || String(ADB_BRIDGE_PORT) });
+        }
       }
-    });
+    );
   });
 }
 
@@ -1418,7 +1848,7 @@ app.post('/api/sync/adb/ping', async (_req, res) => {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 3500);
-    const resp = await fetch(`${ADB_BRIDGE_BASE_URL}/api/ping`, { signal: controller.signal });
+    const resp = await fetch(`${ADB_BRIDGE_BASE_URL}/api/v1/status`, { signal: controller.signal });
     clearTimeout(timer);
     if (!resp.ok) {
       return res.status(502).json({
@@ -1435,7 +1865,7 @@ app.post('/api/sync/adb/ping', async (_req, res) => {
       adbForwardOk: fwd.ok,
       error: fwd.ok
         ? 'کابل USB متصل است اما پل همگام‌سازی در اپلیکیشن اندروید روشن نیست.'
-        : 'اتصال مستقیم ADB روی پورت 8765 برقرار نشد. از فعال بودن USB Debugging و روشن بودن پل USB روی گوشی مطمئن شوید یا از روش فایل USB (MTP) استفاده کنید.',
+        : `اتصال مستقیم ADB روی پورت ${ADB_BRIDGE_PORT} برقرار نشد. از فعال بودن USB Debugging و روشن بودن پل USB روی گوشی مطمئن شوید یا از روش فایل USB (MTP) استفاده کنید.`,
     });
   }
 });
@@ -1446,17 +1876,18 @@ app.post('/api/sync/adb/full-sync', async (req, res) => {
     return res.status(400).json({ error: 'کد امنیتی (PIN) باید دقیقاً ۴ رقم عددی باشد.' });
   }
   const rawPolicy = String(req.body?.policy || 'SMART').toUpperCase() as SyncPolicy;
-  const policy: SyncPolicy = VALID_POLICIES.has(rawPolicy) ? rawPolicy : 'SMART';
+  const policy: SyncPolicy = VALID_POLICIES.has(rawPolicy) ? rawPolicy : normalizeSyncPolicy(rawPolicy);
+  const androidPolicy = toAndroidSyncPolicy(policy);
 
   await runAdbForward();
 
   try {
-    // Step 1 (Pull from Android)
-    const pullResp = await fetch(`${ADB_BRIDGE_BASE_URL}/api/sync/export`, {
-      headers: { 'X-TaminNet-Pin': pin },
+    // Step 1 (Pull from Android v1.1 on 127.0.0.1:18475 with X-Sync-Token)
+    const pullResp = await fetch(`${ADB_BRIDGE_BASE_URL}/api/v1/export`, {
+      headers: { 'X-Sync-Token': pin },
     });
     if (pullResp.status === 401 || pullResp.status === 403) {
-      return res.status(401).json({ error: 'کد امنیتی ۴ رقمی (PIN) نادرست است.' });
+      return res.status(401).json({ error: 'کد امنیتی ۴ رقمی (X-Sync-Token) نادرست است.' });
     }
     if (!pullResp.ok) {
       return res.status(502).json({ error: 'دریافت داده از گوشی اندروید ناموفق بود.' });
@@ -1464,16 +1895,19 @@ app.post('/api/sync/adb/full-sync', async (req, res) => {
     const androidPkg = await pullResp.json();
     const windowsReport = mergeSyncPayload(androidPkg, policy);
 
-    // Step 2 (Push merged state back to Android)
+    // Step 2 (Push merged state back to Android v1.1 /api/v1/sync)
     const mergedWindowsPkg = exportFullSyncPackage();
-    const pushResp = await fetch(`${ADB_BRIDGE_BASE_URL}/api/sync/merge?policy=${encodeURIComponent(policy)}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-TaminNet-Pin': pin,
-      },
-      body: JSON.stringify(mergedWindowsPkg),
-    });
+    const pushResp = await fetch(
+      `${ADB_BRIDGE_BASE_URL}/api/v1/sync?policy=${encodeURIComponent(androidPolicy)}`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Sync-Token': pin,
+        },
+        body: JSON.stringify(mergedWindowsPkg),
+      }
+    );
     if (!pushResp.ok) {
       return res.status(502).json({
         error: 'داده‌های گوشی در ویندوز ادغام شد اما ارسال نسخه به‌روز به گوشی ناموفق بود.',
@@ -1489,7 +1923,7 @@ app.post('/api/sync/adb/full-sync', async (req, res) => {
     });
   } catch {
     res.status(503).json({
-      error: 'ارتباط با گوشی روی 127.0.0.1:8765 برقرار نشد. از اتصال کابل USB و روشن بودن پل USB در گوشی اطمینان حاصل کنید.',
+      error: `ارتباط با گوشی روی 127.0.0.1:${ADB_BRIDGE_PORT} برقرار نشد. از اتصال کابل USB و روشن بودن پل USB در گوشی اطمینان حاصل کنید.`,
     });
   }
 });

@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  AlertTriangle,
   ArrowLeftRight,
   FileSpreadsheet,
   HardDrive,
@@ -57,7 +58,9 @@ export function DashboardView({
     categoryCounts: [],
     recentTransfers: [],
     recentTickets: [],
+    ipConflicts: [],
   };
+  const ipConflicts = s.ipConflicts || [];
 
   const portUsagePct = s.totalPorts > 0 ? Math.round((s.activePorts / s.totalPorts) * 100) : 0;
 
@@ -72,8 +75,7 @@ export function DashboardView({
               branch.orgTitle,
               branch.branchName,
               `کد ${toPersianDigits(branch.branchCode)}`,
-              branch.province && branch.city ? `${branch.province} - ${branch.city}` : branch.province || branch.city,
-              branch.itOfficerName ? `مسئول فناوری: ${branch.itOfficerName}` : '',
+              branch.itOfficerName ? `مسئول IT: ${branch.itOfficerName}` : '',
             ]
               .filter(Boolean)
               .join(' | ')}
@@ -108,6 +110,67 @@ export function DashboardView({
         </div>
       </div>
 
+      {/* Real-Time IP Conflict Alert Banner */}
+      {ipConflicts.length > 0 && (
+        <div className="rounded-xl border border-red-200 bg-red-50/80 p-4 dark:border-red-900/60 dark:bg-red-950/30">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-sm font-bold text-red-700 dark:text-red-300">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>هشدار تداخل نشانی IP ({toPersianDigits(ipConflicts.length)} مورد)</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('network')}
+              className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 dark:border-red-800 dark:bg-slate-900 dark:text-red-300"
+            >
+              بررسی در شبکه و پچ‌پنل
+            </button>
+          </div>
+          <div className="mt-2.5 space-y-1.5 text-xs text-red-800 dark:text-red-200">
+            {ipConflicts.slice(0, 5).map((c) => (
+              <div key={c.ip} className="flex flex-wrap items-center gap-2">
+                <span className="font-code rounded bg-red-100 px-2 py-0.5 font-bold dark:bg-red-900/50">
+                  {c.ip}
+                </span>
+                <span>← {c.items.join(' | ')}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Quick Start Card for Fresh Branch */}
+      {s.totalAssets === 0 && s.totalEmployees === 0 && (
+        <div className="surface-panel rounded-xl border-r-4 border-r-[var(--tamin-primary)] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h3 className="text-base font-bold">شروع سریع راه‌اندازی شعبه {branch.branchName}</h3>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                ۱۶ واحد استاندارد و ۶ پچ‌پنل شبکه (۱۴۴ پورت) به‌صورت خودکار ایجاد شده‌اند. برای شروع، پرسنل یا اولین تجهیز شعبه را ثبت کنید.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onNavigate('assets')}
+                className="btn-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold"
+              >
+                <Plus className="h-4 w-4" />
+                ثبت تجهیز
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('people')}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                <Users className="h-4 w-4" />
+                ثبت پرسنل
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Primary KPI Grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <button
@@ -121,7 +184,7 @@ export function DashboardView({
           </div>
           <div className="mt-2 text-2xl font-bold tabular-nums">{toPersianDigits(s.totalAssets)}</div>
           <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-            {`فعال ${toPersianDigits(s.activeAssets)} | انبار ${toPersianDigits(s.storageAssets)} | تعمیر ${toPersianDigits(s.inRepairAssets)}`}
+            {`تحویل‌شده ${toPersianDigits(s.activeAssets)} | انبار ${toPersianDigits(s.storageAssets)} | تعمیر ${toPersianDigits(s.inRepairAssets)} | اسقاطی ${toPersianDigits(s.decommissionedAssets)}`}
           </div>
         </button>
 
@@ -169,7 +232,7 @@ export function DashboardView({
           </div>
           <div className="mt-2 text-2xl font-bold tabular-nums">{toPersianDigits(s.totalEmployees)}</div>
           <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-            {`واحدها ${toPersianDigits(s.totalLocations)} | هشدار کسری مصرفی ${toPersianDigits(s.lowStockConsumables)}`}
+            {`واحدها ${toPersianDigits(s.totalLocations)} | موجود در انبار مصرفی ${toPersianDigits(s.lowStockConsumables)}`}
           </div>
         </button>
       </div>

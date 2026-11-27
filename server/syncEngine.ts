@@ -96,28 +96,36 @@ export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | n
     )
     .all(branchId) as BranchBackupSnapshot['nodes'];
 
-  const consumables = db
+  const rawConsumables = db
     .prepare(
-      `SELECT name, category, compatibleModel, quantity, minThreshold, unit, notes, updatedAt
+      `SELECT name, category, compatibleModel, quantity, minThreshold, unit, notes, updatedAt,
+              serialNumber, brand, model, connectionType, status, currentEmployeeId,
+              currentEmployeeName, currentLocationName, currentAssetCode, currentAssetTitle
        FROM consumables WHERE branchId = ? ORDER BY id`
     )
-    .all(branchId) as BranchBackupSnapshot['consumables'];
+    .all(branchId) as Array<Omit<Consumable, 'id' | 'branchId'>>;
+
+  const consumables = rawConsumables.map((c) => ({
+    ...c,
+    lastRestockedAt: c.updatedAt,
+  }));
 
   const consumableIssues = db
     .prepare(
       `SELECT consumableId, consumableName, category, unit, quantity, employeeId, employeeName,
-              locationName, assetId, assetCode, assetTitle, issuedAt, notes
+              locationName, assetId, assetCode, assetTitle, issuedAt, notes,
+              serialNumber, actionType, fromEmployeeName
        FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC`
     )
     .all(branchId) as NonNullable<BranchBackupSnapshot['consumableIssues']>;
 
   return {
-    schemaVersion: 6,
+    schemaVersion: 7,
     exportedAt: Date.now(),
     branch: {
       branchCode: branch.branchCode,
       branchName: branch.branchName,
-      province: branch.province,
+      province: branch.province || 'یزد',
       city: branch.city,
       orgTitle: branch.orgTitle,
       itOfficerName: branch.itOfficerName,
@@ -153,7 +161,7 @@ export function exportFullSyncPackage(branchId?: number): TaminNetSyncPackage {
 
   return {
     packageType: 'TAMIN_NET_USB_SYNC',
-    schemaVersion: 6,
+    schemaVersion: 7,
     exportedAt: Date.now(),
     sourcePlatform: 'WINDOWS',
     sourceDevice: os.hostname() || 'Windows-PC',
@@ -203,7 +211,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
     // Single-branch BranchBackupSnapshot compatibility
     snapshots = [obj as unknown as BranchBackupSnapshot];
   } else {
-    throw new Error('فایل انتخاب‌شده قالب استاندارد تأمین نت (Schema v6) را ندارد.');
+    throw new Error('فایل انتخاب‌شده قالب استاندارد تأمین نت (Schema v7) را ندارد.');
   }
 
   // Incoming wins on conflict if PREFER_ANDROID (since this server is Windows)
@@ -246,11 +254,11 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
           .run(
             code,
             name || `شعبه ${code}`,
-            normalizeStr(b.province),
+            normalizeStr(b.province) || 'یزد',
             normalizeStr(b.city),
             normalizeStr(b.orgTitle) || 'سازمان تأمین اجتماعی',
             normalizeStr(b.itOfficerName),
-            normalizeStr(b.subnetPrefix),
+            normalizeStr(b.subnetPrefix) || '172.31.',
             Number(b.createdAt) || Date.now()
           );
         branchId = Number(res.lastInsertRowid);
@@ -563,12 +571,17 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
         nodeByCode.set(n.nodeCode.toUpperCase(), n);
       }
 
-      const rankNodeStatus = (st: string) => (st === 'active' ? 3 : st === 'reserved' ? 2 : 1);
+      const rankNodeStatus = (st: string) =>
+        st === 'active' ? 4 : st === 'faulty' ? 3 : st === 'reserved' ? 2 : 1;
 
       for (const incNode of snap.nodes || []) {
         const code = normalizeStr(incNode.nodeCode).toUpperCase();
         if (!code) continue;
-        const incStatus = (incNode.status === 'active' || incNode.status === 'reserved' ? incNode.status : 'idle') as NetworkNode['status'];
+        const incStatus = (
+          incNode.status === 'active' || incNode.status === 'reserved' || incNode.status === 'faulty'
+            ? incNode.status
+            : 'idle'
+        ) as NetworkNode['status'];
         const existing = nodeByCode.get(code);
         if (!existing) {
           db.prepare(
@@ -644,10 +657,10 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
               normalizeStr(incT.locationName),
               normalizeStr(incT.issueDescription),
               normalizeStr(incT.repairType),
-              normalizeStr(incT.repairLocation) || 'داخل شعبه',
+              normalizeStr(incT.repairLocation) || 'درون‌سازمانی',
               normalizeStr(incT.vendorOrServiceCenter),
               normalizeStr(incT.priority) || 'عادی',
-              normalizeStr(incT.status) || 'ثبت شده',
+              normalizeStr(incT.status) || 'در انتظار تعمیر',
               Number(incT.sentDate) || Date.now(),
               incT.returnDate ?? null,
               Number(incT.costAmount) || 0,
@@ -679,65 +692,108 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
         }
       }
 
-      // 2f. Consumables (match by (name, compatibleModel), newer updatedAt wins in SMART)
+      // 2f. Consumables (Schema v7: match by SN:<serialNumber> when serialNumber non-empty, else name+category)
       const localCons = db.prepare('SELECT * FROM consumables WHERE branchId = ?').all(branchId) as Consumable[];
       const consByKey = new Map<string, Consumable>();
+      const consBySerial = new Map<string, Consumable>();
       const consByName = new Map<string, Consumable>();
+      const makeConsKey = (serial: string, name: string, cat: string) => {
+        const cleanSn = normalizeStr(serial).toUpperCase();
+        if (cleanSn) return `SN:${cleanSn}`;
+        return `${collapseSpaces(name).toLowerCase()}||${collapseSpaces(cat).toLowerCase()}`;
+      };
       for (const c of localCons) {
-        consByKey.set(`${collapseSpaces(c.name).toLowerCase()}||${collapseSpaces(c.compatibleModel).toLowerCase()}`, c);
+        const key = makeConsKey(c.serialNumber || '', c.name, c.category);
+        consByKey.set(key, c);
+        if (c.serialNumber && c.serialNumber.trim()) {
+          consBySerial.set(c.serialNumber.trim().toUpperCase(), c);
+        }
         consByName.set(collapseSpaces(c.name).toLowerCase(), c);
       }
 
       for (const incC of snap.consumables || []) {
         const cName = collapseSpaces(incC.name);
-        if (!cName) continue;
+        const cSerial = normalizeStr(incC.serialNumber);
+        const cCat = normalizeStr(incC.category) || 'ماوس';
+        if (!cName && !cSerial) continue;
+        const effectiveName = cName || [cCat, normalizeStr(incC.brand), normalizeStr(incC.model)].filter(Boolean).join(' ') || cSerial;
         const cModel = collapseSpaces(incC.compatibleModel);
-        const key = `${cName.toLowerCase()}||${cModel.toLowerCase()}`;
+        const incUpdatedAt = Number(incC.updatedAt ?? incC.lastRestockedAt) || Date.now();
+        const key = makeConsKey(cSerial, effectiveName, cCat);
         const existing = consByKey.get(key);
+
+        const incEmpName = collapseSpaces(incC.currentEmployeeName);
+        const incEmpMatch = incEmpName ? empByName.get(incEmpName) : undefined;
+        const incStatus = normalizeStr(incC.status) || 'موجود در انبار';
+
         if (!existing) {
           const res = db.prepare(
-            `INSERT INTO consumables (branchId, name, category, compatibleModel, quantity, minThreshold, unit, notes, updatedAt)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            `INSERT INTO consumables (
+              branchId, name, category, compatibleModel, quantity, minThreshold, unit, notes, updatedAt,
+              serialNumber, brand, model, connectionType, status,
+              currentEmployeeId, currentEmployeeName, currentLocationName, currentAssetCode, currentAssetTitle
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           ).run(
             branchId,
-            cName,
-            normalizeStr(incC.category),
+            effectiveName,
+            cCat,
             cModel,
-            Number(incC.quantity) || 0,
-            Number(incC.minThreshold) || 2,
+            Number(incC.quantity ?? 1),
+            Number(incC.minThreshold ?? 0),
             normalizeStr(incC.unit) || 'عدد',
             normalizeStr(incC.notes),
-            Number(incC.updatedAt) || Date.now()
+            incUpdatedAt,
+            cSerial,
+            normalizeStr(incC.brand),
+            normalizeStr(incC.model),
+            normalizeStr(incC.connectionType),
+            incStatus,
+            incEmpMatch?.id ?? null,
+            incEmpName,
+            normalizeStr(incC.currentLocationName),
+            normalizeAssetCode(incC.currentAssetCode || ''),
+            normalizeStr(incC.currentAssetTitle)
           );
-          const createdCons: Consumable = {
-            id: Number(res.lastInsertRowid),
-            branchId,
-            name: cName,
-            category: normalizeStr(incC.category),
-            compatibleModel: cModel,
-            quantity: Number(incC.quantity) || 0,
-            minThreshold: Number(incC.minThreshold) || 2,
-            unit: normalizeStr(incC.unit) || 'عدد',
-            notes: normalizeStr(incC.notes),
-            updatedAt: Number(incC.updatedAt) || Date.now(),
-          };
+          const createdCons = db.prepare('SELECT * FROM consumables WHERE id = ?').get(Number(res.lastInsertRowid)) as Consumable;
           consByKey.set(key, createdCons);
-          consByName.set(cName.toLowerCase(), createdCons);
+          if (cSerial) consBySerial.set(cSerial.toUpperCase(), createdCons);
+          consByName.set(effectiveName.toLowerCase(), createdCons);
           report.consumablesAdded++;
         } else {
           const preferInc =
             incomingAlwaysWins ||
-            (!localAlwaysWins && (Number(incC.updatedAt) || 0) > (existing.updatedAt || 0));
+            (!localAlwaysWins && incUpdatedAt > (existing.updatedAt || 0));
           if (preferInc) {
+            const nextEmpName = chooseValue(existing.currentEmployeeName || '', incEmpName, true);
+            const nextStatus = normalizeStr(incC.status) || existing.status || 'موجود در انبار';
+            const clearedHolder = nextStatus === 'موجود در انبار';
+            const resolvedEmpName = clearedHolder ? '' : nextEmpName;
+            const resolvedEmpId = resolvedEmpName ? (empByName.get(collapseSpaces(resolvedEmpName))?.id ?? null) : null;
             db.prepare(
-              `UPDATE consumables SET category=?, quantity=?, minThreshold=?, unit=?, notes=?, updatedAt=? WHERE id=?`
+              `UPDATE consumables SET
+                name=?, category=?, compatibleModel=?, quantity=?, minThreshold=?, unit=?, notes=?, updatedAt=?,
+                serialNumber=?, brand=?, model=?, connectionType=?, status=?,
+                currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?, currentAssetCode=?, currentAssetTitle=?
+               WHERE id=?`
             ).run(
-              chooseValue(existing.category, normalizeStr(incC.category), true),
-              Number(incC.quantity) ?? existing.quantity,
-              Number(incC.minThreshold) ?? existing.minThreshold,
+              effectiveName,
+              chooseValue(existing.category, cCat, true),
+              chooseValue(existing.compatibleModel, cModel, true),
+              Number(incC.quantity ?? existing.quantity),
+              Number(incC.minThreshold ?? existing.minThreshold),
               chooseValue(existing.unit, normalizeStr(incC.unit), true),
               chooseValue(existing.notes, normalizeStr(incC.notes), true),
-              Number(incC.updatedAt) || Date.now(),
+              incUpdatedAt,
+              chooseValue(existing.serialNumber || '', cSerial, true),
+              chooseValue(existing.brand || '', normalizeStr(incC.brand), true),
+              chooseValue(existing.model || '', normalizeStr(incC.model), true),
+              chooseValue(existing.connectionType || '', normalizeStr(incC.connectionType), true),
+              nextStatus,
+              resolvedEmpId,
+              resolvedEmpName,
+              clearedHolder ? '' : chooseValue(existing.currentLocationName || '', normalizeStr(incC.currentLocationName), true),
+              clearedHolder ? '' : chooseValue(existing.currentAssetCode || '', normalizeAssetCode(incC.currentAssetCode || ''), true),
+              clearedHolder ? '' : chooseValue(existing.currentAssetTitle || '', normalizeStr(incC.currentAssetTitle), true),
               existing.id
             );
             report.consumablesUpdated++;
@@ -745,15 +801,21 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
         }
       }
 
-      // 2f-bis. Consumable Issues (Schema v6, dedup by (consumableName, employeeName, issuedAt, quantity))
-      // Gracefully handles older v5 sync packages where consumableIssues is undefined.
+      // 2f-bis. Consumable Issues (Schema v7: dedup by serialNumber + consumableName + employeeName + issuedAt + actionType + quantity)
       const existingIssues = db
-        .prepare('SELECT consumableName, employeeName, issuedAt, quantity FROM consumable_issues WHERE branchId = ?')
-        .all(branchId) as Array<{ consumableName: string; employeeName: string; issuedAt: number; quantity: number }>;
+        .prepare('SELECT serialNumber, consumableName, employeeName, issuedAt, actionType, quantity FROM consumable_issues WHERE branchId = ?')
+        .all(branchId) as Array<{
+          serialNumber: string;
+          consumableName: string;
+          employeeName: string;
+          issuedAt: number;
+          actionType: string;
+          quantity: number;
+        }>;
       const issueKeys = new Set(
         existingIssues.map(
           (iss) =>
-            `${collapseSpaces(iss.consumableName).toLowerCase()}|${collapseSpaces(iss.employeeName).toLowerCase()}|${iss.issuedAt}|${iss.quantity}`
+            `${normalizeStr(iss.serialNumber).toUpperCase()}|${collapseSpaces(iss.consumableName).toLowerCase()}|${collapseSpaces(iss.employeeName).toLowerCase()}|${iss.issuedAt}|${collapseSpaces(iss.actionType || 'تحویل به همکار')}|${iss.quantity}`
         )
       );
 
@@ -762,12 +824,15 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
         const empName = collapseSpaces(incIss.employeeName);
         const issuedAt = Number(incIss.issuedAt) || 0;
         const qty = Math.max(1, Number(incIss.quantity) || 1);
+        const serial = normalizeStr(incIss.serialNumber);
+        const actionType = collapseSpaces(incIss.actionType) || 'تحویل به همکار';
+        const fromEmp = collapseSpaces(incIss.fromEmployeeName) || 'انبار فناوری اطلاعات';
         if (!cName || !empName) continue;
 
-        const key = `${cName.toLowerCase()}|${empName.toLowerCase()}|${issuedAt}|${qty}`;
+        const key = `${serial.toUpperCase()}|${cName.toLowerCase()}|${empName.toLowerCase()}|${issuedAt}|${actionType}|${qty}`;
         if (issueKeys.has(key)) continue;
 
-        const linkedCons = consByName.get(cName.toLowerCase());
+        const linkedCons = (serial ? consBySerial.get(serial.toUpperCase()) : undefined) || consByName.get(cName.toLowerCase());
         const linkedEmp = empByName.get(empName);
         const aCode = normalizeAssetCode(incIss.assetCode || '');
         const linkedAsset = aCode ? assetByCode.get(aCode) : undefined;
@@ -776,8 +841,8 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
           `INSERT INTO consumable_issues (
             branchId, consumableId, consumableName, category, unit, quantity,
             employeeId, employeeName, locationName, assetId, assetCode, assetTitle,
-            issuedAt, notes
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            issuedAt, notes, serialNumber, actionType, fromEmployeeName
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).run(
           branchId,
           linkedCons?.id ?? null,
@@ -792,7 +857,10 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
           aCode,
           normalizeStr(incIss.assetTitle),
           issuedAt || Date.now(),
-          normalizeStr(incIss.notes)
+          normalizeStr(incIss.notes),
+          serial || linkedCons?.serialNumber || '',
+          actionType,
+          fromEmp
         );
         issueKeys.add(key);
         report.consumableIssuesAdded++;

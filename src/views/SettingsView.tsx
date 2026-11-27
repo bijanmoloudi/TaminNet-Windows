@@ -275,7 +275,7 @@ export function SettingsView({
           <div>
             <h3 className="text-[1.14rem] font-semibold">۲. پشتیبان‌گیری و بازیابی اطلاعات</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              تهیه نسخه پشتیبان کامل JSON با فرمت استاندارد v5، بازیابی فایل پشتیبان و دسترسی به همگام‌سازی USB
+              تهیه نسخه پشتیبان کامل JSON با فرمت استاندارد v7، بازیابی فایل پشتیبان و دسترسی به همگام‌سازی USB
             </p>
           </div>
         </div>

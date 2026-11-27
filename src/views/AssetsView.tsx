@@ -5,25 +5,37 @@ import {
   History,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
   UserSearch,
+  Wrench,
   X,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { DesktopModal } from '../components/DesktopModal';
 import { EmployeePickerModal } from '../components/EmployeePickerModal';
+import {
+  BRANDS_BY_CATEGORY,
+  BRANDS_BY_SUBTYPE,
+  getSubTypesForCategory,
+  HARDWARE_PRESETS,
+  MODELS_BY_GROUP,
+  resolveBrandItemGroup,
+  resolveModelItemGroup,
+} from '../constants/branchPresets';
 import {
   ASSET_CATEGORIES,
   ASSET_STATUSES,
-  COMPUTER_TYPES,
   type Asset,
   type AssetTransfer,
   type Branch,
   type ConfigOption,
   type Employee,
   type LocationItem,
+  type MaintenanceLog,
   type NetworkNode,
 } from '../types/taminnet';
 import {
@@ -68,12 +80,29 @@ const emptyAssetForm = (branchCode: string): Partial<Asset> => ({
   macAddress: '',
   voipExtension: '',
   isNetworkEnabled: 1,
-  status: 'فعال',
+  status: 'موجود در انبار',
   currentEmployeeId: null,
   currentEmployeeName: '',
   currentLocationName: '',
   notes: '',
 });
+
+function mergeUniqueCaseInsensitive(...lists: Array<readonly string[]>): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const list of lists) {
+    for (const raw of list) {
+      const clean = raw.trim();
+      if (!clean || clean === 'Other') continue;
+      const key = clean.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(clean);
+      }
+    }
+  }
+  return out;
+}
 
 export function AssetsView({
   branch,
@@ -88,11 +117,14 @@ export function AssetsView({
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [locationFilter, setLocationFilter] = useState<string>('ALL');
+  const [sortBy, setSortBy] = useState<'newest' | 'code' | 'category' | 'location' | 'status'>('newest');
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<Partial<Asset>>(() => emptyAssetForm(branch.branchCode));
   const [lastOctet, setLastOctet] = useState('');
+  const [fullIpMode, setFullIpMode] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [empPickerTarget, setEmpPickerTarget] = useState<'form' | 'transfer' | null>(null);
@@ -102,27 +134,44 @@ export function AssetsView({
     toEmployeeId: null as number | null,
     toEmployeeName: '',
     toLocation: '',
-    transferReason: 'تحویل اولیه به همکار',
+    transferReason: 'تخصیص به همکار',
     documentNumber: '',
-    status: 'فعال',
+    status: 'فعال - تحویل',
   });
 
   const [historyAsset, setHistoryAsset] = useState<Asset | null>(null);
   const [assetTransfers, setAssetTransfers] = useState<AssetTransfer[]>([]);
+  const [assetMaintLogs, setAssetMaintLogs] = useState<MaintenanceLog[]>([]);
   const [deleteTarget, setDeleteTarget] = useState<Asset | null>(null);
 
-  const subnetPrefix = normalizeSubnetPrefix(branch.subnetPrefix || '172.31.11.');
+  const subnetPrefix = normalizeSubnetPrefix(branch.subnetPrefix || '172.31.');
 
   const getOptions = (category: string, itemGroup: string): string[] =>
     configOptions
       .filter((o) => o.category === category && o.itemGroup.toLowerCase() === itemGroup.toLowerCase())
       .map((o) => o.optionValue);
 
+  const persistCustomOption = async (category: string, itemGroup: string, value: string, label: string) => {
+    const clean = value.trim();
+    if (!clean) return;
+    try {
+      await api.createConfigOption({ category, itemGroup: itemGroup.trim() || 'ALL', optionValue: clean });
+      onToast(`مقدار «${clean}» در فهرست ${label} ذخیره شد.`);
+      await onRefresh();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (!msg.includes('قبلاً')) {
+        onToast(msg || 'خطا در ذخیره گزینه جدید', 'error');
+      }
+    }
+  };
+
   const filteredAssets = useMemo(() => {
     const q = toEnglishDigits(search).trim().toLowerCase();
-    return assets.filter((a) => {
+    const list = assets.filter((a) => {
       if (categoryFilter !== 'ALL' && a.category !== categoryFilter) return false;
       if (statusFilter !== 'ALL' && a.status !== statusFilter) return false;
+      if (locationFilter !== 'ALL' && a.currentLocationName !== locationFilter) return false;
       if (!q) return true;
       const hay = [
         a.assetCode,
@@ -143,18 +192,34 @@ export function AssetsView({
         .toLowerCase();
       return hay.includes(q);
     });
-  }, [assets, search, categoryFilter, statusFilter]);
+    const sorted = [...list];
+    if (sortBy === 'code') {
+      sorted.sort((a, b) => a.assetCode.localeCompare(b.assetCode, 'en', { numeric: true }));
+    } else if (sortBy === 'category') {
+      sorted.sort((a, b) => a.category.localeCompare(b.category, 'fa'));
+    } else if (sortBy === 'location') {
+      sorted.sort((a, b) => (a.currentLocationName || '').localeCompare(b.currentLocationName || '', 'fa'));
+    } else if (sortBy === 'status') {
+      sorted.sort((a, b) => a.status.localeCompare(b.status, 'fa'));
+    } else {
+      sorted.sort((a, b) => b.id - a.id);
+    }
+    return sorted;
+  }, [assets, search, categoryFilter, statusFilter, locationFilter, sortBy]);
 
   const openNewForm = () => {
     setEditingId(null);
     setForm(emptyAssetForm(branch.branchCode));
     setLastOctet('');
+    setFullIpMode(false);
     setFormOpen(true);
   };
 
   const openEditForm = (asset: Asset) => {
     setEditingId(asset.id);
     setForm({ ...asset });
+    const hasCustomPrefix = Boolean(asset.ipAddress) && !asset.ipAddress.startsWith(subnetPrefix);
+    setFullIpMode(hasCustomPrefix);
     setLastOctet(extractLastOctet(asset.ipAddress, subnetPrefix));
     setFormOpen(true);
   };
@@ -168,7 +233,11 @@ export function AssetsView({
     }
     setSaving(true);
     try {
-      const ipAddress = form.isNetworkEnabled ? composeIpAddress(subnetPrefix, lastOctet) : '';
+      const ipAddress = form.isNetworkEnabled
+        ? fullIpMode
+          ? toEnglishDigits(form.ipAddress || '').trim()
+          : composeIpAddress(subnetPrefix, lastOctet)
+        : '';
       const payload: Partial<Asset> = {
         ...form,
         assetCode: code,
@@ -197,9 +266,9 @@ export function AssetsView({
       toEmployeeId: asset.currentEmployeeId,
       toEmployeeName: asset.currentEmployeeName,
       toLocation: asset.currentLocationName,
-      transferReason: 'جابجایی داخلی واحد',
+      transferReason: asset.currentEmployeeName ? 'جابجایی بین واحدها' : 'تخصیص به همکار',
       documentNumber: '',
-      status: asset.status,
+      status: asset.currentEmployeeName ? asset.status : 'فعال - تحویل',
     });
   };
 
@@ -222,10 +291,17 @@ export function AssetsView({
   const openHistoryModal = async (asset: Asset) => {
     setHistoryAsset(asset);
     try {
-      const list = await api.getTransfers(branch.id, asset.id);
+      const [list, allLogs] = await Promise.all([
+        api.getTransfers(branch.id, asset.id),
+        api.getMaintenanceLogs(branch.id),
+      ]);
       setAssetTransfers(list);
+      setAssetMaintLogs(
+        allLogs.filter((l) => l.assetId === asset.id || (l.assetCode && l.assetCode === asset.assetCode))
+      );
     } catch {
       setAssetTransfers([]);
+      setAssetMaintLogs([]);
     }
   };
 
@@ -266,20 +342,38 @@ export function AssetsView({
     }
   };
 
-  const isComputer = form.category === 'کامپیوتر';
+  const currentCategory = form.category || 'کامپیوتر';
+  const subTypesForCategory = getSubTypesForCategory(currentCategory);
+  const isComputer = currentCategory === 'کامپیوتر';
+  const isLaptopTablet = currentCategory === 'تبلت و لپ‌تاپ';
   const isCase = isComputer && form.computerType === 'کیس';
-  const isMonitor = form.category === 'مانیتور';
-  const isUps = form.category === 'یو‌پی‌اس';
-  const isVoip = form.category === 'تلفن VoIP';
+  const isMonitor = currentCategory === 'مانیتور';
+  const isUps = currentCategory === 'UPS' || currentCategory === 'یو‌پی‌اس';
+  const isVoip = currentCategory === 'تلفن VoIP';
 
-  const brandsForCategory = getOptions('BRAND', form.category || 'کامپیوتر');
-  const modelsForBrand = form.brand ? getOptions('MODEL', form.brand) : [];
+  const brandItemGroup = resolveBrandItemGroup(currentCategory, form.computerType);
+  const brandsForCategory = mergeUniqueCaseInsensitive(
+    BRANDS_BY_SUBTYPE[brandItemGroup] || BRANDS_BY_CATEGORY[currentCategory === 'یو‌پی‌اس' ? 'UPS' : currentCategory] || [],
+    getOptions('BRAND', brandItemGroup),
+    brandItemGroup !== currentCategory ? getOptions('BRAND', currentCategory) : []
+  );
+
+  const modelItemGroup = form.brand ? resolveModelItemGroup(currentCategory, form.brand, form.computerType) : '';
+  const modelsForBrand = form.brand
+    ? mergeUniqueCaseInsensitive(
+        MODELS_BY_GROUP[modelItemGroup] || MODELS_BY_GROUP[`${currentCategory} | ${form.brand}`] || [],
+        getOptions('MODEL', modelItemGroup),
+        getOptions('MODEL', `${currentCategory} | ${form.brand}`),
+        getOptions('MODEL', form.brand)
+      )
+    : [];
+
   const transferReasons = getOptions('TRANSFER_REASON', 'ALL');
 
   const statusColorClass = (status: string) => {
-    if (status === 'فعال') return 'text-emerald-700 dark:text-emerald-400';
-    if (status === 'در حال تعمیر') return 'text-amber-700 dark:text-amber-400';
-    if (status === 'اسقاط و راکد') return 'text-red-700 dark:text-red-400';
+    if (status === 'فعال - تحویل' || status === 'فعال') return 'text-emerald-700 dark:text-emerald-400';
+    if (status === 'در انتظار تعمیر' || status === 'در حال تعمیر') return 'text-amber-700 dark:text-amber-400';
+    if (status === 'اسقاطی' || status === 'اسقاط و راکد') return 'text-red-700 dark:text-red-400';
     return 'text-sky-700 dark:text-sky-400';
   };
 
@@ -317,24 +411,68 @@ export function AssetsView({
       {/* Filter Toolbar */}
       <div className="surface-panel rounded-xl p-4 space-y-3">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[260px] flex-1">
+          <div className="relative min-w-[240px] flex-1">
             <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="جستجو با کد اموال، برند، مدل، IP، نود، همکار یا واحد..."
+              placeholder="جستجو با کد اموال، زیرگروه، برند، مدل، IP، نود، همکار یا واحد..."
               className="input-field w-full rounded-lg py-2 pl-4 pr-10 text-sm"
             />
           </div>
 
-          <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800/80">
+          <select
+            value={locationFilter}
+            onChange={(e) => setLocationFilter(e.target.value)}
+            className="input-field rounded-lg px-3 py-2 text-xs font-medium"
+          >
+            <option value="ALL">همه واحدها</option>
+            {locations.map((loc) => (
+              <option key={loc.id} value={loc.name}>
+                {loc.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+            className="input-field rounded-lg px-3 py-2 text-xs font-medium"
+          >
+            <option value="newest">مرتب‌سازی: جدیدترین</option>
+            <option value="code">مرتب‌سازی: کد اموال</option>
+            <option value="category">مرتب‌سازی: دسته‌بندی</option>
+            <option value="location">مرتب‌سازی: واحد</option>
+            <option value="status">مرتب‌سازی: وضعیت</option>
+          </select>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {['ALL', ...ASSET_CATEGORIES].map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategoryFilter(cat)}
+                className={`rounded-md border px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  categoryFilter === cat
+                    ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
+                    : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800/60'
+                }`}
+              >
+                {cat === 'ALL' ? 'همه دسته‌ها' : cat}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800/80">
             {['ALL', ...ASSET_STATUSES].map((st) => (
               <button
                 key={st}
                 type="button"
                 onClick={() => setStatusFilter(st)}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                   statusFilter === st
                     ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
@@ -344,23 +482,6 @@ export function AssetsView({
               </button>
             ))}
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          {['ALL', ...ASSET_CATEGORIES].map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategoryFilter(cat)}
-              className={`rounded-md border px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                categoryFilter === cat
-                  ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
-                  : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800/60'
-              }`}
-            >
-              {cat === 'ALL' ? 'همه دسته‌ها' : cat}
-            </button>
-          ))}
         </div>
       </div>
 
@@ -408,7 +529,7 @@ export function AssetsView({
                         {asset.assetCode}
                       </div>
                       <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                        {asset.category === 'کامپیوتر' && asset.computerType
+                        {asset.computerType
                           ? `${asset.category} | ${asset.computerType}`
                           : asset.category}
                       </div>
@@ -496,574 +617,685 @@ export function AssetsView({
         )}
       </div>
 
-      {/* Add / Edit Asset Modal — Clean Editable Comboboxes (No Cluttered Chips, No Barcode Scanner) */}
-      {formOpen && (
-        <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="surface-panel flex max-h-[90vh] w-full max-w-3xl flex-col rounded-xl shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
-              <h3 className="text-[1.14rem] font-semibold">
-                {editingId ? 'ویرایش مشخصات تجهیز' : 'ثبت تجهیز جدید'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setFormOpen(false)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      {/* Add / Edit Asset Modal — Windows Desktop Layout with Sticky Header & Footer */}
+      <DesktopModal
+        open={formOpen}
+        title={editingId ? 'ویرایش مشخصات تجهیز' : 'ثبت تجهیز جدید'}
+        subtitle={`شعبه ${branch.branchName} · کد ${toPersianDigits(branch.branchCode)}`}
+        onClose={() => setFormOpen(false)}
+        maxWidthClass="max-w-4xl"
+        onSubmit={handleSaveAsset}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setFormOpen(false)}
+              className="btn-secondary h-9 rounded-lg px-4 text-xs font-semibold"
+            >
+              انصراف
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn-primary h-9 rounded-lg px-6 text-xs font-semibold"
+            >
+              {saving ? 'در حال ذخیره...' : editingId ? 'ذخیره تغییرات' : 'ثبت تجهیز'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-6">
+          {/* Section 1: Identification & Category */}
+          <div className="space-y-4">
+            <div className="form-section-title">۱. شناسایی و دسته‌بندی تجهیز</div>
 
-            <form onSubmit={handleSaveAsset} className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
-              {/* Row 1: Asset Code + Status */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">
-                    کد اموال <span className="text-red-600">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={form.assetCode || ''}
-                    onChange={(e) => setForm({ ...form, assetCode: normalizeAssetCode(e.target.value) })}
-                    placeholder={`${branch.branchCode}/1234`}
-                    className="input-field font-code w-full rounded-lg px-3.5 py-2 text-left text-sm font-semibold"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">
-                    وضعیت <span className="text-red-600">*</span>
-                  </label>
-                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-                    {ASSET_STATUSES.map((st) => (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => setForm({ ...form, status: st })}
-                        className={`rounded-lg border px-2 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
-                          form.status === st
-                            ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
-                            : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'
-                        }`}
-                      >
-                        {st}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+              <div className="sm:col-span-4">
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  کد اموال <span className="text-red-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={form.assetCode || ''}
+                  onChange={(e) => setForm({ ...form, assetCode: normalizeAssetCode(e.target.value) })}
+                  placeholder={`${branch.branchCode}/1234`}
+                  className="input-field font-code h-[38px] w-full rounded-lg px-3.5 text-left text-sm font-bold"
+                  required
+                />
               </div>
 
-              {/* Category selector */}
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">
-                  دسته‌بندی <span className="text-red-600">*</span>
+              <div className="sm:col-span-8">
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  وضعیت تجهیز <span className="text-red-600">*</span>
                 </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {ASSET_CATEGORIES.map((cat) => (
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+                  {ASSET_STATUSES.map((st) => (
                     <button
-                      key={cat}
+                      key={st}
                       type="button"
-                      onClick={() =>
-                        setForm({
-                          ...form,
-                          category: cat,
-                          computerType: cat === 'کامپیوتر' ? form.computerType || 'کیس' : '',
-                          brand: cat === form.category ? form.brand : '',
-                          model: cat === form.category ? form.model : '',
-                        })
-                      }
-                      className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                        form.category === cat
-                          ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary)] text-white'
-                          : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800'
+                      onClick={() => setForm({ ...form, status: st })}
+                      className={`h-[38px] rounded-lg border px-2 text-xs font-semibold transition-colors whitespace-nowrap truncate ${
+                        form.status === st
+                          ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-300 dark:hover:bg-slate-800'
                       }`}
                     >
-                      {cat}
+                      {st}
                     </button>
                   ))}
                 </div>
               </div>
+            </div>
 
-              {/* Computer Subtype */}
-              {isComputer && (
+            {/* Category selector */}
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                دسته‌بندی <span className="text-red-600">*</span>
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {ASSET_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => {
+                      const nextSubs = getSubTypesForCategory(cat);
+                      setForm({
+                        ...form,
+                        category: cat,
+                        computerType:
+                          cat === form.category
+                            ? form.computerType
+                            : nextSubs.length > 0
+                            ? nextSubs[0]
+                            : '',
+                        brand: cat === form.category ? form.brand : '',
+                        model: cat === form.category ? form.model : '',
+                      });
+                    }}
+                    className={`h-8 rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      form.category === cat
+                        ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary)] text-white shadow-xs'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-200 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Universal Equipment SubType */}
+            {subTypesForCategory.length > 0 && (
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  زیرگروه تجهیز <span className="text-red-600">*</span>
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {subTypesForCategory.map((sub) => (
+                    <button
+                      key={sub}
+                      type="button"
+                      onClick={() =>
+                        setForm({
+                          ...form,
+                          computerType: sub,
+                          brand: sub === form.computerType ? form.brand : '',
+                          model: sub === form.computerType ? form.model : '',
+                        })
+                      }
+                      className={`h-8 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap ${
+                        form.computerType === sub
+                          ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] font-semibold text-[var(--tamin-primary)]'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-200 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {sub}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Section 2: Technical & Hardware Specifications */}
+          <div className="space-y-4">
+            <div className="form-section-title">۲. مشخصات فنی و سخت‌افزار</div>
+
+            {!isCase && (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium">
-                    نوع کامپیوتر <span className="text-red-600">*</span>
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {COMPUTER_TYPES.map((ct) => (
-                      <button
-                        key={ct}
-                        type="button"
-                        onClick={() => setForm({ ...form, computerType: ct })}
-                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                          form.computerType === ct
-                            ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
-                            : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-200'
-                        }`}
-                      >
-                        {ct}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Brand & Model Editable Comboboxes (HIDDEN when Computer -> Case) */}
-              {!isCase && (
-                <div className="grid grid-cols-1 gap-4 border-t border-slate-200 pt-4 sm:grid-cols-2 dark:border-slate-800">
-                  <div>
-                    <label className="mb-1.5 block text-xs font-medium">برند</label>
-                    <ComboInput
-                      value={form.brand || ''}
-                      onChange={(val) => setForm({ ...form, brand: val, model: val === form.brand ? form.model : '' })}
-                      options={brandsForCategory}
-                      placeholder="HP"
-                      ltr
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-xs font-medium">مدل</label>
-                    <ComboInput
-                      value={form.model || ''}
-                      onChange={(val) => setForm({ ...form, model: val })}
-                      options={modelsForBrand}
-                      placeholder="LaserJet Pro M404dn"
-                      ltr
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Computer Hardware Specifications using Clean Editable Comboboxes */}
-              {isComputer && (
-                <div className="grid grid-cols-1 gap-4 border-t border-slate-200 pt-4 sm:grid-cols-2 dark:border-slate-800">
-                  {isCase && (
-                    <>
-                      <div>
-                        <label className="mb-1.5 block text-xs font-medium">نام کیس</label>
-                        <ComboInput
-                          value={form.caseName || ''}
-                          onChange={(val) => setForm({ ...form, caseName: val })}
-                          options={getOptions('HARDWARE', 'CASE_NAME')}
-                          placeholder="Green Ava"
-                          ltr
-                        />
-                      </div>
-
-                      <div>
-                        <label className="mb-1.5 block text-xs font-medium">مادربورد</label>
-                        <ComboInput
-                          value={form.motherboard || ''}
-                          onChange={(val) => setForm({ ...form, motherboard: val })}
-                          options={getOptions('HARDWARE', 'MOTHERBOARD')}
-                          placeholder="ASUS PRIME H610M-K"
-                          ltr
-                        />
-                      </div>
-                    </>
-                  )}
-
-                  <div>
-                    <label className="mb-1.5 block text-xs font-medium">پردازنده</label>
-                    <ComboInput
-                      value={form.cpuType || ''}
-                      onChange={(val) => setForm({ ...form, cpuType: val })}
-                      options={getOptions('HARDWARE', 'CPU_TYPE')}
-                      placeholder="Core i5"
-                      ltr
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-xs font-medium">نسل پردازنده</label>
-                    <ComboInput
-                      value={form.cpuSeries || ''}
-                      onChange={(val) => setForm({ ...form, cpuSeries: val })}
-                      options={getOptions('HARDWARE', 'CPU_SERIES')}
-                      placeholder="Gen 12"
-                      ltr
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-xs font-medium">حافظه RAM</label>
-                    <ComboInput
-                      value={form.ramSize || ''}
-                      onChange={(val) => setForm({ ...form, ramSize: val })}
-                      options={getOptions('HARDWARE', 'RAM_SIZE')}
-                      placeholder="8 GB"
-                      ltr
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-xs font-medium">هارد / SSD</label>
-                    <ComboInput
-                      value={form.storageDetails || ''}
-                      onChange={(val) => setForm({ ...form, storageDetails: val })}
-                      options={getOptions('HARDWARE', 'STORAGE')}
-                      placeholder="256 GB SSD"
-                      ltr
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Category-Specific Single Fields */}
-              {isMonitor && (
-                <div className="sm:w-1/2">
-                  <label className="mb-1.5 block text-xs font-medium">سایز نمایشگر</label>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">برند</label>
                   <ComboInput
-                    value={form.screenSize || ''}
-                    onChange={(val) => setForm({ ...form, screenSize: val })}
-                    options={getOptions('HARDWARE', 'MONITOR_SIZE')}
-                    placeholder="22 اینچ"
-                  />
-                </div>
-              )}
-
-              {isUps && (
-                <div className="sm:w-1/2">
-                  <label className="mb-1.5 block text-xs font-medium">توان خروجی</label>
-                  <ComboInput
-                    value={form.powerRating || ''}
-                    onChange={(val) => setForm({ ...form, powerRating: val })}
-                    options={getOptions('HARDWARE', 'UPS_RATING')}
-                    placeholder="1500 VA"
+                    value={form.brand || ''}
+                    onChange={(val) => setForm({ ...form, brand: val, model: val === form.brand ? form.model : '' })}
+                    onCreateOption={(val) => persistCustomOption('BRAND', brandItemGroup, val, 'برندها')}
+                    options={brandsForCategory}
+                    placeholder="انتخاب یا تایپ برند..."
                     ltr
                   />
                 </div>
-              )}
 
-              {isVoip && (
-                <div className="sm:w-1/2">
-                  <label className="mb-1.5 block text-xs font-medium">شماره داخلی VoIP</label>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={form.voipExtension || ''}
-                    onChange={(e) => setForm({ ...form, voipExtension: toEnglishDigits(e.target.value) })}
-                    placeholder="104"
-                    className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">مدل</label>
+                  <ComboInput
+                    value={form.model || ''}
+                    onChange={(val) => setForm({ ...form, model: val })}
+                    onCreateOption={(val) =>
+                      persistCustomOption(
+                        'MODEL',
+                        modelItemGroup || `${currentCategory} | ${form.brand || 'سایر'}`,
+                        val,
+                        'مدل‌ها'
+                      )
+                    }
+                    options={modelsForBrand}
+                    placeholder="انتخاب یا تایپ مدل..."
+                    ltr
                   />
                 </div>
-              )}
+              </div>
+            )}
 
-              {/* Serial + Network Smart IP */}
-              <div className="space-y-4 border-t border-slate-200 pt-4 dark:border-slate-800">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1.5 block text-xs font-medium">شماره سریال</label>
+            {(isComputer || isLaptopTablet) && (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                {isCase && (
+                  <>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">نام کیس</label>
+                      <ComboInput
+                        value={form.caseName || ''}
+                        onChange={(val) => setForm({ ...form, caseName: val })}
+                        onCreateOption={(val) => persistCustomOption('HARDWARE', 'CASE_NAME', val, 'مدل‌های کیس')}
+                        options={mergeUniqueCaseInsensitive(HARDWARE_PRESETS.CASE_NAME, getOptions('HARDWARE', 'CASE_NAME'))}
+                        placeholder="Green Ava"
+                        ltr
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">مادربورد</label>
+                      <ComboInput
+                        value={form.motherboard || ''}
+                        onChange={(val) => setForm({ ...form, motherboard: val })}
+                        onCreateOption={(val) => persistCustomOption('HARDWARE', 'MOTHERBOARD', val, 'مادربوردها')}
+                        options={mergeUniqueCaseInsensitive(HARDWARE_PRESETS.MOTHERBOARD, getOptions('HARDWARE', 'MOTHERBOARD'))}
+                        placeholder="Asus H610M-K"
+                        ltr
+                      />
+                    </div>
+                  </>
+                )}
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">پردازنده</label>
+                  <ComboInput
+                    value={form.cpuType || ''}
+                    onChange={(val) => setForm({ ...form, cpuType: val })}
+                    onCreateOption={(val) => persistCustomOption('HARDWARE', 'CPU_TYPE', val, 'پردازنده‌ها')}
+                    options={mergeUniqueCaseInsensitive(HARDWARE_PRESETS.CPU_TYPE, getOptions('HARDWARE', 'CPU_TYPE'))}
+                    placeholder="Core i5"
+                    ltr
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">نسل پردازنده</label>
+                  <ComboInput
+                    value={form.cpuSeries || ''}
+                    onChange={(val) => setForm({ ...form, cpuSeries: val })}
+                    onCreateOption={(val) => persistCustomOption('HARDWARE', 'CPU_SERIES', val, 'نسل پردازنده')}
+                    options={mergeUniqueCaseInsensitive(HARDWARE_PRESETS.CPU_SERIES, getOptions('HARDWARE', 'CPU_SERIES'))}
+                    placeholder="Gen 12"
+                    ltr
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">حافظه RAM</label>
+                  <ComboInput
+                    value={form.ramSize || ''}
+                    onChange={(val) => setForm({ ...form, ramSize: val })}
+                    onCreateOption={(val) => persistCustomOption('HARDWARE', 'RAM_SIZE', val, 'ظرفیت رم')}
+                    options={mergeUniqueCaseInsensitive(HARDWARE_PRESETS.RAM_SIZE, getOptions('HARDWARE', 'RAM_SIZE'))}
+                    placeholder="8 GB"
+                    ltr
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">هارد / SSD</label>
+                  <ComboInput
+                    value={form.storageDetails || ''}
+                    onChange={(val) => setForm({ ...form, storageDetails: val })}
+                    onCreateOption={(val) => persistCustomOption('HARDWARE', 'STORAGE', val, 'حافظه ذخیره‌سازی')}
+                    options={mergeUniqueCaseInsensitive(HARDWARE_PRESETS.STORAGE, getOptions('HARDWARE', 'STORAGE'))}
+                    placeholder="256GB SSD"
+                    ltr
+                  />
+                </div>
+              </div>
+            )}
+
+            {isMonitor && (
+              <div className="sm:w-1/2">
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">سایز نمایشگر</label>
+                <ComboInput
+                  value={form.screenSize || ''}
+                  onChange={(val) => setForm({ ...form, screenSize: val })}
+                  onCreateOption={(val) => persistCustomOption('HARDWARE', 'MONITOR_SIZE', val, 'سایز نمایشگر')}
+                  options={mergeUniqueCaseInsensitive(HARDWARE_PRESETS.MONITOR_SIZE, getOptions('HARDWARE', 'MONITOR_SIZE'))}
+                  placeholder='22"'
+                  ltr
+                />
+              </div>
+            )}
+
+            {isUps && (
+              <div className="sm:w-1/2">
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">توان خروجی</label>
+                <ComboInput
+                  value={form.powerRating || ''}
+                  onChange={(val) => setForm({ ...form, powerRating: val })}
+                  onCreateOption={(val) => persistCustomOption('HARDWARE', 'UPS_RATING', val, 'توان UPS')}
+                  options={mergeUniqueCaseInsensitive(HARDWARE_PRESETS.UPS_RATING, getOptions('HARDWARE', 'UPS_RATING'))}
+                  placeholder="1500VA"
+                  ltr
+                />
+              </div>
+            )}
+
+            {isVoip && (
+              <div className="sm:w-1/2">
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">شماره داخلی VoIP</label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={form.voipExtension || ''}
+                  onChange={(e) => setForm({ ...form, voipExtension: toEnglishDigits(e.target.value) })}
+                  placeholder="104"
+                  className="input-field font-code h-[38px] w-full rounded-lg px-3.5 text-left text-sm"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Section 3: Serial & Network */}
+          <div className="space-y-4">
+            <div className="form-section-title">۳. شماره سریال و اتصال شبکه</div>
+
+            <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">شماره سریال</label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={form.serialNumber || ''}
+                  onChange={(e) => setForm({ ...form, serialNumber: toEnglishDigits(e.target.value) })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const cleanSerial = toEnglishDigits((e.currentTarget.value || '').trim());
+                      setForm((prev) => ({ ...prev, serialNumber: cleanSerial }));
+                      if (cleanSerial) {
+                        onToast('شماره سریال از بارکدخوان دریافت شد.');
+                      }
+                    }
+                  }}
+                  placeholder="S/N"
+                  className="input-field font-code h-[38px] w-full rounded-lg px-3.5 text-left text-sm"
+                />
+              </div>
+              <div className="flex h-[38px] items-center">
+                <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm font-medium text-slate-700 dark:text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.isNetworkEnabled)}
+                    onChange={(e) => setForm({ ...form, isNetworkEnabled: e.target.checked ? 1 : 0 })}
+                    className="h-4 w-4 rounded accent-[var(--tamin-primary)]"
+                  />
+                  متصل به شبکه داخلی شعبه
+                </label>
+              </div>
+            </div>
+
+            {Boolean(form.isNetworkEnabled) && (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">نشانی IP شعبه</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFullIpMode((prev) => {
+                          const next = !prev;
+                          if (next && !form.ipAddress && lastOctet) {
+                            setForm((f) => ({ ...f, ipAddress: composeIpAddress(subnetPrefix, lastOctet) }));
+                          }
+                          return next;
+                        });
+                      }}
+                      className="text-[11px] font-semibold text-[var(--tamin-primary)] hover:underline"
+                    >
+                      {fullIpMode ? 'پیشوند خودکار' : 'ورود کامل IP'}
+                    </button>
+                  </div>
+                  {fullIpMode ? (
                     <input
                       type="text"
                       dir="ltr"
-                      value={form.serialNumber || ''}
-                      onChange={(e) => setForm({ ...form, serialNumber: toEnglishDigits(e.target.value) })}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          const cleanSerial = toEnglishDigits((e.currentTarget.value || '').trim());
-                          setForm((prev) => ({ ...prev, serialNumber: cleanSerial }));
-                          if (cleanSerial) {
-                            onToast('شماره سریال از بارکدخوان دریافت شد.');
-                          }
-                        }
-                      }}
-                      placeholder="S/N"
-                      className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
+                      value={form.ipAddress || ''}
+                      onChange={(e) => setForm({ ...form, ipAddress: toEnglishDigits(e.target.value) })}
+                      placeholder="172.31.11.45"
+                      className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm font-semibold"
                     />
-                  </div>
-                  <div className="flex items-end pb-1">
-                    <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm font-medium">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(form.isNetworkEnabled)}
-                        onChange={(e) => setForm({ ...form, isNetworkEnabled: e.target.checked ? 1 : 0 })}
-                        className="h-4 w-4 rounded accent-[var(--tamin-primary)]"
-                      />
-                      متصل به شبکه داخلی شعبه
-                    </label>
-                  </div>
-                </div>
-
-                {Boolean(form.isNetworkEnabled) && (
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <div>
-                      <label className="mb-1.5 block text-xs font-medium">نشانی IP شعبه</label>
-                      <div className="flex items-stretch" dir="ltr">
-                        <span className="font-code flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-100 px-3 text-base font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
-                          {subnetPrefix}
-                        </span>
-                        <input
-                          type="text"
-                          dir="ltr"
-                          maxLength={3}
-                          value={lastOctet}
-                          onChange={(e) => setLastOctet(normalizeLastOctet(e.target.value))}
-                          placeholder="1..254"
-                          className="input-field font-code w-24 rounded-r-lg px-2.5 py-2 text-center text-base font-bold"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="mb-1.5 block text-xs font-medium">نود پچ‌پنل</label>
-                      <select
-                        value={form.networkNode || ''}
-                        onChange={(e) => setForm({ ...form, networkNode: e.target.value })}
-                        className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
-                      >
-                        <option value="">— انتخاب نود —</option>
-                        {nodes.map((n) => (
-                          <option key={n.id} value={n.nodeCode}>
-                            {n.nodeCode} ({n.status === 'idle' ? 'آزاد' : n.status === 'active' ? 'فعال' : 'رزرو'})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="mb-1.5 block text-xs font-medium">نشانی MAC</label>
+                  ) : (
+                    <div className="flex h-[38px] items-stretch" dir="ltr">
+                      <span className="font-code flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-100 px-3 text-sm font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        {subnetPrefix}
+                      </span>
                       <input
                         type="text"
                         dir="ltr"
-                        value={form.macAddress || ''}
-                        onChange={(e) => setForm({ ...form, macAddress: e.target.value.toUpperCase() })}
-                        placeholder="AA:BB:CC:DD:EE:FF"
-                        className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
+                        maxLength={3}
+                        value={lastOctet}
+                        onChange={(e) => setLastOctet(normalizeLastOctet(e.target.value))}
+                        placeholder="1..254"
+                        className="input-field font-code min-w-0 flex-1 rounded-r-lg px-2.5 text-center text-sm font-bold"
                       />
                     </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Assignment: Searchable Employee Picker + Unit */}
-              <div className="grid grid-cols-1 gap-4 border-t border-slate-200 pt-4 sm:grid-cols-2 dark:border-slate-800">
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">همکار تحویل‌گیرنده</label>
-                  <button
-                    type="button"
-                    onClick={() => setEmpPickerTarget('form')}
-                    className="input-field flex w-full items-center justify-between rounded-lg px-3.5 py-2 text-right text-sm"
-                  >
-                    <span className={form.currentEmployeeName ? 'font-medium' : 'text-slate-400'}>
-                      {form.currentEmployeeName || 'انتخاب همکار با جستجو...'}
-                    </span>
-                    <UserSearch className="h-4 w-4 text-slate-400" />
-                  </button>
+                  )}
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium">واحد محل استقرار</label>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">نود پچ‌پنل</label>
                   <select
-                    value={form.currentLocationName || ''}
-                    onChange={(e) => setForm({ ...form, currentLocationName: e.target.value })}
-                    className="input-field w-full rounded-lg px-3 py-2 text-sm"
+                    value={form.networkNode || ''}
+                    onChange={(e) => setForm({ ...form, networkNode: e.target.value })}
+                    className="input-field font-persian h-[38px] w-full rounded-lg px-3 text-sm"
                   >
-                    <option value="">— انتخاب واحد —</option>
-                    {locations.map((loc) => (
-                      <option key={loc.id} value={loc.name}>
-                        {loc.name}
+                    <option value="">— انتخاب نود —</option>
+                    {nodes.map((n) => (
+                      <option key={n.id} value={n.nodeCode}>
+                        {n.nodeCode} (
+                        {n.status === 'idle'
+                          ? 'آزاد'
+                          : n.status === 'active'
+                          ? 'فعال'
+                          : n.status === 'faulty'
+                          ? 'معیوب'
+                          : 'رزرو'}
+                        )
                       </option>
                     ))}
                   </select>
                 </div>
 
-                <div className="sm:col-span-2">
-                  <label className="mb-1.5 block text-xs font-medium">توضیحات</label>
-                  <textarea
-                    rows={2}
-                    value={form.notes || ''}
-                    onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                    className="input-field w-full rounded-lg px-3.5 py-2 text-sm"
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">نشانی MAC</label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={form.macAddress || ''}
+                    onChange={(e) => setForm({ ...form, macAddress: e.target.value.toUpperCase() })}
+                    placeholder="AA:BB:CC:DD:EE:FF"
+                    className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm"
                   />
                 </div>
               </div>
-
-              <div className="flex items-center justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setFormOpen(false)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                >
-                  انصراف
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="btn-primary rounded-lg px-5 py-2 text-sm font-semibold"
-                >
-                  {saving ? 'در حال ذخیره...' : editingId ? 'ذخیره تغییرات' : 'ثبت تجهیز'}
-                </button>
-              </div>
-            </form>
+            )}
           </div>
-        </div>
-      )}
 
-      {/* Transfer Modal */}
-      {transferAsset && (
-        <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="surface-panel w-full max-w-lg rounded-xl p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
-              <div>
-                <h3 className="text-[1.14rem] font-semibold">تحویل و جابجایی تجهیز</h3>
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  <span className="font-code">{transferAsset.assetCode}</span> | {buildAssetDisplayTitle(transferAsset)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setTransferAsset(null)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+          {/* Section 4: Assignment & Notes */}
+          <div className="space-y-4">
+            <div className="form-section-title">۴. تحویل، استقرار و توضیحات</div>
 
-            <form onSubmit={handleConfirmTransfer} className="mt-4 space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-medium">تحویل‌گیرنده جدید</label>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">همکار تحویل‌گیرنده</label>
                 <button
                   type="button"
-                  onClick={() => setEmpPickerTarget('transfer')}
-                  className="input-field flex w-full items-center justify-between rounded-lg px-3.5 py-2 text-right text-sm"
+                  onClick={() => setEmpPickerTarget('form')}
+                  className="input-field flex h-[38px] w-full items-center justify-between rounded-lg px-3.5 text-right text-sm"
                 >
-                  <span className={transferForm.toEmployeeName ? 'font-medium' : 'text-slate-400'}>
-                    {transferForm.toEmployeeName || 'انتخاب همکار با جستجو...'}
+                  <span className={form.currentEmployeeName ? 'font-medium' : 'text-slate-400'}>
+                    {form.currentEmployeeName || 'انتخاب همکار با جستجو...'}
                   </span>
                   <UserSearch className="h-4 w-4 text-slate-400" />
                 </button>
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-medium">واحد مقصد</label>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">واحد محل استقرار</label>
                 <select
-                  value={transferForm.toLocation}
-                  onChange={(e) => setTransferForm({ ...transferForm, toLocation: e.target.value })}
-                  className="input-field w-full rounded-lg px-3 py-2 text-sm"
+                  value={form.currentLocationName || ''}
+                  onChange={(e) => setForm({ ...form, currentLocationName: e.target.value })}
+                  className="input-field h-[38px] w-full rounded-lg px-3 text-sm"
                 >
                   <option value="">— انتخاب واحد —</option>
-                  {locations.map((l) => (
-                    <option key={l.id} value={l.name}>
-                      {l.name}
+                  {locations.map((loc) => (
+                    <option key={loc.id} value={loc.name}>
+                      {loc.name}
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">علت انتقال</label>
-                <ComboInput
-                  value={transferForm.transferReason}
-                  onChange={(val) => setTransferForm({ ...transferForm, transferReason: val })}
-                  options={transferReasons}
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">توضیحات</label>
+                <textarea
+                  rows={2}
+                  value={form.notes || ''}
+                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                  placeholder="توضیحات تکمیلی، وضعیت گارانتی یا متعلقات..."
+                  className="input-field w-full rounded-lg px-3.5 py-2 text-sm"
                 />
               </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">شماره سند یا صورتجلسه</label>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={transferForm.documentNumber}
-                    onChange={(e) => setTransferForm({ ...transferForm, documentNumber: toEnglishDigits(e.target.value) })}
-                    className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">وضعیت جدید</label>
-                  <select
-                    value={transferForm.status}
-                    onChange={(e) => setTransferForm({ ...transferForm, status: e.target.value })}
-                    className="input-field w-full rounded-lg px-3 py-2 text-sm"
-                  >
-                    {ASSET_STATUSES.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setTransferAsset(null)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium dark:border-slate-700"
-                >
-                  انصراف
-                </button>
-                <button type="submit" disabled={saving} className="btn-primary rounded-lg px-5 py-2 text-sm font-semibold">
-                  ثبت انتقال
-                </button>
-              </div>
-            </form>
+            </div>
           </div>
         </div>
-      )}
+      </DesktopModal>
 
-      {/* Asset Transfer History Modal */}
-      {historyAsset && (
-        <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="surface-panel flex max-h-[82vh] w-full max-w-xl flex-col rounded-xl shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
-              <div>
-                <h3 className="text-[1.14rem] font-semibold">تاریخچه نقل‌وانتقال تجهیز</h3>
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  <span className="font-code">{historyAsset.assetCode}</span> | {buildAssetDisplayTitle(historyAsset)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setHistoryAsset(null)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+      {/* Transfer Modal */}
+      <DesktopModal
+        open={Boolean(transferAsset)}
+        title="تحویل و جابجایی تجهیز"
+        subtitle={
+          transferAsset ? (
+            <>
+              <span className="font-code">{transferAsset.assetCode}</span> · {buildAssetDisplayTitle(transferAsset)}
+            </>
+          ) : undefined
+        }
+        onClose={() => setTransferAsset(null)}
+        maxWidthClass="max-w-lg"
+        onSubmit={handleConfirmTransfer}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setTransferAsset(null)}
+              className="btn-secondary h-9 rounded-lg px-4 text-xs font-semibold"
+            >
+              انصراف
+            </button>
+            <button type="submit" disabled={saving} className="btn-primary h-9 rounded-lg px-5 text-xs font-semibold">
+              {saving ? 'در حال ثبت...' : 'ثبت انتقال'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 dark:border-amber-900/60 dark:bg-amber-950/30">
+            <span className="text-xs font-medium text-amber-900 dark:text-amber-200">
+              آیا تجهیز به انبار فناوری اطلاعات برمی‌گردد؟
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                setTransferForm((prev) => ({
+                  ...prev,
+                  toEmployeeId: null,
+                  toEmployeeName: '',
+                  toLocation: 'انبار فناوری اطلاعات',
+                  transferReason: 'عودت به انبار IT',
+                  status: 'موجود در انبار',
+                }))
+              }
+              className="inline-flex items-center gap-1 rounded-md bg-amber-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 whitespace-nowrap"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              عودت به انبار IT
+            </button>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">تحویل‌گیرنده جدید</label>
+            <button
+              type="button"
+              onClick={() => setEmpPickerTarget('transfer')}
+              className="input-field flex h-[38px] w-full items-center justify-between rounded-lg px-3.5 text-right text-sm"
+            >
+              <span className={transferForm.toEmployeeName ? 'font-medium' : 'text-slate-400'}>
+                {transferForm.toEmployeeName || 'انتخاب همکار با جستجو...'}
+              </span>
+              <UserSearch className="h-4 w-4 text-slate-400" />
+            </button>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">واحد مقصد</label>
+            <select
+              value={transferForm.toLocation}
+              onChange={(e) => setTransferForm({ ...transferForm, toLocation: e.target.value })}
+              className="input-field h-[38px] w-full rounded-lg px-3 text-sm"
+            >
+              <option value="">— انتخاب واحد —</option>
+              {locations.map((l) => (
+                <option key={l.id} value={l.name}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">علت انتقال</label>
+            <ComboInput
+              value={transferForm.transferReason}
+              onChange={(val) => setTransferForm({ ...transferForm, transferReason: val })}
+              onCreateOption={(val) => persistCustomOption('TRANSFER_REASON', 'ALL', val, 'علل انتقال')}
+              options={transferReasons}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">شماره سند یا صورتجلسه</label>
+              <input
+                type="text"
+                dir="ltr"
+                value={transferForm.documentNumber}
+                onChange={(e) => setTransferForm({ ...transferForm, documentNumber: toEnglishDigits(e.target.value) })}
+                className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">وضعیت جدید</label>
+              <select
+                value={transferForm.status}
+                onChange={(e) => setTransferForm({ ...transferForm, status: e.target.value })}
+                className="input-field h-[38px] w-full rounded-lg px-3 text-sm"
               >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto px-6 py-4">
-              {assetTransfers.length === 0 ? (
-                <p className="py-8 text-center text-sm text-slate-500">سابقه نقلی برای این تجهیز ثبت نشده است.</p>
-              ) : (
-                <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {assetTransfers.map((tr) => (
-                    <div key={tr.id} className="py-3 text-sm">
-                      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                        <span>{formatJalali(tr.transferDate)}</span>
-                        <span>{tr.documentNumber ? `سند ${toPersianDigits(tr.documentNumber)}` : tr.transferReason}</span>
-                      </div>
-                      <div className="mt-1 font-medium">
-                        {`${tr.fromEmployeeName || tr.fromLocation || 'انبار'}  ←  ${tr.toEmployeeName || tr.toLocation || 'انبار'}`}
-                      </div>
-                      <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                        {[tr.toLocation, tr.transferReason].filter(Boolean).join(' | ')}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+                {ASSET_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
         </div>
-      )}
+      </DesktopModal>
+
+      {/* Unified Asset Timeline Modal (Transfers + Maintenance Logs) */}
+      <DesktopModal
+        open={Boolean(historyAsset)}
+        title="تایم‌لاین یکپارچه تجهیز (تحویل و تعمیرات)"
+        subtitle={
+          historyAsset ? (
+            <>
+              <span className="font-code">{historyAsset.assetCode}</span> · {buildAssetDisplayTitle(historyAsset)}
+            </>
+          ) : undefined
+        }
+        onClose={() => setHistoryAsset(null)}
+        maxWidthClass="max-w-xl"
+        footer={
+          <button
+            type="button"
+            onClick={() => setHistoryAsset(null)}
+            className="btn-secondary h-9 rounded-lg px-4 text-xs font-semibold"
+          >
+            بستن
+          </button>
+        }
+      >
+        {assetTransfers.length === 0 && assetMaintLogs.length === 0 ? (
+          <p className="py-8 text-center text-sm text-slate-500">سابقه‌ای برای این تجهیز ثبت نشده است.</p>
+        ) : (
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {[
+              ...assetTransfers.map((tr) => ({
+                key: `tr-${tr.id}`,
+                type: 'transfer' as const,
+                date: tr.transferDate,
+                title: `${tr.fromEmployeeName || tr.fromLocation || 'انبار'} ← ${tr.toEmployeeName || tr.toLocation || 'انبار'}`,
+                sub: [tr.toLocation, tr.transferReason, tr.documentNumber ? `سند ${toPersianDigits(tr.documentNumber)}` : '']
+                  .filter(Boolean)
+                  .join(' · '),
+              })),
+              ...assetMaintLogs.map((lg) => ({
+                key: `lg-${lg.id}`,
+                type: 'maintenance' as const,
+                date: lg.loggedAt,
+                title: lg.actionTitle,
+                sub: [lg.ticketNumber, lg.statusSnapshot, lg.technicianName, lg.notes]
+                  .filter(Boolean)
+                  .join(' · '),
+              })),
+            ]
+              .sort((a, b) => b.date - a.date)
+              .map((ev) => (
+                <div key={ev.key} className="flex items-start gap-3 py-3 text-sm">
+                  <div
+                    className={`mt-0.5 shrink-0 rounded-lg p-1.5 ${
+                      ev.type === 'maintenance'
+                        ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+                        : 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300'
+                    }`}
+                  >
+                    {ev.type === 'maintenance' ? (
+                      <Wrench className="h-3.5 w-3.5" />
+                    ) : (
+                      <ArrowLeftRight className="h-3.5 w-3.5" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                      <span className="font-semibold">
+                        {ev.type === 'maintenance' ? 'تعمیر و سرویس' : 'تحویل و جابجایی'}
+                      </span>
+                      <span>{formatJalali(ev.date)}</span>
+                    </div>
+                    <div className="mt-1 font-medium">{ev.title}</div>
+                    {ev.sub && <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{ev.sub}</div>}
+                  </div>
+                </div>
+              ))}
+          </div>
+        )}
+      </DesktopModal>
 
       {/* Searchable Employee Picker */}
       <EmployeePickerModal
@@ -1077,6 +1309,7 @@ export function AssetsView({
               currentEmployeeId: emp ? emp.id : null,
               currentEmployeeName: emp ? emp.fullName : '',
               currentLocationName: emp?.defaultLocation || prev.currentLocationName,
+              status: emp ? 'فعال - تحویل' : prev.status === 'فعال - تحویل' ? 'موجود در انبار' : prev.status,
             }));
           } else if (empPickerTarget === 'transfer') {
             setTransferForm((prev) => ({
@@ -1084,6 +1317,7 @@ export function AssetsView({
               toEmployeeId: emp ? emp.id : null,
               toEmployeeName: emp ? emp.fullName : '',
               toLocation: emp?.defaultLocation || prev.toLocation,
+              status: emp ? 'فعال - تحویل' : 'موجود در انبار',
             }));
           }
         }}

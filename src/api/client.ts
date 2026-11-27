@@ -51,7 +51,18 @@ async function downloadFile(url: string, fallbackName: string, options?: Request
     }
     throw new Error(msg);
   }
-  const blob = await resp.blob();
+  const ab = await resp.arrayBuffer();
+  const isExcel = fallbackName.toLowerCase().endsWith('.xlsx');
+  if (isExcel) {
+    const bytes = new Uint8Array(ab);
+    if (bytes.byteLength < 100 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
+      throw new Error('فایل اکسل دریافتی معتبر نیست. لطفاً مجدداً تلاش کنید.');
+    }
+  }
+  const mimeType = isExcel
+    ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    : resp.headers.get('content-type') || 'application/octet-stream';
+  const blob = new Blob([ab], { type: mimeType });
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = objectUrl;
@@ -59,7 +70,8 @@ async function downloadFile(url: string, fallbackName: string, options?: Request
   document.body.appendChild(link);
   link.click();
   link.remove();
-  setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+  // Keep ObjectURL alive for 5 minutes so Windows/Electron Save As dialogs never truncate or corrupt the file
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 300_000);
 }
 
 export const api = {
@@ -102,6 +114,11 @@ export const api = {
   updateLocation: (id: number, payload: Partial<LocationItem>) =>
     request<LocationItem>(`/api/locations/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteLocation: (id: number) => request<{ ok: boolean }>(`/api/locations/${id}`, { method: 'DELETE' }),
+  seedDefaultLocations: (branchId: number) =>
+    request<{ added: number }>('/api/locations/seed-defaults', {
+      method: 'POST',
+      body: JSON.stringify({ branchId }),
+    }),
 
   // Assets & Transfers
   getAssets: (branchId: number) => request<Asset[]>(`/api/assets?branchId=${branchId}`),
@@ -155,12 +172,33 @@ export const api = {
     request<NetworkNode>(`/api/network-nodes/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteNetworkNode: (id: number) => request<{ ok: boolean }>(`/api/network-nodes/${id}`, { method: 'DELETE' }),
 
-  // Consumables & Consumable Issues (Schema v6)
+  // Consumables & Consumable Issues (Schema v7 - Serial Based)
   getConsumables: (branchId: number) => request<Consumable[]>(`/api/consumables?branchId=${branchId}`),
   createConsumable: (branchId: number, payload: Partial<Consumable>) =>
     request<Consumable>('/api/consumables', { method: 'POST', body: JSON.stringify({ ...payload, branchId }) }),
   updateConsumable: (id: number, payload: Partial<Consumable>) =>
     request<Consumable>(`/api/consumables/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  issueConsumable: (
+    id: number,
+    payload: {
+      employeeId: number;
+      locationName?: string;
+      assetId?: number | null;
+      assetCode?: string;
+      assetTitle?: string;
+      notes?: string;
+      issuedAt?: number;
+    }
+  ) =>
+    request<{ consumable: Consumable; issue: ConsumableIssue }>(`/api/consumables/${id}/issue`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  returnConsumable: (id: number, payload?: { notes?: string; markFaulty?: boolean }) =>
+    request<{ consumable: Consumable; issue: ConsumableIssue }>(`/api/consumables/${id}/return`, {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    }),
   adjustConsumable: (id: number, delta: number) =>
     request<Consumable>(`/api/consumables/${id}/adjust`, { method: 'PATCH', body: JSON.stringify({ delta }) }),
   deleteConsumable: (id: number) => request<{ ok: boolean }>(`/api/consumables/${id}`, { method: 'DELETE' }),
@@ -182,6 +220,8 @@ export const api = {
   getConfigOptions: () => request<ConfigOption[]>('/api/config-options'),
   createConfigOption: (payload: { category: string; itemGroup: string; optionValue: string }) =>
     request<ConfigOption>('/api/config-options', { method: 'POST', body: JSON.stringify(payload) }),
+  updateConfigOption: (id: number, payload: { optionValue: string }) =>
+    request<ConfigOption>(`/api/config-options/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteConfigOption: (id: number) => request<{ ok: boolean }>(`/api/config-options/${id}`, { method: 'DELETE' }),
   resetConfigOptions: (category?: string) =>
     request<ConfigOption[]>('/api/config-options/reset', {

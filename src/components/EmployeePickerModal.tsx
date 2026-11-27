@@ -8,6 +8,7 @@ interface EmployeePickerModalProps {
   employees: Employee[];
   selectedEmployeeId?: number | null;
   title?: string;
+  allowClear?: boolean;
   onSelect: (employee: Employee | null) => void;
   onClose: () => void;
 }
@@ -17,6 +18,7 @@ export function EmployeePickerModal({
   employees,
   selectedEmployeeId,
   title = 'انتخاب همکار',
+  allowClear = true,
   onSelect,
   onClose,
 }: EmployeePickerModalProps) {
@@ -128,18 +130,24 @@ export function EmployeePickerModal({
         </div>
 
         <div className="flex items-center justify-between border-t border-slate-200 px-5 py-3 dark:border-slate-800">
-          <button
-            type="button"
-            onClick={() => {
-              onSelect(null);
-              setQuery('');
-              onClose();
-            }}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
-          >
-            <UserX className="h-3.5 w-3.5" />
-            بدون تحویل‌گیرنده
-          </button>
+          {allowClear ? (
+            <button
+              type="button"
+              onClick={() => {
+                onSelect(null);
+                setQuery('');
+                onClose();
+              }}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+            >
+              <UserX className="h-3.5 w-3.5" />
+              بدون تحویل‌گیرنده
+            </button>
+          ) : (
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              انتخاب همکار از لیست پرسنل الزامی است
+            </span>
+          )}
           <button
             type="button"
             onClick={onClose}

@@ -94512,6 +94512,269 @@ var import_fs = __toESM(require("fs"), 1);
 var import_path = __toESM(require("path"), 1);
 var import_url = require("url");
 var import_sql = __toESM(require_sql_wasm(), 1);
+
+// src/constants/branchPresets.ts
+var BRANDS_BY_CATEGORY = {
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631": ["HP", "Lenovo", "Dell", "Asus", "MSI", "Master Tech", "ThinAva", "SimAva", "Univo", "Green", "Other"],
+  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631": ["Samsung", "LG", "MSI", "Master Tech", "Asus", "HP", "Dell", "BenQ", "AOC", "Gplus", "Univo", "X.Vision", "Other"],
+  "\u0686\u0627\u067E\u06AF\u0631": ["HP", "G&B", "Gplus", "Canon", "Brother", "Epson", "Samsung", "Kyocera", "Lexmark", "ThinAva", "Other"],
+  "\u0627\u0633\u06A9\u0646\u0631": ["Kodak", "Avision", "Fujitsu", "Canon", "Epson", "HP", "Plustek", "Other"],
+  "\u062A\u0644\u0641\u0646 VoIP": ["Yealink", "Fanvil", "Cisco", "Grandstream", "Avaya", "Panasonic", "Other"],
+  "UPS": ["Faratel", "APC", "Pernik", "Hazhir Sanat", "Alef-Ba", "Master", "Other"],
+  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647": [
+    "Cisco",
+    "HP Aruba",
+    "MikroTik",
+    "D-Link",
+    "TP-Link",
+    "Ubiquiti",
+    "HPE",
+    "Dell",
+    "Lenovo",
+    "Supermicro",
+    "Huawei",
+    "UTel",
+    "Zyxel",
+    "QNAP",
+    "Synology",
+    "WD",
+    "Asustor",
+    "Grandstream",
+    "NewRock",
+    "Dinstar",
+    "Yeastar",
+    "Sangoma",
+    "ATEN",
+    "TRENDnet",
+    "UGREEN",
+    "HPix",
+    "Kaveh",
+    "Nexans",
+    "Other"
+  ],
+  "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E": ["Lenovo", "HP", "Asus", "Dell", "Samsung", "Acer", "Apple", "Microsoft", "Other"],
+  "\u0633\u0627\u06CC\u0631": ["HP", "Samsung", "LG", "Sony", "Hikvision", "Dahua", "Other"],
+  "\u0645\u0627\u0648\u0633": ["Logitech", "Rapoo", "TSCO", "Farassoo", "Green", "A4Tech", "Genius", "HP", "Lenovo", "Microsoft", "Master Tech", "Other"],
+  "\u06A9\u06CC\u0628\u0648\u0631\u062F": ["Logitech", "Rapoo", "TSCO", "Farassoo", "Green", "A4Tech", "Genius", "HP", "Lenovo", "Microsoft", "Master Tech", "Other"]
+};
+var BRANDS_BY_SUBTYPE = {
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | \u062A\u06CC\u0646\u200C\u06A9\u0644\u0627\u06CC\u0646\u062A": ["ThinAva", "SimAva", "HP", "Dell Wyse", "Master Tech", "Lenovo", "Other"],
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | \u0622\u0644\u200C\u0627\u06CC\u0646\u200C\u0648\u0627\u0646": ["Master Tech", "Univo", "HP", "Lenovo", "Asus", "MSI", "Dell", "Other"],
+  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0633\u0648\u0626\u06CC\u0686": ["Cisco", "HP Aruba", "MikroTik", "D-Link", "TP-Link", "Ubiquiti", "Other"],
+  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0631\u0648\u062A\u0631": ["MikroTik", "Cisco", "Ubiquiti", "TP-Link", "D-Link", "Other"],
+  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0633\u0631\u0648\u0631": ["HPE", "Dell", "Lenovo", "Supermicro", "Other"],
+  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0645\u0648\u062F\u0645": ["D-Link", "TP-Link", "Huawei", "UTel", "Cisco", "Zyxel", "Other"],
+  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 NAS": ["QNAP", "Synology", "WD", "Asustor", "Other"],
+  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0648\u06CC\u067E Gateway": ["Grandstream", "NewRock", "Dinstar", "Yeastar", "Cisco", "Sangoma", "Other"],
+  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | KVM \u0633\u0648\u06CC\u06CC\u0686": ["ATEN", "D-Link", "TP-Link", "TRENDnet", "UGREEN", "Other"],
+  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0631\u06A9": ["HPix", "Kaveh", "Nexans", "Other"]
+};
+var MODELS_BY_GROUP = {
+  // Computer
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | HP": ["ProDesk 400 G7", "ProDesk 600 G6", "EliteDesk 800 G6", "ProOne 440 G9", "t640 Thin Client"],
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | Lenovo": ["ThinkCentre M70q", "ThinkCentre M720s", "IdeaCentre AIO 3", "V50a AIO"],
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | Dell": ["OptiPlex 3080", "OptiPlex 5090", "OptiPlex 7010", "Wyse 3040", "Wyse 5070"],
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | Dell Wyse": ["Wyse 3040", "Wyse 5070"],
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | Asus": ["ExpertCenter D500", "Vivo AIO V241", "PN64 Mini PC"],
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | MSI": ["PRO AP241", "PRO AP242", "Cubi 5 12M"],
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | Master Tech": ["MP500", "MP600", "MP700", "AIO 24G"],
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | ThinAva": ["TA-100", "TA-200", "TA-400", "MP500"],
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | SimAva": ["SA-100", "SA-200", "SA-300"],
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | Univo": ["U24 AIO", "U22 AIO", "Mini M1"],
+  // Monitor
+  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | Samsung": ["S22R350", "S24R350", "F22T350", "F24T350", "LS24C310", "S19F355"],
+  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | LG": ["22MK400H", "24MK430H", "22MP410", "24MP400", "20MK400A", "19M38A"],
+  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | MSI": ["PRO MP223", "PRO MP242", "PRO MP243X"],
+  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | Master Tech": ["PA225", "PA245", "GC245"],
+  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | Asus": ["VA229HR", "VA24EHE", "VY249HE", "VP228HE"],
+  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | HP": ["P22v G4", "P24v G4", "M22f", "M24f", "E24 G4"],
+  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | Dell": ["E2222H", "E2422H", "P2222H", "P2422H", "SE2422H"],
+  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | BenQ": ["GW2283", "GW2480", "BL2480"],
+  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | AOC": ["22B2H", "24B2XH", "E2270SWN"],
+  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | Gplus": ["GDM-225JN", "GDM-245JN", "GDM-245LN"],
+  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | Univo": ["U22F", "U24F"],
+  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | X.Vision": ["XL2220AIH", "XL2420AIH"],
+  // Printer
+  "\u0686\u0627\u067E\u06AF\u0631 | HP": [
+    "LaserJet P2014",
+    "LaserJet P2015dn",
+    "LaserJet P2035",
+    "LaserJet P2055dn",
+    "LaserJet Pro 400 M401dn",
+    "LaserJet Pro M501dn",
+    "LaserJet M402dn",
+    "LaserJet M404dn",
+    "LaserJet 4003dn",
+    "LaserJet M428fdn",
+    "LaserJet P1102"
+  ],
+  "\u0686\u0627\u067E\u06AF\u0631 | G&B": ["1402DN"],
+  "\u0686\u0627\u067E\u06AF\u0631 | Gplus": ["GP-G123DN", "GP-L2540"],
+  "\u0686\u0627\u067E\u06AF\u0631 | Canon": [
+    "i-SENSYS LBP6030",
+    "i-SENSYS LBP223dw",
+    "i-SENSYS LBP2900",
+    "i-SENSYS MF3010",
+    "i-SENSYS MF237w",
+    "i-SENSYS MF445dw"
+  ],
+  "\u0686\u0627\u067E\u06AF\u0631 | Brother": ["HL-L2365DW", "HL-L5100DN", "DCP-L2540DW", "MFC-L2700DW", "MFC-L5700DN"],
+  "\u0686\u0627\u067E\u06AF\u0631 | Epson": ["LQ-350", "LQ-2190", "LQ-2090II", "EcoTank L3250", "TM-T88V"],
+  "\u0686\u0627\u067E\u06AF\u0631 | Samsung": ["ML-2160", "M2020", "M2835DW", "SCX-4623F"],
+  "\u0686\u0627\u067E\u06AF\u0631 | Kyocera": ["ECOSYS P2040dn", "ECOSYS M2040dn", "FS-1040"],
+  "\u0686\u0627\u067E\u06AF\u0631 | Lexmark": ["MS321dn", "MS431dn", "MX431adn"],
+  "\u0686\u0627\u067E\u06AF\u0631 | ThinAva": ["MP500", "TP-300"],
+  // Scanner
+  "\u0627\u0633\u06A9\u0646\u0631 | Kodak": ["i2600", "i2620", "i2820", "S2050", "S2070", "E1030"],
+  "\u0627\u0633\u06A9\u0646\u0631 | Avision": ["AD240", "AD250", "AD280", "AD345G", "AV186+"],
+  "\u0627\u0633\u06A9\u0646\u0631 | Fujitsu": ["fi-7160", "fi-8170", "fi-6130", "ScanSnap iX1600"],
+  "\u0627\u0633\u06A9\u0646\u0631 | Canon": ["DR-C240", "DR-M260", "DR-F120", "LiDE 300"],
+  "\u0627\u0633\u06A9\u0646\u0631 | Epson": ["WorkForce DS-530II", "WorkForce DS-770II", "Perfection V39"],
+  "\u0627\u0633\u06A9\u0646\u0631 | HP": ["ScanJet Pro 2600 f1", "ScanJet Pro 3000 s4", "ScanJet Enterprise Flow 5000 s5"],
+  "\u0627\u0633\u06A9\u0646\u0631 | Plustek": ["SmartOffice PS286+", "SmartOffice PS3150U"],
+  // VoIP Phone
+  "\u062A\u0644\u0641\u0646 VoIP | Yealink": ["SIP-T21P E2", "SIP-T27G", "SIP-T31P", "SIP-T33G", "SIP-T42S", "SIP-T46S"],
+  "\u062A\u0644\u0641\u0646 VoIP | Fanvil": ["X3S", "X3SP", "X4U", "X5U", "V62"],
+  "\u062A\u0644\u0641\u0646 VoIP | Cisco": ["CP-7821", "CP-7841", "CP-8841", "SPA504G", "SPA303"],
+  "\u062A\u0644\u0641\u0646 VoIP | Grandstream": ["GXP1625", "GXP1628", "GRP2612P", "GRP2614"],
+  "\u062A\u0644\u0641\u0646 VoIP | Avaya": ["J139", "J169", "9608G"],
+  "\u062A\u0644\u0641\u0646 VoIP | Panasonic": ["KX-HDV130", "KX-HDV230"],
+  // UPS
+  "UPS | Faratel": ["SDC1000", "SDC1500", "SDC2000", "DSS3000", "SST1000", "SP650"],
+  "UPS | APC": ["Back-UPS 1100VA", "Back-UPS 1400VA", "Smart-UPS 1500VA", "Smart-UPS 3000VA"],
+  "UPS | Pernik": ["PR1000", "PR1500", "PR2000", "PR3000 Online"],
+  "UPS | Hazhir Sanat": ["HS-1000", "HS-2000", "HS-3000 Online"],
+  "UPS | Alef-Ba": ["AB-1000", "AB-2000", "AB-3000"],
+  // Network Equipment by SubType + Brand
+  "\u0633\u0648\u0626\u06CC\u0686 | Cisco": ["Catalyst 2960-X 24P", "Catalyst 2960-X 48P", "Catalyst 9200L-24P", "SG350-28"],
+  "\u0633\u0648\u0626\u06CC\u0686 | HP Aruba": ["Aruba 2530-24G", "Aruba 2930F-24G", "Instant On 1930 24G"],
+  "\u0633\u0648\u0626\u06CC\u0686 | MikroTik": ["CRS326-24G-2S+", "CRS328-24P-4S+"],
+  "\u0633\u0648\u0626\u06CC\u0686 | D-Link": ["DGS-1210-28", "DGS-1024D", "DES-1024D"],
+  "\u0633\u0648\u0626\u06CC\u0686 | TP-Link": ["TL-SG1024D", "TL-SG1016D", "TL-SG2428P"],
+  "\u0633\u0648\u0626\u06CC\u0686 | Ubiquiti": ["UniFi Switch 24"],
+  "\u0631\u0648\u062A\u0631 | MikroTik": ["RB2011UiAS-RM", "RB3011UiAS-RM", "hEX RB750Gr3", "CCR1009", "CCR2004-16G-2S+"],
+  "\u0631\u0648\u062A\u0631 | Cisco": ["ISR 4321", "ISR 1100", "RV340"],
+  "\u0631\u0648\u062A\u0631 | Ubiquiti": ["EdgeRouter X", "EdgeRouter 4"],
+  "\u0631\u0648\u062A\u0631 | TP-Link": ["ER605", "ER7206"],
+  "\u0631\u0648\u062A\u0631 | D-Link": ["DSR-250N", "DSR-500"],
+  "\u0633\u0631\u0648\u0631 | HPE": ["ProLiant DL380 Gen10", "ProLiant DL380 Gen9", "ProLiant DL360 Gen10", "ProLiant ML350 Gen10", "ProLiant ML110 Gen10"],
+  "\u0633\u0631\u0648\u0631 | Dell": ["PowerEdge R740", "PowerEdge R730", "PowerEdge R640", "PowerEdge T440"],
+  "\u0633\u0631\u0648\u0631 | Lenovo": ["ThinkSystem SR650", "ThinkSystem SR550", "ThinkSystem ST550"],
+  "\u0633\u0631\u0648\u0631 | Supermicro": ["SuperServer 6029P", "SuperServer 1029P", "SuperServer 5019S"],
+  "\u0645\u0648\u062F\u0645 | D-Link": ["DSL-2740U", "DSL-2750U", "DSL-224", "DWR-921 4G"],
+  "\u0645\u0648\u062F\u0645 | TP-Link": ["TD-W8961N", "TD-W9960 VDSL", "Archer VR300", "TL-MR6400 4G"],
+  "\u0645\u0648\u062F\u0645 | Huawei": ["B315s 4G", "B535 4G", "HG8245H", "E5577"],
+  "\u0645\u0648\u062F\u0645 | UTel": ["V304F VDSL", "A304", "L443 4G"],
+  "\u0645\u0648\u062F\u0645 | Cisco": ["887VA", "897VA"],
+  "\u0645\u0648\u062F\u0645 | Zyxel": ["VMG1312-T20B", "AMG1202", "LTE3301"],
+  "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 NAS | QNAP": ["TS-233", "TS-431P3", "TS-453D", "TS-464", "TS-664", "TS-873A"],
+  "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 NAS | Synology": ["DS220+", "DS224+", "DS423+", "DS920+", "DS923+", "RS822+"],
+  "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 NAS | WD": ["My Cloud EX2 Ultra", "My Cloud PR4100", "My Cloud EX4100"],
+  "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 NAS | Asustor": ["Drivestor 2 AS1102T", "Lockerstor 4 AS6604T", "Nimbustor 4 AS5304T"],
+  "\u0648\u06CC\u067E Gateway | Grandstream": ["GXW4104 4-FXO", "GXW4108 8-FXO", "GXW4216 16-FXS", "HT814", "HT818"],
+  "\u0648\u06CC\u067E Gateway | NewRock": ["MX8G", "MX60E", "OM20G", "HX4G"],
+  "\u0648\u06CC\u067E Gateway | Dinstar": ["DAG1000-4O", "DAG1000-8O", "DAG2000-16S", "DAG2000-24S"],
+  "\u0648\u06CC\u067E Gateway | Yeastar": ["TA410 4-FXO", "TA810 8-FXO", "TA800 8-FXS", "TG400"],
+  "\u0648\u06CC\u067E Gateway | Cisco": ["VG204XM", "VG224", "SPA8000"],
+  "\u0648\u06CC\u067E Gateway | Sangoma": ["Vega 60G 4-FXO", "Vega 60G 8-FXO", "Vega 100G"],
+  "KVM \u0633\u0648\u06CC\u06CC\u0686 | ATEN": ["CS1308 8-Port", "CS1316 16-Port", "CS1708A", "CL1008M Rack LCD", "CS62US"],
+  "KVM \u0633\u0648\u06CC\u06CC\u0686 | D-Link": ["KVM-440 8-Port", "KVM-450 16-Port", "KVM-221"],
+  "KVM \u0633\u0648\u06CC\u06CC\u0686 | TP-Link": ["TL-KVM202", "TL-KVM402"],
+  "KVM \u0633\u0648\u06CC\u06CC\u0686 | TRENDnet": ["TK-803R 8-Port", "TK-1603R 16-Port", "TK-207K"],
+  "KVM \u0633\u0648\u06CC\u06CC\u0686 | UGREEN": ["CM206", "CM194", "CM293"],
+  "\u0631\u06A9 | HPix": ["Rack 42U", "Rack 27U", "Rack 12U Wall", "Rack 9U Wall"],
+  "\u0631\u06A9 | Kaveh": ["Rack 42U", "Rack 27U", "Rack 12U"],
+  "\u0631\u06A9 | Nexans": ["Rack 42U", "Rack 24U", "Rack 9U"],
+  // Tablet & Laptop
+  "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E | Lenovo": ["ThinkPad E14", "ThinkPad E15", "ThinkPad T14", "IdeaPad 3", "V15 G3"],
+  "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E | HP": ["ProBook 450 G8", "ProBook 450 G9", "EliteBook 840 G8", "250 G8"],
+  "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E | Asus": ["ExpertBook B1", "VivoBook 15", "ZenBook 14"],
+  "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E | Dell": ["Latitude 3520", "Latitude 5420", "Vostro 3510"],
+  "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E | Samsung": ["Galaxy Tab A8", "Galaxy Tab S9 FE", "Galaxy Tab Active4 Pro"],
+  "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E | Acer": ["Aspire 5", "TravelMate P2", "Extensa 15"],
+  // Cartridges
+  "\u06A9\u0627\u0631\u062A\u0631\u06CC\u062C": [
+    "HP 53A",
+    "HP 05A",
+    "HP 80A",
+    "HP 26A",
+    "HP 58A",
+    "HP 87A",
+    "HP 37A",
+    "HP 49A",
+    "HP 12A",
+    "G&B 1402",
+    "Gplus G123",
+    "Gplus L2540"
+  ]
+};
+var HARDWARE_PRESETS = {
+  CPU_TYPE: ["Celeron", "Pentium", "Core i3", "Core i5", "Core i7", "Core i9", "Ryzen 3", "Ryzen 5", "Ryzen 7", "Xeon"],
+  CPU_SERIES: ["Gen 4", "Gen 6", "Gen 7", "Gen 8", "Gen 9", "Gen 10", "Gen 11", "Gen 12", "Gen 13", "Gen 14"],
+  RAM_SIZE: ["4 GB", "8 GB", "16 GB", "32 GB", "64 GB"],
+  STORAGE: [
+    "128GB SSD",
+    "256GB SSD",
+    "512GB SSD",
+    "1TB SSD",
+    "500GB HDD",
+    "1TB HDD",
+    "256GB SSD + 1TB HDD",
+    "512GB SSD + 1TB HDD"
+  ],
+  MOTHERBOARD: [
+    "Asus H610M-K",
+    "Asus H510M-K",
+    "Asus H410M-K",
+    "Asus H310M-K",
+    "Asus H110M-C",
+    "Asus H81M-C",
+    "Gigabyte H610M",
+    "Gigabyte H510M",
+    "Gigabyte H310M",
+    "Gigabyte H81M",
+    "MSI PRO H610M",
+    "MSI H510M-A",
+    "ECS H81H3",
+    "Biostar H610MH"
+  ],
+  CASE_NAME: [
+    "Green Ava",
+    "Green Oraman",
+    "Green Pars Evo",
+    "Green Aria",
+    "Green Wee",
+    "Green Hiwa",
+    "Master Tech T300",
+    "TSCO TC 4480",
+    "Viera",
+    "Next",
+    "Perfect",
+    "Generic ATX"
+  ],
+  MONITOR_SIZE: ['19"', '20"', '22"', '24"'],
+  UPS_RATING: ["650VA", "1000VA", "1500VA", "2000VA", "3000VA", "6KVA", "10KVA"]
+};
+function resolveBrandItemGroup(category, subType) {
+  const normCat = category === "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633" ? "UPS" : category;
+  if (subType) {
+    const subKey = `${normCat} | ${subType}`;
+    if (BRANDS_BY_SUBTYPE[subKey]) return subKey;
+  }
+  return normCat || "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631";
+}
+function resolveModelItemGroup(category, brand, subType) {
+  const normCat = category === "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633" ? "UPS" : category;
+  if (normCat === "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647" && subType) {
+    return `${subType} | ${brand}`;
+  }
+  if (normCat && brand) {
+    return `${normCat} | ${brand}`;
+  }
+  return brand;
+}
+
+// server/database.ts
 var import_meta = {};
 var CURRENT_DIR = typeof __dirname !== "undefined" ? __dirname : import_path.default.dirname((0, import_url.fileURLToPath)(import_meta.url));
 var DATA_DIR = process.env.TAMINNET_DATA_DIR ? import_path.default.resolve(process.env.TAMINNET_DATA_DIR) : import_path.default.resolve(process.cwd(), "data");
@@ -94664,232 +94927,117 @@ var SqlJsAdapter = class {
 };
 var db = new SqlJsAdapter();
 var STANDARD_LOCATIONS = [
-  { name: "\u0631\u06CC\u0627\u0633\u062A \u0634\u0639\u0628\u0647", floor: "\u0647\u0645\u06A9\u0641", isStorage: 0 },
-  { name: "\u0645\u0639\u0627\u0648\u0646\u062A \u0634\u0639\u0628\u0647", floor: "\u0647\u0645\u06A9\u0641", isStorage: 0 },
-  { name: "\u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A", floor: "\u0647\u0645\u06A9\u0641", isStorage: 0 },
-  { name: "\u0627\u062A\u0627\u0642 \u0633\u0631\u0648\u0631", floor: "\u0647\u0645\u06A9\u0641", isStorage: 0 },
-  { name: "\u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647", floor: "\u0647\u0645\u06A9\u0641", isStorage: 0 },
-  { name: "\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC \u0648 \u062D\u0633\u0627\u0628\u200C\u0647\u0627\u06CC \u0627\u0646\u0641\u0631\u0627\u062F\u06CC", floor: "\u0647\u0645\u06A9\u0641", isStorage: 0 },
-  { name: "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", floor: "\u0647\u0645\u06A9\u0641", isStorage: 0 },
-  { name: "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0645\u0633\u062A\u0645\u0631\u06CC\u200C\u0647\u0627", floor: "\u0647\u0645\u06A9\u0641", isStorage: 0 },
-  { name: "\u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A \u0648 \u0645\u0637\u0627\u0644\u0628\u0627\u062A", floor: "\u0647\u0645\u06A9\u0641", isStorage: 0 },
-  { name: "\u0628\u0627\u0632\u0631\u0633\u06CC \u06A9\u0627\u0631\u06AF\u0627\u0647\u200C\u0647\u0627", floor: "\u0647\u0645\u06A9\u0641", isStorage: 0 },
-  { name: "\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC", floor: "\u0647\u0645\u06A9\u0641", isStorage: 0 },
-  { name: "\u0627\u062F\u0627\u0631\u06CC \u0648 \u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647", floor: "\u0647\u0645\u06A9\u0641", isStorage: 0 },
-  { name: "\u0628\u0627\u06CC\u06AF\u0627\u0646\u06CC \u0648 \u0627\u0633\u0646\u0627\u062F", floor: "\u0647\u0645\u06A9\u0641", isStorage: 0 },
-  { name: "\u0627\u062A\u0627\u0642 \u0628\u0631\u0642", floor: "\u0647\u0645\u06A9\u0641", isStorage: 0 },
-  { name: "\u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A", floor: "\u0647\u0645\u06A9\u0641", isStorage: 1 },
-  { name: "\u0627\u0646\u0628\u0627\u0631 \u0631\u0627\u06A9\u062F \u0648 \u0627\u0633\u0642\u0627\u0637", floor: "\u0647\u0645\u06A9\u0641", isStorage: 1 }
+  { name: "\u0631\u06CC\u0627\u0633\u062A \u0634\u0639\u0628\u0647", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
+  { name: "\u0645\u0639\u0627\u0648\u0646\u062A \u0634\u0639\u0628\u0647", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
+  { name: "\u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
+  { name: "\u0627\u062A\u0627\u0642 \u0633\u0631\u0648\u0631", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
+  { name: "\u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
+  { name: "\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC \u0648 \u062D\u0633\u0627\u0628\u200C\u0647\u0627\u06CC \u0627\u0646\u0641\u0631\u0627\u062F\u06CC", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
+  { name: "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
+  { name: "\u0645\u0633\u062A\u0645\u0631\u06CC\u200C\u0647\u0627", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
+  { name: "\u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
+  { name: "\u0628\u0627\u0632\u0631\u0633\u06CC \u06A9\u0627\u0631\u06AF\u0627\u0647\u200C\u0647\u0627", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
+  { name: "\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
+  { name: "\u0627\u062F\u0627\u0631\u06CC \u0648 \u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
+  { name: "\u0628\u0627\u06CC\u06AF\u0627\u0646\u06CC \u0648 \u0627\u0633\u0646\u0627\u062F", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
+  { name: "\u0627\u062A\u0627\u0642 \u0628\u0631\u0642", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
+  { name: "\u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 1 },
+  { name: "\u0627\u0646\u0628\u0627\u0631 \u0631\u0627\u06A9\u062F \u0648 \u0627\u0633\u0642\u0627\u0637", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 1 }
 ];
 var DEFAULT_PATCH_PANELS = ["A", "B", "C", "D", "E", "F"];
-var DEFAULT_CONFIG_OPTIONS = [
-  // BRAND by category (English)
-  { category: "BRAND", itemGroup: "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631", optionValue: "HP" },
-  { category: "BRAND", itemGroup: "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631", optionValue: "Dell" },
-  { category: "BRAND", itemGroup: "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631", optionValue: "Lenovo" },
-  { category: "BRAND", itemGroup: "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631", optionValue: "ASUS" },
-  { category: "BRAND", itemGroup: "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631", optionValue: "MSI" },
-  { category: "BRAND", itemGroup: "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631", optionValue: "Green" },
-  { category: "BRAND", itemGroup: "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631", optionValue: "Acer" },
-  { category: "BRAND", itemGroup: "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631", optionValue: "LG" },
-  { category: "BRAND", itemGroup: "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631", optionValue: "Samsung" },
-  { category: "BRAND", itemGroup: "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631", optionValue: "ASUS" },
-  { category: "BRAND", itemGroup: "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631", optionValue: "HP" },
-  { category: "BRAND", itemGroup: "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631", optionValue: "Dell" },
-  { category: "BRAND", itemGroup: "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631", optionValue: "BenQ" },
-  { category: "BRAND", itemGroup: "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631", optionValue: "AOC" },
-  { category: "BRAND", itemGroup: "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631", optionValue: "Green" },
-  { category: "BRAND", itemGroup: "\u0686\u0627\u067E\u06AF\u0631", optionValue: "HP" },
-  { category: "BRAND", itemGroup: "\u0686\u0627\u067E\u06AF\u0631", optionValue: "Canon" },
-  { category: "BRAND", itemGroup: "\u0686\u0627\u067E\u06AF\u0631", optionValue: "Brother" },
-  { category: "BRAND", itemGroup: "\u0686\u0627\u067E\u06AF\u0631", optionValue: "Samsung" },
-  { category: "BRAND", itemGroup: "\u0686\u0627\u067E\u06AF\u0631", optionValue: "Epson" },
-  { category: "BRAND", itemGroup: "\u0686\u0627\u067E\u06AF\u0631", optionValue: "Kyocera" },
-  { category: "BRAND", itemGroup: "\u0686\u0627\u067E\u06AF\u0631", optionValue: "Lexmark" },
-  { category: "BRAND", itemGroup: "\u0627\u0633\u06A9\u0646\u0631", optionValue: "Kodak" },
-  { category: "BRAND", itemGroup: "\u0627\u0633\u06A9\u0646\u0631", optionValue: "Canon" },
-  { category: "BRAND", itemGroup: "\u0627\u0633\u06A9\u0646\u0631", optionValue: "Fujitsu" },
-  { category: "BRAND", itemGroup: "\u0627\u0633\u06A9\u0646\u0631", optionValue: "HP" },
-  { category: "BRAND", itemGroup: "\u0627\u0633\u06A9\u0646\u0631", optionValue: "Avision" },
-  { category: "BRAND", itemGroup: "\u0627\u0633\u06A9\u0646\u0631", optionValue: "Epson" },
-  { category: "BRAND", itemGroup: "\u062A\u0644\u0641\u0646 VoIP", optionValue: "Cisco" },
-  { category: "BRAND", itemGroup: "\u062A\u0644\u0641\u0646 VoIP", optionValue: "Yealink" },
-  { category: "BRAND", itemGroup: "\u062A\u0644\u0641\u0646 VoIP", optionValue: "Grandstream" },
-  { category: "BRAND", itemGroup: "\u062A\u0644\u0641\u0646 VoIP", optionValue: "Fanvil" },
-  { category: "BRAND", itemGroup: "\u062A\u0644\u0641\u0646 VoIP", optionValue: "Panasonic" },
-  { category: "BRAND", itemGroup: "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633", optionValue: "Faran" },
-  { category: "BRAND", itemGroup: "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633", optionValue: "APC" },
-  { category: "BRAND", itemGroup: "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633", optionValue: "Alef" },
-  { category: "BRAND", itemGroup: "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633", optionValue: "Kstar" },
-  { category: "BRAND", itemGroup: "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633", optionValue: "Delta" },
-  { category: "BRAND", itemGroup: "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647", optionValue: "Cisco" },
-  { category: "BRAND", itemGroup: "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647", optionValue: "MikroTik" },
-  { category: "BRAND", itemGroup: "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647", optionValue: "D-Link" },
-  { category: "BRAND", itemGroup: "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647", optionValue: "TP-Link" },
-  { category: "BRAND", itemGroup: "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647", optionValue: "Huawei" },
-  { category: "BRAND", itemGroup: "\u0633\u0627\u06CC\u0631", optionValue: "HP" },
-  { category: "BRAND", itemGroup: "\u0633\u0627\u06CC\u0631", optionValue: "Logitech" },
-  { category: "BRAND", itemGroup: "\u0633\u0627\u06CC\u0631", optionValue: "Datalogic" },
-  { category: "BRAND", itemGroup: "\u0633\u0627\u06CC\u0631", optionValue: "Honeywell" },
-  // MODEL by brand (English, realistic models)
-  { category: "MODEL", itemGroup: "HP", optionValue: "LaserJet Pro M402dn" },
-  { category: "MODEL", itemGroup: "HP", optionValue: "LaserJet Pro M404dn" },
-  { category: "MODEL", itemGroup: "HP", optionValue: "LaserJet P2055dn" },
-  { category: "MODEL", itemGroup: "HP", optionValue: "LaserJet 1320" },
-  { category: "MODEL", itemGroup: "HP", optionValue: "LaserJet Pro MFP M428fdn" },
-  { category: "MODEL", itemGroup: "HP", optionValue: "ProOne 400 G6" },
-  { category: "MODEL", itemGroup: "HP", optionValue: "ProBook 450 G8" },
-  { category: "MODEL", itemGroup: "HP", optionValue: "ProDesk 600 G5" },
-  { category: "MODEL", itemGroup: "HP", optionValue: "ScanJet Pro 3500 f1" },
-  { category: "MODEL", itemGroup: "Canon", optionValue: "i-SENSYS LBP6030" },
-  { category: "MODEL", itemGroup: "Canon", optionValue: "i-SENSYS MF237w" },
-  { category: "MODEL", itemGroup: "Canon", optionValue: "imageFORMULA DR-C240" },
-  { category: "MODEL", itemGroup: "Canon", optionValue: "imageFORMULA DR-M160II" },
-  { category: "MODEL", itemGroup: "Brother", optionValue: "HL-L2340DW" },
-  { category: "MODEL", itemGroup: "Brother", optionValue: "MFC-L2700DW" },
-  { category: "MODEL", itemGroup: "Kodak", optionValue: "i2420" },
-  { category: "MODEL", itemGroup: "Kodak", optionValue: "i2600" },
-  { category: "MODEL", itemGroup: "Kodak", optionValue: "S2050" },
-  { category: "MODEL", itemGroup: "Fujitsu", optionValue: "fi-7160" },
-  { category: "MODEL", itemGroup: "Fujitsu", optionValue: "fi-8170" },
-  { category: "MODEL", itemGroup: "LG", optionValue: "20MK400H" },
-  { category: "MODEL", itemGroup: "LG", optionValue: "22MK400H" },
-  { category: "MODEL", itemGroup: "LG", optionValue: "24MP400" },
-  { category: "MODEL", itemGroup: "LG", optionValue: "19M38A" },
-  { category: "MODEL", itemGroup: "Samsung", optionValue: "S22F350" },
-  { category: "MODEL", itemGroup: "Samsung", optionValue: "S24R350" },
-  { category: "MODEL", itemGroup: "Samsung", optionValue: "LS19A330" },
-  { category: "MODEL", itemGroup: "Samsung", optionValue: "ML-3710ND" },
-  { category: "MODEL", itemGroup: "ASUS", optionValue: "VA24EHE" },
-  { category: "MODEL", itemGroup: "ASUS", optionValue: "VP228HE" },
-  { category: "MODEL", itemGroup: "ASUS", optionValue: "VivoBook 15" },
-  { category: "MODEL", itemGroup: "Lenovo", optionValue: "ThinkCentre M70a" },
-  { category: "MODEL", itemGroup: "Lenovo", optionValue: "IdeaCentre AIO 3" },
-  { category: "MODEL", itemGroup: "Lenovo", optionValue: "ThinkPad E15" },
-  { category: "MODEL", itemGroup: "Dell", optionValue: "OptiPlex 7090" },
-  { category: "MODEL", itemGroup: "Dell", optionValue: "Latitude 5520" },
-  { category: "MODEL", itemGroup: "Dell", optionValue: "E2222H" },
-  { category: "MODEL", itemGroup: "Cisco", optionValue: "CP-7821" },
-  { category: "MODEL", itemGroup: "Cisco", optionValue: "CP-7841" },
-  { category: "MODEL", itemGroup: "Cisco", optionValue: "SPA504G" },
-  { category: "MODEL", itemGroup: "Cisco", optionValue: "Catalyst 2960-X" },
-  { category: "MODEL", itemGroup: "Cisco", optionValue: "Catalyst 9200L" },
-  { category: "MODEL", itemGroup: "Yealink", optionValue: "SIP-T31P" },
-  { category: "MODEL", itemGroup: "Yealink", optionValue: "SIP-T33G" },
-  { category: "MODEL", itemGroup: "Grandstream", optionValue: "GXP1625" },
-  { category: "MODEL", itemGroup: "Grandstream", optionValue: "GRP2602P" },
-  { category: "MODEL", itemGroup: "Faran", optionValue: "Blazer 1000VA" },
-  { category: "MODEL", itemGroup: "Faran", optionValue: "Blazer 1500VA" },
-  { category: "MODEL", itemGroup: "Faran", optionValue: "Tornado 3KVA" },
-  { category: "MODEL", itemGroup: "APC", optionValue: "Back-UPS 1100VA" },
-  { category: "MODEL", itemGroup: "APC", optionValue: "Smart-UPS 3000VA" },
-  { category: "MODEL", itemGroup: "MikroTik", optionValue: "RB3011UiAS" },
-  { category: "MODEL", itemGroup: "MikroTik", optionValue: "CRS326-24G" },
-  // HARDWARE
-  { category: "HARDWARE", itemGroup: "CPU_TYPE", optionValue: "Celeron" },
-  { category: "HARDWARE", itemGroup: "CPU_TYPE", optionValue: "Pentium" },
-  { category: "HARDWARE", itemGroup: "CPU_TYPE", optionValue: "Core i3" },
-  { category: "HARDWARE", itemGroup: "CPU_TYPE", optionValue: "Core i5" },
-  { category: "HARDWARE", itemGroup: "CPU_TYPE", optionValue: "Core i7" },
-  { category: "HARDWARE", itemGroup: "CPU_TYPE", optionValue: "Core i9" },
-  { category: "HARDWARE", itemGroup: "CPU_TYPE", optionValue: "Ryzen 3" },
-  { category: "HARDWARE", itemGroup: "CPU_TYPE", optionValue: "Ryzen 5" },
-  { category: "HARDWARE", itemGroup: "CPU_TYPE", optionValue: "Ryzen 7" },
-  { category: "HARDWARE", itemGroup: "CPU_TYPE", optionValue: "Xeon" },
-  { category: "HARDWARE", itemGroup: "CPU_SERIES", optionValue: "Gen 4" },
-  { category: "HARDWARE", itemGroup: "CPU_SERIES", optionValue: "Gen 6" },
-  { category: "HARDWARE", itemGroup: "CPU_SERIES", optionValue: "Gen 8" },
-  { category: "HARDWARE", itemGroup: "CPU_SERIES", optionValue: "Gen 9" },
-  { category: "HARDWARE", itemGroup: "CPU_SERIES", optionValue: "Gen 10" },
-  { category: "HARDWARE", itemGroup: "CPU_SERIES", optionValue: "Gen 11" },
-  { category: "HARDWARE", itemGroup: "CPU_SERIES", optionValue: "Gen 12" },
-  { category: "HARDWARE", itemGroup: "CPU_SERIES", optionValue: "Gen 13" },
-  { category: "HARDWARE", itemGroup: "CPU_SERIES", optionValue: "Gen 14" },
-  { category: "HARDWARE", itemGroup: "RAM_SIZE", optionValue: "4 GB" },
-  { category: "HARDWARE", itemGroup: "RAM_SIZE", optionValue: "8 GB" },
-  { category: "HARDWARE", itemGroup: "RAM_SIZE", optionValue: "16 GB" },
-  { category: "HARDWARE", itemGroup: "RAM_SIZE", optionValue: "32 GB" },
-  { category: "HARDWARE", itemGroup: "RAM_SIZE", optionValue: "64 GB" },
-  { category: "HARDWARE", itemGroup: "STORAGE", optionValue: "256 GB SSD" },
-  { category: "HARDWARE", itemGroup: "STORAGE", optionValue: "512 GB SSD" },
-  { category: "HARDWARE", itemGroup: "STORAGE", optionValue: "1 TB SSD" },
-  { category: "HARDWARE", itemGroup: "STORAGE", optionValue: "500 GB HDD" },
-  { category: "HARDWARE", itemGroup: "STORAGE", optionValue: "1 TB HDD" },
-  { category: "HARDWARE", itemGroup: "STORAGE", optionValue: "256 GB SSD + 1 TB HDD" },
-  { category: "HARDWARE", itemGroup: "MOTHERBOARD", optionValue: "ASUS PRIME H510M-K" },
-  { category: "HARDWARE", itemGroup: "MOTHERBOARD", optionValue: "ASUS PRIME H610M-K" },
-  { category: "HARDWARE", itemGroup: "MOTHERBOARD", optionValue: "ASUS PRIME H310M-R" },
-  { category: "HARDWARE", itemGroup: "MOTHERBOARD", optionValue: "GIGABYTE H410M S2H" },
-  { category: "HARDWARE", itemGroup: "MOTHERBOARD", optionValue: "GIGABYTE H610M H" },
-  { category: "HARDWARE", itemGroup: "MOTHERBOARD", optionValue: "MSI PRO H610M-E" },
-  { category: "HARDWARE", itemGroup: "CASE_NAME", optionValue: "Green Ava" },
-  { category: "HARDWARE", itemGroup: "CASE_NAME", optionValue: "Green Pars Evo" },
-  { category: "HARDWARE", itemGroup: "CASE_NAME", optionValue: "Green Oraman Plus" },
-  { category: "HARDWARE", itemGroup: "CASE_NAME", optionValue: "Green Hiwa" },
-  { category: "HARDWARE", itemGroup: "CASE_NAME", optionValue: "Tsco TC 4488" },
-  { category: "HARDWARE", itemGroup: "CASE_NAME", optionValue: "Master Tech" },
-  { category: "HARDWARE", itemGroup: "MONITOR_SIZE", optionValue: "19 \u0627\u06CC\u0646\u0686" },
-  { category: "HARDWARE", itemGroup: "MONITOR_SIZE", optionValue: "20 \u0627\u06CC\u0646\u0686" },
-  { category: "HARDWARE", itemGroup: "MONITOR_SIZE", optionValue: "22 \u0627\u06CC\u0646\u0686" },
-  { category: "HARDWARE", itemGroup: "MONITOR_SIZE", optionValue: "24 \u0627\u06CC\u0646\u0686" },
-  { category: "HARDWARE", itemGroup: "MONITOR_SIZE", optionValue: "27 \u0627\u06CC\u0646\u0686" },
-  { category: "HARDWARE", itemGroup: "UPS_RATING", optionValue: "650 VA" },
-  { category: "HARDWARE", itemGroup: "UPS_RATING", optionValue: "1000 VA" },
-  { category: "HARDWARE", itemGroup: "UPS_RATING", optionValue: "1500 VA" },
-  { category: "HARDWARE", itemGroup: "UPS_RATING", optionValue: "2000 VA" },
-  { category: "HARDWARE", itemGroup: "UPS_RATING", optionValue: "3000 VA" },
-  { category: "HARDWARE", itemGroup: "UPS_RATING", optionValue: "6 KVA" },
-  { category: "HARDWARE", itemGroup: "UPS_RATING", optionValue: "10 KVA" },
-  // JOB_ROLE
-  { category: "JOB_ROLE", itemGroup: "ALL", optionValue: "\u0631\u0626\u06CC\u0633 \u0634\u0639\u0628\u0647" },
-  { category: "JOB_ROLE", itemGroup: "ALL", optionValue: "\u0645\u0639\u0627\u0648\u0646 \u0634\u0639\u0628\u0647" },
-  { category: "JOB_ROLE", itemGroup: "ALL", optionValue: "\u0645\u0633\u0626\u0648\u0644 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A" },
-  { category: "JOB_ROLE", itemGroup: "ALL", optionValue: "\u0631\u0626\u06CC\u0633 \u0648\u0627\u062D\u062F" },
-  { category: "JOB_ROLE", itemGroup: "ALL", optionValue: "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0627\u0631\u0634\u062F" },
-  { category: "JOB_ROLE", itemGroup: "ALL", optionValue: "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633" },
-  { category: "JOB_ROLE", itemGroup: "ALL", optionValue: "\u0645\u062A\u0635\u062F\u06CC \u0627\u0645\u0648\u0631 \u062F\u0641\u062A\u0631\u06CC" },
-  { category: "JOB_ROLE", itemGroup: "ALL", optionValue: "\u0628\u0627\u0632\u0631\u0633 \u06A9\u0627\u0631\u06AF\u0627\u0647" },
-  { category: "JOB_ROLE", itemGroup: "ALL", optionValue: "\u0645\u0623\u0645\u0648\u0631 \u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A" },
-  // RACK
-  { category: "RACK", itemGroup: "ALL", optionValue: "\u0631\u06A9 \u0634\u0639\u0628\u0647 \u0627\u0635\u0644\u06CC" },
-  { category: "RACK", itemGroup: "ALL", optionValue: "\u0631\u06A9 \u0633\u0648\u0626\u06CC\u0686\u200C\u0647\u0627" },
-  { category: "RACK", itemGroup: "ALL", optionValue: "\u0631\u06A9 \u0634\u0639\u0628\u0647 \u0627\u062F\u063A\u0627\u0645\u06CC" },
-  // REPAIR_TYPE
-  { category: "REPAIR_TYPE", itemGroup: "ALL", optionValue: "\u0633\u062E\u062A\u200C\u0627\u0641\u0632\u0627\u0631\u06CC" },
-  { category: "REPAIR_TYPE", itemGroup: "ALL", optionValue: "\u0646\u0631\u0645\u200C\u0627\u0641\u0632\u0627\u0631\u06CC \u0648 \u0633\u06CC\u0633\u062A\u0645\u200C\u0639\u0627\u0645\u0644" },
-  { category: "REPAIR_TYPE", itemGroup: "ALL", optionValue: "\u0633\u0631\u0648\u06CC\u0633 \u062F\u0648\u0631\u0647\u200C\u0627\u06CC \u0648 \u06AF\u0631\u062F\u06AF\u06CC\u0631\u06CC" },
-  { category: "REPAIR_TYPE", itemGroup: "ALL", optionValue: "\u062A\u0639\u0648\u06CC\u0636 \u0642\u0637\u0639\u0647" },
-  { category: "REPAIR_TYPE", itemGroup: "ALL", optionValue: "\u062A\u0639\u0645\u06CC\u0631 \u0641\u06CC\u0648\u0632\u0631 \u0648 \u0645\u06A9\u0627\u0646\u06CC\u0632\u0645 \u0686\u0627\u067E" },
-  { category: "REPAIR_TYPE", itemGroup: "ALL", optionValue: "\u062A\u0639\u0645\u06CC\u0631 \u0628\u0627\u062A\u0631\u06CC \u0648 \u0628\u0631\u062F UPS" },
-  { category: "REPAIR_TYPE", itemGroup: "ALL", optionValue: "\u0639\u06CC\u0628\u200C\u06CC\u0627\u0628\u06CC \u0634\u0628\u06A9\u0647" },
-  // REPAIR_VENDOR
-  { category: "REPAIR_VENDOR", itemGroup: "ALL", optionValue: "\u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0634\u0639\u0628\u0647" },
-  { category: "REPAIR_VENDOR", itemGroup: "ALL", optionValue: "\u0627\u062F\u0627\u0631\u0647 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0627\u0633\u062A\u0627\u0646" },
-  { category: "REPAIR_VENDOR", itemGroup: "ALL", optionValue: "\u0634\u0631\u06A9\u062A \u067E\u06CC\u0645\u0627\u0646\u06A9\u0627\u0631 \u0646\u06AF\u0647\u062F\u0627\u0631\u06CC" },
-  { category: "REPAIR_VENDOR", itemGroup: "ALL", optionValue: "\u0645\u0631\u06A9\u0632 \u062A\u0639\u0645\u06CC\u0631\u0627\u062A \u0645\u062C\u0627\u0632" },
-  // TRANSFER_REASON
-  { category: "TRANSFER_REASON", itemGroup: "ALL", optionValue: "\u062A\u062D\u0648\u06CC\u0644 \u0627\u0648\u0644\u06CC\u0647 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631" },
-  { category: "TRANSFER_REASON", itemGroup: "ALL", optionValue: "\u062C\u0627\u0628\u062C\u0627\u06CC\u06CC \u062F\u0627\u062E\u0644\u06CC \u0648\u0627\u062D\u062F" },
-  { category: "TRANSFER_REASON", itemGroup: "ALL", optionValue: "\u062A\u063A\u06CC\u06CC\u0631 \u0633\u0645\u062A \u06CC\u0627 \u0627\u0646\u062A\u0642\u0627\u0644 \u0647\u0645\u06A9\u0627\u0631" },
-  { category: "TRANSFER_REASON", itemGroup: "ALL", optionValue: "\u062C\u0627\u06CC\u06AF\u0632\u06CC\u0646\u06CC \u062A\u062C\u0647\u06CC\u0632 \u0645\u0639\u06CC\u0648\u0628" },
-  { category: "TRANSFER_REASON", itemGroup: "ALL", optionValue: "\u0639\u0648\u062F\u062A \u0628\u0647 \u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A" },
-  { category: "TRANSFER_REASON", itemGroup: "ALL", optionValue: "\u0627\u0631\u0633\u0627\u0644 \u0628\u0647 \u0627\u0646\u0628\u0627\u0631 \u0631\u0627\u06A9\u062F \u0648 \u0627\u0633\u0642\u0627\u0637" },
-  // CONSUMABLE_CAT
-  { category: "CONSUMABLE_CAT", itemGroup: "ALL", optionValue: "\u06A9\u0627\u0631\u062A\u0631\u06CC\u062C \u0648 \u062A\u0648\u0646\u0631" },
-  { category: "CONSUMABLE_CAT", itemGroup: "ALL", optionValue: "\u0642\u0637\u0639\u0627\u062A \u0634\u0628\u06A9\u0647 \u0648 \u067E\u0686\u200C\u06A9\u0648\u0631\u062F" },
-  { category: "CONSUMABLE_CAT", itemGroup: "ALL", optionValue: "\u06A9\u0627\u0628\u0644 \u0648 \u062A\u0628\u062F\u06CC\u0644" },
-  { category: "CONSUMABLE_CAT", itemGroup: "ALL", optionValue: "\u0645\u0627\u0648\u0633 \u0648 \u06A9\u06CC\u0628\u0648\u0631\u062F" },
-  { category: "CONSUMABLE_CAT", itemGroup: "ALL", optionValue: "\u0642\u0637\u0639\u0627\u062A \u0633\u062E\u062A\u200C\u0627\u0641\u0632\u0627\u0631\u06CC" },
-  { category: "CONSUMABLE_CAT", itemGroup: "ALL", optionValue: "\u0628\u0627\u062A\u0631\u06CC UPS" },
-  { category: "CONSUMABLE_CAT", itemGroup: "ALL", optionValue: "\u0633\u0627\u06CC\u0631 \u0645\u0635\u0631\u0641\u06CC\u200C\u0647\u0627" },
-  // CONSUMABLE_UNIT
-  { category: "CONSUMABLE_UNIT", itemGroup: "ALL", optionValue: "\u0639\u062F\u062F" },
-  { category: "CONSUMABLE_UNIT", itemGroup: "ALL", optionValue: "\u0628\u0633\u062A\u0647" },
-  { category: "CONSUMABLE_UNIT", itemGroup: "ALL", optionValue: "\u06A9\u0627\u0631\u062A\u0646" },
-  { category: "CONSUMABLE_UNIT", itemGroup: "ALL", optionValue: "\u0645\u062A\u0631" },
-  { category: "CONSUMABLE_UNIT", itemGroup: "ALL", optionValue: "\u062D\u0644\u0642\u0647" },
-  { category: "CONSUMABLE_UNIT", itemGroup: "ALL", optionValue: "\u062C\u0641\u062A" }
-];
+function buildDefaultConfigOptions() {
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  const add = (category, itemGroup, optionValue) => {
+    const key = `${category}|${itemGroup}|${optionValue.toLowerCase()}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ category, itemGroup, optionValue });
+  };
+  for (const [cat, brands] of Object.entries(BRANDS_BY_CATEGORY)) {
+    for (const b of brands) {
+      if (b === "Other") continue;
+      add("BRAND", cat, b);
+    }
+  }
+  for (const [subKey, brands] of Object.entries(BRANDS_BY_SUBTYPE)) {
+    for (const b of brands) {
+      if (b === "Other") continue;
+      add("BRAND", subKey, b);
+    }
+  }
+  for (const [groupKey, models] of Object.entries(MODELS_BY_GROUP)) {
+    for (const m of models) {
+      add("MODEL", groupKey, m);
+    }
+  }
+  for (const [hwGroup, values] of Object.entries(HARDWARE_PRESETS)) {
+    for (const v of values) {
+      add("HARDWARE", hwGroup, v);
+    }
+  }
+  const jobRoles = [
+    "\u0631\u0626\u06CC\u0633 \u0634\u0639\u0628\u0647",
+    "\u0645\u0639\u0627\u0648\u0646 \u0634\u0639\u0628\u0647",
+    "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A",
+    "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A",
+    "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0627\u062F\u0627\u0631\u06CC",
+    "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0627\u062F\u0627\u0631\u06CC",
+    "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0645\u0627\u0644\u06CC",
+    "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0645\u0627\u0644\u06CC",
+    "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A",
+    "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A",
+    "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647",
+    "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647",
+    "\u0645\u0633\u0626\u0648\u0644 \u0645\u0637\u0627\u0644\u0628\u0627\u062A",
+    "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646",
+    "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646",
+    "\u0645\u0633\u0626\u0648\u0644 \u062A\u0639\u0647\u062F\u0627\u062A \u0628\u06CC\u0645\u0647\u200C\u0627\u06CC",
+    "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC",
+    "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC",
+    "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0628\u0627\u0632\u0631\u0633\u06CC",
+    "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0628\u0627\u0632\u0631\u0633\u06CC"
+  ];
+  for (const r of jobRoles) add("JOB_ROLE", "ALL", r);
+  for (const r of ["\u0631\u06A9 \u0633\u0648\u0626\u06CC\u0686\u200C\u0647\u0627", "\u0631\u06A9 \u0634\u0639\u0628\u0647 \u0627\u0635\u0644\u06CC", "\u0631\u06A9 \u0634\u0639\u0628\u0647 \u0627\u062F\u063A\u0627\u0645\u06CC"]) {
+    add("RACK", "ALL", r);
+  }
+  for (const r of ["\u0633\u062E\u062A\u200C\u0627\u0641\u0632\u0627\u0631\u06CC", "\u0646\u0631\u0645\u200C\u0627\u0641\u0632\u0627\u0631\u06CC", "\u0634\u0628\u06A9\u0647", "\u0633\u0631\u0648\u06CC\u0633 \u062F\u0648\u0631\u0647\u200C\u0627\u06CC", "\u062A\u0639\u0648\u06CC\u0636 \u0642\u0637\u0639\u0647 / \u06A9\u0627\u0631\u062A\u0631\u06CC\u062C"]) {
+    add("REPAIR_TYPE", "ALL", r);
+  }
+  for (const r of [
+    "\u0648\u0627\u062D\u062F IT \u0634\u0639\u0628\u0647",
+    "\u0648\u0627\u062D\u062F IT \u0627\u062F\u0627\u0631\u0647 \u06A9\u0644 \u0627\u0633\u062A\u0627\u0646",
+    "\u067E\u06CC\u0645\u0627\u0646\u06A9\u0627\u0631 \u0633\u062E\u062A\u200C\u0627\u0641\u0632\u0627\u0631 \u0637\u0631\u0641 \u0642\u0631\u0627\u0631\u062F\u0627\u062F",
+    "\u0634\u0631\u06A9\u062A \u062E\u062F\u0645\u0627\u062A \u0645\u0627\u0634\u06CC\u0646\u200C\u0647\u0627\u06CC \u0627\u062F\u0627\u0631\u06CC",
+    "\u0633\u0627\u06CC\u0631"
+  ]) {
+    add("REPAIR_VENDOR", "ALL", r);
+  }
+  for (const r of [
+    "\u062A\u062E\u0635\u06CC\u0635 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631",
+    "\u062C\u0627\u0628\u062C\u0627\u06CC\u06CC \u0628\u06CC\u0646 \u0648\u0627\u062D\u062F\u0647\u0627",
+    "\u0639\u0648\u062F\u062A \u0628\u0647 \u0627\u0646\u0628\u0627\u0631 IT",
+    "\u062C\u0627\u06CC\u06AF\u0632\u06CC\u0646\u06CC \u062A\u062C\u0647\u06CC\u0632 \u0645\u0639\u06CC\u0648\u0628",
+    "\u0627\u0631\u0633\u0627\u0644 \u062C\u0647\u062A \u0627\u0633\u0642\u0627\u0637"
+  ]) {
+    add("TRANSFER_REASON", "ALL", r);
+  }
+  for (const r of ["\u0645\u0627\u0648\u0633", "\u06A9\u06CC\u0628\u0648\u0631\u062F", "\u06A9\u0627\u0631\u062A\u0631\u06CC\u062C"]) {
+    add("CONSUMABLE_CAT", "ALL", r);
+  }
+  for (const r of ["\u0639\u062F\u062F", "\u0628\u0633\u062A\u0647", "\u06A9\u0627\u0631\u062A\u0631\u06CC\u062C"]) {
+    add("CONSUMABLE_UNIT", "ALL", r);
+  }
+  return out;
+}
+var DEFAULT_CONFIG_OPTIONS = buildDefaultConfigOptions();
+function ensureColumn(table, column, definition) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all();
+  if (!cols.some((c) => c.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition};`);
+  }
+}
 async function initDatabase() {
   await db.open();
   db.exec(`
@@ -94897,11 +95045,11 @@ async function initDatabase() {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       branchCode TEXT NOT NULL DEFAULT '',
       branchName TEXT NOT NULL,
-      province TEXT NOT NULL DEFAULT '',
+      province TEXT NOT NULL DEFAULT '\u06CC\u0632\u062F',
       city TEXT NOT NULL DEFAULT '',
       orgTitle TEXT NOT NULL DEFAULT '\u0633\u0627\u0632\u0645\u0627\u0646 \u062A\u0623\u0645\u06CC\u0646 \u0627\u062C\u062A\u0645\u0627\u0639\u06CC',
       itOfficerName TEXT NOT NULL DEFAULT '',
-      subnetPrefix TEXT NOT NULL DEFAULT '',
+      subnetPrefix TEXT NOT NULL DEFAULT '172.31.',
       createdAt INTEGER NOT NULL
     );
 
@@ -94953,7 +95101,7 @@ async function initDatabase() {
       macAddress TEXT NOT NULL DEFAULT '',
       voipExtension TEXT NOT NULL DEFAULT '',
       isNetworkEnabled INTEGER NOT NULL DEFAULT 0,
-      status TEXT NOT NULL DEFAULT '\u0641\u0639\u0627\u0644',
+      status TEXT NOT NULL DEFAULT '\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631',
       currentEmployeeId INTEGER,
       currentEmployeeName TEXT NOT NULL DEFAULT '',
       currentLocationName TEXT NOT NULL DEFAULT '',
@@ -94991,10 +95139,10 @@ async function initDatabase() {
       locationName TEXT NOT NULL DEFAULT '',
       issueDescription TEXT NOT NULL,
       repairType TEXT NOT NULL DEFAULT '',
-      repairLocation TEXT NOT NULL DEFAULT '\u062F\u0627\u062E\u0644 \u0634\u0639\u0628\u0647',
+      repairLocation TEXT NOT NULL DEFAULT '\u062F\u0631\u0648\u0646\u200C\u0633\u0627\u0632\u0645\u0627\u0646\u06CC',
       vendorOrServiceCenter TEXT NOT NULL DEFAULT '',
       priority TEXT NOT NULL DEFAULT '\u0639\u0627\u062F\u06CC',
-      status TEXT NOT NULL DEFAULT '\u062B\u0628\u062A \u0634\u062F\u0647',
+      status TEXT NOT NULL DEFAULT '\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u0639\u0645\u06CC\u0631',
       sentDate INTEGER NOT NULL,
       returnDate INTEGER,
       costAmount REAL NOT NULL DEFAULT 0,
@@ -95032,7 +95180,7 @@ async function initDatabase() {
       vlan TEXT NOT NULL DEFAULT '',
       switchPort TEXT NOT NULL DEFAULT '',
       locationOrUser TEXT NOT NULL DEFAULT '',
-      rackLocation TEXT NOT NULL DEFAULT '\u0631\u06A9 \u0634\u0639\u0628\u0647 \u0627\u0635\u0644\u06CC',
+      rackLocation TEXT NOT NULL DEFAULT '\u0631\u06A9 \u0633\u0648\u0626\u06CC\u0686\u200C\u0647\u0627',
       FOREIGN KEY (branchId) REFERENCES branches(id) ON DELETE CASCADE
     );
 
@@ -95040,13 +95188,23 @@ async function initDatabase() {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       branchId INTEGER NOT NULL,
       name TEXT NOT NULL,
-      category TEXT NOT NULL DEFAULT '',
+      category TEXT NOT NULL DEFAULT '\u0645\u0627\u0648\u0633',
       compatibleModel TEXT NOT NULL DEFAULT '',
-      quantity INTEGER NOT NULL DEFAULT 0,
-      minThreshold INTEGER NOT NULL DEFAULT 2,
+      quantity INTEGER NOT NULL DEFAULT 1,
+      minThreshold INTEGER NOT NULL DEFAULT 0,
       unit TEXT NOT NULL DEFAULT '\u0639\u062F\u062F',
       notes TEXT NOT NULL DEFAULT '',
       updatedAt INTEGER NOT NULL,
+      serialNumber TEXT NOT NULL DEFAULT '',
+      brand TEXT NOT NULL DEFAULT '',
+      model TEXT NOT NULL DEFAULT '',
+      connectionType TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT '\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631',
+      currentEmployeeId INTEGER,
+      currentEmployeeName TEXT NOT NULL DEFAULT '',
+      currentLocationName TEXT NOT NULL DEFAULT '',
+      currentAssetCode TEXT NOT NULL DEFAULT '',
+      currentAssetTitle TEXT NOT NULL DEFAULT '',
       FOREIGN KEY (branchId) REFERENCES branches(id) ON DELETE CASCADE
     );
 
@@ -95066,6 +95224,9 @@ async function initDatabase() {
       assetTitle TEXT NOT NULL DEFAULT '',
       issuedAt INTEGER NOT NULL,
       notes TEXT NOT NULL DEFAULT '',
+      serialNumber TEXT NOT NULL DEFAULT '',
+      actionType TEXT NOT NULL DEFAULT '\u062A\u062D\u0648\u06CC\u0644 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631',
+      fromEmployeeName TEXT NOT NULL DEFAULT '',
       FOREIGN KEY (branchId) REFERENCES branches(id) ON DELETE CASCADE
     );
 
@@ -95090,23 +95251,149 @@ async function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_consumable_issues_issued_at ON consumable_issues(issuedAt);
     CREATE INDEX IF NOT EXISTS idx_config_cat ON config_options(category, itemGroup);
   `);
+  ensureColumn("consumables", "serialNumber", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("consumables", "brand", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("consumables", "model", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("consumables", "connectionType", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("consumables", "status", "TEXT NOT NULL DEFAULT '\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631'");
+  ensureColumn("consumables", "currentEmployeeId", "INTEGER");
+  ensureColumn("consumables", "currentEmployeeName", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("consumables", "currentLocationName", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("consumables", "currentAssetCode", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("consumables", "currentAssetTitle", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("consumable_issues", "serialNumber", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("consumable_issues", "actionType", "TEXT NOT NULL DEFAULT '\u062A\u062D\u0648\u06CC\u0644 \u0627\u0648\u0644\u06CC\u0647'");
+  ensureColumn("consumable_issues", "fromEmployeeName", "TEXT NOT NULL DEFAULT ''");
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_consumables_serial ON consumables(serialNumber);
+    CREATE INDEX IF NOT EXISTS idx_consumable_issues_serial ON consumable_issues(serialNumber);
+  `);
+  db.exec(`
+    DELETE FROM config_options
+    WHERE id NOT IN (
+      SELECT MIN(id) FROM config_options GROUP BY category, itemGroup, optionValue
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_config_options_unique
+      ON config_options(category, itemGroup, optionValue);
+  `);
+  db.prepare("UPDATE branches SET province = '\u06CC\u0632\u062F' WHERE TRIM(province) = ''").run();
+  const migrateStatusesTx = db.transaction(() => {
+    db.prepare("UPDATE assets SET status = '\u0641\u0639\u0627\u0644 - \u062A\u062D\u0648\u06CC\u0644' WHERE status = '\u0641\u0639\u0627\u0644'").run();
+    db.prepare("UPDATE assets SET status = '\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631' WHERE status = '\u062F\u0631 \u0627\u0646\u0628\u0627\u0631'").run();
+    db.prepare("UPDATE assets SET status = '\u0627\u0633\u0642\u0627\u0637\u06CC' WHERE status = '\u0627\u0633\u0642\u0627\u0637 \u0648 \u0631\u0627\u06A9\u062F'").run();
+    db.prepare("UPDATE assets SET category = 'UPS' WHERE category = '\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633'").run();
+    db.prepare(
+      "UPDATE maintenance_tickets SET status = '\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u0639\u0645\u06CC\u0631' WHERE status IN ('\u062B\u0628\u062A \u0634\u062F\u0647', '\u062F\u0631 \u062D\u0627\u0644 \u0628\u0631\u0631\u0633\u06CC', '\u0627\u0631\u0633\u0627\u0644 \u0628\u0647 \u062A\u0639\u0645\u06CC\u0631\u06AF\u0627\u0647', '\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u0642\u0637\u0639\u0647')"
+    ).run();
+    db.prepare(
+      "UPDATE maintenance_tickets SET status = '\u062A\u06A9\u0645\u06CC\u0644 \u0634\u062F\u0647' WHERE status IN ('\u062A\u0639\u0645\u06CC\u0631 \u0634\u062F\u0647', '\u062A\u062D\u0648\u06CC\u0644 \u0634\u062F\u0647')"
+    ).run();
+    db.prepare("UPDATE maintenance_tickets SET priority = '\u062D\u06CC\u0627\u062A\u06CC' WHERE priority = '\u0628\u062D\u0631\u0627\u0646\u06CC'").run();
+    db.prepare("UPDATE maintenance_tickets SET repairLocation = '\u062F\u0631\u0648\u0646\u200C\u0633\u0627\u0632\u0645\u0627\u0646\u06CC' WHERE repairLocation = '\u062F\u0627\u062E\u0644 \u0634\u0639\u0628\u0647'").run();
+    db.prepare(
+      "UPDATE maintenance_tickets SET repairLocation = '\u0628\u0631\u0648\u0646\u200C\u0633\u067E\u0627\u0631\u06CC' WHERE repairLocation IN ('\u062A\u0639\u0645\u06CC\u0631\u06AF\u0627\u0647 \u0645\u062C\u0627\u0632', '\u0627\u062F\u0627\u0631\u0647 \u06A9\u0644 \u0627\u0633\u062A\u0627\u0646')"
+    ).run();
+    db.prepare("UPDATE consumable_issues SET actionType = '\u062A\u062D\u0648\u06CC\u0644 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631' WHERE actionType = '\u062A\u062D\u0648\u06CC\u0644 \u0627\u0648\u0644\u06CC\u0647'").run();
+    db.prepare("UPDATE consumable_issues SET actionType = '\u062C\u0627\u0628\u062C\u0627\u06CC\u06CC \u0628\u06CC\u0646 \u0647\u0645\u06A9\u0627\u0631\u0627\u0646' WHERE actionType = '\u062C\u0627\u0628\u062C\u0627\u06CC\u06CC \u0647\u0645\u06A9\u0627\u0631'").run();
+  });
+  migrateStatusesTx();
   const countRow = db.prepare("SELECT COUNT(*) as c FROM config_options").get();
   if (countRow.c === 0) {
     seedDefaultConfigOptions();
+  } else {
+    const insertIgnore = db.prepare(
+      "INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES (?, ?, ?)"
+    );
+    const deprecatedConsumableCats = [
+      "\u06A9\u0627\u0631\u062A\u0631\u06CC\u062C \u0648 \u062A\u0648\u0646\u0631",
+      "\u0645\u0627\u0648\u0633 \u0648 \u06A9\u06CC\u0628\u0648\u0631\u062F",
+      "\u06A9\u0627\u0628\u0644 \u0648 \u062A\u0628\u062F\u06CC\u0644",
+      "\u0642\u0637\u0639\u0627\u062A \u0634\u0628\u06A9\u0647 \u0648 \u067E\u0686\u200C\u06A9\u0648\u0631\u062F",
+      "\u0642\u0637\u0639\u0627\u062A \u0633\u062E\u062A\u200C\u0627\u0641\u0632\u0627\u0631\u06CC",
+      "\u0628\u0627\u062A\u0631\u06CC UPS",
+      "\u0633\u0627\u06CC\u0631 \u0645\u0635\u0631\u0641\u06CC\u200C\u0647\u0627"
+    ];
+    const deprecatedJobRoles = [
+      "\u0631\u0626\u06CC\u0633 \u0627\u062F\u0627\u0631\u0647",
+      "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u062F\u0631\u0622\u0645\u062F",
+      "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0646\u0627\u0645\u0646\u0648\u06CC\u0633\u06CC",
+      "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0645\u0633\u062A\u0645\u0631\u06CC",
+      "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0627\u0645\u0648\u0631 \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646",
+      "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0627\u0645\u0648\u0631 \u0641\u0646\u06CC",
+      "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 IT",
+      "\u062D\u0633\u0627\u0628\u062F\u0627\u0631",
+      "\u0628\u0627\u0632\u0631\u0633 \u06A9\u0627\u0631\u06AF\u0627\u0647",
+      "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u062D\u0642\u0648\u0642\u06CC",
+      "\u0645\u0633\u0626\u0648\u0644 \u0628\u0627\u06CC\u06AF\u0627\u0646\u06CC",
+      "\u0627\u067E\u0631\u0627\u062A\u0648\u0631 \u067E\u0627\u0633\u062E\u06AF\u0648\u06CC\u06CC",
+      "\u06A9\u0627\u0631\u0645\u0646\u062F \u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647",
+      "\u0645\u062A\u0635\u062F\u06CC \u0627\u0645\u0648\u0631 \u062F\u0641\u062A\u0631\u06CC",
+      "\u062E\u062F\u0645\u0627\u062A\u06CC \u0648 \u0646\u06AF\u0647\u0628\u0627\u0646\u06CC"
+    ];
+    const deprecatedRacks = [
+      "\u0631\u06A9 \u0627\u0635\u0644\u06CC \u0633\u0631\u0648\u0631",
+      "\u0631\u06A9 \u0637\u0628\u0642\u0647 \u0647\u0645\u06A9\u0641",
+      "\u0631\u06A9 \u0637\u0628\u0642\u0647 \u0627\u0648\u0644",
+      "\u0631\u06A9 \u0637\u0628\u0642\u0647 \u062F\u0648\u0645",
+      "\u0631\u06A9 \u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0627\u062F\u063A\u0627\u0645\u06CC"
+    ];
+    const deprecatedMonitorSizes = ["19 \u0627\u06CC\u0646\u0686", "20 \u0627\u06CC\u0646\u0686", "22 \u0627\u06CC\u0646\u0686", "24 \u0627\u06CC\u0646\u0686", "27 \u0627\u06CC\u0646\u0686"];
+    const renamedJobRoles = [
+      ["\u0645\u0633\u0626\u0648\u0644 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A"],
+      ["\u0645\u0633\u0626\u0648\u0644 \u0627\u062F\u0627\u0631\u06CC", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0627\u062F\u0627\u0631\u06CC"],
+      ["\u0645\u0633\u0626\u0648\u0644 \u0645\u0627\u0644\u06CC", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0645\u0627\u0644\u06CC"],
+      ["\u0645\u0633\u0626\u0648\u0644 \u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A"],
+      ["\u0645\u0633\u0626\u0648\u0644 \u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647"],
+      ["\u0645\u0633\u0626\u0648\u0644 \u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC"],
+      ["\u0645\u0633\u0626\u0648\u0644 \u0628\u0627\u0632\u0631\u0633\u06CC", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0628\u0627\u0632\u0631\u0633\u06CC"]
+    ];
+    const tx = db.transaction(() => {
+      for (const [oldTitle, newTitle] of renamedJobRoles) {
+        const hasNew = db.prepare("SELECT id FROM config_options WHERE category='JOB_ROLE' AND optionValue=?").get(newTitle);
+        if (hasNew) {
+          db.prepare("DELETE FROM config_options WHERE category='JOB_ROLE' AND optionValue=?").run(oldTitle);
+        } else {
+          db.prepare("UPDATE config_options SET optionValue=? WHERE category='JOB_ROLE' AND optionValue=?").run(
+            newTitle,
+            oldTitle
+          );
+        }
+        db.prepare("UPDATE employees SET roleTitle=? WHERE roleTitle=?").run(newTitle, oldTitle);
+      }
+      for (const ms of deprecatedMonitorSizes) {
+        db.prepare(
+          "DELETE FROM config_options WHERE category='HARDWARE' AND itemGroup='MONITOR_SIZE' AND optionValue=?"
+        ).run(ms);
+      }
+      for (const cat of deprecatedConsumableCats) {
+        db.prepare(
+          "DELETE FROM config_options WHERE category='CONSUMABLE_CAT' AND optionValue=? AND NOT EXISTS (SELECT 1 FROM consumables WHERE category=?)"
+        ).run(cat, cat);
+      }
+      for (const role of deprecatedJobRoles) {
+        db.prepare(
+          "DELETE FROM config_options WHERE category='JOB_ROLE' AND optionValue=? AND NOT EXISTS (SELECT 1 FROM employees WHERE roleTitle=?)"
+        ).run(role, role);
+      }
+      for (const rack of deprecatedRacks) {
+        db.prepare(
+          "DELETE FROM config_options WHERE category='RACK' AND optionValue=? AND NOT EXISTS (SELECT 1 FROM network_nodes WHERE rackLocation=?)"
+        ).run(rack, rack);
+      }
+      for (const opt of DEFAULT_CONFIG_OPTIONS) {
+        insertIgnore.run(opt.category, opt.itemGroup, opt.optionValue);
+      }
+    });
+    tx();
   }
 }
 function seedDefaultConfigOptions() {
   const insert = db.prepare(
-    "INSERT INTO config_options (category, itemGroup, optionValue) VALUES (?, ?, ?)"
-  );
-  const exists = db.prepare(
-    "SELECT id FROM config_options WHERE category = ? AND itemGroup = ? AND optionValue = ?"
+    "INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES (?, ?, ?)"
   );
   const tx = db.transaction(() => {
     for (const opt of DEFAULT_CONFIG_OPTIONS) {
-      if (!exists.get(opt.category, opt.itemGroup, opt.optionValue)) {
-        insert.run(opt.category, opt.itemGroup, opt.optionValue);
-      }
+      insert.run(opt.category, opt.itemGroup, opt.optionValue);
     }
   });
   tx();
@@ -95116,7 +95403,7 @@ function resetConfigOptionsToDefaults(category) {
     if (category) {
       db.prepare("DELETE FROM config_options WHERE category = ?").run(category);
       const insert = db.prepare(
-        "INSERT INTO config_options (category, itemGroup, optionValue) VALUES (?, ?, ?)"
+        "INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES (?, ?, ?)"
       );
       for (const opt of DEFAULT_CONFIG_OPTIONS.filter((o) => o.category === category)) {
         insert.run(opt.category, opt.itemGroup, opt.optionValue);
@@ -95134,12 +95421,8 @@ function ensureConfigOption(category, itemGroup, optionValue) {
   if (!cleanVal) return false;
   const existing = db.prepare("SELECT id FROM config_options WHERE category = ? AND itemGroup = ? AND LOWER(optionValue) = LOWER(?)").get(category, cleanGroup, cleanVal);
   if (existing) return false;
-  db.prepare("INSERT INTO config_options (category, itemGroup, optionValue) VALUES (?, ?, ?)").run(
-    category,
-    cleanGroup,
-    cleanVal
-  );
-  return true;
+  const res = db.prepare("INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES (?, ?, ?)").run(category, cleanGroup, cleanVal);
+  return res.changes > 0;
 }
 function seedBranchDefaults(branchId) {
   const insertLoc = db.prepare(
@@ -95150,7 +95433,7 @@ function seedBranchDefaults(branchId) {
   );
   const tx = db.transaction(() => {
     for (const loc of STANDARD_LOCATIONS) {
-      insertLoc.run(branchId, loc.name, loc.floor, "", "", loc.isStorage, 1);
+      insertLoc.run(branchId, loc.name, loc.floor, loc.building, "", loc.isStorage, 1);
     }
     for (const panel of DEFAULT_PATCH_PANELS) {
       for (let port = 1; port <= 24; port++) {
@@ -95167,17 +95450,34 @@ function seedBranchDefaults(branchId) {
           "",
           "",
           "",
-          "\u0631\u06A9 \u0634\u0639\u0628\u0647 \u0627\u0635\u0644\u06CC"
+          "\u0631\u06A9 \u0633\u0648\u0626\u06CC\u0686\u200C\u0647\u0627"
         );
       }
     }
   });
   tx();
 }
+function seedStandardLocationsForBranch(branchId) {
+  const existing = db.prepare("SELECT id FROM locations WHERE branchId = ? AND TRIM(name) = ?");
+  const insertLoc = db.prepare(
+    "INSERT INTO locations (branchId, name, floor, building, roomCode, isStorage, isDefault) VALUES (?, ?, ?, ?, ?, ?, 1)"
+  );
+  let added = 0;
+  const tx = db.transaction(() => {
+    for (const loc of STANDARD_LOCATIONS) {
+      if (!existing.get(branchId, loc.name)) {
+        insertLoc.run(branchId, loc.name, loc.floor, loc.building, "", loc.isStorage);
+        added++;
+      }
+    }
+  });
+  tx();
+  return added;
+}
 function createPatchPanelPorts(branchId, patchPanel, portCount, rackLocation) {
   const cleanPanel = patchPanel.trim().toUpperCase();
   const safeCount = Math.min(48, Math.max(1, Math.floor(portCount)));
-  const cleanRack = rackLocation.trim() || "\u0631\u06A9 \u0634\u0639\u0628\u0647 \u0627\u0635\u0644\u06CC";
+  const cleanRack = rackLocation.trim() || "\u0631\u06A9 \u0633\u0648\u0626\u06CC\u0686\u200C\u0647\u0627";
   const existing = db.prepare(
     "SELECT id FROM network_nodes WHERE branchId = ? AND UPPER(patchPanel) = ? AND portNumber = ?"
   );
@@ -95273,11 +95573,12 @@ function buildAssetDisplayTitle(asset) {
     ].filter(Boolean);
     return parts2.join(" | ");
   }
+  const typeLabel = asset.computerType ? asset.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" ? asset.computerType : `${asset.category} (${asset.computerType})` : asset.category;
   const parts = [
-    asset.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" && asset.computerType ? asset.computerType : asset.category,
+    typeLabel,
     [asset.brand, asset.model].filter(Boolean).join(" "),
     asset.category === "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631" && asset.screenSize ? asset.screenSize : "",
-    asset.category === "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633" && asset.powerRating ? asset.powerRating : ""
+    (asset.category === "UPS" || asset.category === "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633") && asset.powerRating ? asset.powerRating : ""
   ].filter(Boolean);
   return parts.join(" | ");
 }
@@ -95296,19 +95597,20 @@ function buildAssetSpecSummary(asset) {
   if (asset.category === "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631") {
     return [asset.brand, asset.model, asset.screenSize].filter(Boolean).join(" | ") || "\u2014";
   }
-  if (asset.category === "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633") {
-    return [asset.brand, asset.model, asset.powerRating].filter(Boolean).join(" | ") || "\u2014";
+  if (asset.category === "UPS" || asset.category === "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633") {
+    return [asset.computerType, asset.brand, asset.model, asset.powerRating].filter(Boolean).join(" | ") || "\u2014";
   }
   if (asset.category === "\u062A\u0644\u0641\u0646 VoIP") {
     return [asset.brand, asset.model, asset.voipExtension ? `\u062F\u0627\u062E\u0644\u06CC ${asset.voipExtension}` : ""].filter(Boolean).join(" | ") || "\u2014";
   }
-  return [asset.brand, asset.model, asset.serialNumber ? `\u0633\u0631\u06CC\u0627\u0644 ${asset.serialNumber}` : ""].filter(Boolean).join(" | ") || "\u2014";
+  return [asset.computerType, asset.brand, asset.model, asset.serialNumber ? `\u0633\u0631\u06CC\u0627\u0644 ${asset.serialNumber}` : ""].filter(Boolean).join(" | ") || "\u2014";
 }
 function sanitizeAssetByCategory(input) {
   const out = { ...input };
   const category = out.category || "";
   const isComputer = category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631";
   const isCase = isComputer && out.computerType === "\u06A9\u06CC\u0633";
+  const isUps = category === "UPS" || category === "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633";
   if (out.assetCode !== void 0) {
     out.assetCode = normalizeAssetCode(out.assetCode);
   }
@@ -95325,7 +95627,6 @@ function sanitizeAssetByCategory(input) {
     out.voipExtension = toEnglishDigits(out.voipExtension).trim();
   }
   if (!isComputer) {
-    out.computerType = "";
     out.cpuType = "";
     out.cpuSeries = "";
     out.ramSize = "";
@@ -95339,7 +95640,7 @@ function sanitizeAssetByCategory(input) {
   if (category !== "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631") {
     out.screenSize = "";
   }
-  if (category !== "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633") {
+  if (!isUps) {
     out.powerRating = "";
   }
   if (category !== "\u062A\u0644\u0641\u0646 VoIP") {
@@ -95398,22 +95699,29 @@ function exportBranchSnapshot(branchId) {
               vlan, switchPort, locationOrUser, rackLocation
        FROM network_nodes WHERE branchId = ? ORDER BY patchPanel, portNumber`
   ).all(branchId);
-  const consumables = db.prepare(
-    `SELECT name, category, compatibleModel, quantity, minThreshold, unit, notes, updatedAt
+  const rawConsumables = db.prepare(
+    `SELECT name, category, compatibleModel, quantity, minThreshold, unit, notes, updatedAt,
+              serialNumber, brand, model, connectionType, status, currentEmployeeId,
+              currentEmployeeName, currentLocationName, currentAssetCode, currentAssetTitle
        FROM consumables WHERE branchId = ? ORDER BY id`
   ).all(branchId);
+  const consumables = rawConsumables.map((c) => ({
+    ...c,
+    lastRestockedAt: c.updatedAt
+  }));
   const consumableIssues = db.prepare(
     `SELECT consumableId, consumableName, category, unit, quantity, employeeId, employeeName,
-              locationName, assetId, assetCode, assetTitle, issuedAt, notes
+              locationName, assetId, assetCode, assetTitle, issuedAt, notes,
+              serialNumber, actionType, fromEmployeeName
        FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC`
   ).all(branchId);
   return {
-    schemaVersion: 6,
+    schemaVersion: 7,
     exportedAt: Date.now(),
     branch: {
       branchCode: branch.branchCode,
       branchName: branch.branchName,
-      province: branch.province,
+      province: branch.province || "\u06CC\u0632\u062F",
       city: branch.city,
       orgTitle: branch.orgTitle,
       itOfficerName: branch.itOfficerName,
@@ -95441,7 +95749,7 @@ function exportFullSyncPackage(branchId) {
   const configOptions = db.prepare("SELECT category, itemGroup, optionValue FROM config_options ORDER BY category, itemGroup, optionValue").all();
   return {
     packageType: "TAMIN_NET_USB_SYNC",
-    schemaVersion: 6,
+    schemaVersion: 7,
     exportedAt: Date.now(),
     sourcePlatform: "WINDOWS",
     sourceDevice: import_os.default.hostname() || "Windows-PC",
@@ -95482,7 +95790,7 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
   } else if (obj2.branch && typeof obj2.branch === "object") {
     snapshots = [obj2];
   } else {
-    throw new Error("\u0641\u0627\u06CC\u0644 \u0627\u0646\u062A\u062E\u0627\u0628\u200C\u0634\u062F\u0647 \u0642\u0627\u0644\u0628 \u0627\u0633\u062A\u0627\u0646\u062F\u0627\u0631\u062F \u062A\u0623\u0645\u06CC\u0646 \u0646\u062A (Schema v6) \u0631\u0627 \u0646\u062F\u0627\u0631\u062F.");
+    throw new Error("\u0641\u0627\u06CC\u0644 \u0627\u0646\u062A\u062E\u0627\u0628\u200C\u0634\u062F\u0647 \u0642\u0627\u0644\u0628 \u0627\u0633\u062A\u0627\u0646\u062F\u0627\u0631\u062F \u062A\u0623\u0645\u06CC\u0646 \u0646\u062A (Schema v7) \u0631\u0627 \u0646\u062F\u0627\u0631\u062F.");
   }
   const incomingAlwaysWins = policy === "PREFER_ANDROID";
   const localAlwaysWins = policy === "PREFER_WINDOWS";
@@ -95515,11 +95823,11 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
         ).run(
           code,
           name || `\u0634\u0639\u0628\u0647 ${code}`,
-          normalizeStr(b.province),
+          normalizeStr(b.province) || "\u06CC\u0632\u062F",
           normalizeStr(b.city),
           normalizeStr(b.orgTitle) || "\u0633\u0627\u0632\u0645\u0627\u0646 \u062A\u0623\u0645\u06CC\u0646 \u0627\u062C\u062A\u0645\u0627\u0639\u06CC",
           normalizeStr(b.itOfficerName),
-          normalizeStr(b.subnetPrefix),
+          normalizeStr(b.subnetPrefix) || "172.31.",
           Number(b.createdAt) || Date.now()
         );
         branchId = Number(res.lastInsertRowid);
@@ -95777,11 +96085,11 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
       for (const n of localNodes) {
         nodeByCode.set(n.nodeCode.toUpperCase(), n);
       }
-      const rankNodeStatus = (st) => st === "active" ? 3 : st === "reserved" ? 2 : 1;
+      const rankNodeStatus = (st) => st === "active" ? 4 : st === "faulty" ? 3 : st === "reserved" ? 2 : 1;
       for (const incNode of snap.nodes || []) {
         const code2 = normalizeStr(incNode.nodeCode).toUpperCase();
         if (!code2) continue;
-        const incStatus = incNode.status === "active" || incNode.status === "reserved" ? incNode.status : "idle";
+        const incStatus = incNode.status === "active" || incNode.status === "reserved" || incNode.status === "faulty" ? incNode.status : "idle";
         const existing = nodeByCode.get(code2);
         if (!existing) {
           db.prepare(
@@ -95842,10 +96150,10 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
             normalizeStr(incT.locationName),
             normalizeStr(incT.issueDescription),
             normalizeStr(incT.repairType),
-            normalizeStr(incT.repairLocation) || "\u062F\u0627\u062E\u0644 \u0634\u0639\u0628\u0647",
+            normalizeStr(incT.repairLocation) || "\u062F\u0631\u0648\u0646\u200C\u0633\u0627\u0632\u0645\u0627\u0646\u06CC",
             normalizeStr(incT.vendorOrServiceCenter),
             normalizeStr(incT.priority) || "\u0639\u0627\u062F\u06CC",
-            normalizeStr(incT.status) || "\u062B\u0628\u062A \u0634\u062F\u0647",
+            normalizeStr(incT.status) || "\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u0639\u0645\u06CC\u0631",
             Number(incT.sentDate) || Date.now(),
             incT.returnDate ?? null,
             Number(incT.costAmount) || 0,
@@ -95870,69 +96178,110 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
       }
       const localCons = db.prepare("SELECT * FROM consumables WHERE branchId = ?").all(branchId);
       const consByKey = /* @__PURE__ */ new Map();
+      const consBySerial = /* @__PURE__ */ new Map();
       const consByName = /* @__PURE__ */ new Map();
+      const makeConsKey = (serial, name2, cat) => {
+        const cleanSn = normalizeStr(serial).toUpperCase();
+        if (cleanSn) return `SN:${cleanSn}`;
+        return `${collapseSpaces(name2).toLowerCase()}||${collapseSpaces(cat).toLowerCase()}`;
+      };
       for (const c of localCons) {
-        consByKey.set(`${collapseSpaces(c.name).toLowerCase()}||${collapseSpaces(c.compatibleModel).toLowerCase()}`, c);
+        const key = makeConsKey(c.serialNumber || "", c.name, c.category);
+        consByKey.set(key, c);
+        if (c.serialNumber && c.serialNumber.trim()) {
+          consBySerial.set(c.serialNumber.trim().toUpperCase(), c);
+        }
         consByName.set(collapseSpaces(c.name).toLowerCase(), c);
       }
       for (const incC of snap.consumables || []) {
         const cName = collapseSpaces(incC.name);
-        if (!cName) continue;
+        const cSerial = normalizeStr(incC.serialNumber);
+        const cCat = normalizeStr(incC.category) || "\u0645\u0627\u0648\u0633";
+        if (!cName && !cSerial) continue;
+        const effectiveName = cName || [cCat, normalizeStr(incC.brand), normalizeStr(incC.model)].filter(Boolean).join(" ") || cSerial;
         const cModel = collapseSpaces(incC.compatibleModel);
-        const key = `${cName.toLowerCase()}||${cModel.toLowerCase()}`;
+        const incUpdatedAt = Number(incC.updatedAt ?? incC.lastRestockedAt) || Date.now();
+        const key = makeConsKey(cSerial, effectiveName, cCat);
         const existing = consByKey.get(key);
+        const incEmpName = collapseSpaces(incC.currentEmployeeName);
+        const incEmpMatch = incEmpName ? empByName.get(incEmpName) : void 0;
+        const incStatus = normalizeStr(incC.status) || "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631";
         if (!existing) {
           const res = db.prepare(
-            `INSERT INTO consumables (branchId, name, category, compatibleModel, quantity, minThreshold, unit, notes, updatedAt)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            `INSERT INTO consumables (
+              branchId, name, category, compatibleModel, quantity, minThreshold, unit, notes, updatedAt,
+              serialNumber, brand, model, connectionType, status,
+              currentEmployeeId, currentEmployeeName, currentLocationName, currentAssetCode, currentAssetTitle
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           ).run(
             branchId,
-            cName,
-            normalizeStr(incC.category),
+            effectiveName,
+            cCat,
             cModel,
-            Number(incC.quantity) || 0,
-            Number(incC.minThreshold) || 2,
+            Number(incC.quantity ?? 1),
+            Number(incC.minThreshold ?? 0),
             normalizeStr(incC.unit) || "\u0639\u062F\u062F",
             normalizeStr(incC.notes),
-            Number(incC.updatedAt) || Date.now()
+            incUpdatedAt,
+            cSerial,
+            normalizeStr(incC.brand),
+            normalizeStr(incC.model),
+            normalizeStr(incC.connectionType),
+            incStatus,
+            incEmpMatch?.id ?? null,
+            incEmpName,
+            normalizeStr(incC.currentLocationName),
+            normalizeAssetCode(incC.currentAssetCode || ""),
+            normalizeStr(incC.currentAssetTitle)
           );
-          const createdCons = {
-            id: Number(res.lastInsertRowid),
-            branchId,
-            name: cName,
-            category: normalizeStr(incC.category),
-            compatibleModel: cModel,
-            quantity: Number(incC.quantity) || 0,
-            minThreshold: Number(incC.minThreshold) || 2,
-            unit: normalizeStr(incC.unit) || "\u0639\u062F\u062F",
-            notes: normalizeStr(incC.notes),
-            updatedAt: Number(incC.updatedAt) || Date.now()
-          };
+          const createdCons = db.prepare("SELECT * FROM consumables WHERE id = ?").get(Number(res.lastInsertRowid));
           consByKey.set(key, createdCons);
-          consByName.set(cName.toLowerCase(), createdCons);
+          if (cSerial) consBySerial.set(cSerial.toUpperCase(), createdCons);
+          consByName.set(effectiveName.toLowerCase(), createdCons);
           report.consumablesAdded++;
         } else {
-          const preferInc = incomingAlwaysWins || !localAlwaysWins && (Number(incC.updatedAt) || 0) > (existing.updatedAt || 0);
+          const preferInc = incomingAlwaysWins || !localAlwaysWins && incUpdatedAt > (existing.updatedAt || 0);
           if (preferInc) {
+            const nextEmpName = chooseValue(existing.currentEmployeeName || "", incEmpName, true);
+            const nextStatus = normalizeStr(incC.status) || existing.status || "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631";
+            const clearedHolder = nextStatus === "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631";
+            const resolvedEmpName = clearedHolder ? "" : nextEmpName;
+            const resolvedEmpId = resolvedEmpName ? empByName.get(collapseSpaces(resolvedEmpName))?.id ?? null : null;
             db.prepare(
-              `UPDATE consumables SET category=?, quantity=?, minThreshold=?, unit=?, notes=?, updatedAt=? WHERE id=?`
+              `UPDATE consumables SET
+                name=?, category=?, compatibleModel=?, quantity=?, minThreshold=?, unit=?, notes=?, updatedAt=?,
+                serialNumber=?, brand=?, model=?, connectionType=?, status=?,
+                currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?, currentAssetCode=?, currentAssetTitle=?
+               WHERE id=?`
             ).run(
-              chooseValue(existing.category, normalizeStr(incC.category), true),
-              Number(incC.quantity) ?? existing.quantity,
-              Number(incC.minThreshold) ?? existing.minThreshold,
+              effectiveName,
+              chooseValue(existing.category, cCat, true),
+              chooseValue(existing.compatibleModel, cModel, true),
+              Number(incC.quantity ?? existing.quantity),
+              Number(incC.minThreshold ?? existing.minThreshold),
               chooseValue(existing.unit, normalizeStr(incC.unit), true),
               chooseValue(existing.notes, normalizeStr(incC.notes), true),
-              Number(incC.updatedAt) || Date.now(),
+              incUpdatedAt,
+              chooseValue(existing.serialNumber || "", cSerial, true),
+              chooseValue(existing.brand || "", normalizeStr(incC.brand), true),
+              chooseValue(existing.model || "", normalizeStr(incC.model), true),
+              chooseValue(existing.connectionType || "", normalizeStr(incC.connectionType), true),
+              nextStatus,
+              resolvedEmpId,
+              resolvedEmpName,
+              clearedHolder ? "" : chooseValue(existing.currentLocationName || "", normalizeStr(incC.currentLocationName), true),
+              clearedHolder ? "" : chooseValue(existing.currentAssetCode || "", normalizeAssetCode(incC.currentAssetCode || ""), true),
+              clearedHolder ? "" : chooseValue(existing.currentAssetTitle || "", normalizeStr(incC.currentAssetTitle), true),
               existing.id
             );
             report.consumablesUpdated++;
           }
         }
       }
-      const existingIssues = db.prepare("SELECT consumableName, employeeName, issuedAt, quantity FROM consumable_issues WHERE branchId = ?").all(branchId);
+      const existingIssues = db.prepare("SELECT serialNumber, consumableName, employeeName, issuedAt, actionType, quantity FROM consumable_issues WHERE branchId = ?").all(branchId);
       const issueKeys = new Set(
         existingIssues.map(
-          (iss) => `${collapseSpaces(iss.consumableName).toLowerCase()}|${collapseSpaces(iss.employeeName).toLowerCase()}|${iss.issuedAt}|${iss.quantity}`
+          (iss) => `${normalizeStr(iss.serialNumber).toUpperCase()}|${collapseSpaces(iss.consumableName).toLowerCase()}|${collapseSpaces(iss.employeeName).toLowerCase()}|${iss.issuedAt}|${collapseSpaces(iss.actionType || "\u062A\u062D\u0648\u06CC\u0644 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631")}|${iss.quantity}`
         )
       );
       for (const incIss of snap.consumableIssues || []) {
@@ -95940,10 +96289,13 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
         const empName = collapseSpaces(incIss.employeeName);
         const issuedAt = Number(incIss.issuedAt) || 0;
         const qty = Math.max(1, Number(incIss.quantity) || 1);
+        const serial = normalizeStr(incIss.serialNumber);
+        const actionType = collapseSpaces(incIss.actionType) || "\u062A\u062D\u0648\u06CC\u0644 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631";
+        const fromEmp = collapseSpaces(incIss.fromEmployeeName) || "\u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A";
         if (!cName || !empName) continue;
-        const key = `${cName.toLowerCase()}|${empName.toLowerCase()}|${issuedAt}|${qty}`;
+        const key = `${serial.toUpperCase()}|${cName.toLowerCase()}|${empName.toLowerCase()}|${issuedAt}|${actionType}|${qty}`;
         if (issueKeys.has(key)) continue;
-        const linkedCons = consByName.get(cName.toLowerCase());
+        const linkedCons = (serial ? consBySerial.get(serial.toUpperCase()) : void 0) || consByName.get(cName.toLowerCase());
         const linkedEmp = empByName.get(empName);
         const aCode = normalizeAssetCode(incIss.assetCode || "");
         const linkedAsset = aCode ? assetByCode.get(aCode) : void 0;
@@ -95951,8 +96303,8 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
           `INSERT INTO consumable_issues (
             branchId, consumableId, consumableName, category, unit, quantity,
             employeeId, employeeName, locationName, assetId, assetCode, assetTitle,
-            issuedAt, notes
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            issuedAt, notes, serialNumber, actionType, fromEmployeeName
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).run(
           branchId,
           linkedCons?.id ?? null,
@@ -95967,7 +96319,10 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
           aCode,
           normalizeStr(incIss.assetTitle),
           issuedAt || Date.now(),
-          normalizeStr(incIss.notes)
+          normalizeStr(incIss.notes),
+          serial || linkedCons?.serialNumber || "",
+          actionType,
+          fromEmp
         );
         issueKeys.add(key);
         report.consumableIssuesAdded++;
@@ -96074,16 +96429,35 @@ var SUBHEADER_FILL = {
   fgColor: { argb: "FFEFF6FF" }
 };
 function getStatusStyle(status) {
-  if (["\u0641\u0639\u0627\u0644", "\u062A\u0639\u0645\u06CC\u0631 \u0634\u062F\u0647", "\u062A\u062D\u0648\u06CC\u0644 \u0634\u062F\u0647", "\u0645\u0648\u062C\u0648\u062F\u06CC \u06A9\u0627\u0641\u06CC"].includes(status)) {
+  if ([
+    "\u0641\u0639\u0627\u0644",
+    "\u0641\u0639\u0627\u0644 - \u062A\u062D\u0648\u06CC\u0644",
+    "\u062A\u06A9\u0645\u06CC\u0644 \u0634\u062F\u0647",
+    "\u062A\u0639\u0645\u06CC\u0631 \u0634\u062F\u0647",
+    "\u062A\u062D\u0648\u06CC\u0644 \u0634\u062F\u0647",
+    "\u0645\u0648\u062C\u0648\u062F\u06CC \u06A9\u0627\u0641\u06CC",
+    "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631",
+    "\u0639\u0648\u062F\u062A \u0628\u0647 \u0627\u0646\u0628\u0627\u0631"
+  ].includes(status)) {
     return { fill: "FFDCFCE7", color: "FF15803D" };
   }
-  if (["\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631", "\u0631\u0632\u0631\u0648", "\u0646\u06CC\u0627\u0632\u0645\u0646\u062F \u0634\u0627\u0631\u0698", "\u0641\u0648\u0631\u06CC", "\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u0642\u0637\u0639\u0647", "\u0627\u0631\u0633\u0627\u0644 \u0628\u0647 \u062A\u0639\u0645\u06CC\u0631\u06AF\u0627\u0647"].includes(status)) {
+  if ([
+    "\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u0639\u0645\u06CC\u0631",
+    "\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631",
+    "\u0631\u0632\u0631\u0648",
+    "\u0646\u06CC\u0627\u0632\u0645\u0646\u062F \u0634\u0627\u0631\u0698",
+    "\u0641\u0648\u0631\u06CC",
+    "\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u0642\u0637\u0639\u0647",
+    "\u0627\u0631\u0633\u0627\u0644 \u0628\u0647 \u062A\u0639\u0645\u06CC\u0631\u06AF\u0627\u0647",
+    "\u062C\u0627\u0628\u062C\u0627\u06CC\u06CC \u0647\u0645\u06A9\u0627\u0631",
+    "\u062C\u0627\u0628\u062C\u0627\u06CC\u06CC \u0628\u06CC\u0646 \u0647\u0645\u06A9\u0627\u0631\u0627\u0646"
+  ].includes(status)) {
     return { fill: "FFFEF3C7", color: "FFB45309" };
   }
-  if (["\u0627\u0633\u0642\u0627\u0637 \u0648 \u0631\u0627\u06A9\u062F", "\u0628\u062D\u0631\u0627\u0646\u06CC"].includes(status)) {
+  if (["\u0627\u0633\u0642\u0627\u0637\u06CC", "\u0627\u0633\u0642\u0627\u0637 \u0648 \u0631\u0627\u06A9\u062F", "\u062E\u0631\u0627\u0628 / \u0627\u0633\u0642\u0627\u0637", "\u0628\u062D\u0631\u0627\u0646\u06CC", "\u062D\u06CC\u0627\u062A\u06CC", "\u0645\u0639\u06CC\u0648\u0628"].includes(status)) {
     return { fill: "FFFEE2E2", color: "FFDC2626" };
   }
-  if (["\u062F\u0631 \u0627\u0646\u0628\u0627\u0631", "\u0622\u0632\u0627\u062F", "\u062B\u0628\u062A \u0634\u062F\u0647", "\u062F\u0631 \u062D\u0627\u0644 \u0628\u0631\u0631\u0633\u06CC"].includes(status)) {
+  if (["\u062F\u0631 \u0627\u0646\u0628\u0627\u0631", "\u0622\u0632\u0627\u062F", "\u062B\u0628\u062A \u0634\u062F\u0647", "\u062F\u0631 \u062D\u0627\u0644 \u0628\u0631\u0631\u0633\u06CC", "\u062A\u062D\u0648\u06CC\u0644 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631", "\u062A\u062D\u0648\u06CC\u0644 \u0627\u0648\u0644\u06CC\u0647"].includes(status)) {
     return { fill: "FFE0F2FE", color: "FF0369A1" };
   }
   return null;
@@ -96110,6 +96484,8 @@ function initOfficialLandscapeSheet(wb, sheetName, reportTitle, branch, columns)
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 0,
+      horizontalDpi: 300,
+      verticalDpi: 300,
       margins: { left: 0.35, right: 0.35, top: 0.45, bottom: 0.55, header: 0.2, footer: 0.25 },
       printTitlesRow: `1:${headerRowIndex}`
     },
@@ -96133,8 +96509,6 @@ function initOfficialLandscapeSheet(wb, sheetName, reportTitle, branch, columns)
   ws.mergeCells(`A3:${lastCol}3`);
   const c3 = ws.getCell("A3");
   c3.value = [
-    branch.province ? `\u0627\u0633\u062A\u0627\u0646 ${branch.province}` : "",
-    branch.city ? `\u0634\u0647\u0631\u0633\u062A\u0627\u0646 ${branch.city}` : "",
     branch.itOfficerName ? `\u0645\u0633\u0626\u0648\u0644 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A: ${branch.itOfficerName}` : "",
     `\u062A\u0627\u0631\u06CC\u062E \u06AF\u0632\u0627\u0631\u0634: ${formatJalali(Date.now(), true)}`
   ].filter(Boolean).join("  |  ");
@@ -96149,7 +96523,7 @@ function initOfficialLandscapeSheet(wb, sheetName, reportTitle, branch, columns)
   columns.forEach((col, i) => {
     const cell = hRow.getCell(i + 1);
     cell.value = col.header;
-    cell.font = { name: "B Nazanin", size: 11.5, bold: true, color: { argb: "FFFFFFFF" } };
+    cell.font = { name: "B Nazanin", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
     cell.fill = HEADER_FILL;
     cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
     cell.border = BORDER_HEADER;
@@ -96163,7 +96537,7 @@ function styleDataRow(row, rowIdxZeroBased, codeColIndexes, statusColIndexes) {
     const isCode = codeColIndexes.includes(colNumber);
     const isStatus = statusColIndexes.includes(colNumber);
     if (isCode) {
-      cell.font = { name: "Tahoma", size: 9.5, bold: true, color: { argb: "FF0F172A" } };
+      cell.font = { name: "Tahoma", size: 10, bold: true, color: { argb: "FF0F172A" } };
       cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
     } else {
       cell.font = { name: "B Nazanin", size: 11, color: { argb: "FF0F172A" } };
@@ -96204,7 +96578,7 @@ async function generateAssetsReportBuffer(branch, assets) {
     const r = ws.addRow({
       rowNum: toPersianDigits(idx + 1),
       assetCode: a.assetCode,
-      category: a.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" && a.computerType ? `${a.category} | ${a.computerType}` : a.category,
+      category: a.computerType ? `${a.category} | ${a.computerType}` : a.category,
       title: buildAssetDisplayTitle(a),
       specs: buildAssetSpecSummary(a),
       serialNumber: a.serialNumber || "\u2014",
@@ -96218,7 +96592,7 @@ async function generateAssetsReportBuffer(branch, assets) {
     styleDataRow(r, idx, [2, 6, 7, 8], [11]);
   });
   const arrayBuffer = await wb.xlsx.writeBuffer();
-  return Buffer.from(arrayBuffer);
+  return Buffer.from(new Uint8Array(arrayBuffer));
 }
 async function generateHandoverReceiptBuffer(branch, employee, assets, documentNumber) {
   const wb = new import_exceljs.default.Workbook();
@@ -96234,6 +96608,8 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 0,
+      horizontalDpi: 300,
+      verticalDpi: 300,
       margins: { left: 0.4, right: 0.4, top: 0.45, bottom: 0.55, header: 0.2, footer: 0.25 },
       printTitlesRow: `${headerRowIdx}:${headerRowIdx}`
     },
@@ -96267,7 +96643,7 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
   ws.getCell("A3").alignment = { horizontal: "right", vertical: "middle" };
   ws.mergeCells("D3:F3");
   ws.getCell("D3").value = `\u0634\u0645\u0627\u0631\u0647 \u0635\u0648\u0631\u062A\u062C\u0644\u0633\u0647: ${toPersianDigits(documentNumber || `${branch.branchCode}-${Date.now().toString().slice(-5)}`)}`;
-  ws.getCell("D3").font = { name: "Tahoma", size: 9.5, bold: true };
+  ws.getCell("D3").font = { name: "Tahoma", size: 10, bold: true };
   ws.getCell("D3").alignment = { horizontal: "left", vertical: "middle" };
   ws.getRow(3).height = 20;
   ws.mergeCells("A5:F5");
@@ -96296,7 +96672,7 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
       cell.border = BORDER_THIN;
       cell.alignment = { horizontal: "right", vertical: "middle" };
       const isLabel = col === "A" || col === "D";
-      cell.font = { name: isLabel ? "B Nazanin" : "Tahoma", size: isLabel ? 11 : 9.5, bold: isLabel };
+      cell.font = { name: isLabel ? "B Nazanin" : "Tahoma", size: isLabel ? 11 : 10, bold: isLabel };
       if (isLabel) {
         cell.fill = SUBHEADER_FILL;
       }
@@ -96307,7 +96683,7 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
   headers.forEach((h, i) => {
     const cell = ws.getRow(headerRowIdx).getCell(i + 1);
     cell.value = h;
-    cell.font = { name: "B Nazanin", size: 11.5, bold: true, color: { argb: "FFFFFFFF" } };
+    cell.font = { name: "B Nazanin", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
     cell.fill = HEADER_FILL;
     cell.alignment = { horizontal: "center", vertical: "middle" };
     cell.border = BORDER_HEADER;
@@ -96327,7 +96703,7 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
     const vals = [
       toPersianDigits(idx + 1),
       asset.assetCode,
-      asset.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" && asset.computerType ? `${asset.category} | ${asset.computerType}` : asset.category,
+      asset.computerType ? `${asset.category} | ${asset.computerType}` : asset.category,
       title,
       specs,
       serialOrIp
@@ -96337,7 +96713,7 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
       cell.value = v;
       cell.border = BORDER_THIN;
       const isCodeCol = i === 1 || i === 5;
-      cell.font = { name: isCodeCol ? "Tahoma" : "B Nazanin", size: isCodeCol ? 9.5 : 11, bold: isCodeCol };
+      cell.font = { name: isCodeCol ? "Tahoma" : "B Nazanin", size: isCodeCol ? 10 : 11, bold: isCodeCol };
       cell.alignment = {
         horizontal: i === 0 || isCodeCol ? "center" : "right",
         vertical: "middle",
@@ -96388,12 +96764,12 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
   [`A${sigBoxStart}`, `C${sigBoxStart}`, `E${sigBoxStart}`].forEach((ref) => {
     const c = ws.getCell(ref);
     c.value = "\u0627\u0645\u0636\u0627\u0621 \u0648 \u0645\u0647\u0631";
-    c.font = { name: "B Nazanin", size: 10.5, color: { argb: "FF64748B" } };
+    c.font = { name: "B Nazanin", size: 10, color: { argb: "FF64748B" } };
     c.alignment = { horizontal: "center", vertical: "bottom" };
     c.border = BORDER_THIN;
   });
   const arrayBuffer = await wb.xlsx.writeBuffer();
-  return Buffer.from(arrayBuffer);
+  return Buffer.from(new Uint8Array(arrayBuffer));
 }
 async function generateMaintenanceReportBuffer(branch, tickets) {
   const wb = new import_exceljs.default.Workbook();
@@ -96411,7 +96787,7 @@ async function generateMaintenanceReportBuffer(branch, tickets) {
     { header: "\u0648\u0636\u0639\u06CC\u062A", key: "status", width: 16 },
     { header: "\u062A\u0627\u0631\u06CC\u062E \u0627\u0631\u0633\u0627\u0644", key: "sentDate", width: 13 },
     { header: "\u062A\u0627\u0631\u06CC\u062E \u0628\u0627\u0632\u06AF\u0634\u062A", key: "returnDate", width: 13 },
-    { header: "\u0647\u0632\u06CC\u0646\u0647 (\u0631\u06CC\u0627\u0644)", key: "costAmount", width: 16 }
+    { header: "\u0647\u0632\u06CC\u0646\u0647 (\u062A\u0648\u0645\u0627\u0646)", key: "costAmount", width: 16 }
   ]);
   tickets.forEach((t, idx) => {
     const r = ws.addRow({
@@ -96431,7 +96807,7 @@ async function generateMaintenanceReportBuffer(branch, tickets) {
     styleDataRow(r, idx, [2, 3], [8, 9]);
   });
   const arrayBuffer = await wb.xlsx.writeBuffer();
-  return Buffer.from(arrayBuffer);
+  return Buffer.from(new Uint8Array(arrayBuffer));
 }
 async function generateNetworkReportBuffer(branch, nodes) {
   const wb = new import_exceljs.default.Workbook();
@@ -96448,14 +96824,14 @@ async function generateNetworkReportBuffer(branch, nodes) {
     { header: "\u0646\u0634\u0627\u0646\u06CC IP", key: "ipAddress", width: 17 },
     { header: "\u0648\u0627\u062D\u062F / \u06A9\u0627\u0631\u0628\u0631", key: "locationOrUser", width: 26 }
   ]);
-  const statusMap = { active: "\u0641\u0639\u0627\u0644", reserved: "\u0631\u0632\u0631\u0648", idle: "\u0622\u0632\u0627\u062F" };
+  const statusMap = { active: "\u0641\u0639\u0627\u0644", reserved: "\u0631\u0632\u0631\u0648", idle: "\u0622\u0632\u0627\u062F", faulty: "\u0645\u0639\u06CC\u0648\u0628" };
   nodes.forEach((n, idx) => {
     const r = ws.addRow({
       rowNum: toPersianDigits(idx + 1),
       nodeCode: n.nodeCode,
       patchPanel: n.patchPanel,
       portNumber: toPersianDigits(n.portNumber),
-      rackLocation: n.rackLocation || "\u0631\u06A9 \u0634\u0639\u0628\u0647 \u0627\u0635\u0644\u06CC",
+      rackLocation: n.rackLocation || "\u0631\u06A9 \u0633\u0648\u0626\u06CC\u0686\u200C\u0647\u0627",
       status: statusMap[n.status] || n.status,
       connectedDeviceTitle: n.connectedDeviceTitle || "\u2014",
       ipAddress: n.ipAddress || "\u2014",
@@ -96464,105 +96840,94 @@ async function generateNetworkReportBuffer(branch, nodes) {
     styleDataRow(r, idx, [2, 3, 8], [6]);
   });
   const arrayBuffer = await wb.xlsx.writeBuffer();
-  return Buffer.from(arrayBuffer);
+  return Buffer.from(new Uint8Array(arrayBuffer));
 }
-function findLatestIssueForConsumable(c, issues) {
-  const cNameNorm = c.name.trim().toLowerCase();
-  let best;
-  for (const iss of issues) {
-    const matches = iss.consumableId !== null && iss.consumableId === c.id || iss.consumableName.trim().toLowerCase() === cNameNorm;
-    if (!matches) continue;
-    if (!best || iss.issuedAt > best.issuedAt) {
-      best = iss;
-    }
-  }
-  return best;
-}
-async function generateConsumablesReportBuffer(branch, consumables, issues = []) {
+async function generateConsumablesReportBuffer(branch, consumables, _issues = []) {
   const wb = new import_exceljs.default.Workbook();
   wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
   wb.created = /* @__PURE__ */ new Date();
-  const { ws } = initOfficialLandscapeSheet(wb, "\u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC", "\u06AF\u0632\u0627\u0631\u0634 \u0645\u0648\u062C\u0648\u062F\u06CC \u0627\u0646\u0628\u0627\u0631 \u0648 \u0627\u0642\u0644\u0627\u0645 \u0645\u0635\u0631\u0641\u06CC \u0634\u0639\u0628\u0647", branch, [
+  const { ws } = initOfficialLandscapeSheet(wb, "\u0627\u0646\u0628\u0627\u0631 \u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC", "\u06AF\u0632\u0627\u0631\u0634 \u0627\u0646\u0628\u0627\u0631 \u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC \u0633\u0631\u06CC\u0627\u0644\u200C\u062F\u0627\u0631 \u0634\u0639\u0628\u0647", branch, [
     { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
-    { header: "\u0646\u0627\u0645 \u06A9\u0627\u0644\u0627", key: "name", width: 26 },
-    { header: "\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC", key: "category", width: 18 },
-    { header: "\u0645\u062F\u0644 \u0633\u0627\u0632\u06AF\u0627\u0631", key: "compatibleModel", width: 20 },
-    { header: "\u0645\u0648\u062C\u0648\u062F\u06CC \u0641\u0639\u0644\u06CC", key: "quantity", width: 13 },
-    { header: "\u062D\u062F\u0627\u0642\u0644 \u0647\u0634\u062F\u0627\u0631", key: "minThreshold", width: 13 },
-    { header: "\u0648\u0627\u062D\u062F", key: "unit", width: 11 },
-    { header: "\u0648\u0636\u0639\u06CC\u062A \u0627\u0646\u0628\u0627\u0631", key: "stockStatus", width: 15 },
-    { header: "\u0622\u062E\u0631\u06CC\u0646 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647", key: "lastRecipient", width: 22 },
-    { header: "\u062A\u0627\u0631\u06CC\u062E \u0622\u062E\u0631\u06CC\u0646 \u062A\u062D\u0648\u06CC\u0644", key: "lastIssuedAt", width: 15 },
-    { header: "\u0628\u0631\u0648\u0632\u0631\u0633\u0627\u0646\u06CC", key: "updatedAt", width: 14 },
+    { header: "\u0634\u0645\u0627\u0631\u0647 \u0633\u0631\u06CC\u0627\u0644", key: "serialNumber", width: 18 },
+    { header: "\u0646\u0648\u0639 \u06A9\u0627\u0644\u0627", key: "category", width: 14 },
+    { header: "\u0646\u0627\u0645 \u06A9\u0627\u0644\u0627", key: "name", width: 22 },
+    { header: "\u0628\u0631\u0646\u062F / \u0645\u062F\u0644", key: "brandModel", width: 20 },
+    { header: "\u0646\u0648\u0639 \u0627\u062A\u0635\u0627\u0644", key: "connectionType", width: 13 },
+    { header: "\u0686\u0627\u067E\u06AF\u0631\u0647\u0627\u06CC \u0633\u0627\u0632\u06AF\u0627\u0631", key: "compatibleModel", width: 28 },
+    { header: "\u0648\u0636\u0639\u06CC\u062A \u0641\u0639\u0644\u06CC", key: "status", width: 16 },
+    { header: "\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647 \u0641\u0639\u0644\u06CC", key: "currentEmployeeName", width: 22 },
+    { header: "\u0648\u0627\u062D\u062F", key: "currentLocationName", width: 20 },
     { header: "\u062A\u0648\u0636\u06CC\u062D\u0627\u062A", key: "notes", width: 24 }
   ]);
   consumables.forEach((c, idx) => {
-    const stockStatus = c.quantity <= c.minThreshold ? "\u0646\u06CC\u0627\u0632\u0645\u0646\u062F \u0634\u0627\u0631\u0698" : "\u0645\u0648\u062C\u0648\u062F\u06CC \u06A9\u0627\u0641\u06CC";
-    const latest = findLatestIssueForConsumable(c, issues);
+    const brandModel = [c.brand, c.model].filter(Boolean).join(" ") || "\u2014";
     const r = ws.addRow({
       rowNum: toPersianDigits(idx + 1),
-      name: c.name,
+      serialNumber: c.serialNumber || "\u2014",
       category: c.category || "\u2014",
+      name: c.name,
+      brandModel,
+      connectionType: c.connectionType || "\u2014",
       compatibleModel: c.compatibleModel || "\u2014",
-      quantity: toPersianDigits(c.quantity),
-      minThreshold: toPersianDigits(c.minThreshold),
-      unit: c.unit,
-      stockStatus,
-      lastRecipient: latest ? latest.employeeName : "\u2014",
-      lastIssuedAt: latest ? formatJalali(latest.issuedAt, true) : "\u2014",
-      updatedAt: formatJalali(c.updatedAt, true),
+      status: c.status || "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631",
+      currentEmployeeName: c.currentEmployeeName || "\u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A",
+      currentLocationName: c.currentLocationName || "\u2014",
       notes: c.notes || "\u2014"
     });
-    styleDataRow(r, idx, [4], [8]);
+    styleDataRow(r, idx, [2, 5, 7], [8]);
   });
   const arrayBuffer = await wb.xlsx.writeBuffer();
-  return Buffer.from(arrayBuffer);
+  return Buffer.from(new Uint8Array(arrayBuffer));
 }
 async function generateConsumableIssuesReportBuffer(branch, issues, filterEmployeeName) {
   const wb = new import_exceljs.default.Workbook();
   wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
   wb.created = /* @__PURE__ */ new Date();
   const cleanEmpFilter = filterEmployeeName ? filterEmployeeName.trim() : "";
-  const filtered = cleanEmpFilter ? issues.filter((i) => i.employeeName.trim() === cleanEmpFilter) : issues;
-  const title = cleanEmpFilter ? `\u06AF\u0632\u0627\u0631\u0634 \u0633\u0648\u0627\u0628\u0642 \u062A\u062D\u0648\u06CC\u0644 \u0627\u0642\u0644\u0627\u0645 \u0645\u0635\u0631\u0641\u06CC \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631: ${cleanEmpFilter}` : "\u06AF\u0632\u0627\u0631\u0634 \u062C\u0627\u0645\u0639 \u0633\u0648\u0627\u0628\u0642 \u062A\u062D\u0648\u06CC\u0644 \u0627\u0642\u0644\u0627\u0645 \u0645\u0635\u0631\u0641\u06CC \u0628\u0647 \u067E\u0631\u0633\u0646\u0644 \u0634\u0639\u0628\u0647";
+  const filtered = cleanEmpFilter ? issues.filter(
+    (i) => i.employeeName.trim() === cleanEmpFilter || (i.fromEmployeeName || "").trim() === cleanEmpFilter
+  ) : issues;
+  const title = cleanEmpFilter ? `\u06AF\u0632\u0627\u0631\u0634 \u0633\u0648\u0627\u0628\u0642 \u0648 \u062A\u0627\u06CC\u0645\u200C\u0644\u0627\u06CC\u0646 \u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC \u0647\u0645\u06A9\u0627\u0631: ${cleanEmpFilter}` : "\u06AF\u0632\u0627\u0631\u0634 \u062C\u0627\u0645\u0639 \u0633\u0648\u0627\u0628\u0642 \u0648 \u062A\u0627\u06CC\u0645\u200C\u0644\u0627\u06CC\u0646 \u062A\u062D\u0648\u06CC\u0644 \u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC \u0634\u0639\u0628\u0647";
   const { ws } = initOfficialLandscapeSheet(wb, "\u0633\u0648\u0627\u0628\u0642 \u062A\u062D\u0648\u06CC\u0644 \u0645\u0635\u0631\u0641\u06CC", title, branch, [
     { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
-    { header: "\u062A\u0627\u0631\u06CC\u062E \u062A\u062D\u0648\u06CC\u0644", key: "issuedAt", width: 14 },
-    { header: "\u0646\u0627\u0645 \u06A9\u0627\u0644\u0627", key: "consumableName", width: 24 },
-    { header: "\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC", key: "category", width: 17 },
-    { header: "\u062A\u0639\u062F\u0627\u062F", key: "quantity", width: 9 },
-    { header: "\u0648\u0627\u062D\u062F", key: "unit", width: 10 },
-    { header: "\u0646\u0627\u0645 \u0647\u0645\u06A9\u0627\u0631 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647", key: "employeeName", width: 22 },
-    { header: "\u0648\u0627\u062D\u062F / \u0627\u062A\u0627\u0642", key: "locationName", width: 20 },
-    { header: "\u06A9\u062F \u0627\u0645\u0648\u0627\u0644 \u062A\u062C\u0647\u06CC\u0632 \u0645\u0642\u0635\u062F", key: "assetCode", width: 16 },
-    { header: "\u0639\u0646\u0648\u0627\u0646 \u062A\u062C\u0647\u06CC\u0632 / \u067E\u0631\u06CC\u0646\u062A\u0631", key: "assetTitle", width: 24 },
-    { header: "\u062A\u0648\u0636\u06CC\u062D\u0627\u062A", key: "notes", width: 24 }
+    { header: "\u062A\u0627\u0631\u06CC\u062E \u062A\u062D\u0648\u06CC\u0644", key: "issuedAt", width: 13 },
+    { header: "\u0646\u0648\u0639 \u0639\u0645\u0644\u06CC\u0627\u062A", key: "actionType", width: 15 },
+    { header: "\u0634\u0645\u0627\u0631\u0647 \u0633\u0631\u06CC\u0627\u0644", key: "serialNumber", width: 17 },
+    { header: "\u0646\u0648\u0639 \u06A9\u0627\u0644\u0627", key: "category", width: 12 },
+    { header: "\u0646\u0627\u0645 \u06A9\u0627\u0644\u0627", key: "consumableName", width: 20 },
+    { header: "\u0645\u0628\u062F\u0623 / \u062A\u062D\u0648\u06CC\u0644\u200C\u062F\u0647\u0646\u062F\u0647", key: "fromEmployeeName", width: 20 },
+    { header: "\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647", key: "employeeName", width: 20 },
+    { header: "\u0648\u0627\u062D\u062F", key: "locationName", width: 18 },
+    { header: "\u06A9\u062F \u0627\u0645\u0648\u0627\u0644 \u062F\u0633\u062A\u06AF\u0627\u0647", key: "assetCode", width: 15 },
+    { header: "\u062F\u0633\u062A\u06AF\u0627\u0647 \u0645\u0631\u062A\u0628\u0637", key: "assetTitle", width: 22 },
+    { header: "\u062A\u0648\u0636\u06CC\u062D\u0627\u062A", key: "notes", width: 22 }
   ]);
   filtered.forEach((iss, idx) => {
     const r = ws.addRow({
       rowNum: toPersianDigits(idx + 1),
       issuedAt: formatJalali(iss.issuedAt, true),
-      consumableName: iss.consumableName,
+      actionType: iss.actionType || "\u062A\u062D\u0648\u06CC\u0644 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631",
+      serialNumber: iss.serialNumber || "\u2014",
       category: iss.category || "\u2014",
-      quantity: toPersianDigits(iss.quantity),
-      unit: iss.unit || "\u0639\u062F\u062F",
+      consumableName: iss.consumableName,
+      fromEmployeeName: iss.fromEmployeeName || "\u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A",
       employeeName: iss.employeeName,
       locationName: iss.locationName || "\u2014",
       assetCode: iss.assetCode || "\u2014",
       assetTitle: iss.assetTitle || "\u2014",
       notes: iss.notes || "\u2014"
     });
-    styleDataRow(r, idx, [9], []);
+    styleDataRow(r, idx, [4, 10], [3]);
   });
   const sigHeaderRow = ws.lastRow ? ws.lastRow.number + 3 : 8;
   ws.getRow(sigHeaderRow).height = 24;
-  ws.mergeCells(`A${sigHeaderRow}:C${sigHeaderRow}`);
-  ws.mergeCells(`D${sigHeaderRow}:G${sigHeaderRow}`);
-  ws.mergeCells(`H${sigHeaderRow}:K${sigHeaderRow}`);
+  ws.mergeCells(`A${sigHeaderRow}:D${sigHeaderRow}`);
+  ws.mergeCells(`E${sigHeaderRow}:H${sigHeaderRow}`);
+  ws.mergeCells(`I${sigHeaderRow}:L${sigHeaderRow}`);
   const sigTitles = [
     [`A${sigHeaderRow}`, cleanEmpFilter ? `\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647: ${cleanEmpFilter}` : "\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647"],
-    [`D${sigHeaderRow}`, `\u0645\u0633\u0626\u0648\u0644 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0634\u0639\u0628\u0647: ${branch.itOfficerName || "\u2014"}`],
-    [`H${sigHeaderRow}`, "\u0631\u0626\u06CC\u0633 / \u0645\u0639\u0627\u0648\u0646 \u0634\u0639\u0628\u0647"]
+    [`E${sigHeaderRow}`, `\u0645\u0633\u0626\u0648\u0644 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0634\u0639\u0628\u0647: ${branch.itOfficerName || "\u2014"}`],
+    [`I${sigHeaderRow}`, "\u0631\u0626\u06CC\u0633 / \u0645\u0639\u0627\u0648\u0646 \u0634\u0639\u0628\u0647"]
   ];
   sigTitles.forEach(([addr, text]) => {
     const c = ws.getCell(addr);
@@ -96574,13 +96939,13 @@ async function generateConsumableIssuesReportBuffer(branch, issues, filterEmploy
   });
   const sigBoxStart = sigHeaderRow + 1;
   const sigBoxEnd = sigHeaderRow + 3;
-  ws.mergeCells(`A${sigBoxStart}:C${sigBoxEnd}`);
-  ws.mergeCells(`D${sigBoxStart}:G${sigBoxEnd}`);
-  ws.mergeCells(`H${sigBoxStart}:K${sigBoxEnd}`);
+  ws.mergeCells(`A${sigBoxStart}:D${sigBoxEnd}`);
+  ws.mergeCells(`E${sigBoxStart}:H${sigBoxEnd}`);
+  ws.mergeCells(`I${sigBoxStart}:L${sigBoxEnd}`);
   for (let r = sigBoxStart; r <= sigBoxEnd; r++) {
     ws.getRow(r).height = 20;
   }
-  [`A${sigBoxStart}`, `D${sigBoxStart}`, `H${sigBoxStart}`].forEach((addr) => {
+  [`A${sigBoxStart}`, `E${sigBoxStart}`, `I${sigBoxStart}`].forEach((addr) => {
     const c = ws.getCell(addr);
     c.value = "\u0645\u062D\u0644 \u0627\u0645\u0636\u0627\u0621\u060C \u062A\u0627\u0631\u06CC\u062E \u0648 \u0645\u0647\u0631";
     c.font = { name: "B Nazanin", size: 10, color: { argb: "FF94A3B8" } };
@@ -96588,7 +96953,7 @@ async function generateConsumableIssuesReportBuffer(branch, issues, filterEmploy
     c.border = BORDER_THIN;
   });
   const arrayBuffer = await wb.xlsx.writeBuffer();
-  return Buffer.from(arrayBuffer);
+  return Buffer.from(new Uint8Array(arrayBuffer));
 }
 async function generateBranchReportBuffer(branch, assets, nodes, tickets, consumables, consumableIssues = []) {
   const wb = new import_exceljs.default.Workbook();
@@ -96612,7 +96977,7 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
     const r = wsAssets.addRow({
       rowNum: toPersianDigits(idx + 1),
       assetCode: a.assetCode,
-      category: a.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" && a.computerType ? `${a.category} | ${a.computerType}` : a.category,
+      category: a.computerType ? `${a.category} | ${a.computerType}` : a.category,
       title: buildAssetDisplayTitle(a),
       specs: buildAssetSpecSummary(a),
       serialNumber: a.serialNumber || "\u2014",
@@ -96636,14 +97001,14 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
     { header: "\u0646\u0634\u0627\u0646\u06CC IP", key: "ipAddress", width: 17 },
     { header: "\u0648\u0627\u062D\u062F / \u06A9\u0627\u0631\u0628\u0631", key: "locationOrUser", width: 26 }
   ]);
-  const statusMap = { active: "\u0641\u0639\u0627\u0644", reserved: "\u0631\u0632\u0631\u0648", idle: "\u0622\u0632\u0627\u062F" };
+  const statusMap = { active: "\u0641\u0639\u0627\u0644", reserved: "\u0631\u0632\u0631\u0648", idle: "\u0622\u0632\u0627\u062F", faulty: "\u0645\u0639\u06CC\u0648\u0628" };
   nodes.forEach((n, idx) => {
     const r = wsNet.addRow({
       rowNum: toPersianDigits(idx + 1),
       nodeCode: n.nodeCode,
       patchPanel: n.patchPanel,
       portNumber: toPersianDigits(n.portNumber),
-      rackLocation: n.rackLocation || "\u0631\u06A9 \u0634\u0639\u0628\u0647 \u0627\u0635\u0644\u06CC",
+      rackLocation: n.rackLocation || "\u0631\u06A9 \u0633\u0648\u0626\u06CC\u0686\u200C\u0647\u0627",
       status: statusMap[n.status] || n.status,
       connectedDeviceTitle: n.connectedDeviceTitle || "\u2014",
       ipAddress: n.ipAddress || "\u2014",
@@ -96663,7 +97028,7 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
     { header: "\u0648\u0636\u0639\u06CC\u062A", key: "status", width: 16 },
     { header: "\u062A\u0627\u0631\u06CC\u062E \u0627\u0631\u0633\u0627\u0644", key: "sentDate", width: 13 },
     { header: "\u062A\u0627\u0631\u06CC\u062E \u0628\u0627\u0632\u06AF\u0634\u062A", key: "returnDate", width: 13 },
-    { header: "\u0647\u0632\u06CC\u0646\u0647 (\u0631\u06CC\u0627\u0644)", key: "costAmount", width: 16 }
+    { header: "\u0647\u0632\u06CC\u0646\u0647 (\u062A\u0648\u0645\u0627\u0646)", key: "costAmount", width: 16 }
   ]);
   tickets.forEach((t, idx) => {
     const r = wsTickets.addRow({
@@ -96682,80 +97047,87 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
     });
     styleDataRow(r, idx, [2, 3], [8, 9]);
   });
-  const { ws: wsCons } = initOfficialLandscapeSheet(wb, "\u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC", "\u06AF\u0632\u0627\u0631\u0634 \u0645\u0648\u062C\u0648\u062F\u06CC \u0627\u0646\u0628\u0627\u0631 \u0648 \u0627\u0642\u0644\u0627\u0645 \u0645\u0635\u0631\u0641\u06CC \u0634\u0639\u0628\u0647", branch, [
+  const { ws: wsCons } = initOfficialLandscapeSheet(wb, "\u0627\u0646\u0628\u0627\u0631 \u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC", "\u06AF\u0632\u0627\u0631\u0634 \u0627\u0646\u0628\u0627\u0631 \u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC \u0633\u0631\u06CC\u0627\u0644\u200C\u062F\u0627\u0631 \u0634\u0639\u0628\u0647", branch, [
     { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
-    { header: "\u0646\u0627\u0645 \u06A9\u0627\u0644\u0627", key: "name", width: 26 },
-    { header: "\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC", key: "category", width: 18 },
-    { header: "\u0645\u062F\u0644 \u0633\u0627\u0632\u06AF\u0627\u0631", key: "compatibleModel", width: 20 },
-    { header: "\u0645\u0648\u062C\u0648\u062F\u06CC \u0641\u0639\u0644\u06CC", key: "quantity", width: 13 },
-    { header: "\u062D\u062F\u0627\u0642\u0644 \u0647\u0634\u062F\u0627\u0631", key: "minThreshold", width: 13 },
-    { header: "\u0648\u0627\u062D\u062F", key: "unit", width: 11 },
-    { header: "\u0648\u0636\u0639\u06CC\u062A \u0627\u0646\u0628\u0627\u0631", key: "stockStatus", width: 15 },
-    { header: "\u0622\u062E\u0631\u06CC\u0646 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647", key: "lastRecipient", width: 22 },
-    { header: "\u062A\u0627\u0631\u06CC\u062E \u0622\u062E\u0631\u06CC\u0646 \u062A\u062D\u0648\u06CC\u0644", key: "lastIssuedAt", width: 15 },
-    { header: "\u0628\u0631\u0648\u0632\u0631\u0633\u0627\u0646\u06CC", key: "updatedAt", width: 14 },
+    { header: "\u0634\u0645\u0627\u0631\u0647 \u0633\u0631\u06CC\u0627\u0644", key: "serialNumber", width: 18 },
+    { header: "\u0646\u0648\u0639 \u06A9\u0627\u0644\u0627", key: "category", width: 14 },
+    { header: "\u0646\u0627\u0645 \u06A9\u0627\u0644\u0627", key: "name", width: 22 },
+    { header: "\u0628\u0631\u0646\u062F / \u0645\u062F\u0644", key: "brandModel", width: 20 },
+    { header: "\u0646\u0648\u0639 \u0627\u062A\u0635\u0627\u0644", key: "connectionType", width: 13 },
+    { header: "\u0686\u0627\u067E\u06AF\u0631\u0647\u0627\u06CC \u0633\u0627\u0632\u06AF\u0627\u0631", key: "compatibleModel", width: 28 },
+    { header: "\u0648\u0636\u0639\u06CC\u062A \u0641\u0639\u0644\u06CC", key: "status", width: 16 },
+    { header: "\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647 \u0641\u0639\u0644\u06CC", key: "currentEmployeeName", width: 22 },
+    { header: "\u0648\u0627\u062D\u062F", key: "currentLocationName", width: 20 },
     { header: "\u062A\u0648\u0636\u06CC\u062D\u0627\u062A", key: "notes", width: 24 }
   ]);
   consumables.forEach((c, idx) => {
-    const stockStatus = c.quantity <= c.minThreshold ? "\u0646\u06CC\u0627\u0632\u0645\u0646\u062F \u0634\u0627\u0631\u0698" : "\u0645\u0648\u062C\u0648\u062F\u06CC \u06A9\u0627\u0641\u06CC";
-    const latest = findLatestIssueForConsumable(c, consumableIssues);
+    const brandModel = [c.brand, c.model].filter(Boolean).join(" ") || "\u2014";
     const r = wsCons.addRow({
       rowNum: toPersianDigits(idx + 1),
-      name: c.name,
+      serialNumber: c.serialNumber || "\u2014",
       category: c.category || "\u2014",
+      name: c.name,
+      brandModel,
+      connectionType: c.connectionType || "\u2014",
       compatibleModel: c.compatibleModel || "\u2014",
-      quantity: toPersianDigits(c.quantity),
-      minThreshold: toPersianDigits(c.minThreshold),
-      unit: c.unit,
-      stockStatus,
-      lastRecipient: latest ? latest.employeeName : "\u2014",
-      lastIssuedAt: latest ? formatJalali(latest.issuedAt, true) : "\u2014",
-      updatedAt: formatJalali(c.updatedAt, true),
+      status: c.status || "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631",
+      currentEmployeeName: c.currentEmployeeName || "\u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A",
+      currentLocationName: c.currentLocationName || "\u2014",
       notes: c.notes || "\u2014"
     });
-    styleDataRow(r, idx, [4], [8]);
+    styleDataRow(r, idx, [2, 5, 7], [8]);
   });
   const { ws: wsIssues } = initOfficialLandscapeSheet(
     wb,
     "\u0633\u0648\u0627\u0628\u0642 \u062A\u062D\u0648\u06CC\u0644 \u0645\u0635\u0631\u0641\u06CC",
-    "\u06AF\u0632\u0627\u0631\u0634 \u0633\u0648\u0627\u0628\u0642 \u062A\u062D\u0648\u06CC\u0644 \u0627\u0642\u0644\u0627\u0645 \u0645\u0635\u0631\u0641\u06CC \u0628\u0647 \u067E\u0631\u0633\u0646\u0644 \u0634\u0639\u0628\u0647",
+    "\u06AF\u0632\u0627\u0631\u0634 \u062C\u0627\u0645\u0639 \u0633\u0648\u0627\u0628\u0642 \u0648 \u062A\u0627\u06CC\u0645\u200C\u0644\u0627\u06CC\u0646 \u062A\u062D\u0648\u06CC\u0644 \u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC \u0634\u0639\u0628\u0647",
     branch,
     [
       { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
-      { header: "\u062A\u0627\u0631\u06CC\u062E \u062A\u062D\u0648\u06CC\u0644", key: "issuedAt", width: 14 },
-      { header: "\u0646\u0627\u0645 \u06A9\u0627\u0644\u0627", key: "consumableName", width: 24 },
-      { header: "\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC", key: "category", width: 17 },
-      { header: "\u062A\u0639\u062F\u0627\u062F", key: "quantity", width: 9 },
-      { header: "\u0648\u0627\u062D\u062F", key: "unit", width: 10 },
-      { header: "\u0646\u0627\u0645 \u0647\u0645\u06A9\u0627\u0631 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647", key: "employeeName", width: 22 },
-      { header: "\u0648\u0627\u062D\u062F / \u0627\u062A\u0627\u0642", key: "locationName", width: 20 },
-      { header: "\u06A9\u062F \u0627\u0645\u0648\u0627\u0644 \u062A\u062C\u0647\u06CC\u0632 \u0645\u0642\u0635\u062F", key: "assetCode", width: 16 },
-      { header: "\u0639\u0646\u0648\u0627\u0646 \u062A\u062C\u0647\u06CC\u0632 / \u067E\u0631\u06CC\u0646\u062A\u0631", key: "assetTitle", width: 24 },
-      { header: "\u062A\u0648\u0636\u06CC\u062D\u0627\u062A", key: "notes", width: 24 }
+      { header: "\u062A\u0627\u0631\u06CC\u062E \u062A\u062D\u0648\u06CC\u0644", key: "issuedAt", width: 13 },
+      { header: "\u0646\u0648\u0639 \u0639\u0645\u0644\u06CC\u0627\u062A", key: "actionType", width: 15 },
+      { header: "\u0634\u0645\u0627\u0631\u0647 \u0633\u0631\u06CC\u0627\u0644", key: "serialNumber", width: 17 },
+      { header: "\u0646\u0648\u0639 \u06A9\u0627\u0644\u0627", key: "category", width: 12 },
+      { header: "\u0646\u0627\u0645 \u06A9\u0627\u0644\u0627", key: "consumableName", width: 20 },
+      { header: "\u0645\u0628\u062F\u0623 / \u062A\u062D\u0648\u06CC\u0644\u200C\u062F\u0647\u0646\u062F\u0647", key: "fromEmployeeName", width: 20 },
+      { header: "\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647", key: "employeeName", width: 20 },
+      { header: "\u0648\u0627\u062D\u062F", key: "locationName", width: 18 },
+      { header: "\u06A9\u062F \u0627\u0645\u0648\u0627\u0644 \u062F\u0633\u062A\u06AF\u0627\u0647", key: "assetCode", width: 15 },
+      { header: "\u062F\u0633\u062A\u06AF\u0627\u0647 \u0645\u0631\u062A\u0628\u0637", key: "assetTitle", width: 22 },
+      { header: "\u062A\u0648\u0636\u06CC\u062D\u0627\u062A", key: "notes", width: 22 }
     ]
   );
   consumableIssues.forEach((iss, idx) => {
     const r = wsIssues.addRow({
       rowNum: toPersianDigits(idx + 1),
       issuedAt: formatJalali(iss.issuedAt, true),
-      consumableName: iss.consumableName,
+      actionType: iss.actionType || "\u062A\u062D\u0648\u06CC\u0644 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631",
+      serialNumber: iss.serialNumber || "\u2014",
       category: iss.category || "\u2014",
-      quantity: toPersianDigits(iss.quantity),
-      unit: iss.unit || "\u0639\u062F\u062F",
+      consumableName: iss.consumableName,
+      fromEmployeeName: iss.fromEmployeeName || "\u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A",
       employeeName: iss.employeeName,
       locationName: iss.locationName || "\u2014",
       assetCode: iss.assetCode || "\u2014",
       assetTitle: iss.assetTitle || "\u2014",
       notes: iss.notes || "\u2014"
     });
-    styleDataRow(r, idx, [9], []);
+    styleDataRow(r, idx, [4, 10], [3]);
   });
   const arrayBuffer = await wb.xlsx.writeBuffer();
-  return Buffer.from(arrayBuffer);
+  return Buffer.from(new Uint8Array(arrayBuffer));
 }
 async function generateEmployeeTemplateBuffer() {
   const wb = new import_exceljs.default.Workbook();
-  const ws = wb.addWorksheet("\u0644\u06CC\u0633\u062A \u067E\u0631\u0633\u0646\u0644", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
+  const ws = wb.addWorksheet("\u0644\u06CC\u0633\u062A \u067E\u0631\u0633\u0646\u0644", {
+    views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }],
+    pageSetup: {
+      paperSize: 9,
+      orientation: "landscape",
+      horizontalDpi: 300,
+      verticalDpi: 300
+    }
+  });
   ws.columns = [
     { header: "\u0646\u0627\u0645 \u0648 \u0646\u0627\u0645 \u062E\u0627\u0646\u0648\u0627\u062F\u06AF\u06CC", key: "fullName", width: 26 },
     { header: "\u06A9\u062F \u067E\u0631\u0633\u0646\u0644\u06CC", key: "personnelNumber", width: 16 },
@@ -96774,7 +97146,7 @@ async function generateEmployeeTemplateBuffer() {
     cell.border = BORDER_HEADER;
   });
   const arrayBuffer = await wb.xlsx.writeBuffer();
-  return Buffer.from(arrayBuffer);
+  return Buffer.from(new Uint8Array(arrayBuffer));
 }
 async function parseEmployeesFromExcel(buffer) {
   const wb = new import_exceljs.default.Workbook();
@@ -96830,8 +97202,20 @@ var CURRENT_DIR2 = typeof __dirname !== "undefined" ? __dirname : import_path2.d
 var app = (0, import_express.default)();
 app.use(import_express.default.json({ limit: "25mb" }));
 app.use(import_express.default.raw({ type: "application/octet-stream", limit: "15mb" }));
-var ADB_BRIDGE_BASE_URL = "http://127.0.0.1:8765";
+var ADB_BRIDGE_PORT = 18475;
+var ADB_BRIDGE_BASE_URL = `http://127.0.0.1:${ADB_BRIDGE_PORT}`;
 var VALID_POLICIES = /* @__PURE__ */ new Set(["SMART", "PREFER_WINDOWS", "PREFER_ANDROID"]);
+function normalizeSyncPolicy(raw) {
+  const upper = String(raw || "SMART").trim().toUpperCase();
+  if (upper === "PREFER_WINDOWS" || upper === "WINDOWS_WINS") return "PREFER_WINDOWS";
+  if (upper === "PREFER_ANDROID" || upper === "ANDROID_WINS") return "PREFER_ANDROID";
+  return "SMART";
+}
+function toAndroidSyncPolicy(policy) {
+  if (policy === "PREFER_WINDOWS") return "WINDOWS_WINS";
+  if (policy === "PREFER_ANDROID") return "ANDROID_WINS";
+  return "MERGE_LATEST";
+}
 function parsePositiveInt(val) {
   const n = Number(val);
   if (!Number.isInteger(n) || n <= 0) return null;
@@ -96868,7 +97252,7 @@ app.post("/api/branches", (req, res) => {
   if (duplicate) {
     return res.status(409).json({ error: "\u0634\u0639\u0628\u0647\u200C\u0627\u06CC \u0628\u0627 \u0627\u06CC\u0646 \u06A9\u062F \u0642\u0628\u0644\u0627\u064B \u062B\u0628\u062A \u0634\u062F\u0647 \u0627\u0633\u062A." });
   }
-  const province = String(req.body?.province ?? "").trim();
+  const province = String(req.body?.province ?? "").trim() || "\u06CC\u0632\u062F";
   const city = String(req.body?.city ?? "").trim();
   const orgTitle = String(req.body?.orgTitle ?? "").trim() || "\u0633\u0627\u0632\u0645\u0627\u0646 \u062A\u0623\u0645\u06CC\u0646 \u0627\u062C\u062A\u0645\u0627\u0639\u06CC";
   const itOfficerName = String(req.body?.itOfficerName ?? "").trim();
@@ -96904,7 +97288,7 @@ app.put("/api/branches/:id", (req, res) => {
   ).run(
     branchCode,
     branchName,
-    String(req.body?.province ?? "").trim(),
+    String(req.body?.province ?? "").trim() || "\u06CC\u0632\u062F",
     String(req.body?.city ?? "").trim(),
     String(req.body?.orgTitle ?? "").trim() || "\u0633\u0627\u0632\u0645\u0627\u0646 \u062A\u0623\u0645\u06CC\u0646 \u0627\u062C\u062A\u0645\u0627\u0639\u06CC",
     String(req.body?.itOfficerName ?? "").trim(),
@@ -96926,15 +97310,15 @@ app.get("/api/dashboard", (req, res) => {
   const assetStats = db.prepare(
     `SELECT
         COUNT(*) as totalAssets,
-        SUM(CASE WHEN status = '\u0641\u0639\u0627\u0644' THEN 1 ELSE 0 END) as activeAssets,
-        SUM(CASE WHEN status = '\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631' THEN 1 ELSE 0 END) as inRepairAssets,
-        SUM(CASE WHEN status = '\u062F\u0631 \u0627\u0646\u0628\u0627\u0631' THEN 1 ELSE 0 END) as storageAssets,
-        SUM(CASE WHEN status = '\u0627\u0633\u0642\u0627\u0637 \u0648 \u0631\u0627\u06A9\u062F' THEN 1 ELSE 0 END) as decommissionedAssets
+        SUM(CASE WHEN status IN ('\u0641\u0639\u0627\u0644 - \u062A\u062D\u0648\u06CC\u0644', '\u0641\u0639\u0627\u0644') THEN 1 ELSE 0 END) as activeAssets,
+        SUM(CASE WHEN status IN ('\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u0639\u0645\u06CC\u0631', '\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631') THEN 1 ELSE 0 END) as inRepairAssets,
+        SUM(CASE WHEN status IN ('\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631', '\u062F\u0631 \u0627\u0646\u0628\u0627\u0631') THEN 1 ELSE 0 END) as storageAssets,
+        SUM(CASE WHEN status IN ('\u0627\u0633\u0642\u0627\u0637\u06CC', '\u0627\u0633\u0642\u0627\u0637 \u0648 \u0631\u0627\u06A9\u062F') THEN 1 ELSE 0 END) as decommissionedAssets
        FROM assets WHERE branchId = ?`
   ).get(branchId);
   const empCount = db.prepare("SELECT COUNT(*) as c FROM employees WHERE branchId = ?").get(branchId).c;
   const locCount = db.prepare("SELECT COUNT(*) as c FROM locations WHERE branchId = ?").get(branchId).c;
-  const openTickets = db.prepare("SELECT COUNT(*) as c FROM maintenance_tickets WHERE branchId = ? AND status NOT IN ('\u062A\u0639\u0645\u06CC\u0631 \u0634\u062F\u0647', '\u062A\u062D\u0648\u06CC\u0644 \u0634\u062F\u0647')").get(branchId).c;
+  const openTickets = db.prepare("SELECT COUNT(*) as c FROM maintenance_tickets WHERE branchId = ? AND status NOT IN ('\u062A\u06A9\u0645\u06CC\u0644 \u0634\u062F\u0647', '\u062A\u0639\u0645\u06CC\u0631 \u0634\u062F\u0647', '\u062A\u062D\u0648\u06CC\u0644 \u0634\u062F\u0647')").get(branchId).c;
   const portStats = db.prepare(
     `SELECT
         COUNT(*) as totalPorts,
@@ -96942,10 +97326,35 @@ app.get("/api/dashboard", (req, res) => {
         SUM(CASE WHEN status = 'reserved' THEN 1 ELSE 0 END) as reservedPorts
        FROM network_nodes WHERE branchId = ?`
   ).get(branchId);
-  const lowStockConsumables = db.prepare("SELECT COUNT(*) as c FROM consumables WHERE branchId = ? AND quantity <= minThreshold").get(branchId).c;
+  const lowStockConsumables = db.prepare("SELECT COUNT(*) as c FROM consumables WHERE branchId = ? AND status = '\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631'").get(branchId).c;
   const categoryCounts = db.prepare("SELECT category, COUNT(*) as count FROM assets WHERE branchId = ? GROUP BY category ORDER BY count DESC").all(branchId);
   const recentTransfers = db.prepare("SELECT * FROM asset_transfers WHERE branchId = ? ORDER BY transferDate DESC, id DESC LIMIT 6").all(branchId);
   const recentTickets = db.prepare("SELECT * FROM maintenance_tickets WHERE branchId = ? ORDER BY sentDate DESC, id DESC LIMIT 6").all(branchId);
+  const ipMap = /* @__PURE__ */ new Map();
+  const ipAssets = db.prepare("SELECT id, assetCode, category, brand, model, ipAddress FROM assets WHERE branchId = ? AND TRIM(ipAddress) != ''").all(branchId);
+  const linkedAssetIdsByIp = /* @__PURE__ */ new Set();
+  for (const a of ipAssets) {
+    const ip = toEnglishDigits(a.ipAddress).trim();
+    if (!ip) continue;
+    const label = `${a.assetCode} (${[a.category, a.brand, a.model].filter(Boolean).join(" ")})`;
+    const list = ipMap.get(ip) || [];
+    list.push(label);
+    ipMap.set(ip, list);
+    linkedAssetIdsByIp.add(`${ip}::${a.id}`);
+  }
+  const ipNodes = db.prepare("SELECT nodeCode, connectedAssetId, connectedDeviceTitle, ipAddress FROM network_nodes WHERE branchId = ? AND TRIM(ipAddress) != ''").all(branchId);
+  for (const n of ipNodes) {
+    const ip = toEnglishDigits(n.ipAddress).trim();
+    if (!ip) continue;
+    if (n.connectedAssetId && linkedAssetIdsByIp.has(`${ip}::${n.connectedAssetId}`)) {
+      continue;
+    }
+    const label = `\u0646\u0648\u062F ${n.nodeCode}${n.connectedDeviceTitle ? ` (${n.connectedDeviceTitle})` : ""}`;
+    const list = ipMap.get(ip) || [];
+    list.push(label);
+    ipMap.set(ip, list);
+  }
+  const ipConflicts = Array.from(ipMap.entries()).filter(([, items]) => items.length > 1).map(([ipAddress, items]) => ({ ipAddress, items }));
   res.json({
     totalAssets: assetStats.totalAssets || 0,
     activeAssets: assetStats.activeAssets || 0,
@@ -96961,7 +97370,8 @@ app.get("/api/dashboard", (req, res) => {
     lowStockConsumables,
     categoryCounts,
     recentTransfers,
-    recentTickets
+    recentTickets,
+    ipConflicts
   });
 });
 app.get("/api/employees", (req, res) => {
@@ -97013,6 +97423,7 @@ app.put("/api/employees/:id", (req, res) => {
   );
   if (prev.fullName !== fullName) {
     db.prepare("UPDATE assets SET currentEmployeeName = ? WHERE currentEmployeeId = ?").run(fullName, id);
+    db.prepare("UPDATE consumables SET currentEmployeeName = ? WHERE currentEmployeeId = ?").run(fullName, id);
   }
   const updated = db.prepare("SELECT * FROM employees WHERE id = ?").get(id);
   res.json(updated);
@@ -97025,10 +97436,15 @@ app.delete("/api/employees/:id", (req, res) => {
   res.json({ ok: true });
 });
 app.get("/api/employees/template", async (_req, res) => {
-  const buf = await generateEmployeeTemplateBuffer();
-  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.setHeader("Content-Disposition", 'attachment; filename="TaminNet-Employees-Template.xlsx"');
-  res.send(buf);
+  try {
+    const buf = await generateEmployeeTemplateBuffer();
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", 'attachment; filename="TaminNet-Employees-Template.xlsx"');
+    res.setHeader("Content-Length", String(buf.length));
+    res.end(buf);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062A\u0648\u0644\u06CC\u062F \u0641\u0627\u06CC\u0644 \u0646\u0645\u0648\u0646\u0647 \u0627\u06A9\u0633\u0644" });
+  }
 });
 app.post("/api/employees/import", async (req, res) => {
   const branchId = getBranchIdParam(req, res);
@@ -97134,6 +97550,12 @@ app.delete("/api/locations/:id", (req, res) => {
   db.prepare("DELETE FROM locations WHERE id = ?").run(id);
   res.json({ ok: true });
 });
+app.post("/api/locations/seed-defaults", (req, res) => {
+  const branchId = getBranchIdParam(req, res);
+  if (!branchId) return;
+  const added = seedStandardLocationsForBranch(branchId);
+  res.json({ added });
+});
 function syncNodeWithAsset(branchId, asset) {
   const nodeCode = asset.networkNode.trim().toUpperCase();
   db.prepare(
@@ -97158,13 +97580,18 @@ function autoLearnAssetOptions(asset) {
   const isCase = asset.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" && asset.computerType === "\u06A9\u06CC\u0633";
   if (!isCase) {
     if (asset.brand && asset.category) {
-      ensureConfigOption("BRAND", asset.category, asset.brand);
+      const brandGroup = resolveBrandItemGroup(asset.category, asset.computerType);
+      ensureConfigOption("BRAND", brandGroup, asset.brand);
+      if (brandGroup !== asset.category) {
+        ensureConfigOption("BRAND", asset.category, asset.brand);
+      }
     }
-    if (asset.brand && asset.model) {
-      ensureConfigOption("MODEL", asset.brand, asset.model);
+    if (asset.brand && asset.model && asset.category) {
+      const modelGroup = resolveModelItemGroup(asset.category, asset.brand, asset.computerType);
+      ensureConfigOption("MODEL", modelGroup, asset.model);
     }
   }
-  if (asset.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631") {
+  if (asset.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" || asset.category === "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E") {
     if (asset.caseName) ensureConfigOption("HARDWARE", "CASE_NAME", asset.caseName);
     if (asset.motherboard) ensureConfigOption("HARDWARE", "MOTHERBOARD", asset.motherboard);
     if (asset.cpuType) ensureConfigOption("HARDWARE", "CPU_TYPE", asset.cpuType);
@@ -97172,6 +97599,8 @@ function autoLearnAssetOptions(asset) {
     if (asset.ramSize) ensureConfigOption("HARDWARE", "RAM_SIZE", asset.ramSize);
     if (asset.storageDetails) ensureConfigOption("HARDWARE", "STORAGE", asset.storageDetails);
   }
+  if (asset.screenSize) ensureConfigOption("HARDWARE", "MONITOR_SIZE", asset.screenSize);
+  if (asset.powerRating) ensureConfigOption("HARDWARE", "UPS_RATING", asset.powerRating);
 }
 app.get("/api/assets", (req, res) => {
   const branchId = getBranchIdParam(req, res);
@@ -97216,7 +97645,7 @@ app.post("/api/assets", (req, res) => {
     String(clean.macAddress || "").trim(),
     String(clean.voipExtension || "").trim(),
     clean.isNetworkEnabled ? 1 : 0,
-    String(clean.status || "\u0641\u0639\u0627\u0644").trim(),
+    String(clean.status || (clean.currentEmployeeName ? "\u0641\u0639\u0627\u0644 - \u062A\u062D\u0648\u06CC\u0644" : "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631")).trim(),
     clean.currentEmployeeId ? Number(clean.currentEmployeeId) : null,
     String(clean.currentEmployeeName || "").trim(),
     String(clean.currentLocationName || "").trim(),
@@ -97230,7 +97659,7 @@ app.post("/api/assets", (req, res) => {
   if (created.currentEmployeeName || created.currentLocationName) {
     db.prepare(
       `INSERT INTO asset_transfers (branchId, assetId, assetCode, fromEmployeeId, fromEmployeeName, toEmployeeId, toEmployeeName, fromLocation, toLocation, transferDate, transferReason, documentNumber)
-       VALUES (?, ?, ?, NULL, '', ?, ?, '\u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A', ?, ?, '\u062A\u062D\u0648\u06CC\u0644 \u0627\u0648\u0644\u06CC\u0647 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631', '')`
+       VALUES (?, ?, ?, NULL, '', ?, ?, '\u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A', ?, ?, '\u062A\u062E\u0635\u06CC\u0635 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631', '')`
     ).run(
       branchId,
       created.id,
@@ -97312,10 +97741,11 @@ app.post("/api/assets/:id/transfer", (req, res) => {
   const toEmployeeId = req.body?.toEmployeeId ? Number(req.body.toEmployeeId) : null;
   const toEmployeeName = String(req.body?.toEmployeeName ?? "").trim();
   const toLocation = String(req.body?.toLocation ?? "").trim();
-  const transferReason = String(req.body?.transferReason ?? "").trim() || "\u062C\u0627\u0628\u062C\u0627\u06CC\u06CC \u062F\u0627\u062E\u0644\u06CC \u0648\u0627\u062D\u062F";
+  const transferReason = String(req.body?.transferReason ?? "").trim() || "\u062C\u0627\u0628\u062C\u0627\u06CC\u06CC \u0628\u06CC\u0646 \u0648\u0627\u062D\u062F\u0647\u0627";
   const documentNumber = toEnglishDigits(String(req.body?.documentNumber ?? "")).trim();
   const newStatus = String(req.body?.status ?? asset.status).trim();
   const transferDate = Number(req.body?.transferDate) || Date.now();
+  const returningToStorage = !toEmployeeId && !toEmployeeName && (newStatus === "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631" || newStatus === "\u0627\u0633\u0642\u0627\u0637\u06CC");
   const tx = db.transaction(() => {
     db.prepare(
       `INSERT INTO asset_transfers (branchId, assetId, assetCode, fromEmployeeId, fromEmployeeName, toEmployeeId, toEmployeeName, fromLocation, toLocation, transferDate, transferReason, documentNumber)
@@ -97334,9 +97764,15 @@ app.post("/api/assets/:id/transfer", (req, res) => {
       transferReason,
       documentNumber
     );
-    db.prepare(
-      `UPDATE assets SET currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?, assignedDate=?, status=? WHERE id=?`
-    ).run(toEmployeeId, toEmployeeName, toLocation, transferDate, newStatus, asset.id);
+    if (returningToStorage) {
+      db.prepare(
+        `UPDATE assets SET currentEmployeeId=NULL, currentEmployeeName='', currentLocationName=?, assignedDate=?, status=?, networkNode='' WHERE id=?`
+      ).run(toLocation || "\u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A", transferDate, newStatus, asset.id);
+    } else {
+      db.prepare(
+        `UPDATE assets SET currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?, assignedDate=?, status=? WHERE id=?`
+      ).run(toEmployeeId, toEmployeeName, toLocation, transferDate, newStatus, asset.id);
+    }
   });
   tx();
   const updated = db.prepare("SELECT * FROM assets WHERE id = ?").get(id);
@@ -97366,7 +97802,7 @@ app.post("/api/tickets", (req, res) => {
   const ticketNumber = toEnglishDigits(String(req.body?.ticketNumber ?? "")).trim() || `TK-${branch?.branchCode || "0000"}-${String(count + 1).padStart(4, "0")}`;
   const assetId = req.body?.assetId ? Number(req.body.assetId) : null;
   const sentDate = Number(req.body?.sentDate) || Date.now();
-  const status = String(req.body?.status || "\u062B\u0628\u062A \u0634\u062F\u0647").trim();
+  const status = String(req.body?.status || "\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u0639\u0645\u06CC\u0631").trim();
   const info = db.prepare(
     `INSERT INTO maintenance_tickets (
         branchId, ticketNumber, assetId, assetCode, assetTitle, employeeName, locationName,
@@ -97383,7 +97819,7 @@ app.post("/api/tickets", (req, res) => {
     String(req.body?.locationName ?? "").trim(),
     issueDescription,
     String(req.body?.repairType ?? "").trim(),
-    String(req.body?.repairLocation ?? "\u062F\u0627\u062E\u0644 \u0634\u0639\u0628\u0647").trim(),
+    String(req.body?.repairLocation ?? "\u062F\u0631\u0648\u0646\u200C\u0633\u0627\u0632\u0645\u0627\u0646\u06CC").trim(),
     String(req.body?.vendorOrServiceCenter ?? "").trim(),
     String(req.body?.priority ?? "\u0639\u0627\u062F\u06CC").trim(),
     status,
@@ -97393,8 +97829,10 @@ app.post("/api/tickets", (req, res) => {
     String(req.body?.solutionNotes ?? "").trim()
   );
   const ticketId = Number(info.lastInsertRowid);
-  if (assetId && status !== "\u062A\u0639\u0645\u06CC\u0631 \u0634\u062F\u0647" && status !== "\u062A\u062D\u0648\u06CC\u0644 \u0634\u062F\u0647") {
-    db.prepare("UPDATE assets SET status='\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631', lastMaintenanceDate=? WHERE id=?").run(sentDate, assetId);
+  const isClosedOnCreate = ["\u062A\u06A9\u0645\u06CC\u0644 \u0634\u062F\u0647", "\u062A\u0639\u0645\u06CC\u0631 \u0634\u062F\u0647", "\u062A\u062D\u0648\u06CC\u0644 \u0634\u062F\u0647"].includes(status);
+  if (assetId && !isClosedOnCreate) {
+    const assetRepairStatus = status === "\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631" ? "\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631" : "\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u0639\u0645\u06CC\u0631";
+    db.prepare("UPDATE assets SET status=?, lastMaintenanceDate=? WHERE id=?").run(assetRepairStatus, sentDate, assetId);
   }
   db.prepare(
     `INSERT INTO maintenance_logs (branchId, assetId, assetCode, ticketId, ticketNumber, actionTitle, statusSnapshot, technicianName, partsUsed, costAmount, notes, loggedAt)
@@ -97420,7 +97858,7 @@ app.put("/api/tickets/:id", (req, res) => {
   const prev = db.prepare("SELECT * FROM maintenance_tickets WHERE id = ?").get(id);
   if (!prev) return res.status(404).json({ error: "\u062A\u06CC\u06A9\u062A \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
   const status = String(req.body?.status || prev.status).trim();
-  const isClosed = status === "\u062A\u0639\u0645\u06CC\u0631 \u0634\u062F\u0647" || status === "\u062A\u062D\u0648\u06CC\u0644 \u0634\u062F\u0647";
+  const isClosed = ["\u062A\u06A9\u0645\u06CC\u0644 \u0634\u062F\u0647", "\u062A\u0639\u0645\u06CC\u0631 \u0634\u062F\u0647", "\u062A\u062D\u0648\u06CC\u0644 \u0634\u062F\u0647"].includes(status);
   const returnDate = req.body?.returnDate !== void 0 ? req.body.returnDate : isClosed ? Date.now() : prev.returnDate;
   db.prepare(
     `UPDATE maintenance_tickets SET
@@ -97441,9 +97879,16 @@ app.put("/api/tickets/:id", (req, res) => {
   );
   if (prev.assetId) {
     if (isClosed) {
-      db.prepare("UPDATE assets SET status='\u0641\u0639\u0627\u0644', lastMaintenanceDate=? WHERE id=?").run(Date.now(), prev.assetId);
+      const targetAsset = db.prepare("SELECT currentEmployeeId, currentEmployeeName FROM assets WHERE id = ?").get(prev.assetId);
+      const restoredStatus = targetAsset && (targetAsset.currentEmployeeId || targetAsset.currentEmployeeName) ? "\u0641\u0639\u0627\u0644 - \u062A\u062D\u0648\u06CC\u0644" : "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631";
+      db.prepare("UPDATE assets SET status=?, lastMaintenanceDate=? WHERE id=?").run(
+        restoredStatus,
+        Date.now(),
+        prev.assetId
+      );
     } else {
-      db.prepare("UPDATE assets SET status='\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631' WHERE id=?").run(prev.assetId);
+      const assetRepairStatus = status === "\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631" ? "\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631" : "\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u0639\u0645\u06CC\u0631";
+      db.prepare("UPDATE assets SET status=? WHERE id=?").run(assetRepairStatus, prev.assetId);
     }
   }
   if (status !== prev.status) {
@@ -97535,12 +97980,13 @@ app.put("/api/network-nodes/:id", (req, res) => {
   if (!id) return res.status(400).json({ error: "\u0634\u0646\u0627\u0633\u0647 \u067E\u0648\u0631\u062A \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A." });
   const prev = db.prepare("SELECT * FROM network_nodes WHERE id = ?").get(id);
   if (!prev) return res.status(404).json({ error: "\u067E\u0648\u0631\u062A \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
-  const status = ["idle", "active", "reserved"].includes(String(req.body?.status)) ? String(req.body.status) : prev.status;
-  const connectedAssetId = status === "idle" ? null : req.body?.connectedAssetId ? Number(req.body.connectedAssetId) : null;
-  const connectedDeviceTitle = status === "idle" ? "" : String(req.body?.connectedDeviceTitle ?? "").trim();
-  const ipAddress = status === "idle" ? "" : toEnglishDigits(String(req.body?.ipAddress ?? "")).trim();
-  const locationOrUser = status === "idle" ? "" : String(req.body?.locationOrUser ?? "").trim();
-  const rackLocation = String(req.body?.rackLocation ?? prev.rackLocation).trim() || "\u0631\u06A9 \u0634\u0639\u0628\u0647 \u0627\u0635\u0644\u06CC";
+  const status = ["idle", "active", "reserved", "faulty"].includes(String(req.body?.status)) ? String(req.body.status) : prev.status;
+  const clearBinding = status === "idle" || status === "faulty";
+  const connectedAssetId = clearBinding ? null : req.body?.connectedAssetId ? Number(req.body.connectedAssetId) : null;
+  const connectedDeviceTitle = clearBinding ? "" : String(req.body?.connectedDeviceTitle ?? "").trim();
+  const ipAddress = clearBinding ? "" : toEnglishDigits(String(req.body?.ipAddress ?? "")).trim();
+  const locationOrUser = clearBinding ? "" : String(req.body?.locationOrUser ?? "").trim();
+  const rackLocation = String(req.body?.rackLocation ?? prev.rackLocation).trim() || "\u0631\u06A9 \u0633\u0648\u0626\u06CC\u0686\u200C\u0647\u0627";
   db.prepare(
     `UPDATE network_nodes
      SET status=?, connectedAssetId=?, connectedDeviceTitle=?, ipAddress=?, vlan='', switchPort='', locationOrUser=?, rackLocation=?
@@ -97561,52 +98007,241 @@ app.delete("/api/network-nodes/:id", (req, res) => {
   db.prepare("DELETE FROM network_nodes WHERE id = ?").run(id);
   res.json({ ok: true });
 });
+function buildConsumableAutoName(category, brand, model, connectionType, customName) {
+  const cleanCustom = customName.trim();
+  if (cleanCustom) return cleanCustom;
+  if (category === "\u0645\u0627\u0648\u0633" || category === "\u06A9\u06CC\u0628\u0648\u0631\u062F") {
+    return [category, brand, model, connectionType].filter(Boolean).join(" ");
+  }
+  if (category === "\u06A9\u0627\u0631\u062A\u0631\u06CC\u062C") {
+    return [category, model || brand].filter(Boolean).join(" ");
+  }
+  return [category, brand, model].filter(Boolean).join(" ");
+}
 app.get("/api/consumables", (req, res) => {
   const branchId = getBranchIdParam(req, res);
   if (!branchId) return;
-  const rows = db.prepare("SELECT * FROM consumables WHERE branchId = ? ORDER BY name ASC").all(branchId);
+  const rows = db.prepare("SELECT * FROM consumables WHERE branchId = ? ORDER BY updatedAt DESC, id DESC").all(branchId);
   res.json(rows);
 });
 app.post("/api/consumables", (req, res) => {
   const branchId = getBranchIdParam(req, res);
   if (!branchId) return;
-  const name = String(req.body?.name ?? "").trim();
+  const category = String(req.body?.category ?? "\u0645\u0627\u0648\u0633").trim() || "\u0645\u0627\u0648\u0633";
+  const serialNumber = toEnglishDigits(String(req.body?.serialNumber ?? "")).trim();
+  if (!serialNumber) {
+    return res.status(400).json({ error: "\u062B\u0628\u062A \u0634\u0645\u0627\u0631\u0647 \u0633\u0631\u06CC\u0627\u0644 \u0628\u0631\u0627\u06CC \u0631\u0647\u06AF\u06CC\u0631\u06CC \u0642\u0637\u0639\u0647 \u0645\u0635\u0631\u0641\u06CC \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A." });
+  }
+  const dup = db.prepare("SELECT id FROM consumables WHERE branchId = ? AND UPPER(serialNumber) = UPPER(?)").get(branchId, serialNumber);
+  if (dup) {
+    return res.status(409).json({ error: "\u0642\u0637\u0639\u0647\u200C\u0627\u06CC \u0628\u0627 \u0627\u06CC\u0646 \u0634\u0645\u0627\u0631\u0647 \u0633\u0631\u06CC\u0627\u0644 \u0642\u0628\u0644\u0627\u064B \u062F\u0631 \u0627\u0646\u0628\u0627\u0631 \u0634\u0639\u0628\u0647 \u062B\u0628\u062A \u0634\u062F\u0647 \u0627\u0633\u062A." });
+  }
+  const brand = String(req.body?.brand ?? "").trim();
+  const model = String(req.body?.model ?? "").trim();
+  const connectionType = category === "\u0645\u0627\u0648\u0633" || category === "\u06A9\u06CC\u0628\u0648\u0631\u062F" ? String(req.body?.connectionType ?? "").trim() || "\u0628\u0627\u0633\u06CC\u0645" : "";
+  const compatibleModel = String(req.body?.compatibleModel ?? "").trim();
+  const name = buildConsumableAutoName(category, brand, model, connectionType, String(req.body?.name ?? ""));
   if (!name) return res.status(400).json({ error: "\u0646\u0627\u0645 \u0642\u0637\u0639\u0647 \u0645\u0635\u0631\u0641\u06CC \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A." });
+  const status = ["\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631", "\u062A\u062D\u0648\u06CC\u0644 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631", "\u062E\u0631\u0627\u0628 / \u0627\u0633\u0642\u0627\u0637"].includes(String(req.body?.status ?? "")) ? String(req.body?.status) : "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631";
+  const now = Date.now();
   const info = db.prepare(
-    `INSERT INTO consumables (branchId, name, category, compatibleModel, quantity, minThreshold, unit, notes, updatedAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO consumables (
+        branchId, name, category, compatibleModel, quantity, minThreshold, unit, notes, updatedAt,
+        serialNumber, brand, model, connectionType, status,
+        currentEmployeeId, currentEmployeeName, currentLocationName, currentAssetCode, currentAssetTitle
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, '', '', '', '')`
   ).run(
     branchId,
     name,
-    String(req.body?.category ?? "").trim(),
-    String(req.body?.compatibleModel ?? "").trim(),
-    Math.max(0, Number(req.body?.quantity) || 0),
-    Math.max(0, Number(req.body?.minThreshold) || 2),
+    category,
+    compatibleModel,
+    status === "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631" ? 1 : 0,
+    0,
     String(req.body?.unit ?? "\u0639\u062F\u062F").trim() || "\u0639\u062F\u062F",
     String(req.body?.notes ?? "").trim(),
-    Date.now()
+    now,
+    serialNumber,
+    brand,
+    model,
+    connectionType,
+    status
   );
+  if (category) ensureConfigOption("CONSUMABLE_CAT", "ALL", category);
+  if ((category === "\u0645\u0627\u0648\u0633" || category === "\u06A9\u06CC\u0628\u0648\u0631\u062F") && brand) {
+    ensureConfigOption("BRAND", category, brand);
+  }
+  if (category === "\u06A9\u0627\u0631\u062A\u0631\u06CC\u062C" && model) {
+    ensureConfigOption("MODEL", "\u06A9\u0627\u0631\u062A\u0631\u06CC\u062C", model);
+  }
   res.status(201).json(db.prepare("SELECT * FROM consumables WHERE id = ?").get(Number(info.lastInsertRowid)));
 });
 app.put("/api/consumables/:id", (req, res) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) return res.status(400).json({ error: "\u0634\u0646\u0627\u0633\u0647 \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A." });
-  const name = String(req.body?.name ?? "").trim();
+  const prev = db.prepare("SELECT * FROM consumables WHERE id = ?").get(id);
+  if (!prev) return res.status(404).json({ error: "\u0642\u0637\u0639\u0647 \u0645\u0635\u0631\u0641\u06CC \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+  const category = String(req.body?.category ?? prev.category).trim() || "\u0645\u0627\u0648\u0633";
+  const serialNumber = toEnglishDigits(String(req.body?.serialNumber ?? prev.serialNumber ?? "")).trim();
+  if (!serialNumber) {
+    return res.status(400).json({ error: "\u062B\u0628\u062A \u0634\u0645\u0627\u0631\u0647 \u0633\u0631\u06CC\u0627\u0644 \u0628\u0631\u0627\u06CC \u0642\u0637\u0639\u0647 \u0645\u0635\u0631\u0641\u06CC \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A." });
+  }
+  const dup = db.prepare("SELECT id FROM consumables WHERE branchId = ? AND UPPER(serialNumber) = UPPER(?) AND id != ?").get(prev.branchId, serialNumber, id);
+  if (dup) {
+    return res.status(409).json({ error: "\u0642\u0637\u0639\u0647 \u062F\u06CC\u06AF\u0631\u06CC \u0628\u0627 \u0627\u06CC\u0646 \u0634\u0645\u0627\u0631\u0647 \u0633\u0631\u06CC\u0627\u0644 \u062F\u0631 \u0634\u0639\u0628\u0647 \u0648\u062C\u0648\u062F \u062F\u0627\u0631\u062F." });
+  }
+  const brand = String(req.body?.brand ?? prev.brand ?? "").trim();
+  const model = String(req.body?.model ?? prev.model ?? "").trim();
+  const connectionType = category === "\u0645\u0627\u0648\u0633" || category === "\u06A9\u06CC\u0628\u0648\u0631\u062F" ? String(req.body?.connectionType ?? prev.connectionType ?? "").trim() || "\u0628\u0627\u0633\u06CC\u0645" : "";
+  const compatibleModel = String(req.body?.compatibleModel ?? prev.compatibleModel ?? "").trim();
+  const name = buildConsumableAutoName(category, brand, model, connectionType, String(req.body?.name ?? ""));
   if (!name) return res.status(400).json({ error: "\u0646\u0627\u0645 \u0642\u0637\u0639\u0647 \u0645\u0635\u0631\u0641\u06CC \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A." });
+  const nextStatus = ["\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631", "\u062A\u062D\u0648\u06CC\u0644 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631", "\u062E\u0631\u0627\u0628 / \u0627\u0633\u0642\u0627\u0637"].includes(String(req.body?.status ?? "")) ? String(req.body?.status) : prev.status || "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631";
+  const clearHolder = nextStatus !== "\u062A\u062D\u0648\u06CC\u0644 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631";
   db.prepare(
-    `UPDATE consumables SET name=?, category=?, compatibleModel=?, quantity=?, minThreshold=?, unit=?, notes=?, updatedAt=? WHERE id=?`
+    `UPDATE consumables SET
+      name=?, category=?, compatibleModel=?, quantity=?, unit=?, notes=?, updatedAt=?,
+      serialNumber=?, brand=?, model=?, connectionType=?, status=?,
+      currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?, currentAssetCode=?, currentAssetTitle=?
+     WHERE id=?`
   ).run(
     name,
-    String(req.body?.category ?? "").trim(),
-    String(req.body?.compatibleModel ?? "").trim(),
-    Math.max(0, Number(req.body?.quantity) || 0),
-    Math.max(0, Number(req.body?.minThreshold) || 2),
-    String(req.body?.unit ?? "\u0639\u062F\u062F").trim() || "\u0639\u062F\u062F",
-    String(req.body?.notes ?? "").trim(),
+    category,
+    compatibleModel,
+    nextStatus === "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631" ? 1 : 0,
+    String(req.body?.unit ?? prev.unit ?? "\u0639\u062F\u062F").trim() || "\u0639\u062F\u062F",
+    String(req.body?.notes ?? prev.notes ?? "").trim(),
     Date.now(),
+    serialNumber,
+    brand,
+    model,
+    connectionType,
+    nextStatus,
+    clearHolder ? null : prev.currentEmployeeId,
+    clearHolder ? "" : prev.currentEmployeeName,
+    clearHolder ? "" : prev.currentLocationName,
+    clearHolder ? "" : prev.currentAssetCode,
+    clearHolder ? "" : prev.currentAssetTitle,
     id
   );
+  if (prev.serialNumber !== serialNumber) {
+    db.prepare("UPDATE consumable_issues SET serialNumber = ? WHERE consumableId = ?").run(serialNumber, id);
+  }
+  if ((category === "\u0645\u0627\u0648\u0633" || category === "\u06A9\u06CC\u0628\u0648\u0631\u062F") && brand) {
+    ensureConfigOption("BRAND", category, brand);
+  }
+  if (category === "\u06A9\u0627\u0631\u062A\u0631\u06CC\u062C" && model) {
+    ensureConfigOption("MODEL", "\u06A9\u0627\u0631\u062A\u0631\u06CC\u062C", model);
+  }
   res.json(db.prepare("SELECT * FROM consumables WHERE id = ?").get(id));
+});
+app.post("/api/consumables/:id/issue", (req, res) => {
+  const id = parsePositiveInt(req.params.id);
+  if (!id) return res.status(400).json({ error: "\u0634\u0646\u0627\u0633\u0647 \u0642\u0637\u0639\u0647 \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A." });
+  const item = db.prepare("SELECT * FROM consumables WHERE id = ?").get(id);
+  if (!item) return res.status(404).json({ error: "\u0642\u0637\u0639\u0647 \u0645\u0635\u0631\u0641\u06CC \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+  const employeeId = parsePositiveInt(req.body?.employeeId);
+  if (!employeeId) {
+    return res.status(400).json({ error: "\u0627\u0646\u062A\u062E\u0627\u0628 \u0647\u0645\u06A9\u0627\u0631 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647 \u0627\u0632 \u0641\u0647\u0631\u0633\u062A \u067E\u0631\u0633\u0646\u0644 \u0634\u0639\u0628\u0647 \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A." });
+  }
+  const emp = db.prepare("SELECT * FROM employees WHERE id = ? AND branchId = ?").get(employeeId, item.branchId);
+  if (!emp) {
+    return res.status(404).json({ error: "\u0647\u0645\u06A9\u0627\u0631 \u0627\u0646\u062A\u062E\u0627\u0628\u200C\u0634\u062F\u0647 \u062F\u0631 \u0641\u0647\u0631\u0633\u062A \u067E\u0631\u0633\u0646\u0644 \u0627\u06CC\u0646 \u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+  }
+  const isTransfer = item.status === "\u062A\u062D\u0648\u06CC\u0644 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631" && Boolean(item.currentEmployeeName);
+  if (isTransfer && item.currentEmployeeId === emp.id) {
+    return res.status(400).json({ error: "\u0627\u06CC\u0646 \u0642\u0637\u0639\u0647 \u0647\u0645\u200C\u0627\u06A9\u0646\u0648\u0646 \u062F\u0631 \u0627\u062E\u062A\u06CC\u0627\u0631 \u0647\u0645\u06CC\u0646 \u0647\u0645\u06A9\u0627\u0631 \u0627\u0633\u062A." });
+  }
+  const actionType = isTransfer ? "\u062C\u0627\u0628\u062C\u0627\u06CC\u06CC \u0628\u06CC\u0646 \u0647\u0645\u06A9\u0627\u0631\u0627\u0646" : "\u062A\u062D\u0648\u06CC\u0644 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631";
+  const fromEmployeeName = isTransfer ? item.currentEmployeeName : "\u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A";
+  const locationName = String(req.body?.locationName ?? "").trim() || emp.defaultLocation || "";
+  const assetId = req.body?.assetId ? parsePositiveInt(req.body.assetId) : null;
+  const assetCode = normalizeAssetCode(String(req.body?.assetCode ?? ""));
+  const assetTitle = String(req.body?.assetTitle ?? "").trim();
+  const notes = String(req.body?.notes ?? "").trim();
+  const issuedAt = Number(req.body?.issuedAt) || Date.now();
+  const tx = db.transaction(() => {
+    db.prepare(
+      `UPDATE consumables SET
+        status='\u062A\u062D\u0648\u06CC\u0644 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631', quantity=0, updatedAt=?,
+        currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?,
+        currentAssetCode=?, currentAssetTitle=?
+       WHERE id=?`
+    ).run(issuedAt, emp.id, emp.fullName, locationName, assetCode, assetTitle, item.id);
+    const info = db.prepare(
+      `INSERT INTO consumable_issues (
+          branchId, consumableId, consumableName, category, unit, quantity,
+          employeeId, employeeName, locationName, assetId, assetCode, assetTitle,
+          issuedAt, notes, serialNumber, actionType, fromEmployeeName
+        ) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      item.branchId,
+      item.id,
+      item.name,
+      item.category,
+      item.unit || "\u0639\u062F\u062F",
+      emp.id,
+      emp.fullName,
+      locationName,
+      assetId,
+      assetCode,
+      assetTitle,
+      issuedAt,
+      notes,
+      item.serialNumber || "",
+      actionType,
+      fromEmployeeName
+    );
+    return Number(info.lastInsertRowid);
+  });
+  const issueId = tx();
+  res.status(201).json({
+    consumable: db.prepare("SELECT * FROM consumables WHERE id = ?").get(item.id),
+    issue: db.prepare("SELECT * FROM consumable_issues WHERE id = ?").get(issueId)
+  });
+});
+app.post("/api/consumables/:id/return", (req, res) => {
+  const id = parsePositiveInt(req.params.id);
+  if (!id) return res.status(400).json({ error: "\u0634\u0646\u0627\u0633\u0647 \u0642\u0637\u0639\u0647 \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A." });
+  const item = db.prepare("SELECT * FROM consumables WHERE id = ?").get(id);
+  if (!item) return res.status(404).json({ error: "\u0642\u0637\u0639\u0647 \u0645\u0635\u0631\u0641\u06CC \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+  const fromEmployeeName = item.currentEmployeeName || "\u0646\u0627\u0645\u0634\u062E\u0635";
+  const nextStatus = req.body?.markFaulty ? "\u062E\u0631\u0627\u0628 / \u0627\u0633\u0642\u0627\u0637" : "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631";
+  const notes = String(req.body?.notes ?? "").trim();
+  const returnedAt = Date.now();
+  const tx = db.transaction(() => {
+    db.prepare(
+      `UPDATE consumables SET
+        status=?, quantity=?, updatedAt=?,
+        currentEmployeeId=NULL, currentEmployeeName='', currentLocationName='',
+        currentAssetCode='', currentAssetTitle=?
+       WHERE id=?`
+    ).run(nextStatus, nextStatus === "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631" ? 1 : 0, returnedAt, "", item.id);
+    const info = db.prepare(
+      `INSERT INTO consumable_issues (
+          branchId, consumableId, consumableName, category, unit, quantity,
+          employeeId, employeeName, locationName, assetId, assetCode, assetTitle,
+          issuedAt, notes, serialNumber, actionType, fromEmployeeName
+        ) VALUES (?, ?, ?, ?, ?, 1, NULL, '\u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A', '\u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A', NULL, ?, ?, ?, ?, ?, '\u0639\u0648\u062F\u062A \u0628\u0647 \u0627\u0646\u0628\u0627\u0631', ?)`
+    ).run(
+      item.branchId,
+      item.id,
+      item.name,
+      item.category,
+      item.unit || "\u0639\u062F\u062F",
+      item.currentAssetCode || "",
+      item.currentAssetTitle || "",
+      returnedAt,
+      notes,
+      item.serialNumber || "",
+      fromEmployeeName
+    );
+    return Number(info.lastInsertRowid);
+  });
+  const issueId = tx();
+  res.json({
+    consumable: db.prepare("SELECT * FROM consumables WHERE id = ?").get(item.id),
+    issue: db.prepare("SELECT * FROM consumable_issues WHERE id = ?").get(issueId)
+  });
 });
 app.patch("/api/consumables/:id/adjust", (req, res) => {
   const id = parsePositiveInt(req.params.id);
@@ -97639,20 +98274,37 @@ app.post("/api/consumable-issues", (req, res) => {
   let consumableName = String(req.body?.consumableName ?? "").trim();
   let category = String(req.body?.category ?? "").trim();
   let unit = String(req.body?.unit ?? "\u0639\u062F\u062F").trim() || "\u0639\u062F\u062F";
+  let serialNumber = toEnglishDigits(String(req.body?.serialNumber ?? "")).trim();
+  let fromEmployeeName = String(req.body?.fromEmployeeName ?? "").trim() || "\u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A";
+  let actionType = String(req.body?.actionType ?? "").trim() || "\u062A\u062D\u0648\u06CC\u0644 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631";
   if (consumableId) {
     const cons = db.prepare("SELECT * FROM consumables WHERE id = ? AND branchId = ?").get(consumableId, branchId);
     if (cons) {
       if (!consumableName) consumableName = cons.name;
       if (!category) category = cons.category;
       if (!req.body?.unit) unit = cons.unit || "\u0639\u062F\u062F";
+      if (!serialNumber) serialNumber = cons.serialNumber || "";
+      if (!req.body?.fromEmployeeName) {
+        fromEmployeeName = cons.currentEmployeeName || "\u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A";
+      }
+      if (!req.body?.actionType && cons.status === "\u062A\u062D\u0648\u06CC\u0644 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631" && cons.currentEmployeeName) {
+        actionType = "\u062C\u0627\u0628\u062C\u0627\u06CC\u06CC \u0628\u06CC\u0646 \u0647\u0645\u06A9\u0627\u0631\u0627\u0646";
+      }
     }
   }
-  const employeeName = String(req.body?.employeeName ?? "").trim();
-  if (!consumableName) return res.status(400).json({ error: "\u0646\u0627\u0645 \u06A9\u0627\u0644\u0627\u06CC \u0645\u0635\u0631\u0641\u06CC \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A." });
-  if (!employeeName) return res.status(400).json({ error: "\u0646\u0627\u0645 \u0647\u0645\u06A9\u0627\u0631 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647 \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A." });
-  const quantity = Math.max(1, Math.floor(Number(req.body?.quantity) || 1));
   const employeeId = req.body?.employeeId ? parsePositiveInt(req.body.employeeId) : null;
-  const locationName = String(req.body?.locationName ?? "").trim();
+  let employeeName = String(req.body?.employeeName ?? "").trim();
+  let locationName = String(req.body?.locationName ?? "").trim();
+  if (employeeId) {
+    const emp = db.prepare("SELECT * FROM employees WHERE id = ? AND branchId = ?").get(employeeId, branchId);
+    if (emp) {
+      employeeName = emp.fullName;
+      if (!locationName) locationName = emp.defaultLocation;
+    }
+  }
+  if (!consumableName) return res.status(400).json({ error: "\u0646\u0627\u0645 \u06A9\u0627\u0644\u0627\u06CC \u0645\u0635\u0631\u0641\u06CC \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A." });
+  if (!employeeName) return res.status(400).json({ error: "\u0627\u0646\u062A\u062E\u0627\u0628 \u0647\u0645\u06A9\u0627\u0631 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647 \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A." });
+  const quantity = Math.max(1, Math.floor(Number(req.body?.quantity) || 1));
   const assetId = req.body?.assetId ? parsePositiveInt(req.body.assetId) : null;
   const assetCode = normalizeAssetCode(String(req.body?.assetCode ?? ""));
   const assetTitle = String(req.body?.assetTitle ?? "").trim();
@@ -97663,8 +98315,8 @@ app.post("/api/consumable-issues", (req, res) => {
       `INSERT INTO consumable_issues (
           branchId, consumableId, consumableName, category, unit, quantity,
           employeeId, employeeName, locationName, assetId, assetCode, assetTitle,
-          issuedAt, notes
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          issuedAt, notes, serialNumber, actionType, fromEmployeeName
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       branchId,
       consumableId,
@@ -97679,15 +98331,19 @@ app.post("/api/consumable-issues", (req, res) => {
       assetCode,
       assetTitle,
       issuedAt,
-      notes
+      notes,
+      serialNumber,
+      actionType,
+      fromEmployeeName
     );
     if (consumableId) {
-      db.prepare("UPDATE consumables SET quantity = MAX(0, quantity - ?), updatedAt = ? WHERE id = ? AND branchId = ?").run(
-        quantity,
-        Date.now(),
-        consumableId,
-        branchId
-      );
+      db.prepare(
+        `UPDATE consumables SET
+          status='\u062A\u062D\u0648\u06CC\u0644 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631', quantity=0, updatedAt=?,
+          currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?,
+          currentAssetCode=?, currentAssetTitle=?
+         WHERE id=? AND branchId=?`
+      ).run(issuedAt, employeeId, employeeName, locationName, assetCode, assetTitle, consumableId, branchId);
     }
     return Number(info.lastInsertRowid);
   });
@@ -97702,12 +98358,13 @@ app.delete("/api/consumable-issues/:id", (req, res) => {
   const restoreStock = req.query.restoreStock === "1" || req.query.restoreStock === "true";
   const tx = db.transaction(() => {
     if (restoreStock && issue.consumableId) {
-      db.prepare("UPDATE consumables SET quantity = quantity + ?, updatedAt = ? WHERE id = ? AND branchId = ?").run(
-        Math.max(1, issue.quantity),
-        Date.now(),
-        issue.consumableId,
-        issue.branchId
-      );
+      db.prepare(
+        `UPDATE consumables SET
+          status='\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631', quantity=1, updatedAt=?,
+          currentEmployeeId=NULL, currentEmployeeName='', currentLocationName='',
+          currentAssetCode='', currentAssetTitle=''
+         WHERE id=? AND branchId=?`
+      ).run(Date.now(), issue.consumableId, issue.branchId);
     }
     db.prepare("DELETE FROM consumable_issues WHERE id = ?").run(id);
   });
@@ -97730,6 +98387,27 @@ app.post("/api/config-options", (req, res) => {
   const info = db.prepare("INSERT INTO config_options (category, itemGroup, optionValue) VALUES (?, ?, ?)").run(category, itemGroup, optionValue);
   res.status(201).json(db.prepare("SELECT * FROM config_options WHERE id = ?").get(Number(info.lastInsertRowid)));
 });
+app.put("/api/config-options/:id", (req, res) => {
+  const id = parsePositiveInt(req.params.id);
+  if (!id) return res.status(400).json({ error: "\u0634\u0646\u0627\u0633\u0647 \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A." });
+  const optionValue = String(req.body?.optionValue ?? "").trim();
+  if (!optionValue) {
+    return res.status(400).json({ error: "\u0639\u0646\u0648\u0627\u0646 \u06AF\u0632\u06CC\u0646\u0647 \u0646\u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u062F \u062E\u0627\u0644\u06CC \u0628\u0627\u0634\u062F." });
+  }
+  const existing = db.prepare("SELECT * FROM config_options WHERE id = ?").get(id);
+  if (!existing) return res.status(404).json({ error: "\u06AF\u0632\u06CC\u0646\u0647 \u0645\u0648\u0631\u062F \u0646\u0638\u0631 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+  const duplicate = db.prepare(
+    "SELECT id FROM config_options WHERE category=? AND itemGroup=? AND LOWER(optionValue)=LOWER(?) AND id != ?"
+  ).get(existing.category, existing.itemGroup, optionValue, id);
+  if (duplicate) {
+    return res.status(409).json({ error: "\u0627\u06CC\u0646 \u0639\u0646\u0648\u0627\u0646 \u0642\u0628\u0644\u0627\u064B \u062B\u0628\u062A \u0634\u062F\u0647 \u0627\u0633\u062A." });
+  }
+  db.prepare("UPDATE config_options SET optionValue = ? WHERE id = ?").run(optionValue, id);
+  if (existing.category === "JOB_ROLE" && existing.optionValue !== optionValue) {
+    db.prepare("UPDATE employees SET roleTitle = ? WHERE roleTitle = ?").run(optionValue, existing.optionValue);
+  }
+  res.json(db.prepare("SELECT * FROM config_options WHERE id = ?").get(id));
+});
 app.delete("/api/config-options/:id", (req, res) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) return res.status(400).json({ error: "\u0634\u0646\u0627\u0633\u0647 \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A." });
@@ -97742,103 +98420,124 @@ app.post("/api/config-options/reset", (req, res) => {
   const rows = db.prepare("SELECT * FROM config_options ORDER BY category ASC, itemGroup ASC, optionValue ASC").all();
   res.json(rows);
 });
-app.post("/api/reports/handover-receipt", async (req, res) => {
-  const branchId = getBranchIdParam(req, res);
-  if (!branchId) return;
-  const employeeId = parsePositiveInt(req.body?.employeeId);
-  if (!employeeId) return res.status(400).json({ error: "\u0627\u0646\u062A\u062E\u0627\u0628 \u0647\u0645\u06A9\u0627\u0631 \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A." });
-  const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
-  const employee = db.prepare("SELECT * FROM employees WHERE id = ? AND branchId = ?").get(employeeId, branchId);
-  if (!branch || !employee) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627 \u0647\u0645\u06A9\u0627\u0631 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
-  const requestedAssetIds = Array.isArray(req.body?.assetIds) ? req.body.assetIds.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
-  let assets;
-  if (requestedAssetIds.length > 0) {
-    const placeholders = requestedAssetIds.map(() => "?").join(",");
-    assets = db.prepare(`SELECT * FROM assets WHERE branchId = ? AND id IN (${placeholders}) ORDER BY assetCode ASC`).all(branchId, ...requestedAssetIds);
-  } else {
-    assets = db.prepare("SELECT * FROM assets WHERE branchId = ? AND currentEmployeeId = ? ORDER BY assetCode ASC").all(branchId, employeeId);
-  }
-  const buf = await generateHandoverReceiptBuffer(
-    branch,
-    employee,
-    assets,
-    req.body?.documentNumber ? String(req.body.documentNumber) : void 0
-  );
+function sendExcelBuffer(res, buf, filename) {
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.setHeader("Content-Disposition", `attachment; filename="TaminNet_Handover_${branch.branchCode}_${employee.id}.xlsx"`);
-  res.send(buf);
+  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+  res.setHeader("Content-Length", String(buf.length));
+  res.setHeader("Cache-Control", "no-store");
+  res.end(buf);
+}
+app.post("/api/reports/handover-receipt", async (req, res) => {
+  try {
+    const branchId = getBranchIdParam(req, res);
+    if (!branchId) return;
+    const employeeId = parsePositiveInt(req.body?.employeeId);
+    if (!employeeId) return res.status(400).json({ error: "\u0627\u0646\u062A\u062E\u0627\u0628 \u0647\u0645\u06A9\u0627\u0631 \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A." });
+    const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
+    const employee = db.prepare("SELECT * FROM employees WHERE id = ? AND branchId = ?").get(employeeId, branchId);
+    if (!branch || !employee) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627 \u0647\u0645\u06A9\u0627\u0631 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+    const requestedAssetIds = Array.isArray(req.body?.assetIds) ? req.body.assetIds.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
+    let assets;
+    if (requestedAssetIds.length > 0) {
+      const placeholders = requestedAssetIds.map(() => "?").join(",");
+      assets = db.prepare(`SELECT * FROM assets WHERE branchId = ? AND id IN (${placeholders}) ORDER BY assetCode ASC`).all(branchId, ...requestedAssetIds);
+    } else {
+      assets = db.prepare("SELECT * FROM assets WHERE branchId = ? AND currentEmployeeId = ? ORDER BY assetCode ASC").all(branchId, employeeId);
+    }
+    const buf = await generateHandoverReceiptBuffer(
+      branch,
+      employee,
+      assets,
+      req.body?.documentNumber ? String(req.body.documentNumber) : void 0
+    );
+    sendExcelBuffer(res, buf, `TaminNet_Handover_${branch.branchCode}_${employee.id}.xlsx`);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062A\u0648\u0644\u06CC\u062F \u0635\u0648\u0631\u062A\u062C\u0644\u0633\u0647 \u0627\u06A9\u0633\u0644" });
+  }
 });
 app.get("/api/reports/assets-excel", async (req, res) => {
-  const branchId = getBranchIdParam(req, res);
-  if (!branchId) return;
-  const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
-  if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
-  const assets = db.prepare("SELECT * FROM assets WHERE branchId = ? ORDER BY assetCode ASC").all(branchId);
-  const buf = await generateAssetsReportBuffer(branch, assets);
-  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.setHeader("Content-Disposition", `attachment; filename="TaminNet_Assets_${branch.branchCode}.xlsx"`);
-  res.send(buf);
+  try {
+    const branchId = getBranchIdParam(req, res);
+    if (!branchId) return;
+    const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
+    if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+    const assets = db.prepare("SELECT * FROM assets WHERE branchId = ? ORDER BY assetCode ASC").all(branchId);
+    const buf = await generateAssetsReportBuffer(branch, assets);
+    sendExcelBuffer(res, buf, `TaminNet_Assets_${branch.branchCode}.xlsx`);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062A\u0648\u0644\u06CC\u062F \u06AF\u0632\u0627\u0631\u0634 \u0627\u06A9\u0633\u0644 \u0627\u0645\u0648\u0627\u0644" });
+  }
 });
 app.get("/api/reports/network-excel", async (req, res) => {
-  const branchId = getBranchIdParam(req, res);
-  if (!branchId) return;
-  const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
-  if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
-  const nodes = db.prepare("SELECT * FROM network_nodes WHERE branchId = ? ORDER BY patchPanel ASC, portNumber ASC").all(branchId);
-  const buf = await generateNetworkReportBuffer(branch, nodes);
-  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.setHeader("Content-Disposition", `attachment; filename="TaminNet_Network_${branch.branchCode}.xlsx"`);
-  res.send(buf);
+  try {
+    const branchId = getBranchIdParam(req, res);
+    if (!branchId) return;
+    const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
+    if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+    const nodes = db.prepare("SELECT * FROM network_nodes WHERE branchId = ? ORDER BY patchPanel ASC, portNumber ASC").all(branchId);
+    const buf = await generateNetworkReportBuffer(branch, nodes);
+    sendExcelBuffer(res, buf, `TaminNet_Network_${branch.branchCode}.xlsx`);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062A\u0648\u0644\u06CC\u062F \u06AF\u0632\u0627\u0631\u0634 \u0627\u06A9\u0633\u0644 \u0634\u0628\u06A9\u0647" });
+  }
 });
 app.get("/api/reports/maintenance-excel", async (req, res) => {
-  const branchId = getBranchIdParam(req, res);
-  if (!branchId) return;
-  const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
-  if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
-  const tickets = db.prepare("SELECT * FROM maintenance_tickets WHERE branchId = ? ORDER BY sentDate DESC").all(branchId);
-  const buf = await generateMaintenanceReportBuffer(branch, tickets);
-  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.setHeader("Content-Disposition", `attachment; filename="TaminNet_Maintenance_${branch.branchCode}.xlsx"`);
-  res.send(buf);
+  try {
+    const branchId = getBranchIdParam(req, res);
+    if (!branchId) return;
+    const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
+    if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+    const tickets = db.prepare("SELECT * FROM maintenance_tickets WHERE branchId = ? ORDER BY sentDate DESC").all(branchId);
+    const buf = await generateMaintenanceReportBuffer(branch, tickets);
+    sendExcelBuffer(res, buf, `TaminNet_Maintenance_${branch.branchCode}.xlsx`);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062A\u0648\u0644\u06CC\u062F \u06AF\u0632\u0627\u0631\u0634 \u0627\u06A9\u0633\u0644 \u062A\u0639\u0645\u06CC\u0631\u0627\u062A" });
+  }
 });
 app.get("/api/reports/consumables-excel", async (req, res) => {
-  const branchId = getBranchIdParam(req, res);
-  if (!branchId) return;
-  const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
-  if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
-  const consumables = db.prepare("SELECT * FROM consumables WHERE branchId = ? ORDER BY name ASC").all(branchId);
-  const issues = db.prepare("SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC").all(branchId);
-  const buf = await generateConsumablesReportBuffer(branch, consumables, issues);
-  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.setHeader("Content-Disposition", `attachment; filename="TaminNet_Consumables_${branch.branchCode}.xlsx"`);
-  res.send(buf);
+  try {
+    const branchId = getBranchIdParam(req, res);
+    if (!branchId) return;
+    const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
+    if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+    const consumables = db.prepare("SELECT * FROM consumables WHERE branchId = ? ORDER BY name ASC").all(branchId);
+    const issues = db.prepare("SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC").all(branchId);
+    const buf = await generateConsumablesReportBuffer(branch, consumables, issues);
+    sendExcelBuffer(res, buf, `TaminNet_Consumables_${branch.branchCode}.xlsx`);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062A\u0648\u0644\u06CC\u062F \u06AF\u0632\u0627\u0631\u0634 \u0627\u06A9\u0633\u0644 \u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC" });
+  }
 });
 app.get("/api/reports/consumable-issues-excel", async (req, res) => {
-  const branchId = getBranchIdParam(req, res);
-  if (!branchId) return;
-  const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
-  if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
-  const employeeName = typeof req.query.employeeName === "string" ? req.query.employeeName.trim() : void 0;
-  const issues = db.prepare("SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC").all(branchId);
-  const buf = await generateConsumableIssuesReportBuffer(branch, issues, employeeName);
-  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.setHeader("Content-Disposition", `attachment; filename="TaminNet_ConsumableIssues_${branch.branchCode}.xlsx"`);
-  res.send(buf);
+  try {
+    const branchId = getBranchIdParam(req, res);
+    if (!branchId) return;
+    const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
+    if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+    const employeeName = typeof req.query.employeeName === "string" ? req.query.employeeName.trim() : void 0;
+    const issues = db.prepare("SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC").all(branchId);
+    const buf = await generateConsumableIssuesReportBuffer(branch, issues, employeeName);
+    sendExcelBuffer(res, buf, `TaminNet_ConsumableIssues_${branch.branchCode}.xlsx`);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062A\u0648\u0644\u06CC\u062F \u06AF\u0632\u0627\u0631\u0634 \u0633\u0648\u0627\u0628\u0642 \u062A\u062D\u0648\u06CC\u0644 \u0645\u0635\u0631\u0641\u06CC" });
+  }
 });
 app.get("/api/reports/branch-excel", async (req, res) => {
-  const branchId = getBranchIdParam(req, res);
-  if (!branchId) return;
-  const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
-  if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
-  const assets = db.prepare("SELECT * FROM assets WHERE branchId = ? ORDER BY assetCode ASC").all(branchId);
-  const nodes = db.prepare("SELECT * FROM network_nodes WHERE branchId = ? ORDER BY patchPanel ASC, portNumber ASC").all(branchId);
-  const tickets = db.prepare("SELECT * FROM maintenance_tickets WHERE branchId = ? ORDER BY sentDate DESC").all(branchId);
-  const consumables = db.prepare("SELECT * FROM consumables WHERE branchId = ? ORDER BY name ASC").all(branchId);
-  const consumableIssues = db.prepare("SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC").all(branchId);
-  const buf = await generateBranchReportBuffer(branch, assets, nodes, tickets, consumables, consumableIssues);
-  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.setHeader("Content-Disposition", `attachment; filename="TaminNet_Report_${branch.branchCode}.xlsx"`);
-  res.send(buf);
+  try {
+    const branchId = getBranchIdParam(req, res);
+    if (!branchId) return;
+    const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
+    if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+    const assets = db.prepare("SELECT * FROM assets WHERE branchId = ? ORDER BY assetCode ASC").all(branchId);
+    const nodes = db.prepare("SELECT * FROM network_nodes WHERE branchId = ? ORDER BY patchPanel ASC, portNumber ASC").all(branchId);
+    const tickets = db.prepare("SELECT * FROM maintenance_tickets WHERE branchId = ? ORDER BY sentDate DESC").all(branchId);
+    const consumables = db.prepare("SELECT * FROM consumables WHERE branchId = ? ORDER BY name ASC").all(branchId);
+    const consumableIssues = db.prepare("SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC").all(branchId);
+    const buf = await generateBranchReportBuffer(branch, assets, nodes, tickets, consumables, consumableIssues);
+    sendExcelBuffer(res, buf, `TaminNet_Report_${branch.branchCode}.xlsx`);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062A\u0648\u0644\u06CC\u062F \u06AF\u0632\u0627\u0631\u0634 \u062C\u0627\u0645\u0639 \u0627\u06A9\u0633\u0644 \u0634\u0639\u0628\u0647" });
+  }
 });
 app.post("/api/admin/clear-branch-data", (req, res) => {
   const branchId = getBranchIdParam(req, res);
@@ -97875,16 +98574,27 @@ app.post("/api/admin/factory-reset", (_req, res) => {
   resetConfigOptionsToDefaults();
   res.json({ ok: true });
 });
-app.get("/api/ping", (_req, res) => {
-  res.json({
+function getLocalSyncStatus() {
+  const branchCount = db.prepare("SELECT COUNT(*) as c FROM branches").get().c;
+  const assetCount = db.prepare("SELECT COUNT(*) as c FROM assets").get().c;
+  return {
     app: "TaminNet",
+    version: "1.2",
     platform: "WINDOWS",
-    schemaVersion: 6,
+    schemaVersion: 7,
     device: import_os2.default.hostname() || "Windows-PC",
+    branchCount,
+    assetCount,
     pinRequired: false
-  });
+  };
+}
+app.get("/api/ping", (_req, res) => {
+  res.json(getLocalSyncStatus());
 });
-app.get("/api/sync/export", (req, res) => {
+app.get("/api/v1/status", (_req, res) => {
+  res.json(getLocalSyncStatus());
+});
+app.get(["/api/sync/export", "/api/v1/export"], (req, res) => {
   const branchId = req.query.branchId ? parsePositiveInt(req.query.branchId) : void 0;
   const pkg = exportFullSyncPackage(branchId || void 0);
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -97893,12 +98603,12 @@ app.get("/api/sync/export", (req, res) => {
   }
   res.json(pkg);
 });
-app.post("/api/sync/merge", (req, res) => {
-  const rawPolicy = String(req.query.policy || "SMART").toUpperCase();
-  const policy = VALID_POLICIES.has(rawPolicy) ? rawPolicy : "SMART";
+app.post(["/api/sync/merge", "/api/v1/sync"], (req, res) => {
+  const policy = normalizeSyncPolicy(req.query.policy);
   try {
     const report = mergeSyncPayload(req.body, policy);
-    res.json({ status: "ok", policy, report });
+    const mergedPackage = req.path === "/api/v1/sync" ? exportFullSyncPackage() : void 0;
+    res.json({ status: "ok", policy, report, ...mergedPackage ? { data: mergedPackage } : {} });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u0627\u062F\u063A\u0627\u0645 \u0628\u0633\u062A\u0647 \u0647\u0645\u06AF\u0627\u0645\u200C\u0633\u0627\u0632\u06CC" });
   }
@@ -97907,13 +98617,18 @@ function runAdbForward() {
   return new Promise((resolve) => {
     const localAdb = import_path2.default.resolve(process.cwd(), "platform-tools", process.platform === "win32" ? "adb.exe" : "adb");
     const binary = import_fs2.default.existsSync(localAdb) ? localAdb : "adb";
-    (0, import_child_process.execFile)(binary, ["forward", "tcp:8765", "tcp:8765"], { timeout: 5e3, shell: false }, (err, stdout, stderr) => {
-      if (err) {
-        resolve({ ok: false, output: stderr || err.message });
-      } else {
-        resolve({ ok: true, output: stdout.trim() || "8765" });
+    (0, import_child_process.execFile)(
+      binary,
+      ["forward", `tcp:${ADB_BRIDGE_PORT}`, `tcp:${ADB_BRIDGE_PORT}`],
+      { timeout: 5e3, shell: false },
+      (err, stdout, stderr) => {
+        if (err) {
+          resolve({ ok: false, output: stderr || err.message });
+        } else {
+          resolve({ ok: true, output: stdout.trim() || String(ADB_BRIDGE_PORT) });
+        }
       }
-    });
+    );
   });
 }
 app.post("/api/sync/adb/ping", async (_req, res) => {
@@ -97921,7 +98636,7 @@ app.post("/api/sync/adb/ping", async (_req, res) => {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 3500);
-    const resp = await fetch(`${ADB_BRIDGE_BASE_URL}/api/ping`, { signal: controller.signal });
+    const resp = await fetch(`${ADB_BRIDGE_BASE_URL}/api/v1/status`, { signal: controller.signal });
     clearTimeout(timer);
     if (!resp.ok) {
       return res.status(502).json({
@@ -97936,7 +98651,7 @@ app.post("/api/sync/adb/ping", async (_req, res) => {
     res.status(503).json({
       connected: false,
       adbForwardOk: fwd.ok,
-      error: fwd.ok ? "\u06A9\u0627\u0628\u0644 USB \u0645\u062A\u0635\u0644 \u0627\u0633\u062A \u0627\u0645\u0627 \u067E\u0644 \u0647\u0645\u06AF\u0627\u0645\u200C\u0633\u0627\u0632\u06CC \u062F\u0631 \u0627\u067E\u0644\u06CC\u06A9\u06CC\u0634\u0646 \u0627\u0646\u062F\u0631\u0648\u06CC\u062F \u0631\u0648\u0634\u0646 \u0646\u06CC\u0633\u062A." : "\u0627\u062A\u0635\u0627\u0644 \u0645\u0633\u062A\u0642\u06CC\u0645 ADB \u0631\u0648\u06CC \u067E\u0648\u0631\u062A 8765 \u0628\u0631\u0642\u0631\u0627\u0631 \u0646\u0634\u062F. \u0627\u0632 \u0641\u0639\u0627\u0644 \u0628\u0648\u062F\u0646 USB Debugging \u0648 \u0631\u0648\u0634\u0646 \u0628\u0648\u062F\u0646 \u067E\u0644 USB \u0631\u0648\u06CC \u06AF\u0648\u0634\u06CC \u0645\u0637\u0645\u0626\u0646 \u0634\u0648\u06CC\u062F \u06CC\u0627 \u0627\u0632 \u0631\u0648\u0634 \u0641\u0627\u06CC\u0644 USB (MTP) \u0627\u0633\u062A\u0641\u0627\u062F\u0647 \u06A9\u0646\u06CC\u062F."
+      error: fwd.ok ? "\u06A9\u0627\u0628\u0644 USB \u0645\u062A\u0635\u0644 \u0627\u0633\u062A \u0627\u0645\u0627 \u067E\u0644 \u0647\u0645\u06AF\u0627\u0645\u200C\u0633\u0627\u0632\u06CC \u062F\u0631 \u0627\u067E\u0644\u06CC\u06A9\u06CC\u0634\u0646 \u0627\u0646\u062F\u0631\u0648\u06CC\u062F \u0631\u0648\u0634\u0646 \u0646\u06CC\u0633\u062A." : `\u0627\u062A\u0635\u0627\u0644 \u0645\u0633\u062A\u0642\u06CC\u0645 ADB \u0631\u0648\u06CC \u067E\u0648\u0631\u062A ${ADB_BRIDGE_PORT} \u0628\u0631\u0642\u0631\u0627\u0631 \u0646\u0634\u062F. \u0627\u0632 \u0641\u0639\u0627\u0644 \u0628\u0648\u062F\u0646 USB Debugging \u0648 \u0631\u0648\u0634\u0646 \u0628\u0648\u062F\u0646 \u067E\u0644 USB \u0631\u0648\u06CC \u06AF\u0648\u0634\u06CC \u0645\u0637\u0645\u0626\u0646 \u0634\u0648\u06CC\u062F \u06CC\u0627 \u0627\u0632 \u0631\u0648\u0634 \u0641\u0627\u06CC\u0644 USB (MTP) \u0627\u0633\u062A\u0641\u0627\u062F\u0647 \u06A9\u0646\u06CC\u062F.`
     });
   }
 });
@@ -97946,14 +98661,15 @@ app.post("/api/sync/adb/full-sync", async (req, res) => {
     return res.status(400).json({ error: "\u06A9\u062F \u0627\u0645\u0646\u06CC\u062A\u06CC (PIN) \u0628\u0627\u06CC\u062F \u062F\u0642\u06CC\u0642\u0627\u064B \u06F4 \u0631\u0642\u0645 \u0639\u062F\u062F\u06CC \u0628\u0627\u0634\u062F." });
   }
   const rawPolicy = String(req.body?.policy || "SMART").toUpperCase();
-  const policy = VALID_POLICIES.has(rawPolicy) ? rawPolicy : "SMART";
+  const policy = VALID_POLICIES.has(rawPolicy) ? rawPolicy : normalizeSyncPolicy(rawPolicy);
+  const androidPolicy = toAndroidSyncPolicy(policy);
   await runAdbForward();
   try {
-    const pullResp = await fetch(`${ADB_BRIDGE_BASE_URL}/api/sync/export`, {
-      headers: { "X-TaminNet-Pin": pin }
+    const pullResp = await fetch(`${ADB_BRIDGE_BASE_URL}/api/v1/export`, {
+      headers: { "X-Sync-Token": pin }
     });
     if (pullResp.status === 401 || pullResp.status === 403) {
-      return res.status(401).json({ error: "\u06A9\u062F \u0627\u0645\u0646\u06CC\u062A\u06CC \u06F4 \u0631\u0642\u0645\u06CC (PIN) \u0646\u0627\u062F\u0631\u0633\u062A \u0627\u0633\u062A." });
+      return res.status(401).json({ error: "\u06A9\u062F \u0627\u0645\u0646\u06CC\u062A\u06CC \u06F4 \u0631\u0642\u0645\u06CC (X-Sync-Token) \u0646\u0627\u062F\u0631\u0633\u062A \u0627\u0633\u062A." });
     }
     if (!pullResp.ok) {
       return res.status(502).json({ error: "\u062F\u0631\u06CC\u0627\u0641\u062A \u062F\u0627\u062F\u0647 \u0627\u0632 \u06AF\u0648\u0634\u06CC \u0627\u0646\u062F\u0631\u0648\u06CC\u062F \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F." });
@@ -97961,14 +98677,17 @@ app.post("/api/sync/adb/full-sync", async (req, res) => {
     const androidPkg = await pullResp.json();
     const windowsReport = mergeSyncPayload(androidPkg, policy);
     const mergedWindowsPkg = exportFullSyncPackage();
-    const pushResp = await fetch(`${ADB_BRIDGE_BASE_URL}/api/sync/merge?policy=${encodeURIComponent(policy)}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-TaminNet-Pin": pin
-      },
-      body: JSON.stringify(mergedWindowsPkg)
-    });
+    const pushResp = await fetch(
+      `${ADB_BRIDGE_BASE_URL}/api/v1/sync?policy=${encodeURIComponent(androidPolicy)}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Sync-Token": pin
+        },
+        body: JSON.stringify(mergedWindowsPkg)
+      }
+    );
     if (!pushResp.ok) {
       return res.status(502).json({
         error: "\u062F\u0627\u062F\u0647\u200C\u0647\u0627\u06CC \u06AF\u0648\u0634\u06CC \u062F\u0631 \u0648\u06CC\u0646\u062F\u0648\u0632 \u0627\u062F\u063A\u0627\u0645 \u0634\u062F \u0627\u0645\u0627 \u0627\u0631\u0633\u0627\u0644 \u0646\u0633\u062E\u0647 \u0628\u0647\u200C\u0631\u0648\u0632 \u0628\u0647 \u06AF\u0648\u0634\u06CC \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F.",
@@ -97984,7 +98703,7 @@ app.post("/api/sync/adb/full-sync", async (req, res) => {
     });
   } catch {
     res.status(503).json({
-      error: "\u0627\u0631\u062A\u0628\u0627\u0637 \u0628\u0627 \u06AF\u0648\u0634\u06CC \u0631\u0648\u06CC 127.0.0.1:8765 \u0628\u0631\u0642\u0631\u0627\u0631 \u0646\u0634\u062F. \u0627\u0632 \u0627\u062A\u0635\u0627\u0644 \u06A9\u0627\u0628\u0644 USB \u0648 \u0631\u0648\u0634\u0646 \u0628\u0648\u062F\u0646 \u067E\u0644 USB \u062F\u0631 \u06AF\u0648\u0634\u06CC \u0627\u0637\u0645\u06CC\u0646\u0627\u0646 \u062D\u0627\u0635\u0644 \u06A9\u0646\u06CC\u062F."
+      error: `\u0627\u0631\u062A\u0628\u0627\u0637 \u0628\u0627 \u06AF\u0648\u0634\u06CC \u0631\u0648\u06CC 127.0.0.1:${ADB_BRIDGE_PORT} \u0628\u0631\u0642\u0631\u0627\u0631 \u0646\u0634\u062F. \u0627\u0632 \u0627\u062A\u0635\u0627\u0644 \u06A9\u0627\u0628\u0644 USB \u0648 \u0631\u0648\u0634\u0646 \u0628\u0648\u062F\u0646 \u067E\u0644 USB \u062F\u0631 \u06AF\u0648\u0634\u06CC \u0627\u0637\u0645\u06CC\u0646\u0627\u0646 \u062D\u0627\u0635\u0644 \u06A9\u0646\u06CC\u062F.`
     });
   }
 });

@@ -1,32 +1,39 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
-  CheckCircle2,
-  ClipboardCheck,
+  ArrowLeft,
+  ArrowLeftRight,
+  ChevronDown,
+  ChevronUp,
   FileSpreadsheet,
   History,
-  Minus,
   Package,
   Pencil,
   Plus,
+  Printer,
+  RotateCcw,
+  ScanBarcode,
   Search,
   Send,
   Trash2,
-  UserSearch,
-  X,
+  User,
+  Warehouse,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { DesktopModal } from '../components/DesktopModal';
 import { EmployeePickerModal } from '../components/EmployeePickerModal';
-import type {
-  Asset,
-  Branch,
-  ConfigOption,
-  Consumable,
-  ConsumableIssue,
-  Employee,
-  LocationItem,
+import { MODELS_BY_GROUP } from '../constants/branchPresets';
+import {
+  CONNECTION_TYPES,
+  CONSUMABLE_STATUSES,
+  type Asset,
+  type Branch,
+  type ConfigOption,
+  type Consumable,
+  type ConsumableIssue,
+  type Employee,
+  type LocationItem,
 } from '../types/taminnet';
 import { buildAssetDisplayTitle } from '../utils/format';
 import { formatJalali, toEnglishDigits, toPersianDigits } from '../utils/jalali';
@@ -43,6 +50,43 @@ interface ConsumablesViewProps {
   onToast: (message: string, type?: 'success' | 'error') => void;
 }
 
+const DEFAULT_CATEGORIES = ['ماوس', 'کیبورد', 'کارتریج'];
+
+function parseCompatiblePrinters(raw: string): string[] {
+  return (raw || '')
+    .split('|')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function statusBadgeClass(status: string): string {
+  if (status === 'موجود در انبار') {
+    return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300';
+  }
+  if (status === 'تحویل به همکار') {
+    return 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300';
+  }
+  return 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300';
+}
+
+function actionBadgeClass(actionType: string): string {
+  if (actionType === 'عودت به انبار') {
+    return 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300';
+  }
+  if (actionType === 'جابجایی بین همکاران' || actionType === 'جابجایی همکار') {
+    return 'border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300';
+  }
+  return 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300';
+}
+
+const DATE_PRESETS = [
+  { label: 'امروز', daysAgo: 0 },
+  { label: 'دیروز', daysAgo: 1 },
+  { label: '۲ روز پیش', daysAgo: 2 },
+  { label: '۳ روز پیش', daysAgo: 3 },
+  { label: '۱ هفته پیش', daysAgo: 7 },
+] as const;
+
 export function ConsumablesView({
   branch,
   consumables,
@@ -54,40 +98,38 @@ export function ConsumablesView({
   onRefresh,
   onToast,
 }: ConsumablesViewProps) {
-  const [activeTab, setActiveTab] = useState<'stock' | 'issues'>('stock');
+  const [activeTab, setActiveTab] = useState<'inventory' | 'timeline'>('inventory');
 
-  // Stock tab filters
-  const [search, setSearch] = useState('');
-  const [onlyLowStock, setOnlyLowStock] = useState(false);
+  // Inventory filters
+  const [invSearch, setInvSearch] = useState('');
+  const [catFilter, setCatFilter] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
-  // Issues tab filters
-  const [issueSearch, setIssueSearch] = useState('');
-  const [issueEmployeeFilter, setIssueEmployeeFilter] = useState<string>('ALL');
-  const [issueItemFilter, setIssueItemFilter] = useState<string>('');
+  // Timeline filters
+  const [timelineSearch, setTimelineSearch] = useState('');
+  const [timelineEmpFilter, setTimelineEmpFilter] = useState<string>('');
+  const [expandedSerials, setExpandedSerials] = useState<Record<string, boolean>>({});
 
-  // Create / Edit Consumable modal
-  const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<Consumable | null>(null);
-  const [form, setForm] = useState({
+  // Add/Edit serial item modal
+  const [itemModalOpen, setItemModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<Consumable | null>(null);
+  const [itemForm, setItemForm] = useState({
+    category: 'ماوس',
+    serialNumber: '',
+    brand: '',
+    model: '',
+    connectionType: 'باسیم',
     name: '',
-    category: 'کارتریج و تونر',
-    compatibleModel: '',
-    quantity: 1,
-    minThreshold: 2,
-    unit: 'عدد',
+    compatiblePrinters: [] as string[],
+    status: 'موجود در انبار',
     notes: '',
   });
-  const [deleteTarget, setDeleteTarget] = useState<Consumable | null>(null);
+  const [printerFilter, setPrinterFilter] = useState('');
+  const serialInputRef = useRef<HTMLInputElement | null>(null);
 
-  // IssueConsumableDialog modal
-  const [issueModalOpen, setIssueModalOpen] = useState(false);
-  const [issueTargetConsumable, setIssueTargetConsumable] = useState<Consumable | null>(null);
+  // Issue / Transfer modal (STRICT Employee Picker ONLY)
+  const [issueTarget, setIssueTarget] = useState<Consumable | null>(null);
   const [issueForm, setIssueForm] = useState({
-    consumableId: null as number | null,
-    consumableName: '',
-    category: '',
-    unit: 'عدد',
-    quantity: 1,
     employeeId: null as number | null,
     employeeName: '',
     locationName: '',
@@ -95,221 +137,377 @@ export function ConsumablesView({
     assetCode: '',
     assetTitle: '',
     notes: '',
+    daysAgo: 0,
   });
   const [empPickerOpen, setEmpPickerOpen] = useState(false);
 
-  // Delete issue confirmation modal (with restore stock option)
-  const [deleteIssueTarget, setDeleteIssueTarget] = useState<ConsumableIssue | null>(null);
-  const [restoreStockOnDelete, setRestoreStockOnDelete] = useState(true);
+  // Return to IT storage modal
+  const [returnTarget, setReturnTarget] = useState<Consumable | null>(null);
+  const [returnMarkFaulty, setReturnMarkFaulty] = useState(false);
+  const [returnNotes, setReturnNotes] = useState('');
 
+  // Confirm dialogs
+  const [deleteItemTarget, setDeleteItemTarget] = useState<Consumable | null>(null);
+  const [deleteIssueTarget, setDeleteIssueTarget] = useState<ConsumableIssue | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const categories = configOptions.filter((o) => o.category === 'CONSUMABLE_CAT').map((o) => o.optionValue);
-  const units = configOptions.filter((o) => o.category === 'CONSUMABLE_UNIT').map((o) => o.optionValue);
-  const locationNames = useMemo(() => locations.map((l) => l.name), [locations]);
+  // Categories from configOptions (default strictly ماوس, کیبورد, کارتریج + custom)
+  const categories = useMemo(() => {
+    const fromConfig = configOptions
+      .filter((o) => o.category === 'CONSUMABLE_CAT')
+      .map((o) => o.optionValue.trim())
+      .filter(Boolean);
+    const merged = Array.from(new Set([...DEFAULT_CATEGORIES, ...fromConfig]));
+    return merged;
+  }, [configOptions]);
 
-  // Map each consumable (by id or lowercase name) to its latest issue record
-  const latestIssueByConsumable = useMemo(() => {
-    const byId = new Map<number, ConsumableIssue>();
-    const byName = new Map<string, ConsumableIssue>();
-    for (const iss of consumableIssues) {
-      if (iss.consumableId !== null) {
-        const cur = byId.get(iss.consumableId);
-        if (!cur || iss.issuedAt > cur.issuedAt) byId.set(iss.consumableId, iss);
-      }
-      const key = iss.consumableName.trim().toLowerCase();
-      const curByName = byName.get(key);
-      if (!curByName || iss.issuedAt > curByName.issuedAt) byName.set(key, iss);
+  // Dynamic brands/models from configOptions
+  const brandsForCategory = useMemo(() => {
+    return configOptions
+      .filter((o) => o.category === 'BRAND' && o.itemGroup === itemForm.category)
+      .map((o) => o.optionValue);
+  }, [configOptions, itemForm.category]);
+
+  const cartridgeModels = useMemo(() => {
+    return configOptions
+      .filter((o) => o.category === 'MODEL' && o.itemGroup === 'کارتریج')
+      .map((o) => o.optionValue);
+  }, [configOptions]);
+
+  const persistConsumableOption = async (category: string, itemGroup: string, value: string, label: string) => {
+    const clean = value.trim();
+    if (!clean) return;
+    try {
+      await api.createConfigOption({ category, itemGroup, optionValue: clean });
+      onToast(`مقدار «${clean}» در فهرست ${label} ذخیره شد.`);
+      await onRefresh();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (!msg.includes('قبلاً')) onToast(msg || 'خطا در ذخیره گزینه جدید', 'error');
     }
-    return { byId, byName };
-  }, [consumableIssues]);
+  };
 
-  const getLatestIssue = (item: Consumable): ConsumableIssue | undefined =>
-    latestIssueByConsumable.byId.get(item.id) ||
-    latestIssueByConsumable.byName.get(item.name.trim().toLowerCase());
+  // Dynamic Printer Models for Cartridge Compatible Multi-Select (v1.2 supports 'چاپگر | <brand>' groups)
+  const compatiblePrinterOptions = useMemo(() => {
+    const printerBrands = new Set(
+      configOptions
+        .filter((o) => o.category === 'BRAND' && o.itemGroup === 'چاپگر')
+        .map((o) => o.optionValue)
+    );
+    const list: string[] = [];
+    const seen = new Set<string>();
+    const addLabel = (brand: string, model: string) => {
+      const val = model.trim();
+      const cleanBrand = brand.trim();
+      const label = val.toLowerCase().startsWith(cleanBrand.toLowerCase()) ? val : `${cleanBrand} ${val}`;
+      const key = label.toLowerCase();
+      if (label && !seen.has(key)) {
+        seen.add(key);
+        list.push(label);
+      }
+    };
 
-  const lowStockCount = useMemo(
-    () => consumables.filter((c) => c.quantity <= c.minThreshold).length,
-    [consumables]
-  );
+    // Built-in v1.2 printer models from BranchPresets
+    for (const [groupKey, models] of Object.entries(MODELS_BY_GROUP)) {
+      if (groupKey.startsWith('چاپگر | ')) {
+        const brand = groupKey.slice('چاپگر | '.length);
+        models.forEach((m) => addLabel(brand, m));
+      }
+    }
 
-  const filteredStock = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return consumables.filter((c) => {
-      if (onlyLowStock && c.quantity > c.minThreshold) return false;
-      if (!q) return true;
-      return [c.name, c.category, c.compatibleModel, c.notes].join(' ').toLowerCase().includes(q);
+    // Custom/DB config_options printer models
+    configOptions
+      .filter((o) => o.category === 'MODEL')
+      .forEach((o) => {
+        if (o.itemGroup.startsWith('چاپگر | ')) {
+          addLabel(o.itemGroup.slice('چاپگر | '.length), o.optionValue);
+        } else if (printerBrands.has(o.itemGroup)) {
+          addLabel(o.itemGroup, o.optionValue);
+        }
+      });
+
+    // Also include any printer models already present on branch printer assets
+    assets
+      .filter((a) => a.category === 'چاپگر' && (a.brand || a.model))
+      .forEach((a) => {
+        const label = [a.brand, a.model].filter(Boolean).join(' ').trim();
+        if (label && !seen.has(label.toLowerCase())) {
+          seen.add(label.toLowerCase());
+          list.push(label);
+        }
+      });
+    return list;
+  }, [configOptions, assets]);
+
+  const filteredPrinterOptions = useMemo(() => {
+    const q = printerFilter.trim().toLowerCase();
+    if (!q) return compatiblePrinterOptions;
+    return compatiblePrinterOptions.filter((p) => p.toLowerCase().includes(q));
+  }, [compatiblePrinterOptions, printerFilter]);
+
+  // KPI Metrics
+  const kpi = useMemo(() => {
+    let inStock = 0;
+    let issued = 0;
+    let faulty = 0;
+    consumables.forEach((c) => {
+      if (c.status === 'تحویل به همکار') issued += 1;
+      else if (c.status === 'خراب / اسقاط') faulty += 1;
+      else inStock += 1;
     });
-  }, [consumables, search, onlyLowStock]);
+    return { total: consumables.length, inStock, issued, faulty };
+  }, [consumables]);
 
-  // Unique employee names present in issue history for quick filter
-  const issueRecipientNames = useMemo(() => {
+  // Filtered Inventory
+  const filteredConsumables = useMemo(() => {
+    const q = toEnglishDigits(invSearch).trim().toLowerCase();
+    return consumables.filter((c) => {
+      if (catFilter !== 'ALL' && c.category !== catFilter) return false;
+      if (statusFilter !== 'ALL' && (c.status || 'موجود در انبار') !== statusFilter) return false;
+      if (!q) return true;
+      const haystack = [
+        c.serialNumber,
+        c.name,
+        c.category,
+        c.brand,
+        c.model,
+        c.connectionType,
+        c.compatibleModel,
+        c.currentEmployeeName,
+        c.currentLocationName,
+        c.currentAssetCode,
+        c.notes,
+      ]
+        .join(' ')
+        .toLowerCase();
+      return toEnglishDigits(haystack).includes(q);
+    });
+  }, [consumables, invSearch, catFilter, statusFilter]);
+
+  // Filtered Issues & Grouped Timeline by Serial Number
+  const filteredIssues = useMemo(() => {
+    const q = toEnglishDigits(timelineSearch).trim().toLowerCase();
+    return consumableIssues.filter((iss) => {
+      if (timelineEmpFilter && iss.employeeName !== timelineEmpFilter && iss.fromEmployeeName !== timelineEmpFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const haystack = [
+        iss.serialNumber,
+        iss.consumableName,
+        iss.category,
+        iss.employeeName,
+        iss.fromEmployeeName,
+        iss.locationName,
+        iss.assetCode,
+        iss.assetTitle,
+        iss.actionType,
+        iss.notes,
+      ]
+        .join(' ')
+        .toLowerCase();
+      return toEnglishDigits(haystack).includes(q);
+    });
+  }, [consumableIssues, timelineSearch, timelineEmpFilter]);
+
+  const timelineGroups = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        key: string;
+        serialNumber: string;
+        consumableName: string;
+        category: string;
+        currentItem: Consumable | undefined;
+        eventsAsc: ConsumableIssue[];
+        latestAt: number;
+      }
+    >();
+
+    const bySerial = new Map<string, Consumable>();
+    const byId = new Map<number, Consumable>();
+    consumables.forEach((c) => {
+      byId.set(c.id, c);
+      if (c.serialNumber) bySerial.set(c.serialNumber.toLowerCase(), c);
+    });
+
+    filteredIssues.forEach((iss) => {
+      const sn = (iss.serialNumber || '').trim();
+      const key = sn ? `SN:${sn.toLowerCase()}` : `LEGACY:${iss.consumableId || iss.consumableName}`;
+      const existing = map.get(key);
+      if (existing) {
+        existing.eventsAsc.push(iss);
+        if (iss.issuedAt > existing.latestAt) existing.latestAt = iss.issuedAt;
+      } else {
+        const currentItem =
+          (sn ? bySerial.get(sn.toLowerCase()) : undefined) ||
+          (iss.consumableId ? byId.get(iss.consumableId) : undefined);
+        map.set(key, {
+          key,
+          serialNumber: sn,
+          consumableName: currentItem?.name || iss.consumableName,
+          category: currentItem?.category || iss.category,
+          currentItem,
+          eventsAsc: [iss],
+          latestAt: iss.issuedAt,
+        });
+      }
+    });
+
+    const groups = Array.from(map.values());
+    groups.forEach((g) => {
+      g.eventsAsc.sort((a, b) => a.issuedAt - b.issuedAt || a.id - b.id);
+    });
+    groups.sort((a, b) => b.latestAt - a.latestAt);
+    return groups;
+  }, [filteredIssues, consumables]);
+
+  // Distinct employee names in issue logs for filter dropdown
+  const issueEmployeeNames = useMemo(() => {
     const set = new Set<string>();
     consumableIssues.forEach((i) => {
-      if (i.employeeName.trim()) set.add(i.employeeName.trim());
+      if (i.employeeName && i.employeeName !== 'انبار فناوری اطلاعات') set.add(i.employeeName);
+      if (i.fromEmployeeName && i.fromEmployeeName !== 'انبار فناوری اطلاعات') set.add(i.fromEmployeeName);
     });
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'fa'));
   }, [consumableIssues]);
 
-  const filteredIssues = useMemo(() => {
-    const q = toEnglishDigits(issueSearch).trim().toLowerCase();
-    return consumableIssues.filter((iss) => {
-      if (issueEmployeeFilter !== 'ALL' && iss.employeeName.trim() !== issueEmployeeFilter) return false;
-      if (issueItemFilter && iss.consumableName.trim().toLowerCase() !== issueItemFilter.trim().toLowerCase()) {
-        return false;
+  // Smart history check for selected employee in Issue/Transfer modal
+  const selectedEmployeeHistory = useMemo(() => {
+    if (!issueTarget || !issueForm.employeeName) return [];
+    return consumableIssues.filter(
+      (i) =>
+        i.employeeName === issueForm.employeeName &&
+        i.actionType !== 'عودت به انبار' &&
+        (i.category === issueTarget.category || i.consumableName === issueTarget.name)
+    );
+  }, [issueTarget, issueForm.employeeName, consumableIssues]);
+
+  // Assets prioritized for selected employee (and printers first when issuing a cartridge)
+  const selectableAssets = useMemo(() => {
+    if (!issueTarget) return [];
+    const isCartridge = issueTarget.category === 'کارتریج';
+    return [...assets].sort((a, b) => {
+      const aEmp = issueForm.employeeId && a.currentEmployeeId === issueForm.employeeId ? 1 : 0;
+      const bEmp = issueForm.employeeId && b.currentEmployeeId === issueForm.employeeId ? 1 : 0;
+      if (aEmp !== bEmp) return bEmp - aEmp;
+      if (isCartridge) {
+        const aPrinter = a.category === 'چاپگر' ? 1 : 0;
+        const bPrinter = b.category === 'چاپگر' ? 1 : 0;
+        if (aPrinter !== bPrinter) return bPrinter - aPrinter;
       }
-      if (!q) return true;
-      return [
-        iss.consumableName,
-        iss.category,
-        iss.employeeName,
-        iss.locationName,
-        iss.assetCode,
-        iss.assetTitle,
-        iss.notes,
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(q);
+      return a.assetCode.localeCompare(b.assetCode);
     });
-  }, [consumableIssues, issueSearch, issueEmployeeFilter, issueItemFilter]);
+  }, [assets, issueTarget, issueForm.employeeId]);
 
-  // Smart Previous History for IssueConsumableDialog
-  const employeeItemHistory = useMemo(() => {
-    const empName = issueForm.employeeName.trim().toLowerCase();
-    const itemName = issueForm.consumableName.trim().toLowerCase();
-    if (!empName || !itemName) return null;
-
-    const matches = consumableIssues
-      .filter((iss) => {
-        const sameItem =
-          (issueForm.consumableId !== null && iss.consumableId === issueForm.consumableId) ||
-          iss.consumableName.trim().toLowerCase() === itemName;
-        const sameEmp =
-          (issueForm.employeeId !== null && iss.employeeId === issueForm.employeeId) ||
-          iss.employeeName.trim().toLowerCase() === empName;
-        return sameItem && sameEmp;
-      })
-      .sort((a, b) => b.issuedAt - a.issuedAt);
-
-    if (matches.length === 0) return { count: 0, totalQty: 0, latest: null as ConsumableIssue | null };
-    const totalQty = matches.reduce((acc, m) => acc + Math.max(1, m.quantity), 0);
-    return {
-      count: matches.length,
-      totalQty,
-      latest: matches[0],
-    };
-  }, [consumableIssues, issueForm.consumableId, issueForm.consumableName, issueForm.employeeId, issueForm.employeeName]);
-
-  // Assets prioritized for selected employee in IssueConsumableDialog
-  const groupedAssets = useMemo(() => {
-    const empId = issueForm.employeeId;
-    const empName = issueForm.employeeName.trim().toLowerCase();
-    const assigned: Asset[] = [];
-    const others: Asset[] = [];
-    for (const a of assets) {
-      const belongs =
-        (empId !== null && a.currentEmployeeId === empId) ||
-        (Boolean(empName) && a.currentEmployeeName.trim().toLowerCase() === empName);
-      if (belongs) assigned.push(a);
-      else others.push(a);
-    }
-    return { assigned, others };
-  }, [assets, issueForm.employeeId, issueForm.employeeName]);
-
-  const handleDownloadConsumablesExcel = async () => {
-    try {
-      await api.downloadConsumablesReport(branch.id, branch.branchCode);
-      onToast('گزارش اکسل موجودی قطعات مصرفی دانلود شد.');
-    } catch (err) {
-      onToast(err instanceof Error ? err.message : 'خطا در تهیه گزارش اکسل مصرفی', 'error');
-    }
-  };
-
-  const handleDownloadIssuesExcel = async () => {
-    try {
-      const empFilter = issueEmployeeFilter !== 'ALL' ? issueEmployeeFilter : undefined;
-      await api.downloadConsumableIssuesReport(branch.id, branch.branchCode, empFilter);
-      onToast(
-        empFilter
-          ? `گزارش اکسل سوابق تحویل اقلام مصرفی به ${empFilter} دانلود شد.`
-          : 'گزارش اکسل سوابق تحویل اقلام مصرفی شعبه دانلود شد.'
-      );
-    } catch (err) {
-      onToast(err instanceof Error ? err.message : 'خطا در تهیه گزارش اکسل تحویل مصرفی', 'error');
-    }
-  };
-
-  const openNew = () => {
-    setEditing(null);
-    setForm({
+  const openNewItemModal = () => {
+    setEditingItem(null);
+    setPrinterFilter('');
+    setItemForm({
+      category: 'ماوس',
+      serialNumber: '',
+      brand: '',
+      model: '',
+      connectionType: 'باسیم',
       name: '',
-      category: categories[0] || 'کارتریج و تونر',
-      compatibleModel: '',
-      quantity: 1,
-      minThreshold: 2,
-      unit: units[0] || 'عدد',
+      compatiblePrinters: [],
+      status: 'موجود در انبار',
       notes: '',
     });
-    setFormOpen(true);
+    setItemModalOpen(true);
+    setTimeout(() => serialInputRef.current?.focus(), 60);
   };
 
-  const openEdit = (c: Consumable) => {
-    setEditing(c);
-    setForm({
-      name: c.name,
-      category: c.category,
-      compatibleModel: c.compatibleModel,
-      quantity: c.quantity,
-      minThreshold: c.minThreshold,
-      unit: c.unit,
-      notes: c.notes,
+  const openEditItemModal = (item: Consumable) => {
+    setEditingItem(item);
+    setPrinterFilter('');
+    setItemForm({
+      category: item.category || 'ماوس',
+      serialNumber: item.serialNumber || '',
+      brand: item.brand || '',
+      model: item.model || '',
+      connectionType: item.connectionType || 'باسیم',
+      name: item.name || '',
+      compatiblePrinters: parseCompatiblePrinters(item.compatibleModel),
+      status: item.status || 'موجود در انبار',
+      notes: item.notes || '',
     });
-    setFormOpen(true);
+    setItemModalOpen(true);
   };
 
-  const openIssueModal = (item: Consumable | null) => {
-    setIssueTargetConsumable(item);
-    setIssueForm({
-      consumableId: item?.id ?? null,
-      consumableName: item?.name ?? '',
-      category: item?.category ?? (categories[0] || 'کارتریج و تونر'),
-      unit: item?.unit ?? (units[0] || 'عدد'),
-      quantity: 1,
-      employeeId: null,
-      employeeName: '',
-      locationName: '',
-      assetId: null,
-      assetCode: '',
-      assetTitle: '',
-      notes: '',
+  const handleToggleCompatiblePrinter = (printerLabel: string) => {
+    setItemForm((prev) => {
+      const exists = prev.compatiblePrinters.includes(printerLabel);
+      return {
+        ...prev,
+        compatiblePrinters: exists
+          ? prev.compatiblePrinters.filter((p) => p !== printerLabel)
+          : [...prev.compatiblePrinters, printerLabel],
+      };
     });
-    setIssueModalOpen(true);
   };
 
-  const handleJumpToItemHistory = (itemName: string) => {
-    setIssueItemFilter(itemName);
-    setIssueEmployeeFilter('ALL');
-    setIssueSearch('');
-    setActiveTab('issues');
+  const handleSerialKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      // Prevent premature submit when a Windows USB HID barcode scanner sends CR/Enter
+      e.preventDefault();
+      const cleaned = toEnglishDigits(itemForm.serialNumber).trim();
+      if (cleaned) {
+        setItemForm((prev) => ({ ...prev, serialNumber: cleaned }));
+        onToast(`سریال ${cleaned} ثبت شد.`);
+      }
+    }
   };
 
-  const handleSave = async (e: React.FormEvent) => {
+  const handleSaveItem = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.name.trim()) {
-      onToast('نام قطعه مصرفی الزامی است.', 'error');
+    const cleanSerial = toEnglishDigits(itemForm.serialNumber).trim();
+    if (!cleanSerial) {
+      onToast('شماره سریال کالا الزامی است.', 'error');
+      serialInputRef.current?.focus();
       return;
     }
+
+    const isPeripheral = itemForm.category === 'ماوس' || itemForm.category === 'کیبورد';
+    const isCartridge = itemForm.category === 'کارتریج';
+
+    let computedName = itemForm.name.trim();
+    if (!computedName) {
+      if (isPeripheral) {
+        computedName = [itemForm.category, itemForm.brand.trim(), itemForm.connectionType]
+          .filter(Boolean)
+          .join(' ');
+      } else if (isCartridge) {
+        computedName = [itemForm.category, itemForm.model.trim()].filter(Boolean).join(' ');
+      }
+    }
+    if (!computedName) {
+      onToast('نام یا مدل کالا الزامی است.', 'error');
+      return;
+    }
+
+    const payload: Partial<Consumable> = {
+      category: itemForm.category,
+      serialNumber: cleanSerial,
+      brand: isPeripheral ? itemForm.brand.trim() : isCartridge ? '' : itemForm.brand.trim(),
+      model: isCartridge ? itemForm.model.trim() : itemForm.model.trim(),
+      connectionType: isPeripheral ? itemForm.connectionType : '',
+      compatibleModel: isCartridge ? itemForm.compatiblePrinters.join(' | ') : '',
+      name: computedName,
+      status: editingItem ? itemForm.status : 'موجود در انبار',
+      notes: itemForm.notes.trim(),
+    };
+
     setSaving(true);
     try {
-      if (editing) {
-        await api.updateConsumable(editing.id, form);
-        onToast('قطعه مصرفی به‌روزرسانی شد.');
+      if (editingItem) {
+        await api.updateConsumable(editingItem.id, payload);
+        onToast('مشخصات قطعه مصرفی به‌روزرسانی شد.');
       } else {
-        await api.createConsumable(branch.id, form);
-        onToast('قطعه مصرفی جدید ثبت شد.');
+        await api.createConsumable(branch.id, payload);
+        onToast('قطعه مصرفی جدید با شماره سریال در انبار ثبت شد.');
       }
-      setFormOpen(false);
+      setItemModalOpen(false);
       await onRefresh();
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'خطا در ذخیره قطعه مصرفی', 'error');
@@ -318,63 +516,103 @@ export function ConsumablesView({
     }
   };
 
-  const handleSaveIssue = async (e: React.FormEvent) => {
+  const openIssueModal = (item: Consumable) => {
+    if (employees.length === 0) {
+      onToast('ابتدا حداقل یک همکار در بخش «پرسنل، واحدها و سمت‌ها» تعریف کنید.', 'error');
+      return;
+    }
+    setIssueTarget(item);
+    setIssueForm({
+      employeeId: null,
+      employeeName: '',
+      locationName: '',
+      assetId: null,
+      assetCode: '',
+      assetTitle: '',
+      notes: '',
+      daysAgo: 0,
+    });
+  };
+
+  const handleConfirmIssue = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!issueForm.consumableName.trim()) {
-      onToast('انتخاب یا وارد کردن نام کالا الزامی است.', 'error');
+    if (!issueTarget) return;
+    if (!issueForm.employeeId) {
+      onToast('انتخاب همکار از لیست پرسنل شعبه الزامی است.', 'error');
+      setEmpPickerOpen(true);
       return;
     }
-    if (!issueForm.employeeName.trim()) {
-      onToast('نام همکار تحویل‌گیرنده الزامی است.', 'error');
+    if (issueTarget.status === 'تحویل به همکار' && issueTarget.currentEmployeeId === issueForm.employeeId) {
+      onToast('این قطعه هم‌اکنون در اختیار همین همکار است.', 'error');
       return;
     }
+
     setSaving(true);
     try {
-      await api.createConsumableIssue(branch.id, {
-        consumableId: issueForm.consumableId,
-        consumableName: issueForm.consumableName.trim(),
-        category: issueForm.category.trim(),
-        unit: issueForm.unit.trim() || 'عدد',
-        quantity: Math.max(1, Number(issueForm.quantity) || 1),
+      const isTransfer = issueTarget.status === 'تحویل به همکار';
+      const issuedAt = Date.now() - issueForm.daysAgo * 86_400_000;
+      await api.issueConsumable(issueTarget.id, {
         employeeId: issueForm.employeeId,
-        employeeName: issueForm.employeeName.trim(),
-        locationName: issueForm.locationName.trim(),
+        locationName: issueForm.locationName,
         assetId: issueForm.assetId,
-        assetCode: issueForm.assetCode.trim(),
-        assetTitle: issueForm.assetTitle.trim(),
+        assetCode: issueForm.assetCode,
+        assetTitle: issueForm.assetTitle,
         notes: issueForm.notes.trim(),
+        issuedAt,
       });
       onToast(
-        `تحویل ${toPersianDigits(issueForm.quantity)} ${issueForm.unit} «${issueForm.consumableName}» به ${issueForm.employeeName} ثبت و از موجودی کسر شد.`
+        isTransfer
+          ? `جابجایی سریال ${issueTarget.serialNumber} به ${issueForm.employeeName} ثبت شد.`
+          : `تحویل سریال ${issueTarget.serialNumber} به ${issueForm.employeeName} ثبت شد.`
       );
-      setIssueModalOpen(false);
+      setIssueTarget(null);
       await onRefresh();
     } catch (err) {
-      onToast(err instanceof Error ? err.message : 'خطا در ثبت تحویل کالای مصرفی', 'error');
+      onToast(err instanceof Error ? err.message : 'خطا در ثبت تحویل / جابجایی', 'error');
     } finally {
       setSaving(false);
     }
   };
 
-  const handleAdjust = async (item: Consumable, delta: number) => {
+  const openReturnModal = (item: Consumable) => {
+    setReturnTarget(item);
+    setReturnMarkFaulty(false);
+    setReturnNotes('');
+  };
+
+  const handleConfirmReturn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!returnTarget) return;
+    setSaving(true);
     try {
-      await api.adjustConsumable(item.id, delta);
+      await api.returnConsumable(returnTarget.id, {
+        notes: returnNotes.trim(),
+        markFaulty: returnMarkFaulty,
+      });
+      onToast(
+        returnMarkFaulty
+          ? `سریال ${returnTarget.serialNumber} عودت داده شد و در وضعیت خراب / اسقاط ثبت گردید.`
+          : `سریال ${returnTarget.serialNumber} به انبار فناوری اطلاعات عودت داده شد.`
+      );
+      setReturnTarget(null);
       await onRefresh();
     } catch (err) {
-      onToast(err instanceof Error ? err.message : 'خطا در تغییر موجودی', 'error');
+      onToast(err instanceof Error ? err.message : 'خطا در عودت به انبار', 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleDelete = async () => {
-    if (!deleteTarget) return;
+  const handleDeleteItem = async () => {
+    if (!deleteItemTarget) return;
     setSaving(true);
     try {
-      await api.deleteConsumable(deleteTarget.id);
+      await api.deleteConsumable(deleteItemTarget.id);
       onToast('قطعه مصرفی حذف شد.');
-      setDeleteTarget(null);
+      setDeleteItemTarget(null);
       await onRefresh();
     } catch (err) {
-      onToast(err instanceof Error ? err.message : 'خطا در حذف', 'error');
+      onToast(err instanceof Error ? err.message : 'خطا در حذف قطعه', 'error');
     } finally {
       setSaving(false);
     }
@@ -384,256 +622,327 @@ export function ConsumablesView({
     if (!deleteIssueTarget) return;
     setSaving(true);
     try {
-      const res = await api.deleteConsumableIssue(deleteIssueTarget.id, restoreStockOnDelete);
-      onToast(
-        res.restoredStock
-          ? `سابقه تحویل حذف شد و ${toPersianDigits(deleteIssueTarget.quantity)} ${deleteIssueTarget.unit} به موجودی انبار بازگردانده شد.`
-          : 'سابقه تحویل حذف شد.'
-      );
+      await api.deleteConsumableIssue(deleteIssueTarget.id, false);
+      onToast('ردیف سابقه از تایم‌لاین حذف شد.');
       setDeleteIssueTarget(null);
       await onRefresh();
     } catch (err) {
-      onToast(err instanceof Error ? err.message : 'خطا در حذف سابقه تحویل', 'error');
+      onToast(err instanceof Error ? err.message : 'خطا در حذف سابقه', 'error');
     } finally {
       setSaving(false);
     }
   };
 
-  const selectedConsumableObj = useMemo(() => {
-    if (issueTargetConsumable) return issueTargetConsumable;
-    if (issueForm.consumableId) return consumables.find((c) => c.id === issueForm.consumableId) || null;
-    return null;
-  }, [issueTargetConsumable, issueForm.consumableId, consumables]);
+  const jumpToSerialTimeline = (serialNumber: string) => {
+    setActiveTab('timeline');
+    setTimelineSearch(serialNumber);
+    setTimelineEmpFilter('');
+    if (serialNumber) {
+      setExpandedSerials((prev) => ({ ...prev, [`SN:${serialNumber.toLowerCase()}`]: true }));
+    }
+  };
+
+  const handleExportInventoryExcel = async () => {
+    try {
+      await api.downloadConsumablesReport(branch.id, branch.branchCode);
+      onToast('گزارش اکسل موجودی سریال‌محور قطعات مصرفی دانلود شد.');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در تولید گزارش اکسل', 'error');
+    }
+  };
+
+  const handleExportIssuesExcel = async () => {
+    try {
+      await api.downloadConsumableIssuesReport(branch.id, branch.branchCode, timelineEmpFilter || undefined);
+      onToast('گزارش اکسل سوابق تحویل و تایم‌لاین دانلود شد.');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در تولید گزارش اکسل', 'error');
+    }
+  };
+
+  const isPeripheralForm = itemForm.category === 'ماوس' || itemForm.category === 'کیبورد';
+  const isCartridgeForm = itemForm.category === 'کارتریج';
 
   return (
     <div className="space-y-5">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-[1.43rem] font-bold">اقلام مصرفی و تحویل به پرسنل</h2>
+          <h2 className="text-[1.43rem] font-bold">انبارداری قطعات مصرفی</h2>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            {`${toPersianDigits(consumables.length)} قلم در انبار | ${toPersianDigits(lowStockCount)} قلم در آستانه اتمام | ${toPersianDigits(consumableIssues.length)} سابقه تحویل`}
+            {`کل اقلام ${toPersianDigits(kpi.total)} | موجود در انبار ${toPersianDigits(kpi.inStock)} | تحویل به همکار ${toPersianDigits(kpi.issued)} | خراب / اسقاط ${toPersianDigits(kpi.faulty)}`}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {activeTab === 'stock' ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {activeTab === 'inventory' ? (
             <>
               <button
                 type="button"
-                onClick={handleDownloadConsumablesExcel}
+                onClick={handleExportInventoryExcel}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
               >
-                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
-                گزارش اکسل موجودی
+                <FileSpreadsheet className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+                گزارش اکسل انبار
               </button>
               <button
                 type="button"
-                onClick={openNew}
+                onClick={openNewItemModal}
                 className="btn-primary inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0"
               >
                 <Plus className="h-4 w-4" />
-                افزودن قطعه مصرفی
+                ثبت کالای سریال‌دار جدید
               </button>
             </>
           ) : (
-            <>
-              <button
-                type="button"
-                onClick={handleDownloadIssuesExcel}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
-              >
-                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
-                {issueEmployeeFilter !== 'ALL'
-                  ? `گزارش اکسل تحویل | ${issueEmployeeFilter}`
-                  : 'گزارش اکسل سوابق تحویل'}
-              </button>
-              <button
-                type="button"
-                onClick={() => openIssueModal(consumables[0] || null)}
-                className="btn-primary inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0"
-              >
-                <Send className="h-3.5 w-3.5" />
-                ثبت تحویل به همکار
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={handleExportIssuesExcel}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+            >
+              <FileSpreadsheet className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+              خروجی اکسل سوابق تحویل
+            </button>
           )}
         </div>
       </div>
 
-      {/* Two-Tab Navigation: موجودی انبار | سوابق تحویل پرسنل */}
+      {/* Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800/80">
           <button
             type="button"
-            onClick={() => setActiveTab('stock')}
-            className={`inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-medium whitespace-nowrap ${
-              activeTab === 'stock'
+            onClick={() => setActiveTab('inventory')}
+            className={`inline-flex items-center gap-2 rounded-md px-4 py-1.5 text-xs font-medium whitespace-nowrap ${
+              activeTab === 'inventory'
                 ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
                 : 'text-slate-600 dark:text-slate-300'
             }`}
           >
-            <Package className="h-3.5 w-3.5" />
+            <Warehouse className="h-3.5 w-3.5" />
             موجودی انبار ({toPersianDigits(consumables.length)})
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('issues')}
-            className={`inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-medium whitespace-nowrap ${
-              activeTab === 'issues'
+            onClick={() => setActiveTab('timeline')}
+            className={`inline-flex items-center gap-2 rounded-md px-4 py-1.5 text-xs font-medium whitespace-nowrap ${
+              activeTab === 'timeline'
                 ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
                 : 'text-slate-600 dark:text-slate-300'
             }`}
           >
             <History className="h-3.5 w-3.5" />
-            سوابق تحویل پرسنل ({toPersianDigits(consumableIssues.length)})
+            سوابق تحویل و تایم‌لاین ({toPersianDigits(consumableIssues.length)})
           </button>
         </div>
-
-        {activeTab === 'stock' && (
-          <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800/80">
-            <button
-              type="button"
-              onClick={() => setOnlyLowStock(false)}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap ${
-                !onlyLowStock
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
-                  : 'text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              همه اقلام
-            </button>
-            <button
-              type="button"
-              onClick={() => setOnlyLowStock(true)}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap ${
-                onlyLowStock
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
-                  : 'text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              کسری موجودی ({toPersianDigits(lowStockCount)})
-            </button>
-          </div>
-        )}
       </div>
 
-      {/* TAB 1: موجودی انبار */}
-      {activeTab === 'stock' ? (
-        <>
-          <div className="surface-panel rounded-xl p-4">
-            <div className="relative">
-              <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="جستجو با نام کالا، مدل سازگار یا دسته‌بندی..."
-                className="input-field w-full rounded-lg py-2 pl-4 pr-10 text-sm"
-              />
+      {/* TAB 1: SERIAL INVENTORY */}
+      {activeTab === 'inventory' ? (
+        <div className="space-y-4">
+          {/* Search & Filters */}
+          <div className="surface-panel rounded-xl p-4 space-y-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative min-w-[260px] flex-1">
+                <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={invSearch}
+                  onChange={(e) => setInvSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      setInvSearch((prev) => toEnglishDigits(prev).trim());
+                    }
+                  }}
+                  placeholder="جستجو با شماره سریال (اسکنر بارکد USB)، نام، برند، مدل چاپگر یا تحویل‌گیرنده..."
+                  className="input-field w-full rounded-lg py-2 pl-4 pr-10 text-sm"
+                />
+              </div>
+
+              <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800/80">
+                {['ALL', ...CONSUMABLE_STATUSES].map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatusFilter(st)}
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 ${
+                      statusFilter === st
+                        ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                    }`}
+                  >
+                    {st === 'ALL' ? 'همه وضعیت‌ها' : st}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {['ALL', ...categories].map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCatFilter(cat)}
+                  className={`rounded-lg border px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                    catFilter === cat
+                      ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)] font-semibold'
+                      : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {cat === 'ALL' ? 'همه دسته‌ها' : cat}
+                </button>
+              ))}
             </div>
           </div>
 
+          {/* Inventory Table */}
           <div className="surface-panel overflow-hidden rounded-xl">
-            {filteredStock.length === 0 ? (
+            {filteredConsumables.length === 0 ? (
               <div className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">
-                قطعه مصرفی ثبت نشده است.
+                {consumables.length === 0
+                  ? 'هنوز هیچ قطعه مصرفی سریال‌داری ثبت نشده است. با دکمه «ثبت کالای سریال‌دار جدید» شروع کنید.'
+                  : 'موردی مطابق با فیلتر انتخاب‌شده یافت نشد.'}
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-right text-sm">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300">
-                      <th className="px-4 py-3 whitespace-nowrap">نام کالا و مدل سازگار</th>
-                      <th className="px-4 py-3 whitespace-nowrap">موجودی فعلی</th>
-                      <th className="px-4 py-3 whitespace-nowrap">وضعیت انبار</th>
-                      <th className="px-4 py-3 whitespace-nowrap">آخرین تحویل به همکار</th>
+                      <th className="px-4 py-3 whitespace-nowrap">شماره سریال</th>
+                      <th className="px-4 py-3 whitespace-nowrap">نوع و مشخصات کالا</th>
+                      <th className="px-4 py-3 whitespace-nowrap">وضعیت فعلی</th>
+                      <th className="px-4 py-3 whitespace-nowrap">تحویل‌گیرنده | واحد | دستگاه</th>
                       <th className="px-4 py-3 text-left whitespace-nowrap">عملیات</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                    {filteredStock.map((item) => {
-                      const isLow = item.quantity <= item.minThreshold;
-                      const latest = getLatestIssue(item);
+                    {filteredConsumables.map((item) => {
+                      const status = item.status || 'موجود در انبار';
+                      const compatibleList = parseCompatiblePrinters(item.compatibleModel);
+                      const specLine = [
+                        item.brand,
+                        item.model,
+                        item.connectionType,
+                      ]
+                        .filter(Boolean)
+                        .join(' | ');
+
                       return (
                         <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                          <td className="px-4 py-3 align-middle">
-                            <div className="font-semibold">{item.name}</div>
-                            <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                              {[item.category, item.compatibleModel].filter(Boolean).join(' | ') || '—'}
+                          <td className="px-4 py-3 align-top">
+                            <div className="font-code text-xs font-bold text-[var(--tamin-primary)]">
+                              {item.serialNumber || 'بدون سریال'}
+                            </div>
+                            <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                              {formatJalali(item.updatedAt)}
                             </div>
                           </td>
-                          <td className="px-4 py-3 align-middle">
-                            <div className="inline-flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => handleAdjust(item, -1)}
-                                disabled={item.quantity <= 0}
-                                className="rounded border border-slate-300 p-1 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800"
-                                aria-label="کاهش موجودی"
-                              >
-                                <Minus className="h-3.5 w-3.5" />
-                              </button>
-                              <span className="min-w-[64px] text-center font-semibold tabular-nums">
-                                {toPersianDigits(item.quantity)} {item.unit}
+                          <td className="px-4 py-3 align-top">
+                            <div className="flex items-center gap-2">
+                              <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                {item.category}
                               </span>
-                              <button
-                                type="button"
-                                onClick={() => handleAdjust(item, 1)}
-                                className="rounded border border-slate-300 p-1 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
-                                aria-label="افزایش موجودی"
-                              >
-                                <Plus className="h-3.5 w-3.5" />
-                              </button>
+                              <span className="font-semibold">{item.name}</span>
                             </div>
+                            {specLine && (
+                              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                                {specLine}
+                              </div>
+                            )}
+                            {compatibleList.length > 0 && (
+                              <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                                <Printer className="h-3 w-3 text-slate-400 shrink-0" />
+                                {compatibleList.map((pr) => (
+                                  <span
+                                    key={pr}
+                                    className="font-code rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                  >
+                                    {pr}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            {item.notes && (
+                              <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                                {item.notes}
+                              </div>
+                            )}
                           </td>
-                          <td className="px-4 py-3 align-middle text-xs whitespace-nowrap">
-                            {isLow ? (
-                              <span className="inline-flex items-center gap-1.5 font-semibold text-amber-700 dark:text-amber-400">
-                                <AlertTriangle className="h-3.5 w-3.5" />
-                                نیازمند شارژ | حداقل {toPersianDigits(item.minThreshold)}
+                          <td className="px-4 py-3 align-top whitespace-nowrap">
+                            <span
+                              className={`inline-flex rounded-md border px-2.5 py-1 text-xs font-semibold ${statusBadgeClass(status)}`}
+                            >
+                              {status}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 align-top text-xs">
+                            {status === 'تحویل به همکار' ? (
+                              <div className="space-y-0.5">
+                                <div className="font-semibold text-slate-800 dark:text-slate-100">
+                                  {item.currentEmployeeName || '—'}
+                                </div>
+                                {item.currentLocationName && (
+                                  <div className="text-slate-500 dark:text-slate-400">
+                                    {item.currentLocationName}
+                                  </div>
+                                )}
+                                {(item.currentAssetCode || item.currentAssetTitle) && (
+                                  <div className="font-code text-[11px] text-[var(--tamin-primary)]">
+                                    {[item.currentAssetCode, item.currentAssetTitle].filter(Boolean).join(' | ')}
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-slate-400">
+                                {status === 'خراب / اسقاط' ? 'خارج از سرویس' : 'انبار فناوری اطلاعات'}
                               </span>
-                            ) : (
-                              <span className="font-medium text-emerald-700 dark:text-emerald-400">موجودی کافی</span>
                             )}
                           </td>
-                          <td className="px-4 py-3 align-middle text-xs">
-                            {latest ? (
+                          <td className="px-4 py-3 align-top">
+                            <div className="flex flex-wrap items-center justify-end gap-1.5">
+                              {status === 'موجود در انبار' && (
+                                <button
+                                  type="button"
+                                  onClick={() => openIssueModal(item)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[var(--tamin-primary)] px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-95 whitespace-nowrap"
+                                >
+                                  <Send className="h-3.5 w-3.5" />
+                                  تحویل به همکار
+                                </button>
+                              )}
+                              {status === 'تحویل به همکار' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => openIssueModal(item)}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-indigo-300 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300 whitespace-nowrap"
+                                  >
+                                    <ArrowLeftRight className="h-3.5 w-3.5" />
+                                    جابجایی
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => openReturnModal(item)}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300 whitespace-nowrap"
+                                  >
+                                    <RotateCcw className="h-3.5 w-3.5" />
+                                    عودت
+                                  </button>
+                                </>
+                              )}
+                              {item.serialNumber && (
+                                <button
+                                  type="button"
+                                  onClick={() => jumpToSerialTimeline(item.serialNumber)}
+                                  title="مشاهده تایم‌لاین این سریال"
+                                  className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                                >
+                                  <History className="h-4 w-4" />
+                                </button>
+                              )}
                               <button
                                 type="button"
-                                onClick={() => handleJumpToItemHistory(item.name)}
-                                className="group block text-right hover:text-[var(--tamin-primary)]"
-                                title="مشاهده کل سوابق تحویل این کالا"
-                              >
-                                <div className="font-medium text-slate-800 group-hover:text-[var(--tamin-primary)] dark:text-slate-100">
-                                  {latest.employeeName} | {formatJalali(latest.issuedAt)}
-                                </div>
-                                <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                                  {[
-                                    `${toPersianDigits(latest.quantity)} ${latest.unit}`,
-                                    latest.assetTitle || latest.assetCode,
-                                  ]
-                                    .filter(Boolean)
-                                    .join(' | ')}
-                                </div>
-                              </button>
-                            ) : (
-                              <span className="text-slate-400">بدون سابقه تحویل</span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3 align-middle">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => openIssueModal(item)}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--tamin-primary)]/40 bg-[var(--tamin-primary-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--tamin-primary)] hover:bg-[var(--tamin-primary)] hover:text-white transition-colors whitespace-nowrap"
-                              >
-                                <Send className="h-3.5 w-3.5" />
-                                تحویل به همکار
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => openEdit(item)}
+                                onClick={() => openEditItemModal(item)}
                                 title="ویرایش"
                                 className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
                               >
@@ -641,7 +950,7 @@ export function ConsumablesView({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => setDeleteTarget(item)}
+                                onClick={() => setDeleteItemTarget(item)}
                                 title="حذف"
                                 className="rounded-lg p-1.5 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
                               >
@@ -657,481 +966,751 @@ export function ConsumablesView({
               </div>
             )}
           </div>
-        </>
+        </div>
       ) : (
-        /* TAB 2: سوابق تحویل پرسنل */
-        <>
-          <div className="surface-panel flex flex-wrap items-center justify-between gap-3 rounded-xl p-4">
-            <div className="relative min-w-[240px] flex-1">
+        /* TAB 2: EXPANDABLE IN-PAGE GRAPHICAL SERIAL TIMELINE */
+        <div className="space-y-4">
+          <div className="surface-panel flex flex-wrap items-center gap-3 rounded-xl p-4">
+            <div className="relative min-w-[260px] flex-1">
               <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
-                value={issueSearch}
-                onChange={(e) => setIssueSearch(e.target.value)}
-                placeholder="جستجو بر اساس نام کالا، همکار، واحد یا کد اموال تجهیز..."
+                value={timelineSearch}
+                onChange={(e) => setTimelineSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    const clean = toEnglishDigits(timelineSearch).trim();
+                    setTimelineSearch(clean);
+                    if (clean) {
+                      setExpandedSerials((prev) => ({ ...prev, [`SN:${clean.toLowerCase()}`]: true }));
+                    }
+                  }
+                }}
+                placeholder="جستجو با شماره سریال (اسکنر بارکد)، نام همکار، نوع قطعه یا کد اموال چاپگر..."
                 className="input-field w-full rounded-lg py-2 pl-4 pr-10 text-sm"
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="w-56">
               <select
-                value={issueEmployeeFilter}
-                onChange={(e) => setIssueEmployeeFilter(e.target.value)}
-                className="input-field rounded-lg px-3 py-2 text-xs font-medium"
+                value={timelineEmpFilter}
+                onChange={(e) => setTimelineEmpFilter(e.target.value)}
+                className="input-field w-full rounded-lg px-3 py-2 text-xs font-medium"
               >
-                <option value="ALL">همه پرسنل</option>
-                {issueRecipientNames.map((name) => (
+                <option value="">همه همکاران</option>
+                {issueEmployeeNames.map((name) => (
                   <option key={name} value={name}>
                     {name}
                   </option>
                 ))}
               </select>
-
-              {issueItemFilter && (
-                <button
-                  type="button"
-                  onClick={() => setIssueItemFilter('')}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                >
-                  <span>کالا: {issueItemFilter}</span>
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
             </div>
           </div>
 
-          <div className="surface-panel overflow-hidden rounded-xl">
-            {filteredIssues.length === 0 ? (
-              <div className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">
-                سابقه تحویل کالای مصرفی ثبت نشده است.
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-right text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300">
-                      <th className="px-4 py-3 whitespace-nowrap">تاریخ تحویل</th>
-                      <th className="px-4 py-3 whitespace-nowrap">کالا و تعداد</th>
-                      <th className="px-4 py-3 whitespace-nowrap">همکار تحویل‌گیرنده و واحد</th>
-                      <th className="px-4 py-3 whitespace-nowrap">تجهیز / پرینتر مقصد</th>
-                      <th className="px-4 py-3 whitespace-nowrap">توضیحات</th>
-                      <th className="px-4 py-3 text-left whitespace-nowrap">عملیات</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                    {filteredIssues.map((iss) => (
-                      <tr key={iss.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                        <td className="px-4 py-3 align-top text-xs font-medium whitespace-nowrap tabular-nums">
-                          {formatJalali(iss.issuedAt)}
-                        </td>
-                        <td className="px-4 py-3 align-top">
-                          <div className="font-semibold">{iss.consumableName}</div>
-                          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                            {`${toPersianDigits(iss.quantity)} ${iss.unit}`}
-                            {iss.category ? ` | ${iss.category}` : ''}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 align-top text-xs">
-                          <div className="font-semibold text-slate-900 dark:text-white">{iss.employeeName}</div>
-                          <div className="mt-0.5 text-slate-500 dark:text-slate-400">{iss.locationName || '—'}</div>
-                        </td>
-                        <td className="px-4 py-3 align-top text-xs">
-                          {iss.assetCode || iss.assetTitle ? (
-                            <>
-                              {iss.assetCode && (
-                                <div className="font-code font-bold text-[var(--tamin-primary)]">{iss.assetCode}</div>
-                              )}
-                              {iss.assetTitle && (
-                                <div className="mt-0.5 text-slate-600 dark:text-slate-300">{iss.assetTitle}</div>
-                              )}
-                            </>
-                          ) : (
-                            <span className="text-slate-400">—</span>
-                          )}
-                        </td>
-                        <td className="max-w-xs px-4 py-3 align-top text-xs text-slate-600 dark:text-slate-300">
-                          {iss.notes || '—'}
-                        </td>
-                        <td className="px-4 py-3 align-top">
-                          <div className="flex items-center justify-end">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setDeleteIssueTarget(iss);
-                                setRestoreStockOnDelete(Boolean(iss.consumableId));
-                              }}
-                              title="حذف سابقه تحویل"
-                              className="rounded-lg p-1.5 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+          {timelineGroups.length === 0 ? (
+            <div className="surface-panel rounded-xl py-16 text-center text-sm text-slate-500 dark:text-slate-400">
+              هنوز سابقه تحویل یا جابجایی ثبت نشده است.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {timelineGroups.map((group) => {
+                const isExpanded = Boolean(expandedSerials[group.key]);
+                // Build compact chain preview nodes: e.g. انبار فناوری اطلاعات -> همکار ۱ -> همکار ۲
+                const chainNodes: string[] = [];
+                group.eventsAsc.forEach((ev, idx) => {
+                  const fromLabel = ev.fromEmployeeName || 'انبار فناوری اطلاعات';
+                  const toLabel = ev.employeeName || 'انبار فناوری اطلاعات';
+                  if (idx === 0) chainNodes.push(fromLabel);
+                  if (chainNodes[chainNodes.length - 1] !== toLabel) {
+                    chainNodes.push(toLabel);
+                  }
+                });
+
+                const currentStatus = group.currentItem?.status || 'موجود در انبار';
+
+                return (
+                  <div key={group.key} className="surface-panel overflow-hidden rounded-xl">
+                    {/* Summary Header Row (Click to Expand Timeline) */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedSerials((prev) => ({ ...prev, [group.key]: !prev[group.key] }))
+                      }
+                      className="flex w-full flex-wrap items-center justify-between gap-4 px-5 py-4 text-right transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                    >
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-code rounded-md bg-[var(--tamin-primary-soft)] px-2 py-0.5 text-xs font-bold text-[var(--tamin-primary)]">
+                            {group.serialNumber || 'سابقه بدون سریال'}
+                          </span>
+                          <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                            {group.category}
+                          </span>
+                          <span className="text-sm font-bold">{group.consumableName}</span>
+                          {group.currentItem && (
+                            <span
+                              className={`inline-flex rounded border px-2 py-0.5 text-[11px] font-semibold ${statusBadgeClass(currentStatus)}`}
                             >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </>
-      )}
+                              {currentStatus}
+                            </span>
+                          )}
+                        </div>
 
-      {/* Modal 1: Create / Edit Consumable */}
-      {formOpen && (
-        <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="surface-panel w-full max-w-lg rounded-xl p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
-              <h3 className="text-[1.14rem] font-semibold">
-                {editing ? 'ویرایش قطعه مصرفی' : 'افزودن قطعه مصرفی جدید'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setFormOpen(false)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
+                        {/* Horizontal Visual Chain Preview */}
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                          {chainNodes.map((node, i) => (
+                            <React.Fragment key={`${node}-${i}`}>
+                              <span
+                                className={`rounded px-2 py-0.5 ${
+                                  i === chainNodes.length - 1
+                                    ? 'bg-slate-200/80 font-semibold text-slate-900 dark:bg-slate-700 dark:text-white'
+                                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                                }`}
+                              >
+                                {node}
+                              </span>
+                              {i < chainNodes.length - 1 && (
+                                <ArrowLeft className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                              )}
+                            </React.Fragment>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        <div className="text-left text-xs text-slate-500 dark:text-slate-400">
+                          <div>{toPersianDigits(group.eventsAsc.length)} رویداد</div>
+                          <div className="mt-0.5">{formatJalali(group.latestAt)}</div>
+                        </div>
+                        {isExpanded ? (
+                          <ChevronUp className="h-4 w-4 text-slate-500" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4 text-slate-500" />
+                        )}
+                      </div>
+                    </button>
+
+                    {/* Expanded Graphical Vertical Timeline */}
+                    {isExpanded && (
+                      <div className="border-t border-slate-200 bg-slate-50/40 px-6 py-5 dark:border-slate-800 dark:bg-slate-900/30">
+                        <div className="relative space-y-4 pr-6 before:absolute before:right-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200 dark:before:bg-slate-700">
+                          {group.eventsAsc.map((ev) => {
+                            const action = ev.actionType || 'تحویل به همکار';
+                            const isReturn = action === 'عودت به انبار';
+                            const dotColor = isReturn
+                              ? 'bg-amber-500'
+                              : action === 'جابجایی بین همکاران' || action === 'جابجایی همکار'
+                              ? 'bg-indigo-500'
+                              : 'bg-emerald-600';
+
+                            return (
+                              <div
+                                key={ev.id}
+                                className="surface-panel relative rounded-lg p-3.5"
+                              >
+                                <span
+                                  className={`absolute -right-[23px] top-4 h-3 w-3 rounded-full ring-4 ring-white dark:ring-slate-900 ${dotColor}`}
+                                />
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <div className="space-y-1">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span
+                                        className={`inline-flex rounded border px-2 py-0.5 text-[11px] font-semibold ${actionBadgeClass(action)}`}
+                                      >
+                                        {action}
+                                      </span>
+                                      <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                                        {ev.fromEmployeeName || 'انبار فناوری اطلاعات'}
+                                      </span>
+                                      <ArrowLeft className="h-3.5 w-3.5 text-slate-400" />
+                                      <span className="text-xs font-bold text-slate-900 dark:text-white">
+                                        {ev.employeeName || 'انبار فناوری اطلاعات'}
+                                      </span>
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                                      <span>تاریخ: {formatJalali(ev.issuedAt)}</span>
+                                      {ev.locationName && (
+                                        <>
+                                          <span>|</span>
+                                          <span>واحد: {ev.locationName}</span>
+                                        </>
+                                      )}
+                                      {(ev.assetCode || ev.assetTitle) && (
+                                        <>
+                                          <span>|</span>
+                                          <span className="font-code text-[var(--tamin-primary)]">
+                                            دستگاه: {[ev.assetCode, ev.assetTitle].filter(Boolean).join(' - ')}
+                                          </span>
+                                        </>
+                                      )}
+                                    </div>
+
+                                    {ev.notes && (
+                                      <div className="pt-1 text-xs text-slate-600 dark:text-slate-300">
+                                        توضیحات: {ev.notes}
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeleteIssueTarget(ev)}
+                                    title="حذف این ردیف سابقه"
+                                    className="rounded-lg p-1.5 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-            <form onSubmit={handleSave} className="mt-4 space-y-4">
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">
-                  نام قطعه مصرفی <span className="text-red-600">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="کارتریج HP 26A"
-                  className="input-field w-full rounded-lg px-3.5 py-2 text-sm"
-                  required
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">دسته‌بندی</label>
-                  <ComboInput
-                    value={form.category}
-                    onChange={(val) => setForm({ ...form, category: val })}
-                    options={categories}
-                    placeholder="انتخاب یا تایپ دسته"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">مدل سازگار</label>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={form.compatibleModel}
-                    onChange={(e) => setForm({ ...form, compatibleModel: e.target.value })}
-                    placeholder="HP M402dn"
-                    className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">موجودی</label>
-                  <input
-                    type="number"
-                    min={0}
-                    dir="ltr"
-                    value={form.quantity}
-                    onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })}
-                    className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">حداقل هشدار</label>
-                  <input
-                    type="number"
-                    min={0}
-                    dir="ltr"
-                    value={form.minThreshold}
-                    onChange={(e) => setForm({ ...form, minThreshold: Number(e.target.value) })}
-                    className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">واحد شمارش</label>
-                  <ComboInput
-                    value={form.unit}
-                    onChange={(val) => setForm({ ...form, unit: val })}
-                    options={units}
-                    placeholder="عدد، بسته..."
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">توضیحات</label>
-                <textarea
-                  rows={2}
-                  value={form.notes}
-                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                  className="input-field w-full rounded-lg px-3 py-2 text-sm"
-                />
-              </div>
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setFormOpen(false)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm dark:border-slate-700"
-                >
-                  انصراف
-                </button>
-                <button type="submit" disabled={saving} className="btn-primary rounded-lg px-5 py-2 text-sm font-semibold">
-                  ذخیره
-                </button>
-              </div>
-            </form>
-          </div>
+          )}
         </div>
       )}
 
-      {/* Modal 2: IssueConsumableDialog — ثبت تحویل به همکار با هشدار هوشمند سابقه قبلی */}
-      {issueModalOpen && (
-        <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="surface-panel flex max-h-[90vh] w-full max-w-xl flex-col rounded-xl shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
-              <div>
-                <h3 className="text-[1.14rem] font-semibold">ثبت تحویل کالای مصرفی به همکار</h3>
-                {selectedConsumableObj && (
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    {selectedConsumableObj.name} | موجودی فعلی: {toPersianDigits(selectedConsumableObj.quantity)}{' '}
-                    {selectedConsumableObj.unit}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setIssueModalOpen(false)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
+      {/* MODAL 1: ADD / EDIT SERIAL CONSUMABLE */}
+      <DesktopModal
+        open={itemModalOpen}
+        title={
+          <span className="inline-flex items-center gap-2">
+            <Package className="h-4.5 w-4.5 text-[var(--tamin-primary)]" />
+            {editingItem ? 'ویرایش کالای سریال‌دار' : 'ثبت کالای سریال‌دار جدید در انبار'}
+          </span>
+        }
+        subtitle="ثبت قطعه مصرفی با شماره سریال یکتا برای ردیابی کامل تحویل و جابجایی"
+        onClose={() => setItemModalOpen(false)}
+        maxWidthClass="max-w-2xl"
+        onSubmit={handleSaveItem}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setItemModalOpen(false)}
+              className="btn-secondary rounded-lg px-4 py-2 text-xs font-medium"
+            >
+              انصراف
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn-primary rounded-lg px-5 py-2 text-xs font-semibold"
+            >
+              {saving ? 'در حال ذخیره...' : editingItem ? 'ذخیره تغییرات' : 'ثبت در انبار'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-5">
+          {/* Category Selector */}
+          <div>
+            <label className="mb-1.5 block text-xs font-medium">
+              نوع کالا <span className="text-red-600">*</span>
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {categories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() =>
+                    setItemForm((prev) => ({
+                      ...prev,
+                      category: cat,
+                      brand: '',
+                      model: '',
+                      compatiblePrinters: cat === 'کارتریج' ? prev.compatiblePrinters : [],
+                    }))
+                  }
+                  className={`rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    itemForm.category === cat
+                      ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary)] text-white'
+                      : 'border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
             </div>
+          </div>
 
-            <form onSubmit={handleSaveIssue} className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-              {/* Consumable selector if not locked to one item */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="sm:col-span-2">
-                  <label className="mb-1.5 block text-xs font-medium">
-                    کالای مصرفی <span className="text-red-600">*</span>
-                  </label>
-                  <select
-                    value={issueForm.consumableId ?? ''}
-                    onChange={(e) => {
-                      const id = e.target.value ? Number(e.target.value) : null;
-                      const found = consumables.find((c) => c.id === id) || null;
-                      setIssueTargetConsumable(found);
-                      setIssueForm((prev) => ({
-                        ...prev,
-                        consumableId: id,
-                        consumableName: found?.name || prev.consumableName,
-                        category: found?.category || prev.category,
-                        unit: found?.unit || prev.unit,
-                      }));
-                    }}
-                    className="input-field w-full rounded-lg px-3 py-2 text-sm"
-                  >
-                    <option value="">— انتخاب از انبار مصرفی —</option>
-                    {consumables.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} | موجودی: {toPersianDigits(c.quantity)} {c.unit}
-                      </option>
-                    ))}
-                  </select>
+          {/* Mandatory Serial Number (USB Barcode Scanner Ready) */}
+          <div>
+            <label className="mb-1.5 flex items-center justify-between text-xs font-medium">
+              <span>
+                شماره سریال <span className="text-red-600">*</span>
+              </span>
+              <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                <ScanBarcode className="h-3.5 w-3.5" />
+                پشتیبانی از بارکدخوان USB
+              </span>
+            </label>
+            <input
+              ref={serialInputRef}
+              type="text"
+              dir={itemForm.serialNumber ? 'ltr' : 'rtl'}
+              value={itemForm.serialNumber}
+              onChange={(e) =>
+                setItemForm({ ...itemForm, serialNumber: toEnglishDigits(e.target.value) })
+              }
+              onKeyDown={handleSerialKeyDown}
+              placeholder="شماره سریال را تایپ یا با بارکدخوان USB اسکن کنید..."
+              className={`input-field h-[38px] w-full rounded-lg px-3.5 text-sm ${
+                itemForm.serialNumber ? 'font-code text-left font-bold' : 'font-persian text-right'
+              }`}
+              required
+            />
+          </div>
+
+          {/* Dynamic Fields: Mouse / Keyboard */}
+          {isPeripheralForm && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium">برند</label>
+                <ComboInput
+                  value={itemForm.brand}
+                  onChange={(val) => setItemForm({ ...itemForm, brand: val })}
+                  onCreateOption={(val) => persistConsumableOption('BRAND', itemForm.category, val, `برندهای ${itemForm.category}`)}
+                  options={brandsForCategory}
+                  placeholder="انتخاب یا تایپ برند"
+                  ltr
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium">نوع اتصال</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {CONNECTION_TYPES.map((ct) => (
+                    <button
+                      key={ct}
+                      type="button"
+                      onClick={() => setItemForm({ ...itemForm, connectionType: ct })}
+                      className={`h-[38px] rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
+                        itemForm.connectionType === ct
+                          ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
+                          : 'border-slate-300 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {ct}
+                    </button>
+                  ))}
                 </div>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-medium">مدل / عنوان تکمیلی</label>
+                <input
+                  type="text"
+                  value={itemForm.name}
+                  onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })}
+                  placeholder={`در صورت خالی بودن به‌صورت خودکار ساخته می‌شود (مثلاً ${itemForm.category} ${itemForm.brand || 'Logitech'} ${itemForm.connectionType})`}
+                  className="input-field h-[38px] w-full rounded-lg px-3.5 text-sm"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Dynamic Fields: Cartridge */}
+          {isCartridgeForm && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1.5 block text-xs font-medium">
-                    تعداد تحویل <span className="text-red-600">*</span>
+                    مدل کارتریج <span className="text-red-600">*</span>
                   </label>
-                  <input
-                    type="number"
-                    min={1}
-                    dir="ltr"
-                    value={issueForm.quantity}
-                    onChange={(e) => setIssueForm({ ...issueForm, quantity: Math.max(1, Number(e.target.value) || 1) })}
-                    className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm font-bold"
+                  <ComboInput
+                    value={itemForm.model}
+                    onChange={(val) => setItemForm({ ...itemForm, model: val })}
+                    onCreateOption={(val) => persistConsumableOption('MODEL', 'کارتریج', val, 'مدل‌های کارتریج')}
+                    options={cartridgeModels}
+                    placeholder="مثلاً HP 85A یا Canon 725"
+                    ltr
                     required
                   />
                 </div>
-              </div>
-
-              {selectedConsumableObj && (
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  موجودی پس از ثبت تحویل:{' '}
-                  <span className="font-semibold text-slate-800 dark:text-slate-100">
-                    {toPersianDigits(Math.max(0, selectedConsumableObj.quantity - issueForm.quantity))}{' '}
-                    {selectedConsumableObj.unit}
-                  </span>
-                </div>
-              )}
-
-              {/* Recipient Selection (Searchable Employee Picker or Manual Entry) */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium">
-                    همکار تحویل‌گیرنده <span className="text-red-600">*</span>
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={issueForm.employeeName}
-                      onChange={(e) =>
-                        setIssueForm({ ...issueForm, employeeId: null, employeeName: e.target.value })
-                      }
-                      placeholder="انتخاب یا تایپ نام همکار"
-                      className="input-field flex-1 rounded-lg px-3 py-2 text-sm"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setEmpPickerOpen(true)}
-                      title="جستجو در لیست پرسنل"
-                      className="rounded-lg border border-slate-300 px-3 py-2 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                    >
-                      <UserSearch className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">واحد / اتاق همکار</label>
-                  <ComboInput
-                    value={issueForm.locationName}
-                    onChange={(val) => setIssueForm({ ...issueForm, locationName: val })}
-                    options={locationNames}
-                    placeholder="انتخاب یا تایپ واحد"
+                  <label className="mb-1.5 block text-xs font-medium">عنوان نمایشی</label>
+                  <input
+                    type="text"
+                    value={itemForm.name}
+                    onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })}
+                    placeholder="خالی بگذارید تا خودکار از مدل ساخته شود"
+                    className="input-field h-[38px] w-full rounded-lg px-3.5 text-sm"
                   />
                 </div>
               </div>
 
-              {/* Smart Previous-History Alert Card */}
-              {employeeItemHistory && (
-                employeeItemHistory.latest ? (
-                  <div className="rounded-xl border border-amber-300 bg-amber-50/90 p-3.5 text-xs dark:border-amber-800/70 dark:bg-amber-950/35">
-                    <div className="flex items-center justify-between gap-2 font-semibold text-amber-900 dark:text-amber-300">
-                      <span className="inline-flex items-center gap-1.5">
-                        <AlertTriangle className="h-4 w-4 shrink-0" />
-                        سابقه تحویل قبلی این کالا به {issueForm.employeeName}
-                      </span>
-                      <span className="tabular-nums">
-                        مجموع دریافتی: {toPersianDigits(employeeItemHistory.totalQty)} {issueForm.unit} ({toPersianDigits(employeeItemHistory.count)} نوبت)
-                      </span>
+              {/* Multi-Select Compatible Printers from Config Options */}
+              <div className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-semibold">چاپگرهای سازگار با این کارتریج</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {toPersianDigits(itemForm.compatiblePrinters.length)} مدل چاپگر انتخاب شده است
                     </div>
-                    <div className="mt-2 space-y-1 text-amber-800 dark:text-amber-200/90">
-                      <div>
-                        آخرین تحویل: <span className="font-semibold">{formatJalali(employeeItemHistory.latest.issuedAt)}</span> | تعداد:{' '}
-                        <span className="font-semibold">
-                          {toPersianDigits(employeeItemHistory.latest.quantity)} {employeeItemHistory.latest.unit}
-                        </span>
-                      </div>
-                      {(employeeItemHistory.latest.assetCode || employeeItemHistory.latest.assetTitle) && (
-                        <div>
-                          تجهیز مقصد:{' '}
-                          <span className="font-medium">
-                            {[employeeItemHistory.latest.assetCode, employeeItemHistory.latest.assetTitle]
-                              .filter(Boolean)
-                              .join(' | ')}
-                          </span>
-                        </div>
-                      )}
-                      {employeeItemHistory.latest.notes && (
-                        <div>توضیحات قبلی: {employeeItemHistory.latest.notes}</div>
-                      )}
-                    </div>
+                  </div>
+                  <input
+                    type="text"
+                    value={printerFilter}
+                    onChange={(e) => setPrinterFilter(e.target.value)}
+                    placeholder="فیلتر مدل چاپگر..."
+                    className="input-field h-[34px] w-48 rounded-lg px-3 text-xs"
+                  />
+                </div>
+
+                {filteredPrinterOptions.length === 0 ? (
+                  <div className="py-4 text-center text-xs text-slate-500">
+                    مدل چاپگری یافت نشد.
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/80 px-3.5 py-2.5 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    <span>تاکنون سابقه تحویل «{issueForm.consumableName}» برای این همکار ثبت نشده است.</span>
+                  <div className="grid max-h-44 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
+                    {filteredPrinterOptions.map((printer) => {
+                      const checked = itemForm.compatiblePrinters.includes(printer);
+                      return (
+                        <label
+                          key={printer}
+                          className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
+                            checked
+                              ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] font-semibold text-[var(--tamin-primary)]'
+                              : 'border-slate-200 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => handleToggleCompatiblePrinter(printer)}
+                            className="h-3.5 w-3.5 accent-[var(--tamin-primary)]"
+                          />
+                          <span dir="ltr" className="font-code truncate">
+                            {printer}
+                          </span>
+                        </label>
+                      );
+                    })}
                   </div>
-                )
-              )}
-
-              {/* Target Asset / Printer / System (prioritizing employee's own assets) */}
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">تجهیز / پرینتر / سیستم مقصد</label>
-                <select
-                  value={issueForm.assetId ?? ''}
-                  onChange={(e) => {
-                    const id = e.target.value ? Number(e.target.value) : null;
-                    const found = assets.find((a) => a.id === id);
-                    setIssueForm((prev) => ({
-                      ...prev,
-                      assetId: id,
-                      assetCode: found?.assetCode || '',
-                      assetTitle: found ? buildAssetDisplayTitle(found) : '',
-                    }));
-                  }}
-                  className="input-field w-full rounded-lg px-3 py-2 text-sm"
-                >
-                  <option value="">— بدون اتصال به تجهیز خاص —</option>
-                  {groupedAssets.assigned.length > 0 && (
-                    <optgroup label="تجهیزات تحویلی به این همکار">
-                      {groupedAssets.assigned.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.assetCode} | {buildAssetDisplayTitle(a)}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  <optgroup label="سایر تجهیزات شعبه">
-                    {groupedAssets.others.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.assetCode} | {buildAssetDisplayTitle(a)}
-                        {a.currentEmployeeName ? ` | ${a.currentEmployeeName}` : ''}
-                      </option>
-                    ))}
-                  </optgroup>
-                </select>
+                )}
               </div>
+            </div>
+          )}
 
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">توضیحات تحویل</label>
-                <textarea
-                  rows={2}
-                  value={issueForm.notes}
-                  onChange={(e) => setIssueForm({ ...issueForm, notes: e.target.value })}
-                  placeholder="تعویض کارتریج خالی، خرابی ماوس قبلی، تحویل کابل برق..."
-                  className="input-field w-full rounded-lg px-3 py-2 text-sm"
+          {/* Dynamic Fields: Custom Categories */}
+          {!isPeripheralForm && !isCartridgeForm && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-medium">
+                  نام کالا <span className="text-red-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={itemForm.name}
+                  onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })}
+                  placeholder="نام کامل قطعه مصرفی"
+                  className="input-field h-[38px] w-full rounded-lg px-3.5 text-sm"
+                  required
                 />
               </div>
-
-              <div className="flex justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setIssueModalOpen(false)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm dark:border-slate-700"
-                >
-                  انصراف
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="btn-primary inline-flex items-center gap-2 rounded-lg px-5 py-2 text-sm font-semibold"
-                >
-                  <ClipboardCheck className="h-4 w-4" />
-                  ثبت تحویل و کسر از موجودی
-                </button>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium">برند</label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={itemForm.brand}
+                  onChange={(e) => setItemForm({ ...itemForm, brand: e.target.value })}
+                  className="input-field font-code h-[38px] w-full rounded-lg px-3.5 text-left text-sm"
+                />
               </div>
-            </form>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium">مدل</label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={itemForm.model}
+                  onChange={(e) => setItemForm({ ...itemForm, model: e.target.value })}
+                  className="input-field font-code h-[38px] w-full rounded-lg px-3.5 text-left text-sm"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Status selector only when editing */}
+          {editingItem && (
+            <div>
+              <label className="mb-1.5 block text-xs font-medium">وضعیت کالا</label>
+              <select
+                value={itemForm.status}
+                onChange={(e) => setItemForm({ ...itemForm, status: e.target.value })}
+                className="input-field font-persian h-[38px] w-full rounded-lg px-3.5 text-sm"
+              >
+                {CONSUMABLE_STATUSES.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium">توضیحات</label>
+            <textarea
+              rows={2}
+              value={itemForm.notes}
+              onChange={(e) => setItemForm({ ...itemForm, notes: e.target.value })}
+              className="input-field w-full rounded-lg px-3.5 py-2 text-sm"
+            />
           </div>
         </div>
-      )}
+      </DesktopModal>
 
-      {/* Employee Searchable Picker Modal */}
+      {/* MODAL 2: ISSUE / TRANSFER SERIAL CONSUMABLE (STRICT EMPLOYEE PICKER) */}
+      <DesktopModal
+        open={Boolean(issueTarget)}
+        title={
+          issueTarget?.status === 'تحویل به همکار'
+            ? 'جابجایی قطعه به همکار دیگر'
+            : 'تحویل قطعه از انبار به همکار'
+        }
+        subtitle={
+          issueTarget ? (
+            <>
+              {issueTarget.name} · <span className="font-code font-bold">{issueTarget.serialNumber}</span>
+            </>
+          ) : undefined
+        }
+        onClose={() => setIssueTarget(null)}
+        maxWidthClass="max-w-lg"
+        onSubmit={handleConfirmIssue}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setIssueTarget(null)}
+              className="btn-secondary rounded-lg px-4 py-2 text-xs font-medium"
+            >
+              انصراف
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn-primary rounded-lg px-5 py-2 text-xs font-semibold"
+            >
+              {saving
+                ? 'در حال ثبت...'
+                : issueTarget?.status === 'تحویل به همکار'
+                ? 'تأیید جابجایی'
+                : 'تأیید تحویل به همکار'}
+            </button>
+          </>
+        }
+      >
+        {issueTarget && (
+          <div className="space-y-4">
+            {/* Source Banner */}
+            <div className="surface-subtle rounded-lg px-3.5 py-2.5 text-xs">
+              <span className="text-slate-500 dark:text-slate-400">مبدأ فعلی: </span>
+              <span className="font-semibold">
+                {issueTarget.status === 'تحویل به همکار'
+                  ? issueTarget.currentEmployeeName || 'همکار فعلی'
+                  : 'انبار فناوری اطلاعات'}
+              </span>
+            </div>
+
+            {/* Strict Employee Picker Button */}
+            <div>
+              <label className="mb-1.5 block text-xs font-medium">
+                همکار تحویل‌گیرنده <span className="text-red-600">*</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => setEmpPickerOpen(true)}
+                className="input-field flex h-[38px] w-full items-center justify-between rounded-lg px-3.5 text-right text-sm"
+              >
+                <span className={issueForm.employeeName ? 'font-semibold' : 'text-slate-400'}>
+                  {issueForm.employeeName || 'انتخاب از فهرست پرسنل شعبه...'}
+                </span>
+                <User className="h-4 w-4 shrink-0 text-slate-400" />
+              </button>
+            </div>
+
+            {/* Smart Previous History Banner */}
+            {issueForm.employeeName && selectedEmployeeHistory.length > 0 && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
+                این همکار پیش‌تر {toPersianDigits(selectedEmployeeHistory.length)} بار قطعه از دسته «
+                {issueTarget.category}» دریافت کرده است (آخرین مورد:{' '}
+                {formatJalali(selectedEmployeeHistory[0].issuedAt)}).
+              </div>
+            )}
+
+            {/* Unit / Location */}
+            <div>
+              <label className="mb-1.5 block text-xs font-medium">واحد محل خدمت</label>
+              <select
+                value={issueForm.locationName}
+                onChange={(e) => setIssueForm({ ...issueForm, locationName: e.target.value })}
+                className="input-field font-persian h-[38px] w-full rounded-lg px-3 text-sm"
+              >
+                <option value="">— انتخاب واحد —</option>
+                {locations.map((loc) => (
+                  <option key={loc.id} value={loc.name}>
+                    {loc.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Optional Linked Device (Printer / Computer) */}
+            <div>
+              <label className="mb-1.5 block text-xs font-medium">
+                {issueTarget.category === 'کارتریج' ? 'چاپگر مرتبط' : 'تجهیز مرتبط'}
+              </label>
+              <select
+                value={issueForm.assetId ? String(issueForm.assetId) : ''}
+                onChange={(e) => {
+                  const id = e.target.value ? Number(e.target.value) : null;
+                  const found = assets.find((a) => a.id === id);
+                  setIssueForm({
+                    ...issueForm,
+                    assetId: id,
+                    assetCode: found ? found.assetCode : '',
+                    assetTitle: found ? buildAssetDisplayTitle(found) : '',
+                  });
+                }}
+                className="input-field font-persian h-[38px] w-full rounded-lg px-3 text-sm"
+              >
+                <option value="">— بدون ارتباط مستقیم با دستگاه —</option>
+                {selectableAssets.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {`${a.assetCode} | ${buildAssetDisplayTitle(a)}${a.currentEmployeeName ? ` (${a.currentEmployeeName})` : ''}`}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Quick Jalali Date Presets */}
+            <div>
+              <div className="mb-1.5 flex items-center justify-between text-xs font-medium">
+                <span>تاریخ تحویل</span>
+                <span className="font-semibold text-[var(--tamin-primary)]">
+                  {formatJalali(Date.now() - issueForm.daysAgo * 86_400_000)}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {DATE_PRESETS.map((dp) => (
+                  <button
+                    key={dp.daysAgo}
+                    type="button"
+                    onClick={() => setIssueForm({ ...issueForm, daysAgo: dp.daysAgo })}
+                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                      issueForm.daysAgo === dp.daysAgo
+                        ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] font-semibold text-[var(--tamin-primary)]'
+                        : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {dp.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Notes */}
+            <div>
+              <label className="mb-1.5 block text-xs font-medium">توضیحات تحویل / جابجایی</label>
+              <textarea
+                rows={2}
+                value={issueForm.notes}
+                onChange={(e) => setIssueForm({ ...issueForm, notes: e.target.value })}
+                className="input-field w-full rounded-lg px-3.5 py-2 text-sm"
+              />
+            </div>
+          </div>
+        )}
+      </DesktopModal>
+
+      {/* MODAL 3: RETURN TO IT STORAGE */}
+      <DesktopModal
+        open={Boolean(returnTarget)}
+        title="عودت قطعه به انبار فناوری اطلاعات"
+        subtitle={
+          returnTarget ? (
+            <>
+              {returnTarget.name} · <span className="font-code font-bold">{returnTarget.serialNumber}</span>
+            </>
+          ) : undefined
+        }
+        onClose={() => setReturnTarget(null)}
+        maxWidthClass="max-w-md"
+        onSubmit={handleConfirmReturn}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setReturnTarget(null)}
+              className="btn-secondary rounded-lg px-4 py-2 text-xs font-medium"
+            >
+              انصراف
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn-primary rounded-lg px-5 py-2 text-xs font-semibold"
+            >
+              {saving ? 'در حال ثبت...' : 'تأیید عودت به انبار'}
+            </button>
+          </>
+        }
+      >
+        {returnTarget && (
+          <div className="space-y-4">
+            <div className="surface-subtle space-y-1 rounded-lg p-3.5 text-xs">
+              <div className="text-sm font-semibold">{returnTarget.name}</div>
+              <div>
+                شماره سریال:{' '}
+                <span className="font-code font-bold text-[var(--tamin-primary)]">
+                  {returnTarget.serialNumber}
+                </span>
+              </div>
+              <div>
+                تحویل‌گیرنده فعلی: <span className="font-semibold">{returnTarget.currentEmployeeName || '—'}</span>
+              </div>
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-red-200 bg-red-50/60 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+              <input
+                type="checkbox"
+                checked={returnMarkFaulty}
+                onChange={(e) => setReturnMarkFaulty(e.target.checked)}
+                className="h-4 w-4 accent-red-600"
+              />
+              ثبت به عنوان خراب / اسقاط (غیرقابل تحویل مجدد)
+            </label>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium">علت عودت / توضیحات</label>
+              <textarea
+                rows={2}
+                value={returnNotes}
+                onChange={(e) => setReturnNotes(e.target.value)}
+                placeholder="مثلاً تعویض با قطعه جدید یا پایان ماموریت همکار"
+                className="input-field w-full rounded-lg px-3.5 py-2 text-sm"
+              />
+            </div>
+          </div>
+        )}
+      </DesktopModal>
+
+      {/* Strict Employee Picker Modal */}
       <EmployeePickerModal
         open={empPickerOpen}
         employees={employees}
+        selectedEmployeeId={issueForm.employeeId}
+        title="انتخاب همکار تحویل‌گیرنده"
+        allowClear={false}
         onSelect={(emp) => {
           if (emp) {
             setIssueForm((prev) => ({
@@ -1147,64 +1726,33 @@ export function ConsumablesView({
 
       {/* Delete Consumable Confirmation */}
       <ConfirmDialog
-        open={Boolean(deleteTarget)}
-        title="حذف قطعه مصرفی"
-        message={deleteTarget ? `آیا از حذف «${deleteTarget.name}» از انبار مصرفی مطمئن هستید؟` : ''}
+        open={Boolean(deleteItemTarget)}
+        title="حذف کالای مصرفی"
+        message={
+          deleteItemTarget
+            ? `آیا از حذف «${deleteItemTarget.name}» با سریال ${deleteItemTarget.serialNumber || '—'} مطمئن هستید؟`
+            : ''
+        }
         confirmLabel="حذف"
         loading={saving}
-        onConfirm={handleDelete}
-        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteItem}
+        onCancel={() => setDeleteItemTarget(null)}
       />
 
-      {/* Delete Issue History Confirmation with Restore Stock Checkbox */}
-      {deleteIssueTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="surface-panel w-full max-w-md rounded-xl p-6 shadow-xl">
-            <h3 className="text-[1.14rem] font-semibold">حذف سابقه تحویل اقلام مصرفی</h3>
-            <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-              آیا از حذف سابقه تحویل {toPersianDigits(deleteIssueTarget.quantity)} {deleteIssueTarget.unit} «
-              {deleteIssueTarget.consumableName}» به {deleteIssueTarget.employeeName} مطمئن هستید؟
-            </p>
-
-            {deleteIssueTarget.consumableId !== null && (
-              <label className="mt-4 flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-medium dark:border-slate-700 dark:bg-slate-800/60">
-                <input
-                  type="checkbox"
-                  checked={restoreStockOnDelete}
-                  onChange={(e) => setRestoreStockOnDelete(e.target.checked)}
-                  className="h-4 w-4 rounded accent-[var(--tamin-primary)]"
-                />
-                <span>
-                  بازگرداندن {toPersianDigits(deleteIssueTarget.quantity)} {deleteIssueTarget.unit} به موجودی انبار
-                </span>
-              </label>
-            )}
-
-            <div className="mt-5 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setDeleteIssueTarget(null)}
-                disabled={saving}
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm dark:border-slate-700"
-              >
-                انصراف
-              </button>
-              <button
-                type="button"
-                onClick={handleDeleteIssue}
-                disabled={saving}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
-              >
-                حذف سابقه
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Delete Timeline Event Confirmation */}
+      <ConfirmDialog
+        open={Boolean(deleteIssueTarget)}
+        title="حذف ردیف سابقه"
+        message={
+          deleteIssueTarget
+            ? `آیا از حذف سابقه «${deleteIssueTarget.actionType || 'تحویل'}» مربوط به ${deleteIssueTarget.employeeName} مطمئن هستید؟`
+            : ''
+        }
+        confirmLabel="حذف سابقه"
+        loading={saving}
+        onConfirm={handleDeleteIssue}
+        onCancel={() => setDeleteIssueTarget(null)}
+      />
     </div>
   );
 }

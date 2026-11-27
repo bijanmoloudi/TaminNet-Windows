@@ -1,10 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Briefcase,
   Building,
+  Check,
   Download,
   FileSpreadsheet,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
   Upload,
@@ -14,8 +17,11 @@ import {
 import { api } from '../api/client';
 import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { DesktopModal } from '../components/DesktopModal';
+import { BUILDING_PRESETS, FLOOR_PRESETS } from '../constants/branchPresets';
 import type { Asset, Branch, ConfigOption, Employee, LocationItem } from '../types/taminnet';
 import { toEnglishDigits, toPersianDigits } from '../utils/jalali';
+import { groupJobRolesByUnit, sortJobRoleNamesByUnit } from '../utils/jobRoles';
 
 interface PeopleUnitsViewProps {
   branch: Branch;
@@ -36,7 +42,7 @@ export function PeopleUnitsView({
   onRefresh,
   onToast,
 }: PeopleUnitsViewProps) {
-  const [tab, setTab] = useState<'employees' | 'locations'>('employees');
+  const [tab, setTab] = useState<'employees' | 'locations' | 'roles'>('employees');
   const [search, setSearch] = useState('');
 
   // Employee Modal
@@ -65,10 +71,28 @@ export function PeopleUnitsView({
   });
   const [deleteLocTarget, setDeleteLocTarget] = useState<LocationItem | null>(null);
 
+  // Job Roles Management (moved from Presets in v1.1)
+  const [newRoleTitle, setNewRoleTitle] = useState('');
+  const [roleSearch, setRoleSearch] = useState('');
+  const [editingRoleId, setEditingRoleId] = useState<number | null>(null);
+  const [editingRoleValue, setEditingRoleValue] = useState('');
+  const [deleteRoleTarget, setDeleteRoleTarget] = useState<ConfigOption | null>(null);
+  const [resetRolesOpen, setResetRolesOpen] = useState(false);
+
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
 
-  const jobRoles = configOptions.filter((o) => o.category === 'JOB_ROLE').map((o) => o.optionValue);
+  const jobRoleOptions = useMemo(
+    () => configOptions.filter((o) => o.category === 'JOB_ROLE'),
+    [configOptions]
+  );
+  const jobRoles = useMemo(() => sortJobRoleNamesByUnit(jobRoleOptions), [jobRoleOptions]);
+  const filteredRoleOptions = useMemo(() => {
+    const q = roleSearch.trim().toLowerCase();
+    if (!q) return jobRoleOptions;
+    return jobRoleOptions.filter((r) => r.optionValue.toLowerCase().includes(q));
+  }, [jobRoleOptions, roleSearch]);
+  const groupedRoles = useMemo(() => groupJobRolesByUnit(filteredRoleOptions), [filteredRoleOptions]);
 
   const assetCountByEmp = useMemo(() => {
     const map = new Map<number, number>();
@@ -192,8 +216,37 @@ export function PeopleUnitsView({
 
   const openNewLoc = () => {
     setEditingLoc(null);
-    setLocForm({ name: '', floor: 'همکف', building: '', roomCode: '', isStorage: 0 });
+    setLocForm({ name: '', floor: 'همکف', building: 'ساختمان مرکزی', roomCode: '', isStorage: 0 });
     setLocModalOpen(true);
+  };
+
+  const handleSeedStandardLocations = async () => {
+    setSaving(true);
+    try {
+      const res = await api.seedDefaultLocations(branch.id);
+      if (res.added > 0) {
+        onToast(`${toPersianDigits(res.added)} واحد استاندارد جدید به شعبه اضافه شد.`);
+      } else {
+        onToast('همه ۱۶ واحد استاندارد پیش‌تر در این شعبه ثبت شده‌اند.');
+      }
+      await onRefresh();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در بارگذاری واحدهای استاندارد', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveRoleOption = async (val: string) => {
+    const trimmed = val.trim();
+    if (!trimmed) return;
+    try {
+      await api.createConfigOption({ category: 'JOB_ROLE', itemGroup: 'ALL', optionValue: trimmed });
+      onToast(`سمت «${trimmed}» در فهرست سمت‌های سازمانی ذخیره شد.`);
+      await onRefresh();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در ذخیره سمت سازمانی', 'error');
+    }
   };
 
   const openEditLoc = (loc: LocationItem) => {
@@ -247,18 +300,100 @@ export function PeopleUnitsView({
     }
   };
 
+  const handleAddRole = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newRoleTitle.trim()) return;
+    setSaving(true);
+    try {
+      await api.createConfigOption({
+        category: 'JOB_ROLE',
+        itemGroup: 'ALL',
+        optionValue: newRoleTitle.trim(),
+      });
+      setNewRoleTitle('');
+      onToast('سمت سازمانی جدید اضافه شد.');
+      await onRefresh();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در افزودن سمت سازمانی', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const startEditRole = (role: ConfigOption) => {
+    setEditingRoleId(role.id);
+    setEditingRoleValue(role.optionValue);
+  };
+
+  const cancelEditRole = () => {
+    setEditingRoleId(null);
+    setEditingRoleValue('');
+  };
+
+  const handleUpdateRole = async (role: ConfigOption) => {
+    const trimmed = editingRoleValue.trim();
+    if (!trimmed) {
+      onToast('عنوان سمت نمی‌تواند خالی باشد.', 'error');
+      return;
+    }
+    if (trimmed === role.optionValue) {
+      cancelEditRole();
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.updateConfigOption(role.id, { optionValue: trimmed });
+      onToast('عنوان سمت سازمانی ویرایش شد.');
+      cancelEditRole();
+      await onRefresh();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در ویرایش سمت سازمانی', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteRole = async () => {
+    if (!deleteRoleTarget) return;
+    setSaving(true);
+    try {
+      await api.deleteConfigOption(deleteRoleTarget.id);
+      onToast('سمت سازمانی حذف شد.');
+      setDeleteRoleTarget(null);
+      await onRefresh();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در حذف سمت سازمانی', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResetRoles = async () => {
+    setSaving(true);
+    try {
+      await api.resetConfigOptions('JOB_ROLE');
+      onToast('۱۸ سمت سازمانی استاندارد تأمین اجتماعی بازنشانی شد.');
+      setResetRolesOpen(false);
+      await onRefresh();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در بازنشانی سمت‌ها', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-[1.43rem] font-bold">پرسنل و واحدهای شعبه</h2>
+          <h2 className="text-[1.43rem] font-bold">پرسنل، واحدها و سمت‌ها</h2>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            {`${toPersianDigits(employees.length)} همکار | ${toPersianDigits(locations.length)} واحد و اتاق`}
+            {`${toPersianDigits(employees.length)} همکار | ${toPersianDigits(locations.length)} واحد و اتاق | ${toPersianDigits(jobRoleOptions.length)} سمت سازمانی`}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {tab === 'employees' ? (
+          {tab === 'employees' && (
             <>
               <button
                 type="button"
@@ -288,14 +423,36 @@ export function PeopleUnitsView({
                 افزودن همکار
               </button>
             </>
-          ) : (
+          )}
+          {tab === 'locations' && (
+            <>
+              <button
+                type="button"
+                onClick={handleSeedStandardLocations}
+                disabled={saving}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+              >
+                <RotateCcw className="h-3.5 w-3.5 text-[var(--tamin-primary)]" />
+                بارگذاری ۱۶ واحد استاندارد
+              </button>
+              <button
+                type="button"
+                onClick={openNewLoc}
+                className="btn-primary inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0"
+              >
+                <Plus className="h-4 w-4" />
+                افزودن واحد جدید
+              </button>
+            </>
+          )}
+          {tab === 'roles' && (
             <button
               type="button"
-              onClick={openNewLoc}
-              className="btn-primary inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0"
+              onClick={() => setResetRolesOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 px-3.5 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-400 dark:hover:bg-amber-950/30 whitespace-nowrap shrink-0"
             >
-              <Plus className="h-4 w-4" />
-              افزودن واحد جدید
+              <RotateCcw className="h-3.5 w-3.5" />
+              بازنشانی ۱۸ سمت استاندارد
             </button>
           )}
         </div>
@@ -328,6 +485,18 @@ export function PeopleUnitsView({
             <Building className="h-3.5 w-3.5" />
             واحدها و اتاق‌ها ({toPersianDigits(locations.length)})
           </button>
+          <button
+            type="button"
+            onClick={() => setTab('roles')}
+            className={`inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-medium whitespace-nowrap ${
+              tab === 'roles'
+                ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
+                : 'text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            <Briefcase className="h-3.5 w-3.5" />
+            سمت‌های سازمانی ({toPersianDigits(jobRoleOptions.length)})
+          </button>
         </div>
 
         {tab === 'employees' && (
@@ -338,6 +507,18 @@ export function PeopleUnitsView({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="جستجوی نام، کد پرسنلی، کد ملی یا واحد..."
+              className="input-field w-full rounded-lg py-2 pl-3 pr-9 text-xs"
+            />
+          </div>
+        )}
+        {tab === 'roles' && (
+          <div className="relative w-64">
+            <Search className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={roleSearch}
+              onChange={(e) => setRoleSearch(e.target.value)}
+              placeholder="فیلتر سمت‌های سازمانی..."
               className="input-field w-full rounded-lg py-2 pl-3 pr-9 text-xs"
             />
           </div>
@@ -418,7 +599,7 @@ export function PeopleUnitsView({
             </div>
           )}
         </div>
-      ) : (
+      ) : tab === 'locations' ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {locations.map((loc) => (
             <div key={loc.id} className="surface-panel flex flex-col justify-between rounded-xl p-4">
@@ -426,6 +607,7 @@ export function PeopleUnitsView({
                 <div className="font-semibold">{loc.name}</div>
                 <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   {[
+                    loc.building || '',
                     `طبقه ${loc.floor || 'همکف'}`,
                     loc.roomCode ? `اتاق ${loc.roomCode}` : '',
                     loc.isStorage ? 'انبار' : 'واحد اداری',
@@ -453,207 +635,340 @@ export function PeopleUnitsView({
             </div>
           ))}
         </div>
+      ) : (
+        <div className="space-y-4">
+          {/* Compact Add Job Role Toolbar */}
+          <div className="surface-panel flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3.5">
+            <form onSubmit={handleAddRole} className="flex flex-wrap items-center gap-2.5">
+              <label htmlFor="new-job-role-input" className="text-xs font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                سمت جدید:
+              </label>
+              <input
+                id="new-job-role-input"
+                type="text"
+                value={newRoleTitle}
+                onChange={(e) => setNewRoleTitle(e.target.value)}
+                placeholder="مثلاً کارشناس تعهدات بیمه‌ای"
+                className="input-field h-[38px] w-64 rounded-lg px-3 text-sm sm:w-72"
+                required
+              />
+              <button
+                type="submit"
+                disabled={saving}
+                className="btn-primary inline-flex h-[38px] items-center gap-1.5 rounded-lg px-4 text-xs font-semibold whitespace-nowrap shrink-0"
+              >
+                <Plus className="h-4 w-4" />
+                افزودن سمت
+              </button>
+            </form>
+
+            <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+              {toPersianDigits(filteredRoleOptions.length)} سمت در {toPersianDigits(groupedRoles.length)} واحد سازمانی
+            </div>
+          </div>
+
+          {groupedRoles.length === 0 ? (
+            <div className="surface-panel rounded-xl py-12 text-center text-sm text-slate-500 dark:text-slate-400">
+              سمت سازمانی یافت نشد.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {groupedRoles.map((group) => (
+                <div
+                  key={group.unitName}
+                  className="surface-panel flex flex-col overflow-hidden rounded-xl"
+                >
+                  <div className="dialog-chrome flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5 dark:border-slate-800">
+                    <span className="text-xs font-bold text-[var(--tamin-primary)]">{group.unitName}</span>
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                      {toPersianDigits(group.roles.length)} سمت
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                    {group.roles.map((role) => {
+                      const isEditing = editingRoleId === role.id;
+                      return (
+                        <div
+                          key={role.id}
+                          className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/35"
+                        >
+                          {isEditing ? (
+                            <div className="flex flex-1 items-center gap-1.5">
+                              <input
+                                type="text"
+                                value={editingRoleValue}
+                                onChange={(e) => setEditingRoleValue(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleUpdateRole(role);
+                                  } else if (e.key === 'Escape') {
+                                    cancelEditRole();
+                                  }
+                                }}
+                                autoFocus
+                                className="input-field h-8 flex-1 rounded-md px-2.5 text-sm"
+                              />
+                              <button
+                                type="button"
+                                disabled={saving}
+                                onClick={() => handleUpdateRole(role)}
+                                title="ذخیره عنوان جدید"
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[var(--tamin-primary)] text-white hover:opacity-95"
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={cancelEditRole}
+                                title="انصراف"
+                                className="btn-secondary flex h-8 w-8 shrink-0 items-center justify-center rounded-md"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          ) : (
+                            <>
+                              <span className="truncate font-medium text-slate-800 dark:text-slate-100">
+                                {role.optionValue}
+                              </span>
+                              <div className="flex shrink-0 items-center gap-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() => startEditRole(role)}
+                                  title="ویرایش نام سمت"
+                                  className="rounded-md p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-[var(--tamin-primary)] dark:text-slate-400 dark:hover:bg-slate-800"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteRoleTarget(role)}
+                                  title="حذف سمت"
+                                  className="rounded-md p-1.5 text-red-600 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
 
       {/* Employee Modal */}
-      {empModalOpen && (
-        <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="surface-panel w-full max-w-lg rounded-xl p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
-              <h3 className="text-[1.14rem] font-semibold">
-                {editingEmp ? 'ویرایش مشخصات همکار' : 'افزودن همکار جدید'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEmpModalOpen(false)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
+      <DesktopModal
+        open={empModalOpen}
+        title={editingEmp ? 'ویرایش مشخصات همکار' : 'افزودن همکار جدید'}
+        subtitle={`شعبه ${branch.branchName} · کد ${toPersianDigits(branch.branchCode)}`}
+        onClose={() => setEmpModalOpen(false)}
+        maxWidthClass="max-w-xl"
+        onSubmit={handleSaveEmp}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setEmpModalOpen(false)}
+              className="btn-secondary h-9 rounded-lg px-4 text-xs font-semibold"
+            >
+              انصراف
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn-primary h-9 rounded-lg px-5 text-xs font-semibold"
+            >
+              {saving ? 'در حال ذخیره...' : editingEmp ? 'ذخیره تغییرات' : 'ثبت همکار'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="form-section-title">مشخصات هویتی و پرسنلی</div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+              نام و نام خانوادگی <span className="text-red-600">*</span>
+            </label>
+            <input
+              type="text"
+              value={empForm.fullName}
+              onChange={(e) => setEmpForm({ ...empForm, fullName: e.target.value })}
+              placeholder="نام و نام خانوادگی کامل همکار"
+              className="input-field h-[38px] w-full rounded-lg px-3.5 text-sm"
+              required
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">کد پرسنلی</label>
+              <input
+                type="text"
+                dir="ltr"
+                value={empForm.personnelNumber}
+                onChange={(e) => setEmpForm({ ...empForm, personnelNumber: toEnglishDigits(e.target.value) })}
+                placeholder="مثلاً 10452"
+                className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm"
+              />
             </div>
-            <form onSubmit={handleSaveEmp} className="mt-4 space-y-4">
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">
-                  نام و نام خانوادگی <span className="text-red-600">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={empForm.fullName}
-                  onChange={(e) => setEmpForm({ ...empForm, fullName: e.target.value })}
-                  className="input-field w-full rounded-lg px-3.5 py-2 text-sm"
-                  required
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">کد پرسنلی</label>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={empForm.personnelNumber}
-                    onChange={(e) => setEmpForm({ ...empForm, personnelNumber: toEnglishDigits(e.target.value) })}
-                    className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">کد ملی</label>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    maxLength={10}
-                    value={empForm.nationalCode}
-                    onChange={(e) => setEmpForm({ ...empForm, nationalCode: toEnglishDigits(e.target.value) })}
-                    className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">واحد محل خدمت</label>
-                  <select
-                    value={empForm.defaultLocation}
-                    onChange={(e) => setEmpForm({ ...empForm, defaultLocation: e.target.value })}
-                    className="input-field w-full rounded-lg px-3 py-2 text-sm"
-                  >
-                    <option value="">— انتخاب واحد —</option>
-                    {locations.map((l) => (
-                      <option key={l.id} value={l.name}>
-                        {l.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">سمت سازمانی</label>
-                  <ComboInput
-                    value={empForm.roleTitle}
-                    onChange={(val) => setEmpForm({ ...empForm, roleTitle: val })}
-                    options={jobRoles}
-                    placeholder="انتخاب یا تایپ سمت سازمانی"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">شماره تماس</label>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={empForm.phoneNumber}
-                    onChange={(e) => setEmpForm({ ...empForm, phoneNumber: toEnglishDigits(e.target.value) })}
-                    className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">داخلی تلفن</label>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={empForm.extensionNumber}
-                    onChange={(e) => setEmpForm({ ...empForm, extensionNumber: toEnglishDigits(e.target.value) })}
-                    className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setEmpModalOpen(false)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm dark:border-slate-700"
-                >
-                  انصراف
-                </button>
-                <button type="submit" disabled={saving} className="btn-primary rounded-lg px-5 py-2 text-sm font-semibold">
-                  ذخیره
-                </button>
-              </div>
-            </form>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">کد ملی</label>
+              <input
+                type="text"
+                dir="ltr"
+                maxLength={10}
+                value={empForm.nationalCode}
+                onChange={(e) => setEmpForm({ ...empForm, nationalCode: toEnglishDigits(e.target.value) })}
+                placeholder="۱۰ رقم بدون خط تیره"
+                className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="form-section-title pt-1">جایگاه سازمانی و تماس</div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">واحد محل خدمت</label>
+              <select
+                value={empForm.defaultLocation}
+                onChange={(e) => setEmpForm({ ...empForm, defaultLocation: e.target.value })}
+                className="input-field h-[38px] w-full rounded-lg px-3 text-sm"
+              >
+                <option value="">— انتخاب واحد —</option>
+                {locations.map((l) => (
+                  <option key={l.id} value={l.name}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">سمت سازمانی</label>
+              <ComboInput
+                value={empForm.roleTitle}
+                onChange={(val) => setEmpForm({ ...empForm, roleTitle: val })}
+                onCreateOption={handleSaveRoleOption}
+                options={jobRoles}
+                placeholder="انتخاب یا تایپ سمت سازمانی"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">شماره تماس</label>
+              <input
+                type="text"
+                dir="ltr"
+                value={empForm.phoneNumber}
+                onChange={(e) => setEmpForm({ ...empForm, phoneNumber: toEnglishDigits(e.target.value) })}
+                placeholder="0913..."
+                className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">داخلی تلفن</label>
+              <input
+                type="text"
+                dir="ltr"
+                value={empForm.extensionNumber}
+                onChange={(e) => setEmpForm({ ...empForm, extensionNumber: toEnglishDigits(e.target.value) })}
+                placeholder="مثلاً 104"
+                className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm"
+              />
+            </div>
           </div>
         </div>
-      )}
+      </DesktopModal>
 
       {/* Location Modal */}
-      {locModalOpen && (
-        <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="surface-panel w-full max-w-md rounded-xl p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
-              <h3 className="text-[1.14rem] font-semibold">
-                {editingLoc ? 'ویرایش واحد' : 'افزودن واحد جدید'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setLocModalOpen(false)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <form onSubmit={handleSaveLoc} className="mt-4 space-y-4">
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">
-                  نام واحد <span className="text-red-600">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={locForm.name}
-                  onChange={(e) => setLocForm({ ...locForm, name: e.target.value })}
-                  className="input-field w-full rounded-lg px-3.5 py-2 text-sm"
-                  required
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">طبقه</label>
-                  <input
-                    type="text"
-                    value={locForm.floor}
-                    onChange={(e) => setLocForm({ ...locForm, floor: e.target.value })}
-                    className="input-field w-full rounded-lg px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">کد اتاق</label>
-                  <input
-                    type="text"
-                    value={locForm.roomCode}
-                    onChange={(e) => setLocForm({ ...locForm, roomCode: e.target.value })}
-                    className="input-field w-full rounded-lg px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-              <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={Boolean(locForm.isStorage)}
-                  onChange={(e) => setLocForm({ ...locForm, isStorage: e.target.checked ? 1 : 0 })}
-                  className="h-4 w-4 accent-[var(--tamin-primary)]"
-                />
-                انبار تجهیزات یا اسقاط
-              </label>
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setLocModalOpen(false)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm dark:border-slate-700"
-                >
-                  انصراف
-                </button>
-                <button type="submit" disabled={saving} className="btn-primary rounded-lg px-5 py-2 text-sm font-semibold">
-                  ذخیره
-                </button>
-              </div>
-            </form>
+      <DesktopModal
+        open={locModalOpen}
+        title={editingLoc ? 'ویرایش واحد سازمانی' : 'افزودن واحد جدید'}
+        subtitle={`شعبه ${branch.branchName}`}
+        onClose={() => setLocModalOpen(false)}
+        maxWidthClass="max-w-lg"
+        onSubmit={handleSaveLoc}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setLocModalOpen(false)}
+              className="btn-secondary h-9 rounded-lg px-4 text-xs font-semibold"
+            >
+              انصراف
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn-primary h-9 rounded-lg px-5 text-xs font-semibold"
+            >
+              {saving ? 'در حال ذخیره...' : 'ذخیره واحد'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+              نام واحد <span className="text-red-600">*</span>
+            </label>
+            <input
+              type="text"
+              value={locForm.name}
+              onChange={(e) => setLocForm({ ...locForm, name: e.target.value })}
+              placeholder="مثلاً واحد وصول حق بیمه"
+              className="input-field h-[38px] w-full rounded-lg px-3.5 text-sm"
+              required
+            />
           </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">طبقه</label>
+              <ComboInput
+                value={locForm.floor}
+                onChange={(val) => setLocForm({ ...locForm, floor: val })}
+                options={FLOOR_PRESETS}
+                placeholder="همکف، طبقه اول..."
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">ساختمان</label>
+              <ComboInput
+                value={locForm.building}
+                onChange={(val) => setLocForm({ ...locForm, building: val })}
+                options={BUILDING_PRESETS}
+                placeholder="ساختمان مرکزی"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">کد اتاق</label>
+            <input
+              type="text"
+              value={locForm.roomCode}
+              onChange={(e) => setLocForm({ ...locForm, roomCode: e.target.value })}
+              placeholder="مثلاً ۱۰۴"
+              className="input-field h-[38px] w-full rounded-lg px-3.5 text-sm"
+            />
+          </div>
+          <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={Boolean(locForm.isStorage)}
+              onChange={(e) => setLocForm({ ...locForm, isStorage: e.target.checked ? 1 : 0 })}
+              className="h-4 w-4 accent-[var(--tamin-primary)]"
+            />
+            انبار تجهیزات یا اسقاط
+          </label>
         </div>
-      )}
+      </DesktopModal>
 
       <ConfirmDialog
         open={Boolean(deleteEmpTarget)}
@@ -673,6 +988,27 @@ export function PeopleUnitsView({
         loading={saving}
         onConfirm={handleDeleteLoc}
         onCancel={() => setDeleteLocTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteRoleTarget)}
+        title="حذف سمت سازمانی"
+        message={deleteRoleTarget ? `آیا از حذف سمت «${deleteRoleTarget.optionValue}» مطمئن هستید؟` : ''}
+        confirmLabel="حذف"
+        loading={saving}
+        onConfirm={handleDeleteRole}
+        onCancel={() => setDeleteRoleTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={resetRolesOpen}
+        title="بازنشانی سمت‌های سازمانی"
+        message="آیا از بازنشانی فهرست سمت‌های سازمانی به ۱۸ سمت استاندارد سازمان تأمین اجتماعی مطمئن هستید؟"
+        confirmLabel="تأیید بازنشانی"
+        danger={false}
+        loading={saving}
+        onConfirm={handleResetRoles}
+        onCancel={() => setResetRolesOpen(false)}
       />
     </div>
   );

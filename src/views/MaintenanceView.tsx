@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { ClipboardList, FileSpreadsheet, Pencil, Plus, Search, Trash2, Wrench, X } from 'lucide-react';
+import { ClipboardList, FileSpreadsheet, Pencil, Plus, Search, Trash2, Wrench } from 'lucide-react';
 import { api } from '../api/client';
 import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { DesktopModal } from '../components/DesktopModal';
+import { COMMON_SOLUTIONS, getCommonFaultsForCategory } from '../constants/branchPresets';
 import {
   REPAIR_LOCATIONS,
   TICKET_PRIORITIES,
@@ -49,10 +51,10 @@ export function MaintenanceView({
     locationName: '',
     issueDescription: '',
     repairType: 'سخت‌افزاری',
-    repairLocation: 'داخل شعبه',
-    vendorOrServiceCenter: 'واحد فناوری اطلاعات شعبه',
+    repairLocation: 'درون‌سازمانی',
+    vendorOrServiceCenter: 'واحد IT شعبه',
     priority: 'عادی',
-    status: 'ثبت شده',
+    status: 'در انتظار تعمیر',
     costAmount: 0,
     solutionNotes: '',
     partsUsed: '',
@@ -75,6 +77,26 @@ export function MaintenanceView({
 
   const repairTypes = configOptions.filter((o) => o.category === 'REPAIR_TYPE').map((o) => o.optionValue);
   const vendors = configOptions.filter((o) => o.category === 'REPAIR_VENDOR').map((o) => o.optionValue);
+
+  const selectedAssetCategory = useMemo(() => {
+    if (!form.assetId) return undefined;
+    return assets.find((a) => a.id === form.assetId)?.category;
+  }, [assets, form.assetId]);
+
+  const commonFaults = getCommonFaultsForCategory(selectedAssetCategory);
+
+  const persistMaintenanceOption = async (category: 'REPAIR_TYPE' | 'REPAIR_VENDOR', val: string, label: string) => {
+    const clean = val.trim();
+    if (!clean) return;
+    try {
+      await api.createConfigOption({ category, itemGroup: 'ALL', optionValue: clean });
+      onToast(`«${clean}» در فهرست ${label} ذخیره شد.`);
+      await onRefresh();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (!msg.includes('قبلاً')) onToast(msg || 'خطا در ذخیره گزینه', 'error');
+    }
+  };
 
   const handleDownloadMaintenanceExcel = async () => {
     try {
@@ -107,10 +129,10 @@ export function MaintenanceView({
       locationName: '',
       issueDescription: '',
       repairType: repairTypes[0] || 'سخت‌افزاری',
-      repairLocation: 'داخل شعبه',
-      vendorOrServiceCenter: vendors[0] || 'واحد فناوری اطلاعات شعبه',
+      repairLocation: 'درون‌سازمانی',
+      vendorOrServiceCenter: vendors[0] || 'واحد IT شعبه',
       priority: 'عادی',
-      status: 'ثبت شده',
+      status: 'در انتظار تعمیر',
       costAmount: 0,
       solutionNotes: '',
       partsUsed: '',
@@ -208,7 +230,7 @@ export function MaintenanceView({
   };
 
   const priorityClass = (p: string) => {
-    if (p === 'بحرانی') return 'text-red-600 dark:text-red-400 font-semibold';
+    if (p === 'حیاتی' || p === 'بحرانی') return 'text-red-600 dark:text-red-400 font-semibold';
     if (p === 'فوری') return 'text-amber-600 dark:text-amber-400 font-semibold';
     return 'text-slate-600 dark:text-slate-400';
   };
@@ -416,266 +438,313 @@ export function MaintenanceView({
       )}
 
       {/* Create / Edit Ticket Modal */}
-      {formOpen && (
-        <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="surface-panel flex max-h-[88vh] w-full max-w-2xl flex-col rounded-xl shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
-              <h3 className="text-[1.14rem] font-semibold">
-                {editingTicket ? `ویرایش تیکت ${editingTicket.ticketNumber}` : 'ثبت تیکت تعمیرات جدید'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setFormOpen(false)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <form onSubmit={handleSaveTicket} className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-              {!editingTicket && (
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">انتخاب تجهیز معیوب</label>
-                  <select
-                    value={form.assetId ?? ''}
-                    onChange={(e) => {
-                      const id = e.target.value ? Number(e.target.value) : null;
-                      const found = assets.find((a) => a.id === id);
+      <DesktopModal
+        open={formOpen}
+        title={editingTicket ? `ویرایش تیکت ${editingTicket.ticketNumber}` : 'ثبت تیکت تعمیرات جدید'}
+        subtitle={
+          editingTicket
+            ? [editingTicket.assetCode, editingTicket.assetTitle].filter(Boolean).join(' · ')
+            : 'ثبت گزارش خرابی و ارجاع به واحد فناوری اطلاعات یا مرکز سرویس'
+        }
+        onClose={() => setFormOpen(false)}
+        maxWidthClass="max-w-2xl"
+        onSubmit={handleSaveTicket}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setFormOpen(false)}
+              className="btn-secondary rounded-lg px-4 py-2 text-xs font-medium"
+            >
+              انصراف
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn-primary rounded-lg px-5 py-2 text-xs font-semibold"
+            >
+              {saving ? 'در حال ذخیره...' : 'ذخیره تیکت'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-5">
+          <div className="space-y-3">
+            <div className="form-section-title">۱. مشخصات تجهیز و شرح خرابی</div>
+            {!editingTicket && (
+              <div>
+                <label className="mb-1.5 block text-xs font-medium">انتخاب تجهیز معیوب</label>
+                <select
+                  value={form.assetId ?? ''}
+                  onChange={(e) => {
+                    const id = e.target.value ? Number(e.target.value) : null;
+                    const found = assets.find((a) => a.id === id);
+                    setForm((prev) => ({
+                      ...prev,
+                      assetId: id,
+                      assetCode: found?.assetCode || '',
+                      assetTitle: found ? buildAssetDisplayTitle(found) : '',
+                      employeeName: found?.currentEmployeeName || '',
+                      locationName: found?.currentLocationName || '',
+                    }));
+                  }}
+                  className="input-field font-persian h-[38px] w-full rounded-lg px-3 text-sm"
+                >
+                  <option value="">— انتخاب از لیست اموال شعبه —</option>
+                  {assets.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.assetCode} | {buildAssetDisplayTitle(a)} {a.currentEmployeeName ? `| ${a.currentEmployeeName}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium">
+                شرح ایراد و خرابی <span className="text-red-600">*</span>
+              </label>
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {commonFaults.map((fault) => (
+                  <button
+                    key={fault}
+                    type="button"
+                    onClick={() =>
                       setForm((prev) => ({
                         ...prev,
-                        assetId: id,
-                        assetCode: found?.assetCode || '',
-                        assetTitle: found ? buildAssetDisplayTitle(found) : '',
-                        employeeName: found?.currentEmployeeName || '',
-                        locationName: found?.currentLocationName || '',
-                      }));
-                    }}
-                    className="input-field w-full rounded-lg px-3 py-2 text-sm"
+                        issueDescription: prev.issueDescription.trim()
+                          ? prev.issueDescription.includes(fault)
+                            ? prev.issueDescription
+                            : `${prev.issueDescription.trim()}، ${fault}`
+                          : fault,
+                      }))
+                    }
+                    className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-700 transition-colors hover:border-[var(--tamin-primary)] hover:text-[var(--tamin-primary)] dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300"
                   >
-                    <option value="">— انتخاب از لیست اموال شعبه —</option>
-                    {assets.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.assetCode} | {buildAssetDisplayTitle(a)} {a.currentEmployeeName ? `| ${a.currentEmployeeName}` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
+                    + {fault}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                rows={3}
+                value={form.issueDescription}
+                onChange={(e) => setForm({ ...form, issueDescription: e.target.value })}
+                placeholder="شرح دقیق ایراد مشاهده‌شده روی دستگاه..."
+                className="input-field w-full rounded-lg px-3.5 py-2 text-sm"
+                required
+              />
+            </div>
+          </div>
 
+          <div className="space-y-3">
+            <div className="form-section-title">۲. ارجاع، اولویت و وضعیت تعمیر</div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-medium">
-                  شرح ایراد و خرابی <span className="text-red-600">*</span>
-                </label>
-                <textarea
-                  rows={3}
-                  value={form.issueDescription}
-                  onChange={(e) => setForm({ ...form, issueDescription: e.target.value })}
-                  className="input-field w-full rounded-lg px-3.5 py-2 text-sm"
-                  required
+                <label className="mb-1.5 block text-xs font-medium">نوع تعمیر</label>
+                <ComboInput
+                  value={form.repairType}
+                  onChange={(val) => setForm({ ...form, repairType: val })}
+                  onCreateOption={(val) => persistMaintenanceOption('REPAIR_TYPE', val, 'انواع تعمیر')}
+                  options={repairTypes}
+                  placeholder="انتخاب یا تایپ نوع تعمیر"
                 />
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">نوع تعمیر</label>
-                  <ComboInput
-                    value={form.repairType}
-                    onChange={(val) => setForm({ ...form, repairType: val })}
-                    options={repairTypes}
-                    placeholder="انتخاب یا تایپ نوع تعمیر"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">محل تعمیر</label>
-                  <select
-                    value={form.repairLocation}
-                    onChange={(e) => setForm({ ...form, repairLocation: e.target.value })}
-                    className="input-field w-full rounded-lg px-3 py-2 text-sm"
-                  >
-                    {REPAIR_LOCATIONS.map((rl) => (
-                      <option key={rl} value={rl}>
-                        {rl}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">مرکز سرویس یا پیمانکار</label>
-                  <ComboInput
-                    value={form.vendorOrServiceCenter}
-                    onChange={(val) => setForm({ ...form, vendorOrServiceCenter: val })}
-                    options={vendors}
-                    placeholder="انتخاب یا تایپ نام مرکز سرویس"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">اولویت</label>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {TICKET_PRIORITIES.map((p) => (
-                      <button
-                        key={p}
-                        type="button"
-                        onClick={() => setForm({ ...form, priority: p })}
-                        className={`rounded-lg border py-2 text-xs font-medium ${
-                          form.priority === p
-                            ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
-                            : 'border-slate-200 dark:border-slate-700'
-                        }`}
-                      >
-                        {p}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">وضعیت تیکت</label>
-                  <select
-                    value={form.status}
-                    onChange={(e) => setForm({ ...form, status: e.target.value })}
-                    className="input-field w-full rounded-lg px-3 py-2 text-sm"
-                  >
-                    {TICKET_STATUSES.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">هزینه تعمیر به ریال</label>
-                  <input
-                    type="number"
-                    min={0}
-                    dir="ltr"
-                    value={form.costAmount}
-                    onChange={(e) => setForm({ ...form, costAmount: Number(e.target.value) })}
-                    className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
-                  />
-                </div>
-              </div>
-
               <div>
-                <label className="mb-1.5 block text-xs font-medium">نتیجه بررسی و شرح رفع ایراد</label>
-                <textarea
-                  rows={2}
-                  value={form.solutionNotes}
-                  onChange={(e) => setForm({ ...form, solutionNotes: e.target.value })}
-                  className="input-field w-full rounded-lg px-3.5 py-2 text-sm"
-                />
-              </div>
-
-              <div className="flex justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setFormOpen(false)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm dark:border-slate-700"
+                <label className="mb-1.5 block text-xs font-medium">محل تعمیر</label>
+                <select
+                  value={form.repairLocation}
+                  onChange={(e) => setForm({ ...form, repairLocation: e.target.value })}
+                  className="input-field font-persian h-[38px] w-full rounded-lg px-3 text-sm"
                 >
-                  انصراف
-                </button>
-                <button type="submit" disabled={saving} className="btn-primary rounded-lg px-5 py-2 text-sm font-semibold">
-                  ذخیره تیکت
-                </button>
+                  {REPAIR_LOCATIONS.map((rl) => (
+                    <option key={rl} value={rl}>
+                      {rl}
+                    </option>
+                  ))}
+                </select>
               </div>
-            </form>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium">مرکز سرویس یا پیمانکار</label>
+                <ComboInput
+                  value={form.vendorOrServiceCenter}
+                  onChange={(val) => setForm({ ...form, vendorOrServiceCenter: val })}
+                  onCreateOption={(val) => persistMaintenanceOption('REPAIR_VENDOR', val, 'مراکز تعمیرات')}
+                  options={vendors}
+                  placeholder="انتخاب یا تایپ نام مرکز سرویس"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium">اولویت</label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {TICKET_PRIORITIES.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setForm({ ...form, priority: p })}
+                      className={`h-[38px] rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
+                        form.priority === p
+                          ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] font-semibold text-[var(--tamin-primary)]'
+                          : 'border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium">وضعیت تیکت</label>
+                <select
+                  value={form.status}
+                  onChange={(e) => setForm({ ...form, status: e.target.value })}
+                  className="input-field font-persian h-[38px] w-full rounded-lg px-3 text-sm"
+                >
+                  {TICKET_STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium">هزینه تعمیر (تومان)</label>
+                <input
+                  type="number"
+                  min={0}
+                  dir="ltr"
+                  value={form.costAmount}
+                  onChange={(e) => setForm({ ...form, costAmount: Number(e.target.value) })}
+                  className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <div className="form-section-title">۳. نتیجه بررسی و اقدامات انجام‌شده</div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium">نتیجه بررسی و شرح رفع ایراد</label>
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {COMMON_SOLUTIONS.map((sol) => (
+                  <button
+                    key={sol}
+                    type="button"
+                    onClick={() =>
+                      setForm((prev) => ({
+                        ...prev,
+                        solutionNotes: prev.solutionNotes.trim()
+                          ? prev.solutionNotes.includes(sol)
+                            ? prev.solutionNotes
+                            : `${prev.solutionNotes.trim()}، ${sol}`
+                          : sol,
+                      }))
+                    }
+                    className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-700 transition-colors hover:border-emerald-600 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300"
+                  >
+                    + {sol}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                rows={2}
+                value={form.solutionNotes}
+                onChange={(e) => setForm({ ...form, solutionNotes: e.target.value })}
+                placeholder="خلاصه اقدام یا قطعه تعویض‌شده..."
+                className="input-field w-full rounded-lg px-3.5 py-2 text-sm"
+              />
+            </div>
           </div>
         </div>
-      )}
+      </DesktopModal>
 
       {/* Manual Log Modal */}
-      {logModalOpen && (
-        <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="surface-panel w-full max-w-lg rounded-xl p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
-              <h3 className="text-[1.14rem] font-semibold">ثبت لاگ سرویس دوره‌ای</h3>
-              <button
-                type="button"
-                onClick={() => setLogModalOpen(false)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
+      <DesktopModal
+        open={logModalOpen}
+        title="ثبت لاگ سرویس دوره‌ای"
+        subtitle="ثبت اقدامات پیشگیرانه، بررسی رک یا سرویس‌های دوره‌ای شعبه"
+        onClose={() => setLogModalOpen(false)}
+        maxWidthClass="max-w-lg"
+        onSubmit={handleSaveLog}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setLogModalOpen(false)}
+              className="btn-secondary rounded-lg px-4 py-2 text-xs font-medium"
+            >
+              انصراف
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn-primary rounded-lg px-5 py-2 text-xs font-semibold"
+            >
+              {saving ? 'در حال ثبت...' : 'ثبت لاگ'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="mb-1.5 block text-xs font-medium">
+              عنوان اقدام انجام‌شده <span className="text-red-600">*</span>
+            </label>
+            <input
+              type="text"
+              value={logForm.actionTitle}
+              onChange={(e) => setLogForm({ ...logForm, actionTitle: e.target.value })}
+              placeholder="گردگیری سرور و بررسی دمای رک"
+              className="input-field h-[38px] w-full rounded-lg px-3.5 text-sm"
+              required
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium">کد اموال مرتبط</label>
+              <input
+                type="text"
+                dir="ltr"
+                value={logForm.assetCode}
+                onChange={(e) => setLogForm({ ...logForm, assetCode: toEnglishDigits(e.target.value) })}
+                placeholder={`${branch.branchCode}/`}
+                className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm"
+              />
             </div>
-            <form onSubmit={handleSaveLog} className="mt-4 space-y-4">
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">
-                  عنوان اقدام انجام‌شده <span className="text-red-600">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={logForm.actionTitle}
-                  onChange={(e) => setLogForm({ ...logForm, actionTitle: e.target.value })}
-                  placeholder="گردگیری سرور و بررسی دمای رک"
-                  className="input-field w-full rounded-lg px-3.5 py-2 text-sm"
-                  required
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">کد اموال مرتبط</label>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={logForm.assetCode}
-                    onChange={(e) => setLogForm({ ...logForm, assetCode: toEnglishDigits(e.target.value) })}
-                    className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium">نام کارشناس</label>
-                  <input
-                    type="text"
-                    value={logForm.technicianName}
-                    onChange={(e) => setLogForm({ ...logForm, technicianName: e.target.value })}
-                    className="input-field w-full rounded-lg px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">قطعات مصرف‌شده</label>
-                <input
-                  type="text"
-                  value={logForm.partsUsed}
-                  onChange={(e) => setLogForm({ ...logForm, partsUsed: e.target.value })}
-                  className="input-field w-full rounded-lg px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">توضیحات</label>
-                <textarea
-                  rows={2}
-                  value={logForm.notes}
-                  onChange={(e) => setLogForm({ ...logForm, notes: e.target.value })}
-                  className="input-field w-full rounded-lg px-3 py-2 text-sm"
-                />
-              </div>
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setLogModalOpen(false)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm dark:border-slate-700"
-                >
-                  انصراف
-                </button>
-                <button type="submit" disabled={saving} className="btn-primary rounded-lg px-5 py-2 text-sm font-semibold">
-                  ثبت لاگ
-                </button>
-              </div>
-            </form>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium">نام کارشناس</label>
+              <input
+                type="text"
+                value={logForm.technicianName}
+                onChange={(e) => setLogForm({ ...logForm, technicianName: e.target.value })}
+                className="input-field h-[38px] w-full rounded-lg px-3 text-sm"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium">قطعات مصرف‌شده</label>
+            <input
+              type="text"
+              value={logForm.partsUsed}
+              onChange={(e) => setLogForm({ ...logForm, partsUsed: e.target.value })}
+              className="input-field h-[38px] w-full rounded-lg px-3 text-sm"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium">توضیحات</label>
+            <textarea
+              rows={2}
+              value={logForm.notes}
+              onChange={(e) => setLogForm({ ...logForm, notes: e.target.value })}
+              className="input-field w-full rounded-lg px-3 py-2 text-sm"
+            />
           </div>
         </div>
-      )}
+      </DesktopModal>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

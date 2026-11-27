@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { FileSpreadsheet, Plus, Search, Trash2, UserSearch, X } from 'lucide-react';
+import { AlertTriangle, FileSpreadsheet, Plus, Search, Trash2, UserSearch } from 'lucide-react';
 import { api } from '../api/client';
 import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { DesktopModal } from '../components/DesktopModal';
 import { EmployeePickerModal } from '../components/EmployeePickerModal';
 import type { Asset, Branch, ConfigOption, Employee, NetworkNode } from '../types/taminnet';
 import {
@@ -82,7 +83,48 @@ export function NetworkView({
     }
   };
 
+  const handleSaveRackOption = async (val: string) => {
+    const trimmed = val.trim();
+    if (!trimmed) return;
+    try {
+      await api.createConfigOption({ category: 'RACK', itemGroup: 'ALL', optionValue: trimmed });
+      onToast(`رک «${trimmed}» در تعاریف پایه ذخیره شد.`);
+      await onRefresh();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در ذخیره نام رک', 'error');
+    }
+  };
+
   const selectedPanel = panels.includes(activePanel) ? activePanel : panels[0] || '';
+
+  // Real-time duplicate IP detection across network nodes and unlinked assets
+  const duplicateIpMap = useMemo(() => {
+    const ipOwners = new Map<string, string[]>();
+    const linkedAssetIds = new Set<number>();
+
+    nodes.forEach((n) => {
+      const ip = (n.ipAddress || '').trim();
+      if (!ip) return;
+      if (n.connectedAssetId) linkedAssetIds.add(n.connectedAssetId);
+      const list = ipOwners.get(ip) || [];
+      list.push(`پورت ${n.nodeCode}`);
+      ipOwners.set(ip, list);
+    });
+
+    assets.forEach((a) => {
+      const ip = (a.ipAddress || '').trim();
+      if (!ip || linkedAssetIds.has(a.id)) return;
+      const list = ipOwners.get(ip) || [];
+      list.push(`اموال ${a.assetCode}`);
+      ipOwners.set(ip, list);
+    });
+
+    const conflicts = new Map<string, string[]>();
+    ipOwners.forEach((owners, ip) => {
+      if (owners.length > 1) conflicts.set(ip, owners);
+    });
+    return conflicts;
+  }, [nodes, assets]);
 
   const filteredNodes = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -100,8 +142,9 @@ export function NetworkView({
   const stats = useMemo(() => {
     const active = nodes.filter((n) => n.status === 'active').length;
     const reserved = nodes.filter((n) => n.status === 'reserved').length;
-    const idle = nodes.length - active - reserved;
-    return { total: nodes.length, active, reserved, idle };
+    const faulty = nodes.filter((n) => n.status === 'faulty').length;
+    const idle = nodes.length - active - reserved - faulty;
+    return { total: nodes.length, active, reserved, faulty, idle };
   }, [nodes]);
 
   const openNodeEditor = (node: NetworkNode) => {
@@ -178,17 +221,24 @@ export function NetworkView({
     }
   };
 
-  const portVisualStyle = (status: NetworkNode['status']) => {
+  const portVisualStyle = (status: NetworkNode['status'], hasConflict: boolean) => {
+    if (hasConflict) {
+      return 'border-red-400 bg-red-50/85 ring-1 ring-red-400/70 dark:border-red-700 dark:bg-red-950/45';
+    }
     if (status === 'active') {
       return 'border-emerald-300 bg-emerald-50/70 dark:border-emerald-800/70 dark:bg-emerald-950/35';
     }
     if (status === 'reserved') {
       return 'border-amber-300 bg-amber-50/70 dark:border-amber-800/70 dark:bg-amber-950/35';
     }
+    if (status === 'faulty') {
+      return 'border-red-300 bg-red-50/70 dark:border-red-800/70 dark:bg-red-950/35';
+    }
     return 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/50';
   };
 
-  const statusText = (st: NetworkNode['status']) => (st === 'active' ? 'فعال' : st === 'reserved' ? 'رزرو' : 'آزاد');
+  const statusText = (st: NetworkNode['status']) =>
+    st === 'active' ? 'فعال' : st === 'reserved' ? 'رزرو' : st === 'faulty' ? 'معیوب' : 'آزاد';
 
   return (
     <div className="space-y-5">
@@ -197,7 +247,7 @@ export function NetworkView({
         <div>
           <h2 className="text-[1.43rem] font-bold">پچ‌پنل و نودهای شبکه</h2>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            {`کل پورت‌ها ${toPersianDigits(stats.total)} | فعال ${toPersianDigits(stats.active)} | رزرو ${toPersianDigits(stats.reserved)} | آزاد ${toPersianDigits(stats.idle)}`}
+            {`کل پورت‌ها ${toPersianDigits(stats.total)} | فعال ${toPersianDigits(stats.active)} | رزرو ${toPersianDigits(stats.reserved)} | معیوب ${toPersianDigits(stats.faulty)} | آزاد ${toPersianDigits(stats.idle)}`}
           </p>
         </div>
 
@@ -286,270 +336,306 @@ export function NetworkView({
         </div>
       </div>
 
+      {/* IP Conflict Alert Banner */}
+      {duplicateIpMap.size > 0 && (
+        <div className="rounded-xl border border-red-300 bg-red-50/90 p-4 dark:border-red-900/70 dark:bg-red-950/35">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-600 dark:text-red-400" />
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="text-sm font-bold text-red-800 dark:text-red-300">
+                هشدار تداخل نشانی IP ({toPersianDigits(duplicateIpMap.size)} مورد تکراری شناسایی شد)
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {Array.from(duplicateIpMap.entries()).map(([ip, owners]) => (
+                  <button
+                    key={ip}
+                    type="button"
+                    onClick={() => setSearch(ip)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs text-red-700 hover:bg-red-50 dark:border-red-800/60 dark:bg-slate-900 dark:text-red-300"
+                  >
+                    <span className="font-code font-bold">{ip}</span>
+                    <span>({owners.join('، ')})</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* 24-Port Visual Patch Panel Grid */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
-        {filteredNodes.map((node) => (
-          <button
-            key={node.id}
-            type="button"
-            onClick={() => openNodeEditor(node)}
-            className={`rounded-xl border p-3.5 text-right transition-colors hover:border-[var(--tamin-primary)] ${portVisualStyle(
-              node.status
-            )}`}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-code text-sm font-bold">{node.nodeCode}</span>
-              <span
-                className={`text-[11px] font-semibold ${
-                  node.status === 'active'
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : node.status === 'reserved'
-                    ? 'text-amber-700 dark:text-amber-400'
-                    : 'text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                {statusText(node.status)}
-              </span>
-            </div>
+        {filteredNodes.map((node) => {
+          const ip = (node.ipAddress || '').trim();
+          const hasConflict = Boolean(ip && duplicateIpMap.has(ip));
+          return (
+            <button
+              key={node.id}
+              type="button"
+              onClick={() => openNodeEditor(node)}
+              className={`rounded-xl border p-3.5 text-right transition-colors hover:border-[var(--tamin-primary)] ${portVisualStyle(
+                node.status,
+                hasConflict
+              )}`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-code text-sm font-bold">{node.nodeCode}</span>
+                <span
+                  className={`text-[11px] font-semibold ${
+                    hasConflict
+                      ? 'text-red-700 dark:text-red-400'
+                      : node.status === 'active'
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : node.status === 'reserved'
+                      ? 'text-amber-700 dark:text-amber-400'
+                      : node.status === 'faulty'
+                      ? 'text-red-700 dark:text-red-400'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  {hasConflict ? 'تداخل IP' : statusText(node.status)}
+                </span>
+              </div>
 
-            <div className="mt-2 truncate text-xs font-medium text-slate-800 dark:text-slate-100">
-              {node.connectedDeviceTitle || node.locationOrUser || 'بدون اتصال'}
-            </div>
-            <div className="mt-1 truncate font-code text-[11px] text-slate-500 dark:text-slate-400">
-              {node.ipAddress || node.rackLocation}
-            </div>
-          </button>
-        ))}
+              <div className="mt-2 truncate text-xs font-medium text-slate-800 dark:text-slate-100">
+                {node.connectedDeviceTitle || node.locationOrUser || 'بدون اتصال'}
+              </div>
+              <div className="mt-1 truncate font-code text-[11px] text-slate-500 dark:text-slate-400">
+                {node.ipAddress || node.rackLocation}
+              </div>
+            </button>
+          );
+        })}
       </div>
 
       {/* Edit Node Modal (NO VLAN / NO Switch Port) */}
-      {editingNode && (
-        <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="surface-panel w-full max-w-lg rounded-xl p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
-              <div>
-                <h3 className="text-[1.14rem] font-semibold">
-                  تنظیم پورت <span className="font-code">{editingNode.nodeCode}</span>
-                </h3>
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  پچ‌پنل {editingNode.patchPanel} | پورت {toPersianDigits(editingNode.portNumber)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingNode(null)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
+      <DesktopModal
+        open={Boolean(editingNode)}
+        title={
+          editingNode ? (
+            <>
+              تنظیم پورت <span className="font-code">{editingNode.nodeCode}</span>
+            </>
+          ) : (
+            'تنظیم پورت'
+          )
+        }
+        subtitle={
+          editingNode
+            ? `پچ‌پنل ${editingNode.patchPanel} · پورت ${toPersianDigits(editingNode.portNumber)}`
+            : undefined
+        }
+        onClose={() => setEditingNode(null)}
+        maxWidthClass="max-w-lg"
+        onSubmit={handleSaveNode}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setEditingNode(null)}
+              className="btn-secondary rounded-lg px-4 py-2 text-xs font-medium"
+            >
+              انصراف
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn-primary rounded-lg px-5 py-2 text-xs font-semibold"
+            >
+              {saving ? 'در حال ذخیره...' : 'ذخیره پورت'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="mb-1.5 block text-xs font-medium">
+              وضعیت پورت <span className="text-red-600">*</span>
+            </label>
+            <div className="grid grid-cols-4 gap-2">
+              {(['idle', 'active', 'reserved', 'faulty'] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setNodeForm({ ...nodeForm, status: st })}
+                  className={`h-[38px] rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
+                    nodeForm.status === st
+                      ? st === 'faulty'
+                        ? 'border-red-600 bg-red-600 text-white'
+                        : 'border-[var(--tamin-primary)] bg-[var(--tamin-primary)] text-white'
+                      : 'border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {statusText(st)}
+                </button>
+              ))}
             </div>
+          </div>
 
-            <form onSubmit={handleSaveNode} className="mt-4 space-y-4">
+          <div>
+            <label className="mb-1.5 block text-xs font-medium">رک محل استقرار</label>
+            <ComboInput
+              value={nodeForm.rackLocation}
+              onChange={(val) => setNodeForm({ ...nodeForm, rackLocation: val })}
+              onCreateOption={handleSaveRackOption}
+              options={racks}
+              placeholder="انتخاب یا تایپ نام رک"
+            />
+          </div>
+
+          {nodeForm.status !== 'idle' && (
+            <>
               <div>
-                <label className="mb-1.5 block text-xs font-medium">
-                  وضعیت پورت <span className="text-red-600">*</span>
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['idle', 'active', 'reserved'] as const).map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setNodeForm({ ...nodeForm, status: st })}
-                      className={`rounded-lg border py-2 text-xs font-semibold ${
-                        nodeForm.status === st
-                          ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary)] text-white'
-                          : 'border-slate-200 dark:border-slate-700'
-                      }`}
-                    >
-                      {statusText(st)}
-                    </button>
+                <label className="mb-1.5 block text-xs font-medium">اتصال به تجهیز ثبت‌شده</label>
+                <select
+                  value={nodeForm.connectedAssetId ?? ''}
+                  onChange={(e) => {
+                    const id = e.target.value ? Number(e.target.value) : null;
+                    const found = assets.find((a) => a.id === id);
+                    setNodeForm((prev) => ({
+                      ...prev,
+                      connectedAssetId: id,
+                      connectedDeviceTitle: found ? buildAssetDisplayTitle(found) : prev.connectedDeviceTitle,
+                      lastOctet: found?.ipAddress
+                        ? extractLastOctet(found.ipAddress, subnetPrefix)
+                        : prev.lastOctet,
+                      locationOrUser: found
+                        ? [found.currentEmployeeName, found.currentLocationName].filter(Boolean).join(' | ')
+                        : prev.locationOrUser,
+                    }));
+                  }}
+                  className="input-field font-persian h-[38px] w-full rounded-lg px-3 text-sm"
+                >
+                  <option value="">— انتخاب تجهیز —</option>
+                  {assets.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.assetCode} | {buildAssetDisplayTitle(a)}
+                    </option>
                   ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium">عنوان تجهیز متصل</label>
+                <input
+                  type="text"
+                  value={nodeForm.connectedDeviceTitle}
+                  onChange={(e) => setNodeForm({ ...nodeForm, connectedDeviceTitle: e.target.value })}
+                  className="input-field h-[38px] w-full rounded-lg px-3 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium">نشانی IP</label>
+                <div className="flex h-[38px] items-stretch" dir="ltr">
+                  <span className="font-code flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-100 px-3 text-sm font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    {subnetPrefix}
+                  </span>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    maxLength={3}
+                    value={nodeForm.lastOctet}
+                    onChange={(e) => setNodeForm({ ...nodeForm, lastOctet: normalizeLastOctet(e.target.value) })}
+                    placeholder="1..254"
+                    className="input-field font-code flex-1 rounded-r-lg px-3 text-center text-sm font-bold"
+                  />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-medium">رک محل استقرار</label>
-                <ComboInput
-                  value={nodeForm.rackLocation}
-                  onChange={(val) => setNodeForm({ ...nodeForm, rackLocation: val })}
-                  options={racks}
-                  placeholder="انتخاب یا تایپ نام رک"
-                />
+                <label className="mb-1.5 block text-xs font-medium">کاربر یا واحد</label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={nodeForm.locationOrUser}
+                    onChange={(e) => setNodeForm({ ...nodeForm, locationOrUser: e.target.value })}
+                    className="input-field h-[38px] flex-1 rounded-lg px-3 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setEmpPickerOpen(true)}
+                    title="جستجوی همکار"
+                    className="btn-secondary flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-lg"
+                  >
+                    <UserSearch className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
-
-              {nodeForm.status !== 'idle' && (
-                <>
-                  <div>
-                    <label className="mb-1.5 block text-xs font-medium">اتصال به تجهیز ثبت‌شده</label>
-                    <select
-                      value={nodeForm.connectedAssetId ?? ''}
-                      onChange={(e) => {
-                        const id = e.target.value ? Number(e.target.value) : null;
-                        const found = assets.find((a) => a.id === id);
-                        setNodeForm((prev) => ({
-                          ...prev,
-                          connectedAssetId: id,
-                          connectedDeviceTitle: found ? buildAssetDisplayTitle(found) : prev.connectedDeviceTitle,
-                          lastOctet: found?.ipAddress
-                            ? extractLastOctet(found.ipAddress, subnetPrefix)
-                            : prev.lastOctet,
-                          locationOrUser: found
-                            ? [found.currentEmployeeName, found.currentLocationName].filter(Boolean).join(' | ')
-                            : prev.locationOrUser,
-                        }));
-                      }}
-                      className="input-field w-full rounded-lg px-3 py-2 text-sm"
-                    >
-                      <option value="">— انتخاب تجهیز —</option>
-                      {assets.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.assetCode} | {buildAssetDisplayTitle(a)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-xs font-medium">عنوان تجهیز متصل</label>
-                    <input
-                      type="text"
-                      value={nodeForm.connectedDeviceTitle}
-                      onChange={(e) => setNodeForm({ ...nodeForm, connectedDeviceTitle: e.target.value })}
-                      className="input-field w-full rounded-lg px-3 py-2 text-sm"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-xs font-medium">نشانی IP</label>
-                    <div className="flex items-stretch" dir="ltr">
-                      <span className="font-code flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-100 px-3 text-base font-bold dark:border-slate-700 dark:bg-slate-800">
-                        {subnetPrefix}
-                      </span>
-                      <input
-                        type="text"
-                        dir="ltr"
-                        maxLength={3}
-                        value={nodeForm.lastOctet}
-                        onChange={(e) => setNodeForm({ ...nodeForm, lastOctet: normalizeLastOctet(e.target.value) })}
-                        placeholder="1..254"
-                        className="input-field font-code w-24 rounded-r-lg px-2.5 py-2 text-center text-base font-bold"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-xs font-medium">کاربر یا واحد</label>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={nodeForm.locationOrUser}
-                        onChange={(e) => setNodeForm({ ...nodeForm, locationOrUser: e.target.value })}
-                        className="input-field flex-1 rounded-lg px-3 py-2 text-sm"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setEmpPickerOpen(true)}
-                        title="جستجوی همکار"
-                        className="rounded-lg border border-slate-300 px-3 py-2 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                      >
-                        <UserSearch className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              <div className="flex items-center justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setEditingNode(null)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium dark:border-slate-700"
-                >
-                  انصراف
-                </button>
-                <button type="submit" disabled={saving} className="btn-primary rounded-lg px-5 py-2 text-sm font-semibold">
-                  ذخیره پورت
-                </button>
-              </div>
-            </form>
-          </div>
+            </>
+          )}
         </div>
-      )}
+      </DesktopModal>
 
       {/* Add Patch Panel Modal */}
-      {newPanelOpen && (
-        <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="surface-panel w-full max-w-md rounded-xl p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
-              <h3 className="text-[1.14rem] font-semibold">افزودن پچ‌پنل جدید</h3>
-              <button
-                type="button"
-                onClick={() => setNewPanelOpen(false)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
+      <DesktopModal
+        open={newPanelOpen}
+        title="افزودن پچ‌پنل جدید"
+        subtitle="ایجاد خودکار پورت‌های پچ‌پنل در رک انتخابی"
+        onClose={() => setNewPanelOpen(false)}
+        maxWidthClass="max-w-md"
+        onSubmit={handleAddPanel}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setNewPanelOpen(false)}
+              className="btn-secondary rounded-lg px-4 py-2 text-xs font-medium"
+            >
+              انصراف
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn-primary rounded-lg px-5 py-2 text-xs font-semibold"
+            >
+              {saving ? 'در حال ایجاد...' : 'ایجاد پچ‌پنل'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3.5">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium">
+                حرف یا کد پچ‌پنل <span className="text-red-600">*</span>
+              </label>
+              <input
+                type="text"
+                dir="ltr"
+                maxLength={6}
+                value={newPanelForm.patchPanel}
+                onChange={(e) => setNewPanelForm({ ...newPanelForm, patchPanel: e.target.value.toUpperCase() })}
+                placeholder="G"
+                className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm font-bold"
+                required
+              />
             </div>
-            <form onSubmit={handleAddPanel} className="mt-4 space-y-4">
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">
-                  حرف یا کد پچ‌پنل <span className="text-red-600">*</span>
-                </label>
-                <input
-                  type="text"
-                  dir="ltr"
-                  maxLength={6}
-                  value={newPanelForm.patchPanel}
-                  onChange={(e) => setNewPanelForm({ ...newPanelForm, patchPanel: e.target.value.toUpperCase() })}
-                  placeholder="G"
-                  className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm font-bold"
-                  required
-                />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">تعداد پورت</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={48}
-                  value={newPanelForm.portCount}
-                  onChange={(e) => setNewPanelForm({ ...newPanelForm, portCount: Number(e.target.value) })}
-                  className="input-field font-code w-full rounded-lg px-3 py-2 text-left text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">رک محل استقرار</label>
-                <ComboInput
-                  value={newPanelForm.rackLocation}
-                  onChange={(val) => setNewPanelForm({ ...newPanelForm, rackLocation: val })}
-                  options={racks}
-                  placeholder="انتخاب یا تایپ نام رک"
-                />
-              </div>
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setNewPanelOpen(false)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm dark:border-slate-700"
-                >
-                  انصراف
-                </button>
-                <button type="submit" disabled={saving} className="btn-primary rounded-lg px-5 py-2 text-sm font-semibold">
-                  ایجاد پچ‌پنل
-                </button>
-              </div>
-            </form>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium">تعداد پورت</label>
+              <input
+                type="number"
+                min={1}
+                max={48}
+                dir="ltr"
+                value={newPanelForm.portCount}
+                onChange={(e) => setNewPanelForm({ ...newPanelForm, portCount: Number(e.target.value) })}
+                className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium">رک محل استقرار</label>
+            <ComboInput
+              value={newPanelForm.rackLocation}
+              onChange={(val) => setNewPanelForm({ ...newPanelForm, rackLocation: val })}
+              onCreateOption={handleSaveRackOption}
+              options={racks}
+              placeholder="انتخاب یا تایپ نام رک"
+            />
           </div>
         </div>
-      )}
+      </DesktopModal>
 
       <EmployeePickerModal
         open={empPickerOpen}

@@ -9,12 +9,17 @@
   --tamin-secondary: #00838f;
   --tamin-on-primary: #ffffff;
 
-  --tamin-canvas: #f4f6f9;
+  --tamin-canvas: #f1f5f9;
   --tamin-surface: #ffffff;
   --tamin-surface-alt: #f8fafc;
-  --tamin-border: #e2e8f0;
+  --tamin-chrome: #f8fafc;
+  --tamin-border: #dce4ee;
+  --tamin-border-strong: #cbd5e1;
   --tamin-text: #0f172a;
   --tamin-muted: #475569;
+
+  --shadow-panel: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.03);
+  --shadow-dialog: 0 20px 50px -12px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(15, 23, 42, 0.06);
 
   --status-success: #15803d;
   --status-warning: #d97706;
@@ -23,12 +28,17 @@
 }
 
 .dark {
-  --tamin-canvas: #0c121c;
-  --tamin-surface: #141c2b;
-  --tamin-surface-alt: #1a2436;
-  --tamin-border: #263348;
+  --tamin-canvas: #0b111b;
+  --tamin-surface: #131c2b;
+  --tamin-surface-alt: #182336;
+  --tamin-chrome: #101826;
+  --tamin-border: #243247;
+  --tamin-border-strong: #334663;
   --tamin-text: #f1f5f9;
   --tamin-muted: #94a3b8;
+
+  --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-dialog: 0 24px 60px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(148, 163, 184, 0.12);
 }
 
 /* Theme 1: آبی تأمین (Default) */
@@ -129,6 +139,10 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.font-persian {
+  font-family: 'Vazirmatn', 'Tahoma', system-ui, -apple-system, sans-serif;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
@@ -136,11 +150,16 @@ body {
 .btn-primary {
   background-color: var(--tamin-primary);
   color: var(--tamin-on-primary);
-  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), opacity 150ms;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), opacity 150ms, transform 120ms;
 }
 
 .btn-primary:hover:not(:disabled) {
   background-color: var(--tamin-primary-hover);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(0.5px);
 }
 
 .btn-primary:disabled {
@@ -148,9 +167,21 @@ body {
   cursor: not-allowed;
 }
 
+.btn-secondary {
+  background-color: var(--tamin-surface);
+  color: var(--tamin-text);
+  border: 1px solid var(--tamin-border-strong);
+  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), border-color 150ms;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: var(--tamin-surface-alt);
+}
+
 .surface-panel {
   background-color: var(--tamin-surface);
   border: 1px solid var(--tamin-border);
+  box-shadow: var(--shadow-panel);
 }
 
 .surface-subtle {
@@ -158,17 +189,63 @@ body {
   border: 1px solid var(--tamin-border);
 }
 
+.surface-dialog {
+  background-color: var(--tamin-surface);
+  border: 1px solid var(--tamin-border);
+  box-shadow: var(--shadow-dialog);
+}
+
+.dialog-chrome {
+  background-color: var(--tamin-chrome);
+}
+
 .input-field {
   background-color: var(--tamin-surface);
   color: var(--tamin-text);
-  border: 1px solid var(--tamin-border);
-  transition: border-color 150ms, box-shadow 150ms;
+  border: 1px solid var(--tamin-border-strong);
+  transition: border-color 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms, background-color 150ms;
+}
+
+.input-field:hover:not(:focus):not(:disabled) {
+  border-color: #94a3b8;
+}
+
+.dark .input-field:hover:not(:focus):not(:disabled) {
+  border-color: #475569;
 }
 
 .input-field:focus {
   outline: none;
   border-color: var(--tamin-primary);
-  box-shadow: 0 0 0 2px var(--tamin-primary-soft);
+  box-shadow: 0 0 0 3px var(--tamin-primary-soft);
+}
+
+/* Keep Persian placeholders clean even inside LTR/monospace code fields */
+.input-field::placeholder {
+  font-family: 'Vazirmatn', 'Tahoma', system-ui, -apple-system, sans-serif;
+  letter-spacing: 0;
+  font-weight: 400;
+  color: #94a3b8;
+}
+
+.dark .input-field::placeholder {
+  color: #64748b;
+}
+
+.form-section-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--tamin-primary);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.form-section-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background-color: var(--tamin-border);
 }
 
 /* Custom thin desktop scrollbar */
@@ -180,8 +257,8 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.32);
-  border-radius: 4px;
+  background: rgba(100, 116, 139, 0.3);
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(100, 116, 139, 0.52);
