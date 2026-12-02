@@ -34,6 +34,7 @@ export function SyncView({ branch, onRefresh, onToast }: SyncViewProps) {
     device: string;
     schemaVersion: number;
     platform: string;
+    port?: number;
   } | null>(null);
   const [adbError, setAdbError] = useState('');
   const [lastReport, setLastReport] = useState<{
@@ -50,9 +51,10 @@ export function SyncView({ branch, onRefresh, onToast }: SyncViewProps) {
       const res = await api.adbPing();
       if (res.connected && res.phone) {
         setPhoneInfo({
-          device: res.phone.device,
+          device: res.phone.device || res.phone.deviceName || 'گوشی اندروید',
           schemaVersion: res.phone.schemaVersion,
           platform: res.phone.platform,
+          port: res.port,
         });
         onToast('اتصال USB با گوشی اندروید برقرار شد.');
       } else {
@@ -206,16 +208,23 @@ export function SyncView({ branch, onRefresh, onToast }: SyncViewProps) {
             </div>
 
             <ol className="mt-4 space-y-2 text-xs leading-6 text-slate-600 dark:text-slate-300">
-              <li>۱. گوشی را با کابل USB به رایانه وصل کرده و در اپلیکیشن اندروید گزینه «روشن کردن پل USB» را بزنید.</li>
-              <li>۲. دکمه بررسی اتصال را کلیک کنید تا پورت محلی <span className="font-code">18475</span> متصل شود.</li>
+              <li>۱. گوشی را با کابل USB به رایانه وصل کرده و در اپلیکیشن اندروید پل همگام‌سازی USB را روشن کنید.</li>
+              <li>۲. دکمه «اتصال به گوشی» را بزنید و در صورت نمایش پیام <span className="font-code">Allow USB debugging</span> روی گوشی، گزینه <span className="font-semibold">OK</span> (و تیک Always allow) را بزنید.</li>
               <li>۳. کد امنیتی ۴ رقمی نمایش‌داده‌شده در گوشی را وارد کرده و «همگام‌سازی کامل دوطرفه» را اجرا کنید.</li>
             </ol>
+
+            {(pinging || syncingAdb) && (
+              <div className="mt-4 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs leading-6 text-sky-800 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300">
+                در حال برقراری ارتباط با گوشی... اگر پیام «Allow USB debugging» روی صفحه گوشی ظاهر شد، گزینه OK را بزنید؛ برنامه تا ۲۰ ثانیه منتظر تأیید شما می‌ماند.
+              </div>
+            )}
 
             {phoneInfo && (
               <div className="mt-4 flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
                 <Smartphone className="h-4 w-4 shrink-0" />
                 <span>
                   متصل به {phoneInfo.device} | {phoneInfo.platform} | نسخه دیتابیس v{phoneInfo.schemaVersion}
+                  {phoneInfo.port ? ` | پورت ${phoneInfo.port}` : ''}
                 </span>
               </div>
             )}

@@ -18,13 +18,21 @@ if exist "node_modules\better-sqlite3" (
     rmdir /s /q "node_modules\better-sqlite3"
 )
 
-echo [1/4] Installing project dependencies...
-call npm install --legacy-peer-deps
-if %errorlevel% neq 0 goto :fail
+echo [1/4] Checking project dependencies...
+if not exist "node_modules\vite" (
+    call npm install --prefer-offline --legacy-peer-deps
+    if %errorlevel% neq 0 goto :fail
+) else (
+    echo     Dependencies already installed, skipping download.
+)
 
-echo [2/4] Installing Electron and Electron Builder...
-call npm install -D electron electron-builder --legacy-peer-deps
-if %errorlevel% neq 0 goto :fail
+echo [2/4] Checking Electron and Electron Builder...
+if not exist "node_modules\electron" (
+    call npm install -D electron electron-builder --prefer-offline --legacy-peer-deps
+    if %errorlevel% neq 0 goto :fail
+) else (
+    echo     Electron already installed, skipping download.
+)
 
 echo [3/4] Building frontend and embedded SQLite server...
 call npm run build

@@ -282,7 +282,15 @@ export const api = {
     request<{
       connected: boolean;
       adbForwardOk: boolean;
-      phone?: { app: string; platform: string; schemaVersion: number; device: string; pinRequired: boolean };
+      port?: number;
+      phone?: {
+        app: string;
+        platform: string;
+        schemaVersion: number;
+        device?: string;
+        deviceName?: string;
+        pinRequired?: boolean;
+      };
       error?: string;
     }>('/api/sync/adb/ping', { method: 'POST' }),
   adbFullSync: (pin: string, policy: SyncPolicy) =>

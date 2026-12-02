@@ -204,7 +204,10 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
     throw new Error('ساختار فایل همگام‌سازی معتبر نیست.');
   }
 
-  const obj = rawPayload as Record<string, unknown>;
+  let obj = rawPayload as Record<string, unknown>;
+  if (obj.data && typeof obj.data === 'object' && !Array.isArray(obj.branches) && !obj.branch) {
+    obj = obj.data as Record<string, unknown>;
+  }
   let snapshots: BranchBackupSnapshot[] = [];
   let incomingOptions: Array<{ category: string; itemGroup: string; optionValue: string }> = [];
 

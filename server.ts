@@ -54,9 +54,9 @@ const app = express();
 app.use(express.json({ limit: '25mb' }));
 app.use(express.raw({ type: 'application/octet-stream', limit: '15mb' }));
 
-// Strict allowlisted loopback URL for Android ADB Bridge v1.1 (prevents SSRF)
+// Strict allowlisted loopback ports for Android ADB Bridge (v1.1-v1.3: 18475, legacy/v1.0: 8765)
 const ADB_BRIDGE_PORT = 18475;
-const ADB_BRIDGE_BASE_URL = `http://127.0.0.1:${ADB_BRIDGE_PORT}`;
+const ADB_BRIDGE_PORTS = [18475, 8765] as const;
 const VALID_POLICIES = new Set<SyncPolicy>(['SMART', 'PREFER_WINDOWS', 'PREFER_ANDROID']);
 
 function normalizeSyncPolicy(raw: unknown): SyncPolicy {
@@ -1892,51 +1892,254 @@ app.post(['/api/sync/merge', '/api/v1/sync'], (req, res) => {
   }
 });
 
-// Safe ADB forward command (fixed static arguments, shell: false, port 18475)
-function runAdbForward(): Promise<{ ok: boolean; output: string }> {
+// Safe ADB discovery, authorization wait, and port forwarding (fixed allowlisted loopback ports)
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function findAdbBinary(): string {
+  const exeName = process.platform === 'win32' ? 'adb.exe' : 'adb';
+  const candidates = [
+    path.resolve(process.cwd(), 'platform-tools', exeName),
+    path.resolve(path.dirname(process.execPath), 'platform-tools', exeName),
+    path.resolve(path.dirname(process.execPath), 'resources', 'platform-tools', exeName),
+  ];
+  if (process.platform === 'win32') {
+    if (process.env.LOCALAPPDATA) {
+      candidates.push(path.join(process.env.LOCALAPPDATA, 'Android', 'Sdk', 'platform-tools', 'adb.exe'));
+    }
+    candidates.push('C:\\platform-tools\\adb.exe');
+  }
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return 'adb';
+}
+
+function execAdb(
+  binary: string,
+  args: string[],
+  timeoutMs = 8000
+): Promise<{ ok: boolean; stdout: string; stderr: string; notFound: boolean }> {
   return new Promise((resolve) => {
-    const localAdb = path.resolve(process.cwd(), 'platform-tools', process.platform === 'win32' ? 'adb.exe' : 'adb');
-    const binary = fs.existsSync(localAdb) ? localAdb : 'adb';
-    execFile(
-      binary,
-      ['forward', `tcp:${ADB_BRIDGE_PORT}`, `tcp:${ADB_BRIDGE_PORT}`],
-      { timeout: 5000, shell: false },
-      (err, stdout, stderr) => {
-        if (err) {
-          resolve({ ok: false, output: stderr || err.message });
-        } else {
-          resolve({ ok: true, output: stdout.trim() || String(ADB_BRIDGE_PORT) });
-        }
+    execFile(binary, args, { timeout: timeoutMs, shell: false, windowsHide: true }, (err, stdout, stderr) => {
+      const out = String(stdout ?? '');
+      const errOut = String(stderr ?? '');
+      if (err) {
+        const code = (err as NodeJS.ErrnoException).code;
+        resolve({
+          ok: false,
+          stdout: out,
+          stderr: errOut || err.message,
+          notFound: code === 'ENOENT',
+        });
+      } else {
+        resolve({ ok: true, stdout: out, stderr: errOut, notFound: false });
       }
-    );
+    });
   });
 }
 
-app.post('/api/sync/adb/ping', async (_req, res) => {
-  const fwd = await runAdbForward();
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
-    const resp = await fetch(`${ADB_BRIDGE_BASE_URL}/api/v1/status`, { signal: controller.signal });
-    clearTimeout(timer);
-    if (!resp.ok) {
-      return res.status(502).json({
-        connected: false,
-        adbForwardOk: fwd.ok,
-        error: 'پاسخ معتبری از پل USB گوشی دریافت نشد.',
-      });
+function parseAdbDevices(stdout: string): {
+  authorized: string[];
+  unauthorized: string[];
+  offline: string[];
+} {
+  const authorized: string[] = [];
+  const unauthorized: string[] = [];
+  const offline: string[] = [];
+  for (const rawLine of stdout.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('List of devices') || line.startsWith('*')) continue;
+    const parts = line.split(/\s+/);
+    if (parts.length < 2) continue;
+    const [serial, state] = parts;
+    if (state === 'device') authorized.push(serial);
+    else if (state === 'unauthorized') unauthorized.push(serial);
+    else if (state === 'offline') offline.push(serial);
+  }
+  return { authorized, unauthorized, offline };
+}
+
+type AdbReadyResult = {
+  ok: boolean;
+  reason: 'OK' | 'ADB_NOT_FOUND' | 'NO_DEVICE' | 'UNAUTHORIZED' | 'FORWARD_FAILED';
+  serial?: string;
+  detail: string;
+};
+
+async function ensureAdbBridgeReady(waitForAuthMs = 20000): Promise<AdbReadyResult> {
+  const binary = findAdbBinary();
+  const startedAt = Date.now();
+  let lastDevices = { authorized: [] as string[], unauthorized: [] as string[], offline: [] as string[] };
+  let lastStderr = '';
+
+  while (true) {
+    const res = await execAdb(binary, ['devices'], 8000);
+    if (res.notFound) {
+      return {
+        ok: false,
+        reason: 'ADB_NOT_FOUND',
+        detail: 'ابزار adb.exe در سیستم یافت نشد.',
+      };
     }
-    const data = await resp.json();
-    res.json({ connected: true, adbForwardOk: fwd.ok, phone: data });
-  } catch {
-    res.status(503).json({
-      connected: false,
-      adbForwardOk: fwd.ok,
-      error: fwd.ok
-        ? 'کابل USB متصل است اما پل همگام‌سازی در اپلیکیشن اندروید روشن نیست.'
-        : `اتصال مستقیم ADB روی پورت ${ADB_BRIDGE_PORT} برقرار نشد. از فعال بودن USB Debugging و روشن بودن پل USB روی گوشی مطمئن شوید یا از روش فایل USB (MTP) استفاده کنید.`,
+    lastStderr = res.stderr;
+    lastDevices = parseAdbDevices(res.stdout);
+
+    if (lastDevices.authorized.length > 0) {
+      break;
+    }
+
+    // Wait while user is tapping "Allow USB debugging?" on the phone screen
+    if ((lastDevices.unauthorized.length > 0 || lastDevices.offline.length > 0) && Date.now() - startedAt < waitForAuthMs) {
+      await sleepMs(800);
+      continue;
+    }
+
+    if (lastDevices.unauthorized.length > 0) {
+      return {
+        ok: false,
+        reason: 'UNAUTHORIZED',
+        detail: 'دسترسی USB Debugging روی گوشی هنوز تأیید نشده است. پیام «Allow USB debugging» روی گوشی را تأیید (OK) کرده و دوباره تلاش کنید.',
+      };
+    }
+
+    return {
+      ok: false,
+      reason: 'NO_DEVICE',
+      detail: lastStderr || 'هیچ گوشی اندرویدی با USB Debugging متصل شناسایی نشد.',
+    };
+  }
+
+  const serial = lastDevices.authorized[0];
+  const safeSerialArgs = /^[A-Za-z0-9._:-]+$/.test(serial) ? ['-s', serial] : [];
+
+  let anyForwarded = false;
+  let forwardErr = '';
+  for (const port of ADB_BRIDGE_PORTS) {
+    const fwd = await execAdb(binary, [...safeSerialArgs, 'forward', `tcp:${port}`, `tcp:${port}`], 6000);
+    if (fwd.ok) {
+      anyForwarded = true;
+    } else {
+      forwardErr = fwd.stderr;
+    }
+  }
+
+  if (!anyForwarded) {
+    return {
+      ok: false,
+      reason: 'FORWARD_FAILED',
+      serial,
+      detail: forwardErr || 'خطا در هدایت پورت ADB Forward.',
+    };
+  }
+
+  // Give Windows loopback tunnel a brief moment to settle after adb forward
+  await sleepMs(250);
+  return { ok: true, reason: 'OK', serial, detail: 'ADB Forward برقرار شد.' };
+}
+
+interface DetectedBridge {
+  port: (typeof ADB_BRIDGE_PORTS)[number];
+  baseUrl: string;
+  style: 'v1' | 'legacy';
+  statusData: Record<string, unknown>;
+}
+
+const BRIDGE_PROBE_CANDIDATES: ReadonlyArray<{
+  port: (typeof ADB_BRIDGE_PORTS)[number];
+  baseUrl: string;
+  statusPath: '/api/v1/status' | '/api/ping';
+  style: 'v1' | 'legacy';
+}> = [
+  { port: 18475, baseUrl: 'http://127.0.0.1:18475', statusPath: '/api/v1/status', style: 'v1' },
+  { port: 18475, baseUrl: 'http://127.0.0.1:18475', statusPath: '/api/ping', style: 'legacy' },
+  { port: 8765, baseUrl: 'http://127.0.0.1:8765', statusPath: '/api/ping', style: 'legacy' },
+  { port: 8765, baseUrl: 'http://127.0.0.1:8765', statusPath: '/api/v1/status', style: 'v1' },
+];
+
+async function fetchWithTimeout(url: string, options: RequestInit, timeoutMs: number): Promise<globalThis.Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function probeAndroidBridge(pin?: string): Promise<DetectedBridge | null> {
+  const headers: Record<string, string> = pin
+    ? { 'X-Sync-Token': pin, 'X-TaminNet-Pin': pin }
+    : {};
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    for (const candidate of BRIDGE_PROBE_CANDIDATES) {
+      try {
+        const resp = await fetchWithTimeout(
+          `${candidate.baseUrl}${candidate.statusPath}`,
+          { headers },
+          3000
+        );
+        if (!resp.ok) continue;
+        const text = await resp.text();
+        if (!text.trim().startsWith('{')) continue;
+        const data = JSON.parse(text) as Record<string, unknown>;
+        return {
+          port: candidate.port,
+          baseUrl: candidate.baseUrl,
+          style: candidate.style,
+          statusData: data,
+        };
+      } catch {
+        // try next candidate
+      }
+    }
+    if (attempt === 0) await sleepMs(450);
+  }
+  return null;
+}
+
+function formatAdbDisconnectedMessage(adbReady: AdbReadyResult): string {
+  if (adbReady.reason === 'UNAUTHORIZED') {
+    return adbReady.detail;
+  }
+  if (adbReady.reason === 'OK') {
+    return 'کابل USB و USB Debugging متصل است اما پل همگام‌سازی در اپلیکیشن اندروید روشن نیست یا پاسخ نمی‌دهد. در گوشی وارد «همگام‌سازی USB با ویندوز» شده، پل را روشن نگه دارید و دوباره تلاش کنید.';
+  }
+  if (adbReady.reason === 'ADB_NOT_FOUND') {
+    return `ابزار adb.exe یافت نشد و پل محلی روی پورت ${ADB_BRIDGE_PORT} در دسترس نیست. می‌توانید از «روش دوم (انتقال فایل TaminNet-Sync.json)» بدون نیاز به ADB استفاده کنید.`;
+  }
+  return `اتصال مستقیم ADB روی پورت ${ADB_BRIDGE_PORT} برقرار نشد. از فعال بودن USB Debugging، تأیید پیام روی گوشی و روشن بودن پل USB در اپلیکیشن اندروید مطمئن شوید.`;
+}
+
+app.post('/api/sync/adb/ping', async (_req, res) => {
+  const adbReady = await ensureAdbBridgeReady(20000);
+  const detected = await probeAndroidBridge();
+
+  if (detected) {
+    const raw = detected.statusData;
+    const normalizedPhone = {
+      ...raw,
+      app: String(raw.app || 'TaminNet'),
+      platform: String(raw.platform || 'ANDROID'),
+      schemaVersion: Number(raw.schemaVersion || 8),
+      device: String(raw.device || raw.deviceName || 'گوشی اندروید'),
+      pinRequired: Boolean(raw.pinRequired ?? true),
+    };
+    return res.json({
+      connected: true,
+      adbForwardOk: adbReady.ok,
+      port: detected.port,
+      phone: normalizedPhone,
     });
   }
+
+  return res.status(503).json({
+    connected: false,
+    adbForwardOk: adbReady.ok,
+    error: formatAdbDisconnectedMessage(adbReady),
+  });
 });
 
 app.post('/api/sync/adb/full-sync', async (req, res) => {
@@ -1948,51 +2151,120 @@ app.post('/api/sync/adb/full-sync', async (req, res) => {
   const policy: SyncPolicy = VALID_POLICIES.has(rawPolicy) ? rawPolicy : normalizeSyncPolicy(rawPolicy);
   const androidPolicy = toAndroidSyncPolicy(policy);
 
-  await runAdbForward();
+  const adbReady = await ensureAdbBridgeReady(22000);
+  const detected = await probeAndroidBridge(pin);
+
+  if (!detected) {
+    return res.status(503).json({
+      error: formatAdbDisconnectedMessage(adbReady),
+    });
+  }
+
+  const pinHeaders: Record<string, string> = {
+    'X-Sync-Token': pin,
+    'X-TaminNet-Pin': pin,
+  };
 
   try {
-    // Step 1 (Pull from Android v1.1 on 127.0.0.1:18475 with X-Sync-Token)
-    const pullResp = await fetch(`${ADB_BRIDGE_BASE_URL}/api/v1/export`, {
-      headers: { 'X-Sync-Token': pin },
-    });
-    if (pullResp.status === 401 || pullResp.status === 403) {
-      return res.status(401).json({ error: 'کد امنیتی ۴ رقمی (X-Sync-Token) نادرست است.' });
+    // Step 1 (Pull from Android: auto-supports both /api/v1/export and /api/sync/export)
+    const exportPaths =
+      detected.style === 'v1' ? ['/api/v1/export', '/api/sync/export'] : ['/api/sync/export', '/api/v1/export'];
+
+    let pullResp: globalThis.Response | null = null;
+    for (const exportPath of exportPaths) {
+      const resp = await fetchWithTimeout(`${detected.baseUrl}${exportPath}`, { headers: pinHeaders }, 30000);
+      pullResp = resp;
+      if (resp.status !== 404) break;
     }
-    if (!pullResp.ok) {
+
+    if (!pullResp) {
       return res.status(502).json({ error: 'دریافت داده از گوشی اندروید ناموفق بود.' });
     }
-    const androidPkg = await pullResp.json();
-    const windowsReport = mergeSyncPayload(androidPkg, policy);
-
-    // Step 2 (Push merged state back to Android v1.1 /api/v1/sync)
-    const mergedWindowsPkg = exportFullSyncPackage();
-    const pushResp = await fetch(
-      `${ADB_BRIDGE_BASE_URL}/api/v1/sync?policy=${encodeURIComponent(androidPolicy)}`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Sync-Token': pin,
-        },
-        body: JSON.stringify(mergedWindowsPkg),
-      }
-    );
-    if (!pushResp.ok) {
+    if (pullResp.status === 401 || pullResp.status === 403) {
+      return res.status(401).json({ error: 'کد امنیتی ۴ رقمی (PIN) نادرست است. کد نمایش‌داده‌شده در گوشی را بررسی کنید.' });
+    }
+    if (!pullResp.ok) {
+      const errText = await pullResp.text().catch(() => '');
       return res.status(502).json({
-        error: 'داده‌های گوشی در ویندوز ادغام شد اما ارسال نسخه به‌روز به گوشی ناموفق بود.',
+        error: `دریافت داده از گوشی اندروید ناموفق بود (کد ${pullResp.status}${errText ? `: ${errText.slice(0, 120)}` : ''}).`,
+      });
+    }
+
+    let androidPkg: unknown;
+    try {
+      androidPkg = await pullResp.json();
+    } catch {
+      return res.status(502).json({ error: 'پاسخ دریافتی از گوشی قالب معتبر JSON نداشت.' });
+    }
+
+    let windowsReport;
+    try {
+      windowsReport = mergeSyncPayload(androidPkg, policy);
+    } catch (mergeErr) {
+      return res.status(400).json({
+        error: mergeErr instanceof Error ? `خطا در ادغام داده‌های گوشی در ویندوز: ${mergeErr.message}` : 'خطا در ادغام داده‌های گوشی در ویندوز.',
+      });
+    }
+
+    // Step 2 (Push merged state back to Android: auto-supports both /api/v1/sync and /api/sync/merge)
+    const mergedWindowsPkg = exportFullSyncPackage();
+    const syncTargets: Array<{ path: string; policyParam: string }> =
+      detected.style === 'v1'
+        ? [
+            { path: '/api/v1/sync', policyParam: androidPolicy },
+            { path: '/api/sync/merge', policyParam: policy },
+          ]
+        : [
+            { path: '/api/sync/merge', policyParam: policy },
+            { path: '/api/v1/sync', policyParam: androidPolicy },
+          ];
+
+    let pushResp: globalThis.Response | null = null;
+    for (const target of syncTargets) {
+      const resp = await fetchWithTimeout(
+        `${detected.baseUrl}${target.path}?policy=${encodeURIComponent(target.policyParam)}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...pinHeaders,
+          },
+          body: JSON.stringify(mergedWindowsPkg),
+        },
+        30000
+      );
+      pushResp = resp;
+      if (resp.status !== 404) break;
+    }
+
+    if (!pushResp || !pushResp.ok) {
+      const errCode = pushResp ? pushResp.status : 0;
+      return res.status(502).json({
+        error: `داده‌های گوشی در ویندوز ادغام شد اما ارسال نسخه به‌روز به گوشی ناموفق بود${errCode ? ` (کد ${errCode})` : ''}.`,
         windowsReport,
       });
     }
-    const androidPushResult = await pushResp.json();
-    res.json({
+
+    let androidPushResult: Record<string, unknown> | null = null;
+    try {
+      const text = await pushResp.text();
+      if (text.trim().startsWith('{')) {
+        androidPushResult = JSON.parse(text) as Record<string, unknown>;
+      }
+    } catch {
+      // 200 OK with non-JSON body is still a successful push
+    }
+
+    return res.json({
       status: 'ok',
       policy,
       windowsReport,
-      androidReport: androidPushResult?.report ?? null,
+      androidReport: (androidPushResult?.report ?? androidPushResult?.stats ?? null) as unknown,
     });
-  } catch {
-    res.status(503).json({
-      error: `ارتباط با گوشی روی 127.0.0.1:${ADB_BRIDGE_PORT} برقرار نشد. از اتصال کابل USB و روشن بودن پل USB در گوشی اطمینان حاصل کنید.`,
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : '';
+    return res.status(503).json({
+      error: `ارتباط با گوشی روی پورت ${detected.port} حین انتقال داده قطع شد. صفحه گوشی را روشن و اپلیکیشن تأمین نت را باز نگه دارید و دوباره تلاش کنید.${detail ? ` (${detail})` : ''}`,
     });
   }
 });
