@@ -222,17 +222,19 @@ export interface BranchBackupSnapshot {
   transfers: Array<Omit<AssetTransfer, 'id' | 'branchId' | 'assetId' | 'fromEmployeeId' | 'toEmployeeId'>>;
   tickets: Array<Omit<MaintenanceTicket, 'id' | 'branchId' | 'assetId'>>;
   maintenanceLogs: Array<Omit<MaintenanceLog, 'id' | 'branchId' | 'assetId' | 'ticketId'>>;
-  nodes: Array<Omit<NetworkNode, 'id' | 'branchId' | 'connectedAssetId'>>;
+  nodes: Array<Omit<NetworkNode, 'id' | 'branchId' | 'connectedAssetId'> & { connectedAssetCode?: string }>;
   consumables: Array<Omit<Consumable, 'id' | 'branchId'>>;
   consumableIssues?: Array<Omit<ConsumableIssue, 'id' | 'branchId'>>;
 }
 
 export interface TaminNetSyncPackage {
-  packageType: 'TAMIN_NET_USB_SYNC';
+  packageType: 'TAMIN_NET_USB_SYNC' | 'taminnet_sync';
   schemaVersion: 8 | 7;
   exportedAt: number;
   sourcePlatform: 'WINDOWS' | 'ANDROID';
   sourceDevice: string;
+  platform?: 'windows' | 'android';
+  deviceName?: string;
   branches: BranchBackupSnapshot[];
   configOptions: Array<{ category: string; itemGroup: string; optionValue: string }>;
 }
@@ -274,6 +276,8 @@ export interface DashboardSummary {
   activePorts: number;
   reservedPorts: number;
   lowStockConsumables: number;
+  inStockConsumables?: number;
+  faultyConsumables?: number;
   ipConflicts: IpConflict[];
   categoryCounts: Array<{ category: string; count: number }>;
   recentTransfers: AssetTransfer[];

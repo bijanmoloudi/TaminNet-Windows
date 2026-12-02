@@ -557,6 +557,48 @@ export async function initDatabase(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_consumable_issues_serial ON consumable_issues(serialNumber);
   `);
 
+  // Normalize legacy/mobile itemGroup values ('GENERAL', 'عمومی', '') -> 'ALL' and MODEL pipe spacing before dedup
+  const normalizeConfigGroupsTx = db.transaction(() => {
+    const generalCats = [
+      'JOB_ROLE',
+      'RACK',
+      'REPAIR_TYPE',
+      'REPAIR_VENDOR',
+      'TRANSFER_REASON',
+      'CONSUMABLE_CAT',
+      'CONSUMABLE_UNIT',
+    ];
+    for (const cat of generalCats) {
+      db.prepare(
+        `UPDATE OR IGNORE config_options SET itemGroup = 'ALL'
+         WHERE category = ? AND TRIM(itemGroup) IN ('', 'GENERAL', 'عمومی')`
+      ).run(cat);
+      db.prepare(
+        `DELETE FROM config_options
+         WHERE category = ? AND TRIM(itemGroup) IN ('', 'GENERAL', 'عمومی')`
+      ).run(cat);
+    }
+    const modelRows = db
+      .prepare("SELECT id, itemGroup FROM config_options WHERE category = 'MODEL' AND itemGroup LIKE '%|%'")
+      .all() as Array<{ id: number; itemGroup: string }>;
+    for (const row of modelRows) {
+      const normalizedGroup = row.itemGroup
+        .split('|')
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .join(' | ');
+      if (normalizedGroup && normalizedGroup !== row.itemGroup) {
+        const res = db
+          .prepare('UPDATE OR IGNORE config_options SET itemGroup = ? WHERE id = ?')
+          .run(normalizedGroup, row.id);
+        if (res.changes === 0) {
+          db.prepare('DELETE FROM config_options WHERE id = ?').run(row.id);
+        }
+      }
+    }
+  });
+  normalizeConfigGroupsTx();
+
   // Enforce strict uniqueness on config_options (deduplicate existing rows first)
   db.exec(`
     DELETE FROM config_options
@@ -737,7 +779,7 @@ export function ensureConfigOption(category: string, itemGroup: string, optionVa
  * Automatically creates the 16 standard branch locations (all floor = 'همکف')
  * and 6 patch panels (A..F, each 24 ports = 144 ports on 'رک سوئیچ‌ها').
  */
-export function seedBranchDefaults(branchId: number): void {
+export function seedBranchDefaults(branchId: number, seedStandardLocations = true): void {
   const insertLoc = db.prepare(
     'INSERT INTO locations (branchId, name, floor, building, roomCode, isStorage, isDefault) VALUES (?, ?, ?, ?, ?, ?, ?)'
   );
@@ -746,8 +788,10 @@ export function seedBranchDefaults(branchId: number): void {
   );
 
   const tx = db.transaction(() => {
-    for (const loc of STANDARD_LOCATIONS) {
-      insertLoc.run(branchId, loc.name, loc.floor, loc.building, '', loc.isStorage, 1);
+    if (seedStandardLocations) {
+      for (const loc of STANDARD_LOCATIONS) {
+        insertLoc.run(branchId, loc.name, loc.floor, loc.building, '', loc.isStorage, 1);
+      }
     }
     for (const panel of DEFAULT_PATCH_PANELS) {
       for (let port = 1; port <= 24; port++) {

@@ -4,7 +4,9 @@ import {
   Building,
   Check,
   Download,
+  Eye,
   FileSpreadsheet,
+  Package,
   Pencil,
   Plus,
   RotateCcw,
@@ -19,9 +21,9 @@ import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DesktopModal } from '../components/DesktopModal';
 import { BUILDING_PRESETS, FLOOR_PRESETS } from '../constants/branchPresets';
-import type { Asset, Branch, ConfigOption, Employee, LocationItem } from '../types/taminnet';
-import { formatDualIpPair } from '../utils/format';
-import { toEnglishDigits, toPersianDigits } from '../utils/jalali';
+import type { Asset, Branch, ConfigOption, Consumable, ConsumableIssue, Employee, LocationItem } from '../types/taminnet';
+import { buildAssetDisplayTitle, formatDualIpPair } from '../utils/format';
+import { formatJalali, toEnglishDigits, toPersianDigits } from '../utils/jalali';
 import { groupJobRolesByUnit, sortJobRoleNamesByUnit } from '../utils/jobRoles';
 
 interface PeopleUnitsViewProps {
@@ -29,6 +31,8 @@ interface PeopleUnitsViewProps {
   employees: Employee[];
   locations: LocationItem[];
   assets: Asset[];
+  consumables: Consumable[];
+  consumableIssues: ConsumableIssue[];
   configOptions: ConfigOption[];
   onRefresh: () => Promise<void>;
   onToast: (message: string, type?: 'success' | 'error') => void;
@@ -39,6 +43,8 @@ export function PeopleUnitsView({
   employees,
   locations,
   assets,
+  consumables,
+  consumableIssues,
   configOptions,
   onRefresh,
   onToast,
@@ -59,6 +65,7 @@ export function PeopleUnitsView({
     extensionNumber: '',
   });
   const [deleteEmpTarget, setDeleteEmpTarget] = useState<Employee | null>(null);
+  const [profileEmp, setProfileEmp] = useState<Employee | null>(null);
 
   // Location Modal
   const [locModalOpen, setLocModalOpen] = useState(false);
@@ -375,13 +382,22 @@ export function PeopleUnitsView({
     setSaving(true);
     try {
       await api.resetConfigOptions('JOB_ROLE');
-      onToast('۱۸ سمت سازمانی استاندارد تأمین اجتماعی بازنشانی شد.');
+      onToast('۲۰ سمت سازمانی استاندارد تأمین اجتماعی بازنشانی شد.');
       setResetRolesOpen(false);
       await onRefresh();
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'خطا در بازنشانی سمت‌ها', 'error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleEmployeeConsumablesExcel = async (emp: Employee) => {
+    try {
+      await api.downloadConsumableIssuesReport(branch.id, branch.branchCode, emp.fullName);
+      onToast(`خروجی اکسل اقلام مصرفی «${emp.fullName}» آماده و دانلود شد.`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در تهیه گزارش اکسل مصرفی همکار', 'error');
     }
   };
 
@@ -404,14 +420,22 @@ export function PeopleUnitsView({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
               >
                 <Download className="h-3.5 w-3.5" />
-                قالب اکسل پرسنل
+                قالب اکسل
+              </button>
+              <button
+                type="button"
+                onClick={() => api.downloadEmployeeCsvTemplate()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+              >
+                <Download className="h-3.5 w-3.5" />
+                قالب CSV
               </button>
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0">
                 <Upload className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
-                <span>{importing ? 'در حال ورود...' : 'ورود گروهی از اکسل'}</span>
+                <span>{importing ? 'در حال ورود...' : 'ورود گروهی (Excel / CSV)'}</span>
                 <input
                   type="file"
-                  accept=".xlsx"
+                  accept=".xlsx,.csv,text/csv"
                   onChange={handleImportExcel}
                   disabled={importing}
                   className="hidden"
@@ -455,7 +479,7 @@ export function PeopleUnitsView({
               className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 px-3.5 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-400 dark:hover:bg-amber-950/30 whitespace-nowrap shrink-0"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              بازنشانی ۱۸ سمت استاندارد
+              بازنشانی ۲۰ سمت استاندارد
             </button>
           )}
         </div>
@@ -553,7 +577,15 @@ export function PeopleUnitsView({
                     const count = empAssets.length;
                     return (
                       <tr key={emp.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                        <td className="px-4 py-3 font-semibold">{emp.fullName}</td>
+                        <td className="px-4 py-3 font-semibold">
+                          <button
+                            type="button"
+                            onClick={() => setProfileEmp(emp)}
+                            className="text-right hover:text-[var(--tamin-primary)] hover:underline"
+                          >
+                            {emp.fullName}
+                          </button>
+                        </td>
                         <td className="px-4 py-3 font-code text-xs text-slate-600 dark:text-slate-300">
                           {[emp.personnelNumber, emp.nationalCode].filter(Boolean).join(' | ') || '—'}
                         </td>
@@ -587,6 +619,14 @@ export function PeopleUnitsView({
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setProfileEmp(emp)}
+                              title="پروفایل همکار (اموال و اقلام مصرفی)"
+                              className="rounded-lg p-1.5 text-[var(--tamin-primary)] hover:bg-sky-50 dark:hover:bg-sky-950/40"
+                            >
+                              <Eye className="h-4 w-4" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => handleEmployeeHandover(emp)}
@@ -1022,10 +1062,180 @@ export function PeopleUnitsView({
         onCancel={() => setDeleteRoleTarget(null)}
       />
 
+      {/* Employee Profile Modal (Assets + Consumables + Official Excel Exports) */}
+      <DesktopModal
+        open={Boolean(profileEmp)}
+        title={profileEmp ? `پروفایل همکار: ${profileEmp.fullName}` : ''}
+        subtitle={
+          profileEmp
+            ? [
+                profileEmp.roleTitle,
+                profileEmp.defaultLocation,
+                profileEmp.personnelNumber ? `پرسنلی ${toPersianDigits(profileEmp.personnelNumber)}` : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            : undefined
+        }
+        onClose={() => setProfileEmp(null)}
+        maxWidthClass="max-w-3xl"
+        footer={
+          profileEmp ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleEmployeeHandover(profileEmp)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+                >
+                  <FileSpreadsheet className="h-4 w-4" />
+                  صدور صورتجلسه تحویل اموال
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleEmployeeConsumablesExcel(profileEmp)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-800 hover:bg-sky-100 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300"
+                >
+                  <Package className="h-4 w-4" />
+                  خروجی اکسل اقلام مصرفی همکار
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setProfileEmp(null)}
+                className="btn-secondary h-9 rounded-lg px-4 text-xs font-semibold"
+              >
+                بستن
+              </button>
+            </div>
+          ) : undefined
+        }
+      >
+        {profileEmp &&
+          (() => {
+            const empAssets = assetsByEmp.get(profileEmp.id) || [];
+            const empConsumables = consumables.filter(
+              (c) =>
+                c.currentEmployeeId === profileEmp.id ||
+                (c.status === 'تحویل به همکار' && c.currentEmployeeName.trim() === profileEmp.fullName.trim())
+            );
+            const empIssues = consumableIssues.filter(
+              (iss) =>
+                iss.employeeId === profileEmp.id ||
+                iss.employeeName.trim() === profileEmp.fullName.trim() ||
+                (iss.fromEmployeeName || '').trim() === profileEmp.fullName.trim()
+            );
+
+            return (
+              <div className="space-y-5">
+                {/* Identity Summary */}
+                <div className="surface-subtle grid grid-cols-2 gap-3 rounded-xl p-3.5 text-xs sm:grid-cols-4">
+                  <div>
+                    <div className="text-slate-500 dark:text-slate-400">کد پرسنلی</div>
+                    <div className="font-code mt-0.5 font-semibold">{profileEmp.personnelNumber || '—'}</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500 dark:text-slate-400">کد ملی</div>
+                    <div className="font-code mt-0.5 font-semibold">{profileEmp.nationalCode || '—'}</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500 dark:text-slate-400">شماره تماس</div>
+                    <div className="font-code mt-0.5 font-semibold">{profileEmp.phoneNumber || '—'}</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500 dark:text-slate-400">داخلی</div>
+                    <div className="font-code mt-0.5 font-semibold">{profileEmp.extensionNumber || '—'}</div>
+                  </div>
+                </div>
+
+                {/* Assigned Assets */}
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                      اموال و تجهیزات در اختیار ({toPersianDigits(empAssets.length)} قلم)
+                    </h4>
+                  </div>
+                  {empAssets.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-slate-200 py-4 text-center text-xs text-slate-500 dark:border-slate-800">
+                      تجهیزی در اختیار این همکار ثبت نشده است.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+                      {empAssets.map((a) => {
+                        const ipPair = formatDualIpPair(a.ipAddress, a.secondaryIpAddress);
+                        return (
+                          <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
+                            <div>
+                              <span className="font-code font-bold text-[var(--tamin-primary)]">{a.assetCode}</span>
+                              <span className="mx-1.5 text-slate-300">|</span>
+                              <span className="font-medium">{buildAssetDisplayTitle(a)}</span>
+                            </div>
+                            <div className="font-code text-slate-500 dark:text-slate-400" dir="ltr">
+                              {[ipPair, a.networkNode ? `Node ${a.networkNode}` : ''].filter(Boolean).join(' · ') || '—'}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Assigned Consumables & Issue History */}
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                      قطعات مصرفی تحویل‌شده به همکار ({toPersianDigits(empConsumables.length)} فعال | {toPersianDigits(empIssues.length)} سابقه)
+                    </h4>
+                  </div>
+                  {empConsumables.length === 0 && empIssues.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-slate-200 py-4 text-center text-xs text-slate-500 dark:border-slate-800">
+                      قطعه مصرفی‌ای به نام این همکار ثبت نشده است.
+                    </p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {empConsumables.length > 0 && (
+                        <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+                          {empConsumables.map((c) => (
+                            <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
+                              <div>
+                                <span className="font-semibold">{c.name}</span>
+                                <span className="mx-1.5 text-slate-300">|</span>
+                                <span className="font-code text-slate-600 dark:text-slate-300">SN: {c.serialNumber || '—'}</span>
+                              </div>
+                              <div className="text-slate-500 dark:text-slate-400">
+                                {[c.category, c.currentAssetCode ? `دستگاه ${c.currentAssetCode}` : ''].filter(Boolean).join(' · ')}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {empIssues.length > 0 && (
+                        <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-slate-50/50 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900/40">
+                          {empIssues.slice(0, 8).map((iss) => (
+                            <div key={iss.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-[11px]">
+                              <div>
+                                <span className="font-semibold">{iss.actionType || 'تحویل به همکار'}</span>
+                                {' · '}
+                                <span>{iss.consumableName}</span>
+                                {iss.serialNumber && <span className="font-code mr-1.5 text-slate-500">({iss.serialNumber})</span>}
+                              </div>
+                              <span className="text-slate-500 dark:text-slate-400">{formatJalali(iss.issuedAt)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+      </DesktopModal>
+
       <ConfirmDialog
         open={resetRolesOpen}
         title="بازنشانی سمت‌های سازمانی"
-        message="آیا از بازنشانی فهرست سمت‌های سازمانی به ۱۸ سمت استاندارد سازمان تأمین اجتماعی مطمئن هستید؟"
+        message="آیا از بازنشانی فهرست سمت‌های سازمانی به ۲۰ سمت استاندارد سازمان تأمین اجتماعی مطمئن هستید؟"
         confirmLabel="تأیید بازنشانی"
         danger={false}
         loading={saving}

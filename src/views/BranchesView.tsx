@@ -65,6 +65,7 @@ export function BranchesView({
     subnetPrefix: '172.31.',
     isMergedBranch: false,
     secondarySubnetPrefix: '',
+    seedStandardLocations: true,
   });
 
   const [deleteTarget, setDeleteTarget] = useState<Branch | null>(null);
@@ -115,6 +116,7 @@ export function BranchesView({
       subnetPrefix: '172.31.',
       isMergedBranch: false,
       secondarySubnetPrefix: '',
+      seedStandardLocations: true,
     });
     setModalOpen(true);
   };
@@ -132,6 +134,7 @@ export function BranchesView({
       subnetPrefix: b.subnetPrefix,
       isMergedBranch: Boolean(sec),
       secondarySubnetPrefix: sec,
+      seedStandardLocations: true,
     });
     setModalOpen(true);
   };
@@ -164,9 +167,16 @@ export function BranchesView({
         await api.updateBranch(editingBranch.id, payload);
         onToast('مشخصات شعبه به‌روزرسانی شد.');
       } else {
-        const created = await api.createBranch(payload);
+        const created = await api.createBranch({
+          ...payload,
+          seedStandardLocations: modalForm.seedStandardLocations,
+        });
         onSwitchBranch(created.id);
-        onToast('شعبه جدید با ۱۶ واحد استاندارد و ۶ پچ‌پنل A تا F ایجاد شد.');
+        onToast(
+          modalForm.seedStandardLocations
+            ? 'شعبه جدید با ۱۶ واحد استاندارد و ۶ پچ‌پنل A تا F ایجاد شد.'
+            : 'شعبه جدید با ۶ پچ‌پنل A تا F ایجاد شد.'
+        );
       }
       setModalOpen(false);
       await onRefreshAll();
@@ -583,6 +593,35 @@ export function BranchesView({
               </div>
             )}
           </div>
+          {!editingBranch && (
+            <div className="surface-subtle flex items-center justify-between gap-3 rounded-xl p-3.5 sm:col-span-2">
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                  ایجاد ۱۶ واحد استاندارد شعبه
+                </div>
+                <p className="mt-0.5 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+                  ۱۶ واحد اداری استاندارد به‌صورت خودکار ایجاد شوند (۶ پچ‌پنل A تا F همیشه ساخته می‌شوند)
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={modalForm.seedStandardLocations}
+                onClick={() =>
+                  setModalForm((prev) => ({ ...prev, seedStandardLocations: !prev.seedStandardLocations }))
+                }
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                  modalForm.seedStandardLocations ? 'bg-[var(--tamin-primary)]' : 'bg-slate-300 dark:bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
+                    modalForm.seedStandardLocations ? '-translate-x-6' : '-translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+          )}
         </div>
       </DesktopModal>
 

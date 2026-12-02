@@ -233,12 +233,11 @@ function TaminNetShell() {
         {/* Brand */}
         <div className="border-b border-slate-200/80 px-5 py-4 dark:border-slate-800">
           <div className="flex items-center gap-3">
-            <div
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
-              style={{ backgroundColor: 'var(--tamin-primary)' }}
-            >
-              <Building2 className="h-5 w-5" />
-            </div>
+            <img
+              src="/icon.png"
+              alt="تأمین نت"
+              className="h-10 w-10 shrink-0 rounded-xl object-cover shadow-sm"
+            />
             <div className="min-w-0">
               <div className="truncate text-base font-bold tracking-tight">تأمین نت</div>
               <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
@@ -389,6 +388,7 @@ function TaminNetShell() {
               employees={employees}
               locations={locations}
               nodes={nodes}
+              tickets={tickets}
               configOptions={configOptions}
               onRefresh={refreshActiveBranch}
               onToast={showToast}
@@ -439,6 +439,8 @@ function TaminNetShell() {
               employees={employees}
               locations={locations}
               assets={assets}
+              consumables={consumables}
+              consumableIssues={consumableIssues}
               configOptions={configOptions}
               onRefresh={refreshActiveBranch}
               onToast={showToast}

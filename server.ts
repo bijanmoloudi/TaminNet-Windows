@@ -20,10 +20,12 @@ import {
   generateBranchReportBuffer,
   generateConsumableIssuesReportBuffer,
   generateConsumablesReportBuffer,
+  generateEmployeeCsvTemplateBuffer,
   generateEmployeeTemplateBuffer,
   generateHandoverReceiptBuffer,
   generateMaintenanceReportBuffer,
   generateNetworkReportBuffer,
+  parseEmployeesFromCsv,
   parseEmployeesFromExcel,
 } from './server/excelService';
 import type {
@@ -123,6 +125,7 @@ app.post('/api/branches', (req, res) => {
   const subnetPrefix = normalizeSubnetPrefix(String(req.body?.subnetPrefix ?? ''));
   const rawSecondarySubnet = String(req.body?.secondarySubnetPrefix ?? '').trim();
   const secondarySubnetPrefix = rawSecondarySubnet ? normalizeSubnetPrefix(rawSecondarySubnet) : '';
+  const seedStandardLocations = req.body?.seedStandardLocations !== false;
   const createdAt = Date.now();
 
   const tx = db.transaction(() => {
@@ -143,8 +146,8 @@ app.post('/api/branches', (req, res) => {
         createdAt
       );
     const branchId = Number(info.lastInsertRowid);
-    // Automatic 16 standard locations (همکف) + 6 patch panels A..F (144 ports)
-    seedBranchDefaults(branchId);
+    // Optional 16 standard locations (همکف) + always 6 patch panels A..F (144 ports)
+    seedBranchDefaults(branchId, seedStandardLocations);
     return branchId;
   });
 
@@ -228,11 +231,17 @@ app.get('/api/dashboard', (req, res) => {
     )
     .get(branchId) as Record<string, number>;
 
-  const lowStockConsumables = (
+  const inStockConsumables = (
     db
       .prepare("SELECT COUNT(*) as c FROM consumables WHERE branchId = ? AND status = 'موجود در انبار'")
       .get(branchId) as { c: number }
   ).c;
+  const faultyConsumables = (
+    db
+      .prepare("SELECT COUNT(*) as c FROM consumables WHERE branchId = ? AND status IN ('خراب / اسقاط', 'مصرف‌شده / اسقاط')")
+      .get(branchId) as { c: number }
+  ).c;
+  const lowStockConsumables = inStockConsumables;
 
   const categoryCounts = db
     .prepare('SELECT category, COUNT(*) as count FROM assets WHERE branchId = ? GROUP BY category ORDER BY count DESC')
@@ -322,6 +331,8 @@ app.get('/api/dashboard', (req, res) => {
     activePorts: portStats.activePorts || 0,
     reservedPorts: portStats.reservedPorts || 0,
     lowStockConsumables,
+    inStockConsumables,
+    faultyConsumables,
     categoryCounts,
     recentTransfers,
     recentTickets,
@@ -386,10 +397,25 @@ app.put('/api/employees/:id', (req, res) => {
     toEnglishDigits(String(req.body?.extensionNumber ?? '')).trim(),
     id
   );
-  // Keep asset and consumable employee display names synced
+  // Keep asset, consumable, and linked network node display names synced
   if (prev.fullName !== fullName) {
     db.prepare('UPDATE assets SET currentEmployeeName = ? WHERE currentEmployeeId = ?').run(fullName, id);
     db.prepare('UPDATE consumables SET currentEmployeeName = ? WHERE currentEmployeeId = ?').run(fullName, id);
+    const linkedNodes = db
+      .prepare(
+        `SELECT n.id, n.locationOrUser FROM network_nodes n
+         JOIN assets a ON a.id = n.connectedAssetId
+         WHERE a.currentEmployeeId = ?`
+      )
+      .all(id) as Array<{ id: number; locationOrUser: string }>;
+    for (const node of linkedNodes) {
+      if (node.locationOrUser && node.locationOrUser.includes(prev.fullName)) {
+        db.prepare('UPDATE network_nodes SET locationOrUser = ? WHERE id = ?').run(
+          node.locationOrUser.replace(prev.fullName, fullName),
+          node.id
+        );
+      }
+    }
   }
   const updated = db.prepare('SELECT * FROM employees WHERE id = ?').get(id);
   res.json(updated);
@@ -398,8 +424,12 @@ app.put('/api/employees/:id', (req, res) => {
 app.delete('/api/employees/:id', (req, res) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) return res.status(400).json({ error: 'شناسه معتبر نیست.' });
-  db.prepare('UPDATE assets SET currentEmployeeId = NULL WHERE currentEmployeeId = ?').run(id);
-  db.prepare('DELETE FROM employees WHERE id = ?').run(id);
+  const tx = db.transaction(() => {
+    db.prepare('UPDATE assets SET currentEmployeeId = NULL WHERE currentEmployeeId = ?').run(id);
+    db.prepare('UPDATE consumables SET currentEmployeeId = NULL WHERE currentEmployeeId = ?').run(id);
+    db.prepare('DELETE FROM employees WHERE id = ?').run(id);
+  });
+  tx();
   res.json({ ok: true });
 });
 
@@ -415,14 +445,27 @@ app.get('/api/employees/template', async (_req, res) => {
   }
 });
 
+app.get('/api/employees/template-csv', (_req, res) => {
+  try {
+    const buf = generateEmployeeCsvTemplateBuffer();
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="TaminNet-Employees-Template.csv"');
+    res.setHeader('Content-Length', String(buf.length));
+    res.end(buf);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'خطا در تولید فایل نمونه CSV' });
+  }
+});
+
 app.post('/api/employees/import', async (req, res) => {
   const branchId = getBranchIdParam(req, res);
   if (!branchId) return;
   try {
     if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
-      return res.status(400).json({ error: 'فایل اکسل ارسال نشده است.' });
+      return res.status(400).json({ error: 'فایل اکسل یا CSV ارسال نشده است.' });
     }
-    const rows = await parseEmployeesFromExcel(req.body);
+    const isZipXlsx = req.body.length >= 2 && req.body[0] === 0x50 && req.body[1] === 0x4b;
+    const rows = isZipXlsx ? await parseEmployeesFromExcel(req.body) : parseEmployeesFromCsv(req.body);
     let added = 0;
     let updated = 0;
 
@@ -1275,6 +1318,9 @@ app.put('/api/consumables/:id', (req, res) => {
     db.prepare('UPDATE consumable_issues SET serialNumber = ? WHERE consumableId = ?').run(serialNumber, id);
   }
 
+  if (category) {
+    ensureConfigOption('CONSUMABLE_CAT', 'ALL', category);
+  }
   if ((category === 'ماوس' || category === 'کیبورد') && brand) {
     ensureConfigOption('BRAND', category, brand);
   }

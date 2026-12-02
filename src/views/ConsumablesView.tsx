@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -102,8 +102,26 @@ export function ConsumablesView({
 
   // Inventory filters
   const [invSearch, setInvSearch] = useState('');
+  const invSearchRef = useRef<HTMLInputElement>(null);
   const [catFilter, setCatFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+
+  const triggerBarcodeScanFocus = () => {
+    setActiveTab('inventory');
+    setInvSearch('');
+    setTimeout(() => invSearchRef.current?.focus(), 0);
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'F2') {
+        e.preventDefault();
+        triggerBarcodeScanFocus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Timeline filters
   const [timelineSearch, setTimelineSearch] = useState('');
@@ -474,7 +492,7 @@ export function ConsumablesView({
     let computedName = itemForm.name.trim();
     if (!computedName) {
       if (isPeripheral) {
-        computedName = [itemForm.category, itemForm.brand.trim(), itemForm.connectionType]
+        computedName = [itemForm.category, itemForm.brand.trim(), itemForm.model.trim(), itemForm.connectionType]
           .filter(Boolean)
           .join(' ');
       } else if (isCartridge) {
@@ -746,18 +764,33 @@ export function ConsumablesView({
               <div className="relative min-w-[260px] flex-1">
                 <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
+                  ref={invSearchRef}
                   type="text"
                   value={invSearch}
                   onChange={(e) => setInvSearch(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
-                      setInvSearch((prev) => toEnglishDigits(prev).trim());
+                      const cleaned = toEnglishDigits(invSearch).trim();
+                      setInvSearch(cleaned);
+                      if (cleaned && filteredConsumables.length === 1) {
+                        openEditItemModal(filteredConsumables[0]);
+                      }
                     }
                   }}
                   placeholder="جستجو با شماره سریال (اسکنر بارکد USB)، نام، برند، مدل چاپگر یا تحویل‌گیرنده..."
                   className="input-field w-full rounded-lg py-2 pl-4 pr-10 text-sm"
                 />
               </div>
+
+              <button
+                type="button"
+                onClick={triggerBarcodeScanFocus}
+                title="آماده‌سازی اسکنر بارکد تفنگی USB (میانبر F2)"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+              >
+                <ScanBarcode className="h-4 w-4 text-[var(--tamin-primary)]" />
+                اسکن بارکد (F2)
+              </button>
 
               <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800/80">
                 {['ALL', ...CONSUMABLE_STATUSES].map((st) => (

@@ -77,7 +77,7 @@ async function downloadFile(url: string, fallbackName: string, options?: Request
 export const api = {
   // Branches
   getBranches: () => request<Branch[]>('/api/branches'),
-  createBranch: (payload: Omit<Branch, 'id' | 'createdAt'>) =>
+  createBranch: (payload: Omit<Branch, 'id' | 'createdAt'> & { seedStandardLocations?: boolean }) =>
     request<Branch>('/api/branches', { method: 'POST', body: JSON.stringify(payload) }),
   updateBranch: (id: number, payload: Omit<Branch, 'id' | 'createdAt'>) =>
     request<Branch>(`/api/branches/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
@@ -95,6 +95,8 @@ export const api = {
   deleteEmployee: (id: number) => request<{ ok: boolean }>(`/api/employees/${id}`, { method: 'DELETE' }),
   downloadEmployeeTemplate: () =>
     downloadFile('/api/employees/template', 'TaminNet-Employees-Template.xlsx'),
+  downloadEmployeeCsvTemplate: () =>
+    downloadFile('/api/employees/template-csv', 'TaminNet-Employees-Template.csv'),
   importEmployeesExcel: async (branchId: number, file: File) => {
     const buffer = await file.arrayBuffer();
     return request<{ totalParsed: number; added: number; updated: number }>(

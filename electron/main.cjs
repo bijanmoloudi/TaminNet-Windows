@@ -36,6 +36,7 @@ async function bootDesktopApp() {
       minWidth: 1080,
       minHeight: 680,
       title: 'تأمین نت — سامانه مدیریت فناوری اطلاعات شعبه',
+      icon: path.join(__dirname, 'icon.png'),
       autoHideMenuBar: true,
       backgroundColor: '#f4f6f9',
       webPreferences: {

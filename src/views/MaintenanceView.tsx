@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ClipboardList, FileSpreadsheet, Pencil, Plus, Search, Trash2, Wrench } from 'lucide-react';
+import { CheckCircle2, ClipboardList, FileSpreadsheet, Pencil, Play, Plus, Search, Trash2, Wrench } from 'lucide-react';
 import { api } from '../api/client';
 import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -229,6 +229,27 @@ export function MaintenanceView({
     }
   };
 
+  const handleQuickTicketStatus = async (t: MaintenanceTicket, nextStatus: 'در حال تعمیر' | 'تکمیل شده') => {
+    setSaving(true);
+    try {
+      await api.updateTicket(t.id, {
+        ...t,
+        status: nextStatus,
+        returnDate: nextStatus === 'تکمیل شده' ? Date.now() : t.returnDate,
+      });
+      onToast(
+        nextStatus === 'تکمیل شده'
+          ? `تیکت ${t.ticketNumber} تکمیل شد و وضعیت تجهیز به‌روزرسانی گردید.`
+          : `وضعیت تیکت ${t.ticketNumber} به «در حال تعمیر» تغییر یافت.`
+      );
+      await onRefresh();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در تغییر وضعیت تیکت', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const priorityClass = (p: string) => {
     if (p === 'حیاتی' || p === 'بحرانی') return 'text-red-600 dark:text-red-400 font-semibold';
     if (p === 'فوری') return 'text-amber-600 dark:text-amber-400 font-semibold';
@@ -380,6 +401,30 @@ export function MaintenanceView({
                       </td>
                       <td className="px-4 py-3 align-top">
                         <div className="flex items-center justify-end gap-1">
+                          {t.status === 'در انتظار تعمیر' && (
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => handleQuickTicketStatus(t, 'در حال تعمیر')}
+                              title="شروع تعمیر"
+                              className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-50 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300 whitespace-nowrap"
+                            >
+                              <Play className="h-3.5 w-3.5" />
+                              شروع تعمیر
+                            </button>
+                          )}
+                          {(t.status === 'در انتظار تعمیر' || t.status === 'در حال تعمیر') && (
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => handleQuickTicketStatus(t, 'تکمیل شده')}
+                              title="تکمیل و تحویل"
+                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 whitespace-nowrap"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              تکمیل و تحویل
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => openEditTicket(t)}

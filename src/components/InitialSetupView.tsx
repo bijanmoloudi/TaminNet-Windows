@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Building2, Upload, ShieldCheck } from 'lucide-react';
+import { Upload, ShieldCheck } from 'lucide-react';
 import { api } from '../api/client';
 import { ComboInput } from './ComboInput';
 import { IP_PREFIX_PRESETS } from '../constants/branchPresets';
@@ -20,6 +20,7 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
   const [subnetPrefix, setSubnetPrefix] = useState('172.31.');
   const [isMergedBranch, setIsMergedBranch] = useState(false);
   const [secondarySubnetPrefix, setSecondarySubnetPrefix] = useState('');
+  const [seedStandardLocations, setSeedStandardLocations] = useState(true);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState('');
@@ -52,6 +53,7 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
         itOfficerName: itOfficerName.trim(),
         subnetPrefix: normalizeSubnetPrefix(subnetPrefix),
         secondarySubnetPrefix: cleanSecondary,
+        seedStandardLocations,
       });
       onBranchCreated(created);
     } catch (err) {
@@ -84,12 +86,11 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
       <div className="surface-panel w-full max-w-2xl rounded-xl p-8">
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-800">
           <div className="flex items-center gap-3.5">
-            <div
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white"
-              style={{ backgroundColor: 'var(--tamin-primary)' }}
-            >
-              <Building2 className="h-6 w-6" />
-            </div>
+            <img
+              src="/icon.png"
+              alt="تأمین نت"
+              className="h-12 w-12 shrink-0 rounded-xl object-cover shadow-sm"
+            />
             <div>
               <h1 className="text-[1.43rem] font-bold">راه‌اندازی اولیه سامانه تأمین نت</h1>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -244,6 +245,32 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
                 />
               </div>
             )}
+          </div>
+
+          <div className="surface-subtle flex items-center justify-between gap-4 rounded-xl p-4 sm:col-span-2">
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                ایجاد ۱۶ واحد استاندارد شعبه
+              </div>
+              <p className="mt-0.5 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+                در صورت فعال بودن، ۱۶ واحد اداری استاندارد شعبه (همکف) به‌صورت خودکار ایجاد می‌شوند (۶ پچ‌پنل A تا F همیشه ساخته می‌شوند)
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={seedStandardLocations}
+              onClick={() => setSeedStandardLocations((prev) => !prev)}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                seedStandardLocations ? 'bg-[var(--tamin-primary)]' : 'bg-slate-300 dark:bg-slate-700'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
+                  seedStandardLocations ? '-translate-x-6' : '-translate-x-1'
+                }`}
+              />
+            </button>
           </div>
 
           <div className="flex items-center justify-between border-t border-slate-200 pt-5 sm:col-span-2 dark:border-slate-800">

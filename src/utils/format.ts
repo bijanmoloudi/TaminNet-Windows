@@ -106,10 +106,11 @@ export function buildAssetDisplayTitle(asset: Pick<
 
 export function buildAssetSpecSummary(asset: Asset): string {
   const isCase = asset.category === 'کامپیوتر' && asset.computerType === 'کیس';
-  if (asset.category === 'کامپیوتر') {
+  if (asset.category === 'کامپیوتر' || asset.category === 'تبلت و لپ‌تاپ') {
     const parts = [
       isCase && asset.caseName ? `کیس ${asset.caseName}` : '',
       isCase && asset.motherboard ? `مادربورد ${asset.motherboard}` : '',
+      !isCase && (asset.brand || asset.model) ? [asset.brand, asset.model].filter(Boolean).join(' ') : '',
       asset.cpuType ? [asset.cpuType, asset.cpuSeries].filter(Boolean).join(' ') : '',
       asset.ramSize ? `RAM ${asset.ramSize}` : '',
       asset.storageDetails ? asset.storageDetails : '',
@@ -162,14 +163,19 @@ export function sanitizeAssetByCategory<T extends Partial<Asset>>(input: T): T {
   }
 
   // NOTE: computerType stores universal Equipment SubType (زیرگروه) across all categories!
-  if (!isComputer) {
+  const isComputerFamily = isComputer || category === 'تبلت و لپ‌تاپ';
+  if (!isComputerFamily) {
     out.cpuType = '';
     out.cpuSeries = '';
     out.ramSize = '';
     out.storageDetails = '';
     out.motherboard = '';
     out.caseName = '';
-  } else if (isCase) {
+  } else if (!isCase) {
+    out.motherboard = '';
+    out.caseName = '';
+  }
+  if (isCase) {
     out.brand = '';
     out.model = '';
   }

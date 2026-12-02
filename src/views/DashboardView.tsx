@@ -55,12 +55,17 @@ export function DashboardView({
     activePorts: 0,
     reservedPorts: 0,
     lowStockConsumables: 0,
+    inStockConsumables: 0,
+    faultyConsumables: 0,
     categoryCounts: [],
     recentTransfers: [],
     recentTickets: [],
     ipConflicts: [],
   };
   const ipConflicts = s.ipConflicts || [];
+  const inStockConsumables = s.inStockConsumables ?? s.lowStockConsumables ?? 0;
+  const faultyConsumables = s.faultyConsumables ?? 0;
+  const hasOperationalAlerts = s.openTickets > 0 || ipConflicts.length > 0 || faultyConsumables > 0;
 
   const portUsagePct = s.totalPorts > 0 ? Math.round((s.activePorts / s.totalPorts) * 100) : 0;
 
@@ -109,6 +114,48 @@ export function DashboardView({
           </button>
         </div>
       </div>
+
+      {/* Operational Summary Alert Banner */}
+      {hasOperationalAlerts && (
+        <div className="surface-panel flex flex-wrap items-center justify-between gap-3 rounded-xl border-r-4 border-r-amber-500 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
+              <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+              خلاصه هشدارهای عملیاتی:
+            </span>
+            {s.openTickets > 0 && (
+              <button
+                type="button"
+                onClick={() => onNavigate('maintenance')}
+                className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300"
+              >
+                <Wrench className="h-3.5 w-3.5" />
+                {toPersianDigits(s.openTickets)} تیکت باز تعمیرات
+              </button>
+            )}
+            {ipConflicts.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onNavigate('network')}
+                className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2.5 py-1 font-semibold text-red-700 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+              >
+                <Network className="h-3.5 w-3.5" />
+                {toPersianDigits(ipConflicts.length)} تداخل IP در شبکه
+              </button>
+            )}
+            {faultyConsumables > 0 && (
+              <button
+                type="button"
+                onClick={() => onNavigate('consumables')}
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                <Package className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />
+                {toPersianDigits(faultyConsumables)} قطعه مصرفی خراب / اسقاط ({toPersianDigits(inStockConsumables)} در انبار)
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Real-Time IP Conflict Alert Banner */}
       {ipConflicts.length > 0 && (
@@ -232,7 +279,7 @@ export function DashboardView({
           </div>
           <div className="mt-2 text-2xl font-bold tabular-nums">{toPersianDigits(s.totalEmployees)}</div>
           <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-            {`واحدها ${toPersianDigits(s.totalLocations)} | موجود در انبار مصرفی ${toPersianDigits(s.lowStockConsumables)}`}
+            {`واحدها ${toPersianDigits(s.totalLocations)} | موجود در انبار مصرفی ${toPersianDigits(inStockConsumables)}${faultyConsumables > 0 ? ` | خراب ${toPersianDigits(faultyConsumables)}` : ''}`}
           </div>
         </button>
       </div>

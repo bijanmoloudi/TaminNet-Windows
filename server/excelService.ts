@@ -225,54 +225,75 @@ export async function generateAssetsReportBuffer(branch: Branch, assets: Asset[]
   const columns = hasDualIp
     ? [
         { header: 'ردیف', key: 'rowNum', width: 7 },
-        { header: 'کد اموال', key: 'assetCode', width: 16 },
-        { header: 'دسته‌بندی', key: 'category', width: 17 },
-        { header: 'شرح تجهیز', key: 'title', width: 26 },
-        { header: 'مشخصات فنی', key: 'specs', width: 32 },
+        { header: 'کد اموال', key: 'assetCode', width: 15 },
+        { header: 'دسته', key: 'category', width: 15 },
+        { header: 'زیرگروه', key: 'subCategory', width: 13 },
+        { header: 'برند / نام کیس', key: 'brandOrCase', width: 16 },
+        { header: 'مدل / مادربورد', key: 'modelOrBoard', width: 18 },
         { header: 'شماره سریال', key: 'serialNumber', width: 16 },
+        { header: 'مشخصات فنی', key: 'specs', width: 28 },
+        { header: 'واحد استقرار', key: 'currentLocationName', width: 18 },
+        { header: 'تحویل‌گیرنده', key: 'currentEmployeeName', width: 18 },
         { header: 'نود شبکه', key: 'networkNode', width: 11 },
         { header: 'آدرس IP اول', key: 'ipAddress', width: 15 },
         { header: 'آدرس IP دوم', key: 'secondaryIpAddress', width: 15 },
-        { header: 'تحویل‌گیرنده', key: 'currentEmployeeName', width: 20 },
-        { header: 'واحد', key: 'currentLocationName', width: 20 },
-        { header: 'وضعیت', key: 'status', width: 14 },
+        { header: 'MAC', key: 'macAddress', width: 17 },
+        { header: 'داخلی VoIP', key: 'voipExtension', width: 11 },
+        { header: 'وضعیت فعلی', key: 'status', width: 15 },
         { header: 'تاریخ تحویل', key: 'assignedDate', width: 13 },
+        { header: 'توضیحات', key: 'notes', width: 22 },
       ]
     : [
         { header: 'ردیف', key: 'rowNum', width: 7 },
-        { header: 'کد اموال', key: 'assetCode', width: 16 },
-        { header: 'دسته‌بندی', key: 'category', width: 17 },
-        { header: 'شرح تجهیز', key: 'title', width: 28 },
-        { header: 'مشخصات فنی', key: 'specs', width: 34 },
-        { header: 'شماره سریال', key: 'serialNumber', width: 17 },
+        { header: 'کد اموال', key: 'assetCode', width: 15 },
+        { header: 'دسته', key: 'category', width: 15 },
+        { header: 'زیرگروه', key: 'subCategory', width: 13 },
+        { header: 'برند / نام کیس', key: 'brandOrCase', width: 16 },
+        { header: 'مدل / مادربورد', key: 'modelOrBoard', width: 18 },
+        { header: 'شماره سریال', key: 'serialNumber', width: 16 },
+        { header: 'مشخصات فنی', key: 'specs', width: 28 },
+        { header: 'واحد استقرار', key: 'currentLocationName', width: 18 },
+        { header: 'تحویل‌گیرنده', key: 'currentEmployeeName', width: 18 },
         { header: 'نود شبکه', key: 'networkNode', width: 11 },
-        { header: 'نشانی IP', key: 'ipAddress', width: 16 },
-        { header: 'تحویل‌گیرنده', key: 'currentEmployeeName', width: 22 },
-        { header: 'واحد', key: 'currentLocationName', width: 22 },
-        { header: 'وضعیت', key: 'status', width: 14 },
+        { header: 'آدرس IP', key: 'ipAddress', width: 15 },
+        { header: 'MAC', key: 'macAddress', width: 17 },
+        { header: 'داخلی VoIP', key: 'voipExtension', width: 11 },
+        { header: 'وضعیت فعلی', key: 'status', width: 15 },
         { header: 'تاریخ تحویل', key: 'assignedDate', width: 13 },
+        { header: 'توضیحات', key: 'notes', width: 22 },
       ];
 
   const { ws } = initOfficialLandscapeSheet(wb, 'اموال و تجهیزات', 'گزارش جامع اموال و تجهیزات شعبه', branch, columns);
 
   assets.forEach((a, idx) => {
+    const isCase = a.category === 'کامپیوتر' && a.computerType === 'کیس';
     const baseRow: Record<string, string> = {
       rowNum: toPersianDigits(idx + 1),
       assetCode: a.assetCode,
-      category: a.computerType ? `${a.category} | ${a.computerType}` : a.category,
-      title: buildAssetDisplayTitle(a),
-      specs: buildAssetSpecSummary(a),
+      category: a.category || '—',
+      subCategory: a.computerType || '—',
+      brandOrCase: (isCase ? a.caseName : a.brand) || '—',
+      modelOrBoard: (isCase ? a.motherboard : a.model) || '—',
       serialNumber: a.serialNumber || '—',
+      specs: buildAssetSpecSummary(a),
+      currentLocationName: a.currentLocationName || '—',
+      currentEmployeeName: a.currentEmployeeName || '—',
       networkNode: a.networkNode || '—',
       ipAddress: a.ipAddress || '—',
       ...(hasDualIp ? { secondaryIpAddress: a.secondaryIpAddress || '—' } : {}),
-      currentEmployeeName: a.currentEmployeeName || '—',
-      currentLocationName: a.currentLocationName || '—',
+      macAddress: a.macAddress || '—',
+      voipExtension: a.voipExtension || '—',
       status: a.status,
       assignedDate: formatJalali(a.assignedDate, true),
+      notes: a.notes || '—',
     };
     const r = ws.addRow(baseRow);
-    styleDataRow(r, idx, hasDualIp ? [2, 6, 7, 8, 9] : [2, 6, 7, 8], hasDualIp ? [12] : [11]);
+    styleDataRow(
+      r,
+      idx,
+      hasDualIp ? [2, 7, 11, 12, 13, 14, 15] : [2, 7, 11, 12, 13, 14],
+      hasDualIp ? [16] : [15]
+    );
   });
 
   const arrayBuffer = await wb.xlsx.writeBuffer();
@@ -619,33 +640,39 @@ export async function generateConsumablesReportBuffer(
   const { ws } = initOfficialLandscapeSheet(wb, 'انبار قطعات مصرفی', 'گزارش انبار قطعات مصرفی سریال‌دار شعبه', branch, [
     { header: 'ردیف', key: 'rowNum', width: 7 },
     { header: 'شماره سریال', key: 'serialNumber', width: 18 },
-    { header: 'نوع کالا', key: 'category', width: 14 },
+    { header: 'نوع کالا', key: 'category', width: 13 },
     { header: 'نام کالا', key: 'name', width: 22 },
-    { header: 'برند / مدل', key: 'brandModel', width: 20 },
-    { header: 'نوع اتصال', key: 'connectionType', width: 13 },
-    { header: 'چاپگرهای سازگار', key: 'compatibleModel', width: 28 },
-    { header: 'وضعیت فعلی', key: 'status', width: 16 },
-    { header: 'تحویل‌گیرنده فعلی', key: 'currentEmployeeName', width: 22 },
-    { header: 'واحد', key: 'currentLocationName', width: 20 },
-    { header: 'توضیحات', key: 'notes', width: 24 },
+    { header: 'برند', key: 'brand', width: 14 },
+    { header: 'مدل', key: 'model', width: 15 },
+    { header: 'نوع اتصال', key: 'connectionType', width: 12 },
+    { header: 'چاپگرهای سازگار', key: 'compatibleModel', width: 24 },
+    { header: 'وضعیت فعلی', key: 'status', width: 15 },
+    { header: 'تحویل‌گیرنده فعلی', key: 'currentEmployeeName', width: 20 },
+    { header: 'واحد استقرار', key: 'currentLocationName', width: 18 },
+    { header: 'تجهیز مرتبط', key: 'linkedAsset', width: 20 },
+    { header: 'تاریخ آخرین تغییر', key: 'updatedAt', width: 14 },
+    { header: 'توضیحات', key: 'notes', width: 22 },
   ]);
 
   consumables.forEach((c, idx) => {
-    const brandModel = [c.brand, c.model].filter(Boolean).join(' ') || '—';
+    const linkedAsset = [c.currentAssetCode, c.currentAssetTitle].filter(Boolean).join(' - ') || '—';
     const r = ws.addRow({
       rowNum: toPersianDigits(idx + 1),
       serialNumber: c.serialNumber || '—',
       category: c.category || '—',
       name: c.name,
-      brandModel,
+      brand: c.brand || '—',
+      model: c.model || '—',
       connectionType: c.connectionType || '—',
       compatibleModel: c.compatibleModel || '—',
       status: c.status || 'موجود در انبار',
       currentEmployeeName: c.currentEmployeeName || 'انبار فناوری اطلاعات',
       currentLocationName: c.currentLocationName || '—',
+      linkedAsset,
+      updatedAt: formatJalali(c.updatedAt, true),
       notes: c.notes || '—',
     });
-    styleDataRow(r, idx, [2, 5, 7], [8]);
+    styleDataRow(r, idx, [2, 5, 6, 8, 12], [9]);
   });
 
   const arrayBuffer = await wb.xlsx.writeBuffer();
@@ -772,52 +799,73 @@ export async function generateBranchReportBuffer(
   const assetColumns = hasDualAssetIp
     ? [
         { header: 'ردیف', key: 'rowNum', width: 7 },
-        { header: 'کد اموال', key: 'assetCode', width: 16 },
-        { header: 'دسته‌بندی', key: 'category', width: 17 },
-        { header: 'شرح تجهیز', key: 'title', width: 26 },
-        { header: 'مشخصات فنی', key: 'specs', width: 32 },
+        { header: 'کد اموال', key: 'assetCode', width: 15 },
+        { header: 'دسته', key: 'category', width: 15 },
+        { header: 'زیرگروه', key: 'subCategory', width: 13 },
+        { header: 'برند / نام کیس', key: 'brandOrCase', width: 16 },
+        { header: 'مدل / مادربورد', key: 'modelOrBoard', width: 18 },
         { header: 'شماره سریال', key: 'serialNumber', width: 16 },
+        { header: 'مشخصات فنی', key: 'specs', width: 28 },
+        { header: 'واحد استقرار', key: 'currentLocationName', width: 18 },
+        { header: 'تحویل‌گیرنده', key: 'currentEmployeeName', width: 18 },
         { header: 'نود شبکه', key: 'networkNode', width: 11 },
         { header: 'آدرس IP اول', key: 'ipAddress', width: 15 },
         { header: 'آدرس IP دوم', key: 'secondaryIpAddress', width: 15 },
-        { header: 'تحویل‌گیرنده', key: 'currentEmployeeName', width: 20 },
-        { header: 'واحد', key: 'currentLocationName', width: 20 },
-        { header: 'وضعیت', key: 'status', width: 14 },
+        { header: 'MAC', key: 'macAddress', width: 17 },
+        { header: 'داخلی VoIP', key: 'voipExtension', width: 11 },
+        { header: 'وضعیت فعلی', key: 'status', width: 15 },
         { header: 'تاریخ تحویل', key: 'assignedDate', width: 13 },
+        { header: 'توضیحات', key: 'notes', width: 22 },
       ]
     : [
         { header: 'ردیف', key: 'rowNum', width: 7 },
-        { header: 'کد اموال', key: 'assetCode', width: 16 },
-        { header: 'دسته‌بندی', key: 'category', width: 17 },
-        { header: 'شرح تجهیز', key: 'title', width: 28 },
-        { header: 'مشخصات فنی', key: 'specs', width: 34 },
-        { header: 'شماره سریال', key: 'serialNumber', width: 17 },
+        { header: 'کد اموال', key: 'assetCode', width: 15 },
+        { header: 'دسته', key: 'category', width: 15 },
+        { header: 'زیرگروه', key: 'subCategory', width: 13 },
+        { header: 'برند / نام کیس', key: 'brandOrCase', width: 16 },
+        { header: 'مدل / مادربورد', key: 'modelOrBoard', width: 18 },
+        { header: 'شماره سریال', key: 'serialNumber', width: 16 },
+        { header: 'مشخصات فنی', key: 'specs', width: 28 },
+        { header: 'واحد استقرار', key: 'currentLocationName', width: 18 },
+        { header: 'تحویل‌گیرنده', key: 'currentEmployeeName', width: 18 },
         { header: 'نود شبکه', key: 'networkNode', width: 11 },
-        { header: 'نشانی IP', key: 'ipAddress', width: 16 },
-        { header: 'تحویل‌گیرنده', key: 'currentEmployeeName', width: 22 },
-        { header: 'واحد', key: 'currentLocationName', width: 22 },
-        { header: 'وضعیت', key: 'status', width: 14 },
+        { header: 'آدرس IP', key: 'ipAddress', width: 15 },
+        { header: 'MAC', key: 'macAddress', width: 17 },
+        { header: 'داخلی VoIP', key: 'voipExtension', width: 11 },
+        { header: 'وضعیت فعلی', key: 'status', width: 15 },
         { header: 'تاریخ تحویل', key: 'assignedDate', width: 13 },
+        { header: 'توضیحات', key: 'notes', width: 22 },
       ];
 
   const { ws: wsAssets } = initOfficialLandscapeSheet(wb, 'اموال و تجهیزات', 'گزارش جامع اموال و تجهیزات شعبه', branch, assetColumns);
   assets.forEach((a, idx) => {
+    const isCase = a.category === 'کامپیوتر' && a.computerType === 'کیس';
     const r = wsAssets.addRow({
       rowNum: toPersianDigits(idx + 1),
       assetCode: a.assetCode,
-      category: a.computerType ? `${a.category} | ${a.computerType}` : a.category,
-      title: buildAssetDisplayTitle(a),
-      specs: buildAssetSpecSummary(a),
+      category: a.category || '—',
+      subCategory: a.computerType || '—',
+      brandOrCase: (isCase ? a.caseName : a.brand) || '—',
+      modelOrBoard: (isCase ? a.motherboard : a.model) || '—',
       serialNumber: a.serialNumber || '—',
+      specs: buildAssetSpecSummary(a),
+      currentLocationName: a.currentLocationName || '—',
+      currentEmployeeName: a.currentEmployeeName || '—',
       networkNode: a.networkNode || '—',
       ipAddress: a.ipAddress || '—',
       ...(hasDualAssetIp ? { secondaryIpAddress: a.secondaryIpAddress || '—' } : {}),
-      currentEmployeeName: a.currentEmployeeName || '—',
-      currentLocationName: a.currentLocationName || '—',
+      macAddress: a.macAddress || '—',
+      voipExtension: a.voipExtension || '—',
       status: a.status,
       assignedDate: formatJalali(a.assignedDate, true),
+      notes: a.notes || '—',
     });
-    styleDataRow(r, idx, hasDualAssetIp ? [2, 6, 7, 8, 9] : [2, 6, 7, 8], hasDualAssetIp ? [12] : [11]);
+    styleDataRow(
+      r,
+      idx,
+      hasDualAssetIp ? [2, 7, 11, 12, 13, 14, 15] : [2, 7, 11, 12, 13, 14],
+      hasDualAssetIp ? [16] : [15]
+    );
   });
 
   const hasDualNodeIp =
@@ -902,32 +950,38 @@ export async function generateBranchReportBuffer(
   const { ws: wsCons } = initOfficialLandscapeSheet(wb, 'انبار قطعات مصرفی', 'گزارش انبار قطعات مصرفی سریال‌دار شعبه', branch, [
     { header: 'ردیف', key: 'rowNum', width: 7 },
     { header: 'شماره سریال', key: 'serialNumber', width: 18 },
-    { header: 'نوع کالا', key: 'category', width: 14 },
+    { header: 'نوع کالا', key: 'category', width: 13 },
     { header: 'نام کالا', key: 'name', width: 22 },
-    { header: 'برند / مدل', key: 'brandModel', width: 20 },
-    { header: 'نوع اتصال', key: 'connectionType', width: 13 },
-    { header: 'چاپگرهای سازگار', key: 'compatibleModel', width: 28 },
-    { header: 'وضعیت فعلی', key: 'status', width: 16 },
-    { header: 'تحویل‌گیرنده فعلی', key: 'currentEmployeeName', width: 22 },
-    { header: 'واحد', key: 'currentLocationName', width: 20 },
-    { header: 'توضیحات', key: 'notes', width: 24 },
+    { header: 'برند', key: 'brand', width: 14 },
+    { header: 'مدل', key: 'model', width: 15 },
+    { header: 'نوع اتصال', key: 'connectionType', width: 12 },
+    { header: 'چاپگرهای سازگار', key: 'compatibleModel', width: 24 },
+    { header: 'وضعیت فعلی', key: 'status', width: 15 },
+    { header: 'تحویل‌گیرنده فعلی', key: 'currentEmployeeName', width: 20 },
+    { header: 'واحد استقرار', key: 'currentLocationName', width: 18 },
+    { header: 'تجهیز مرتبط', key: 'linkedAsset', width: 20 },
+    { header: 'تاریخ آخرین تغییر', key: 'updatedAt', width: 14 },
+    { header: 'توضیحات', key: 'notes', width: 22 },
   ]);
   consumables.forEach((c, idx) => {
-    const brandModel = [c.brand, c.model].filter(Boolean).join(' ') || '—';
+    const linkedAsset = [c.currentAssetCode, c.currentAssetTitle].filter(Boolean).join(' - ') || '—';
     const r = wsCons.addRow({
       rowNum: toPersianDigits(idx + 1),
       serialNumber: c.serialNumber || '—',
       category: c.category || '—',
       name: c.name,
-      brandModel,
+      brand: c.brand || '—',
+      model: c.model || '—',
       connectionType: c.connectionType || '—',
       compatibleModel: c.compatibleModel || '—',
       status: c.status || 'موجود در انبار',
       currentEmployeeName: c.currentEmployeeName || 'انبار فناوری اطلاعات',
       currentLocationName: c.currentLocationName || '—',
+      linkedAsset,
+      updatedAt: formatJalali(c.updatedAt, true),
       notes: c.notes || '—',
     });
-    styleDataRow(r, idx, [2, 5, 7], [8]);
+    styleDataRow(r, idx, [2, 5, 6, 8, 12], [9]);
   });
 
   const { ws: wsIssues } = initOfficialLandscapeSheet(
@@ -1068,5 +1122,86 @@ export async function parseEmployeesFromExcel(buffer: Buffer): Promise<ParsedEmp
     });
   });
 
+  return results;
+}
+
+/**
+ * Sample UTF-8 BOM CSV template for importing branch employees (mobile & automation compatible).
+ */
+export function generateEmployeeCsvTemplateBuffer(): Buffer {
+  const header = 'نام و نام خانوادگی,کد پرسنلی,کد ملی,واحد,سمت,شماره تماس,داخلی\r\n';
+  return Buffer.from('\uFEFF' + header, 'utf8');
+}
+
+function splitCsvLine(line: string, delimiter: string): string[] {
+  const cells: string[] = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === delimiter && !inQuotes) {
+      cells.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
+export function parseEmployeesFromCsv(buffer: Buffer): ParsedEmployeeRow[] {
+  const raw = buffer.toString('utf8').replace(/^\uFEFF/, '');
+  const lines = raw
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length < 2) return [];
+
+  const firstLine = lines[0];
+  const delimiter = (firstLine.match(/;/g)?.length || 0) > (firstLine.match(/,/g)?.length || 0) ? ';' : ',';
+  const headers = splitCsvLine(firstLine, delimiter).map((h) => h.toLowerCase());
+
+  const colMap: Record<string, number> = {};
+  headers.forEach((text, idx) => {
+    if (text.includes('نام') || text.includes('fullname') || text.includes('name')) colMap.fullName = idx;
+    else if (text.includes('پرسنلی') || text.includes('personnel')) colMap.personnelNumber = idx;
+    else if (text.includes('ملی') || text.includes('national')) colMap.nationalCode = idx;
+    else if (text.includes('واحد') || text.includes('اتاق') || text.includes('location')) colMap.defaultLocation = idx;
+    else if (text.includes('سمت') || text.includes('role')) colMap.roleTitle = idx;
+    else if (text.includes('تلفن') || text.includes('تماس') || text.includes('موبایل') || text.includes('phone')) colMap.phoneNumber = idx;
+    else if (text.includes('داخلی') || text.includes('ext')) colMap.extensionNumber = idx;
+  });
+
+  const idxFullName = colMap.fullName ?? 0;
+  const idxPers = colMap.personnelNumber ?? 1;
+  const idxNat = colMap.nationalCode ?? 2;
+  const idxLoc = colMap.defaultLocation ?? 3;
+  const idxRole = colMap.roleTitle ?? 4;
+  const idxPhone = colMap.phoneNumber ?? 5;
+  const idxExt = colMap.extensionNumber ?? 6;
+
+  const results: ParsedEmployeeRow[] = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = splitCsvLine(lines[i], delimiter);
+    const fullName = (cols[idxFullName] || '').trim();
+    if (!fullName) continue;
+    results.push({
+      fullName,
+      personnelNumber: toEnglishDigits((cols[idxPers] || '').trim()),
+      nationalCode: toEnglishDigits((cols[idxNat] || '').trim()),
+      defaultLocation: (cols[idxLoc] || '').trim(),
+      roleTitle: (cols[idxRole] || '').trim(),
+      phoneNumber: toEnglishDigits((cols[idxPhone] || '').trim()),
+      extensionNumber: toEnglishDigits((cols[idxExt] || '').trim()),
+    });
+  }
   return results;
 }

@@ -12,6 +12,7 @@
     "package.json"
   ],
   "win": {
+    "icon": "electron/icon.ico",
     "signAndEditExecutable": false,
     "target": [
       {
@@ -29,7 +30,10 @@
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "shortcutName": "TaminNet"
+    "shortcutName": "TaminNet",
+    "installerIcon": "electron/icon.ico",
+    "uninstallerIcon": "electron/icon.ico",
+    "installerHeaderIcon": "electron/icon.ico"
   },
   "portable": {
     "artifactName": "TaminNet-Portable-${version}.exe"
