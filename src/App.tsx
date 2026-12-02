@@ -28,6 +28,7 @@ import type {
   MaintenanceTicket,
   NetworkNode,
 } from './types/taminnet';
+import { formatBranchRanges } from './utils/format';
 import { formatJalaliLong, toPersianDigits } from './utils/jalali';
 import { AssetsView } from './views/AssetsView';
 import { BranchesView } from './views/BranchesView';
@@ -305,7 +306,7 @@ function TaminNetShell() {
         {/* Quiet Jalali Date & Version Footer */}
         <div className="dialog-chrome flex items-center justify-between border-t border-slate-200/80 px-5 py-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
           <span>{formatJalaliLong(Date.now())}</span>
-          <span className="font-code text-[11px]">v1.2</span>
+          <span className="font-code text-[11px]">v1.3</span>
         </div>
       </aside>
 
@@ -325,6 +326,7 @@ function TaminNetShell() {
               {[
                 `کد شعبه ${toPersianDigits(activeBranch.branchCode)}`,
                 activeBranch.itOfficerName ? `مسئول IT: ${activeBranch.itOfficerName}` : '',
+                formatBranchRanges(activeBranch.subnetPrefix, activeBranch.secondarySubnetPrefix),
               ]
                 .filter(Boolean)
                 .join(' · ')}
@@ -345,11 +347,17 @@ function TaminNetShell() {
                 onChange={(e) => handleSwitchBranch(Number(e.target.value))}
                 className="input-field h-9 rounded-lg px-3 text-xs font-semibold"
               >
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.branchName} · {toPersianDigits(b.branchCode)}
-                  </option>
-                ))}
+                {branches.map((b) => {
+                  const ranges = b.secondarySubnetPrefix
+                    ? formatBranchRanges(b.subnetPrefix, b.secondarySubnetPrefix)
+                    : '';
+                  return (
+                    <option key={b.id} value={b.id}>
+                      {b.branchName} · {toPersianDigits(b.branchCode)}
+                      {ranges ? ` (${ranges})` : ''}
+                    </option>
+                  );
+                })}
               </select>
             </div>
             <button

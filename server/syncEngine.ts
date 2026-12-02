@@ -16,10 +16,15 @@ import type {
   SyncPolicy,
   TaminNetSyncPackage,
 } from '../src/types/taminnet';
-import { normalizeAssetCode, sanitizeAssetByCategory } from '../src/utils/format';
+import { normalizeAssetCode, normalizeSubnetPrefix, sanitizeAssetByCategory } from '../src/utils/format';
 
 function normalizeStr(s: unknown): string {
   return String(s ?? '').trim();
+}
+
+function normalizeOptionalSubnet(s: unknown): string {
+  const t = normalizeStr(s);
+  return t ? normalizeSubnetPrefix(t) : '';
 }
 
 function collapseSpaces(s: unknown): string {
@@ -57,8 +62,8 @@ export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | n
     .prepare(
       `SELECT assetCode, category, computerType, brand, model, screenSize, cpuType, cpuSeries, ramSize,
               storageDetails, motherboard, caseName, powerRating, serialNumber, networkNode, ipAddress,
-              macAddress, voipExtension, isNetworkEnabled, status, currentEmployeeName, currentLocationName,
-              assignedDate, lastMaintenanceDate, notes
+              secondaryIpAddress, macAddress, voipExtension, isNetworkEnabled, status, currentEmployeeName,
+              currentLocationName, assignedDate, lastMaintenanceDate, notes
        FROM assets WHERE branchId = ? ORDER BY id`
     )
     .all(branchId) as BranchBackupSnapshot['assets'];
@@ -90,7 +95,7 @@ export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | n
 
   const nodes = db
     .prepare(
-      `SELECT patchPanel, portNumber, nodeCode, status, connectedDeviceTitle, ipAddress,
+      `SELECT patchPanel, portNumber, nodeCode, status, connectedDeviceTitle, ipAddress, secondaryIpAddress,
               vlan, switchPort, locationOrUser, rackLocation
        FROM network_nodes WHERE branchId = ? ORDER BY patchPanel, portNumber`
     )
@@ -120,7 +125,7 @@ export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | n
     .all(branchId) as NonNullable<BranchBackupSnapshot['consumableIssues']>;
 
   return {
-    schemaVersion: 7,
+    schemaVersion: 8,
     exportedAt: Date.now(),
     branch: {
       branchCode: branch.branchCode,
@@ -130,6 +135,7 @@ export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | n
       orgTitle: branch.orgTitle,
       itOfficerName: branch.itOfficerName,
       subnetPrefix: branch.subnetPrefix,
+      secondarySubnetPrefix: branch.secondarySubnetPrefix || '',
       createdAt: branch.createdAt,
     },
     locations,
@@ -161,7 +167,7 @@ export function exportFullSyncPackage(branchId?: number): TaminNetSyncPackage {
 
   return {
     packageType: 'TAMIN_NET_USB_SYNC',
-    schemaVersion: 7,
+    schemaVersion: 8,
     exportedAt: Date.now(),
     sourcePlatform: 'WINDOWS',
     sourceDevice: os.hostname() || 'Windows-PC',
@@ -211,7 +217,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
     // Single-branch BranchBackupSnapshot compatibility
     snapshots = [obj as unknown as BranchBackupSnapshot];
   } else {
-    throw new Error('فایل انتخاب‌شده قالب استاندارد تأمین نت (Schema v7) را ندارد.');
+    throw new Error('فایل انتخاب‌شده قالب استاندارد تأمین نت (Schema v7/v8) را ندارد.');
   }
 
   // Incoming wins on conflict if PREFER_ANDROID (since this server is Windows)
@@ -248,8 +254,8 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
       if (!existingBranch) {
         const res = db
           .prepare(
-            `INSERT INTO branches (branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, createdAt)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+            `INSERT INTO branches (branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, secondarySubnetPrefix, createdAt)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
             code,
@@ -259,6 +265,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             normalizeStr(b.orgTitle) || 'سازمان تأمین اجتماعی',
             normalizeStr(b.itOfficerName),
             normalizeStr(b.subnetPrefix) || '172.31.',
+            normalizeOptionalSubnet(b.secondarySubnetPrefix),
             Number(b.createdAt) || Date.now()
           );
         branchId = Number(res.lastInsertRowid);
@@ -269,7 +276,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
         report.branchesMatched++;
         const preferInc = incomingAlwaysWins;
         db.prepare(
-          `UPDATE branches SET branchCode = ?, branchName = ?, province = ?, city = ?, orgTitle = ?, itOfficerName = ?, subnetPrefix = ?
+          `UPDATE branches SET branchCode = ?, branchName = ?, province = ?, city = ?, orgTitle = ?, itOfficerName = ?, subnetPrefix = ?, secondarySubnetPrefix = ?
            WHERE id = ?`
         ).run(
           chooseValue(existingBranch.branchCode, code, preferInc),
@@ -279,6 +286,11 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
           chooseValue(existingBranch.orgTitle, normalizeStr(b.orgTitle), preferInc),
           chooseValue(existingBranch.itOfficerName, normalizeStr(b.itOfficerName), preferInc),
           chooseValue(existingBranch.subnetPrefix, normalizeStr(b.subnetPrefix), preferInc),
+          chooseValue(
+            existingBranch.secondarySubnetPrefix || '',
+            normalizeOptionalSubnet(b.secondarySubnetPrefix),
+            preferInc
+          ),
           branchId
         );
       }
@@ -432,10 +444,10 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
               `INSERT INTO assets (
                 branchId, assetCode, category, computerType, brand, model, screenSize,
                 cpuType, cpuSeries, ramSize, storageDetails, motherboard, caseName, powerRating,
-                serialNumber, networkNode, ipAddress, macAddress, voipExtension, isNetworkEnabled,
+                serialNumber, networkNode, ipAddress, secondaryIpAddress, macAddress, voipExtension, isNetworkEnabled,
                 status, currentEmployeeId, currentEmployeeName, currentLocationName,
                 assignedDate, lastMaintenanceDate, notes
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
             )
             .run(
               branchId,
@@ -455,6 +467,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
               normalizeStr(incAsset.serialNumber),
               normalizeStr(incAsset.networkNode),
               normalizeStr(incAsset.ipAddress),
+              normalizeStr(incAsset.secondaryIpAddress),
               normalizeStr(incAsset.macAddress),
               normalizeStr(incAsset.voipExtension),
               incAsset.isNetworkEnabled ? 1 : 0,
@@ -473,6 +486,9 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
           const localFresh = Math.max(existing.assignedDate || 0, existing.lastMaintenanceDate || 0);
           const incFresh = Math.max(incAsset.assignedDate || 0, incAsset.lastMaintenanceDate || 0);
           const preferInc = incomingAlwaysWins || (!localAlwaysWins && incFresh > localFresh);
+          const nextIsNet = preferInc
+            ? (incAsset.isNetworkEnabled ? 1 : existing.isNetworkEnabled)
+            : (existing.isNetworkEnabled || (incAsset.isNetworkEnabled ? 1 : 0));
 
           const merged = sanitizeAssetByCategory({
             category: chooseValue(existing.category, normalizeStr(incAsset.category), preferInc),
@@ -490,16 +506,19 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             serialNumber: chooseValue(existing.serialNumber, normalizeStr(incAsset.serialNumber), preferInc),
             networkNode: chooseValue(existing.networkNode, normalizeStr(incAsset.networkNode), preferInc),
             ipAddress: chooseValue(existing.ipAddress, normalizeStr(incAsset.ipAddress), preferInc),
+            secondaryIpAddress: chooseValue(
+              existing.secondaryIpAddress || '',
+              normalizeStr(incAsset.secondaryIpAddress),
+              preferInc
+            ),
             macAddress: chooseValue(existing.macAddress, normalizeStr(incAsset.macAddress), preferInc),
             voipExtension: chooseValue(existing.voipExtension, normalizeStr(incAsset.voipExtension), preferInc),
+            isNetworkEnabled: nextIsNet,
             status: chooseValue(existing.status, normalizeStr(incAsset.status), preferInc),
             currentEmployeeName: chooseValue(existing.currentEmployeeName, normalizeStr(incAsset.currentEmployeeName), preferInc),
             currentLocationName: chooseValue(existing.currentLocationName, normalizeStr(incAsset.currentLocationName), preferInc),
             notes: chooseValue(existing.notes, normalizeStr(incAsset.notes), preferInc),
           });
-          const nextIsNet = preferInc
-            ? (incAsset.isNetworkEnabled ? 1 : existing.isNetworkEnabled)
-            : (existing.isNetworkEnabled || (incAsset.isNetworkEnabled ? 1 : 0));
           const nextAssigned = preferInc ? (incAsset.assignedDate ?? existing.assignedDate) : (existing.assignedDate ?? incAsset.assignedDate ?? null);
           const nextMaint = Math.max(existing.lastMaintenanceDate || 0, incAsset.lastMaintenanceDate || 0) || null;
           const nextEmpId = merged.currentEmployeeName
@@ -517,6 +536,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             merged.motherboard !== existing.motherboard ||
             merged.networkNode !== existing.networkNode ||
             merged.ipAddress !== existing.ipAddress ||
+            (merged.secondaryIpAddress || '') !== (existing.secondaryIpAddress || '') ||
             merged.status !== existing.status ||
             merged.currentEmployeeName !== existing.currentEmployeeName ||
             merged.currentLocationName !== existing.currentLocationName ||
@@ -527,7 +547,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
               `UPDATE assets SET
                 category=?, computerType=?, brand=?, model=?, screenSize=?,
                 cpuType=?, cpuSeries=?, ramSize=?, storageDetails=?, motherboard=?, caseName=?, powerRating=?,
-                serialNumber=?, networkNode=?, ipAddress=?, macAddress=?, voipExtension=?, isNetworkEnabled=?,
+                serialNumber=?, networkNode=?, ipAddress=?, secondaryIpAddress=?, macAddress=?, voipExtension=?, isNetworkEnabled=?,
                 status=?, currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?,
                 assignedDate=?, lastMaintenanceDate=?, notes=?
                WHERE id=?`
@@ -547,6 +567,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
               merged.serialNumber || '',
               merged.networkNode || '',
               merged.ipAddress || '',
+              merged.secondaryIpAddress || '',
               merged.macAddress || '',
               merged.voipExtension || '',
               nextIsNet,
@@ -585,8 +606,8 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
         const existing = nodeByCode.get(code);
         if (!existing) {
           db.prepare(
-            `INSERT INTO network_nodes (branchId, patchPanel, portNumber, nodeCode, status, connectedAssetId, connectedDeviceTitle, ipAddress, vlan, switchPort, locationOrUser, rackLocation)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, ?)`
+            `INSERT INTO network_nodes (branchId, patchPanel, portNumber, nodeCode, status, connectedAssetId, connectedDeviceTitle, ipAddress, secondaryIpAddress, vlan, switchPort, locationOrUser, rackLocation)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, ?)`
           ).run(
             branchId,
             normalizeStr(incNode.patchPanel).toUpperCase() || code.slice(0, 1),
@@ -596,6 +617,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             null,
             normalizeStr(incNode.connectedDeviceTitle),
             normalizeStr(incNode.ipAddress),
+            normalizeStr(incNode.secondaryIpAddress),
             normalizeStr(incNode.locationOrUser),
             normalizeStr(incNode.rackLocation) || 'رک شعبه اصلی'
           );
@@ -607,6 +629,11 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
           const nextStatus = preferInc ? incStatus : existing.status;
           const nextTitle = chooseValue(existing.connectedDeviceTitle, normalizeStr(incNode.connectedDeviceTitle), preferInc);
           const nextIp = chooseValue(existing.ipAddress, normalizeStr(incNode.ipAddress), preferInc);
+          const nextSecIp = chooseValue(
+            existing.secondaryIpAddress || '',
+            normalizeStr(incNode.secondaryIpAddress),
+            preferInc
+          );
           const nextLoc = chooseValue(existing.locationOrUser, normalizeStr(incNode.locationOrUser), preferInc);
           const nextRack = chooseValue(existing.rackLocation, normalizeStr(incNode.rackLocation), preferInc);
 
@@ -614,12 +641,13 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             nextStatus !== existing.status ||
             nextTitle !== existing.connectedDeviceTitle ||
             nextIp !== existing.ipAddress ||
+            nextSecIp !== (existing.secondaryIpAddress || '') ||
             nextLoc !== existing.locationOrUser ||
             nextRack !== existing.rackLocation
           ) {
             db.prepare(
-              `UPDATE network_nodes SET status=?, connectedDeviceTitle=?, ipAddress=?, locationOrUser=?, rackLocation=? WHERE id=?`
-            ).run(nextStatus, nextTitle, nextIp, nextLoc, nextRack, existing.id);
+              `UPDATE network_nodes SET status=?, connectedDeviceTitle=?, ipAddress=?, secondaryIpAddress=?, locationOrUser=?, rackLocation=? WHERE id=?`
+            ).run(nextStatus, nextTitle, nextIp, nextSecIp, nextLoc, nextRack, existing.id);
             report.nodesUpdated++;
           }
         }

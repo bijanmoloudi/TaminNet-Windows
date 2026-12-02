@@ -41,6 +41,37 @@ export function composeIpAddress(subnetPrefix: string, lastOctet: string): strin
   return `${cleanPrefix}${cleanOctet}`;
 }
 
+export function supportsDualIp(category: string, subType = ''): boolean {
+  return (
+    category === 'کامپیوتر' ||
+    category === 'تبلت و لپ‌تاپ' ||
+    (category === 'تجهیزات شبکه' && subType === 'سرور')
+  );
+}
+
+export function isNetworkDefaultCategory(category: string): boolean {
+  return (
+    category === 'کامپیوتر' ||
+    category === 'تبلت و لپ‌تاپ' ||
+    category === 'چاپگر' ||
+    category === 'تلفن VoIP' ||
+    category === 'تجهیزات شبکه'
+  );
+}
+
+export function formatDualIpPair(ip1?: string | null, ip2?: string | null): string {
+  return [(ip1 || '').trim(), (ip2 || '').trim()].filter(Boolean).join(' / ');
+}
+
+export function formatBranchRanges(subnetPrefix?: string | null, secondarySubnetPrefix?: string | null): string {
+  const p1 = normalizeSubnetPrefix(subnetPrefix || '');
+  const p2 = normalizeSubnetPrefix(secondarySubnetPrefix || '');
+  if (p1 && p2) return `رنج ${p1}x و ${p2}x`;
+  if (p1) return `رنج ${p1}x`;
+  if (p2) return `رنج ${p2}x`;
+  return '';
+}
+
 export function formatCurrencyRial(amount: number | null | undefined): string {
   if (!amount || amount <= 0) return '۰ تومان';
   return `${toPersianDigits(Math.round(amount).toLocaleString('en-US'))} تومان`;
@@ -115,11 +146,19 @@ export function sanitizeAssetByCategory<T extends Partial<Asset>>(input: T): T {
   if (out.ipAddress !== undefined) {
     out.ipAddress = toEnglishDigits(out.ipAddress).trim();
   }
+  if (out.secondaryIpAddress !== undefined) {
+    out.secondaryIpAddress = toEnglishDigits(out.secondaryIpAddress).trim();
+  }
   if (out.macAddress !== undefined) {
     out.macAddress = toEnglishDigits(out.macAddress).trim().toUpperCase();
   }
   if (out.voipExtension !== undefined) {
     out.voipExtension = toEnglishDigits(out.voipExtension).trim();
+  }
+
+  // Only Windows-capable categories support secondary static IP
+  if (!supportsDualIp(category, out.computerType || '') || out.isNetworkEnabled === 0) {
+    out.secondaryIpAddress = '';
   }
 
   // NOTE: computerType stores universal Equipment SubType (زیرگروه) across all categories!

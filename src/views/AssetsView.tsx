@@ -43,9 +43,11 @@ import {
   buildAssetSpecSummary,
   composeIpAddress,
   extractLastOctet,
+  isNetworkDefaultCategory,
   normalizeAssetCode,
   normalizeLastOctet,
   normalizeSubnetPrefix,
+  supportsDualIp,
 } from '../utils/format';
 import { formatJalali, toEnglishDigits, toPersianDigits } from '../utils/jalali';
 
@@ -77,6 +79,7 @@ const emptyAssetForm = (branchCode: string): Partial<Asset> => ({
   serialNumber: '',
   networkNode: '',
   ipAddress: '',
+  secondaryIpAddress: '',
   macAddress: '',
   voipExtension: '',
   isNetworkEnabled: 1,
@@ -125,6 +128,8 @@ export function AssetsView({
   const [form, setForm] = useState<Partial<Asset>>(() => emptyAssetForm(branch.branchCode));
   const [lastOctet, setLastOctet] = useState('');
   const [fullIpMode, setFullIpMode] = useState(false);
+  const [secondaryLastOctet, setSecondaryLastOctet] = useState('');
+  const [fullSecondaryIpMode, setFullSecondaryIpMode] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [empPickerTarget, setEmpPickerTarget] = useState<'form' | 'transfer' | null>(null);
@@ -145,6 +150,7 @@ export function AssetsView({
   const [deleteTarget, setDeleteTarget] = useState<Asset | null>(null);
 
   const subnetPrefix = normalizeSubnetPrefix(branch.subnetPrefix || '172.31.');
+  const secondarySubnetPrefix = normalizeSubnetPrefix(branch.secondarySubnetPrefix || '');
 
   const getOptions = (category: string, itemGroup: string): string[] =>
     configOptions
@@ -185,6 +191,7 @@ export function AssetsView({
         a.serialNumber,
         a.networkNode,
         a.ipAddress,
+        a.secondaryIpAddress || '',
         a.currentEmployeeName,
         a.currentLocationName,
       ]
@@ -212,6 +219,8 @@ export function AssetsView({
     setForm(emptyAssetForm(branch.branchCode));
     setLastOctet('');
     setFullIpMode(false);
+    setSecondaryLastOctet('');
+    setFullSecondaryIpMode(false);
     setFormOpen(true);
   };
 
@@ -221,6 +230,12 @@ export function AssetsView({
     const hasCustomPrefix = Boolean(asset.ipAddress) && !asset.ipAddress.startsWith(subnetPrefix);
     setFullIpMode(hasCustomPrefix);
     setLastOctet(extractLastOctet(asset.ipAddress, subnetPrefix));
+
+    const secIp = (asset.secondaryIpAddress || '').trim();
+    const hasCustomSecPrefix =
+      Boolean(secIp) && (!secondarySubnetPrefix || !secIp.startsWith(secondarySubnetPrefix));
+    setFullSecondaryIpMode(hasCustomSecPrefix);
+    setSecondaryLastOctet(extractLastOctet(secIp, secondarySubnetPrefix));
     setFormOpen(true);
   };
 
@@ -233,15 +248,25 @@ export function AssetsView({
     }
     setSaving(true);
     try {
+      const cat = form.category || 'کامپیوتر';
+      const sub = form.computerType || '';
       const ipAddress = form.isNetworkEnabled
         ? fullIpMode
           ? toEnglishDigits(form.ipAddress || '').trim()
           : composeIpAddress(subnetPrefix, lastOctet)
         : '';
+      const canHaveDualIp = Boolean(form.isNetworkEnabled) && supportsDualIp(cat, sub);
+      const secondaryIpAddress = canHaveDualIp
+        ? fullSecondaryIpMode || !secondarySubnetPrefix
+          ? toEnglishDigits(form.secondaryIpAddress || '').trim()
+          : composeIpAddress(secondarySubnetPrefix, secondaryLastOctet)
+        : '';
+
       const payload: Partial<Asset> = {
         ...form,
         assetCode: code,
         ipAddress,
+        secondaryIpAddress,
         networkNode: form.isNetworkEnabled ? (form.networkNode || '').trim().toUpperCase() : '',
       };
       if (editingId) {
@@ -350,6 +375,10 @@ export function AssetsView({
   const isMonitor = currentCategory === 'مانیتور';
   const isUps = currentCategory === 'UPS' || currentCategory === 'یو‌پی‌اس';
   const isVoip = currentCategory === 'تلفن VoIP';
+  const showSecondaryIp =
+    Boolean(form.isNetworkEnabled) &&
+    supportsDualIp(currentCategory, form.computerType || '') &&
+    (Boolean(secondarySubnetPrefix) || Boolean((form.secondaryIpAddress || '').trim()));
 
   const brandItemGroup = resolveBrandItemGroup(currentCategory, form.computerType);
   const brandsForCategory = mergeUniqueCaseInsensitive(
@@ -541,9 +570,14 @@ export function AssetsView({
                       </div>
                     </td>
                     <td className="px-4 py-3 align-top text-xs">
-                      {asset.ipAddress || asset.networkNode ? (
+                      {asset.ipAddress || asset.secondaryIpAddress || asset.networkNode ? (
                         <div className="font-code space-y-0.5">
                           <div>{asset.ipAddress || '—'}</div>
+                          {asset.secondaryIpAddress && (
+                            <div className="font-semibold text-[#3730A3] dark:text-indigo-300">
+                              IP2: {asset.secondaryIpAddress}
+                            </div>
+                          )}
                           {asset.networkNode && (
                             <div className="text-slate-500 dark:text-slate-400">Node {asset.networkNode}</div>
                           )}
@@ -700,17 +734,30 @@ export function AssetsView({
                     type="button"
                     onClick={() => {
                       const nextSubs = getSubTypesForCategory(cat);
+                      const nextSub =
+                        cat === form.category
+                          ? form.computerType || ''
+                          : nextSubs.length > 0
+                          ? nextSubs[0]
+                          : '';
+                      const nextSupportsDual = supportsDualIp(cat, nextSub);
+                      if (!nextSupportsDual) {
+                        setSecondaryLastOctet('');
+                        setFullSecondaryIpMode(false);
+                      }
                       setForm({
                         ...form,
                         category: cat,
-                        computerType:
-                          cat === form.category
-                            ? form.computerType
-                            : nextSubs.length > 0
-                            ? nextSubs[0]
-                            : '',
+                        computerType: nextSub,
                         brand: cat === form.category ? form.brand : '',
                         model: cat === form.category ? form.model : '',
+                        secondaryIpAddress: nextSupportsDual ? form.secondaryIpAddress : '',
+                        isNetworkEnabled:
+                          editingId === null && cat !== form.category
+                            ? isNetworkDefaultCategory(cat)
+                              ? 1
+                              : 0
+                            : form.isNetworkEnabled,
                       });
                     }}
                     className={`h-8 rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
@@ -736,14 +783,20 @@ export function AssetsView({
                     <button
                       key={sub}
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        const nextSupportsDual = supportsDualIp(currentCategory, sub);
+                        if (!nextSupportsDual) {
+                          setSecondaryLastOctet('');
+                          setFullSecondaryIpMode(false);
+                        }
                         setForm({
                           ...form,
                           computerType: sub,
                           brand: sub === form.computerType ? form.brand : '',
                           model: sub === form.computerType ? form.model : '',
-                        })
-                      }
+                          secondaryIpAddress: nextSupportsDual ? form.secondaryIpAddress : '',
+                        });
+                      }}
                       className={`h-8 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap ${
                         form.computerType === sub
                           ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] font-semibold text-[var(--tamin-primary)]'
@@ -960,88 +1013,152 @@ export function AssetsView({
             </div>
 
             {Boolean(form.isNetworkEnabled) && (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div>
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">نشانی IP شعبه</label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFullIpMode((prev) => {
-                          const next = !prev;
-                          if (next && !form.ipAddress && lastOctet) {
-                            setForm((f) => ({ ...f, ipAddress: composeIpAddress(subnetPrefix, lastOctet) }));
-                          }
-                          return next;
-                        });
-                      }}
-                      className="text-[11px] font-semibold text-[var(--tamin-primary)] hover:underline"
-                    >
-                      {fullIpMode ? 'پیشوند خودکار' : 'ورود کامل IP'}
-                    </button>
-                  </div>
-                  {fullIpMode ? (
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={form.ipAddress || ''}
-                      onChange={(e) => setForm({ ...form, ipAddress: toEnglishDigits(e.target.value) })}
-                      placeholder="172.31.11.45"
-                      className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm font-semibold"
-                    />
-                  ) : (
-                    <div className="flex h-[38px] items-stretch" dir="ltr">
-                      <span className="font-code flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-100 px-3 text-sm font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                        {subnetPrefix}
-                      </span>
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                        {showSecondaryIp ? 'آدرس IP اول شعبه' : 'نشانی IP شعبه'}
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFullIpMode((prev) => {
+                            const next = !prev;
+                            if (next && !form.ipAddress && lastOctet) {
+                              setForm((f) => ({ ...f, ipAddress: composeIpAddress(subnetPrefix, lastOctet) }));
+                            }
+                            return next;
+                          });
+                        }}
+                        className="text-[11px] font-semibold text-[var(--tamin-primary)] hover:underline"
+                      >
+                        {fullIpMode ? 'پیشوند خودکار' : 'تغییر کل IP'}
+                      </button>
+                    </div>
+                    {fullIpMode ? (
                       <input
                         type="text"
                         dir="ltr"
-                        maxLength={3}
-                        value={lastOctet}
-                        onChange={(e) => setLastOctet(normalizeLastOctet(e.target.value))}
-                        placeholder="1..254"
-                        className="input-field font-code min-w-0 flex-1 rounded-r-lg px-2.5 text-center text-sm font-bold"
+                        value={form.ipAddress || ''}
+                        onChange={(e) => setForm({ ...form, ipAddress: toEnglishDigits(e.target.value) })}
+                        placeholder="172.31.11.45"
+                        className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm font-semibold"
                       />
+                    ) : (
+                      <div className="flex h-[38px] items-stretch" dir="ltr">
+                        <span className="font-code flex items-center rounded-l-lg border border-r-0 border-cyan-600/40 bg-cyan-50 px-3 text-sm font-bold text-cyan-900 dark:border-cyan-700 dark:bg-cyan-950/50 dark:text-cyan-200">
+                          {subnetPrefix}
+                        </span>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          maxLength={3}
+                          value={lastOctet}
+                          onChange={(e) => setLastOctet(normalizeLastOctet(e.target.value))}
+                          placeholder="1..254"
+                          className="input-field font-code min-w-0 flex-1 rounded-r-lg px-2.5 text-center text-sm font-bold"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">نود پچ‌پنل</label>
+                    <select
+                      value={form.networkNode || ''}
+                      onChange={(e) => setForm({ ...form, networkNode: e.target.value })}
+                      className="input-field font-persian h-[38px] w-full rounded-lg px-3 text-sm"
+                    >
+                      <option value="">— انتخاب نود —</option>
+                      {nodes.map((n) => (
+                        <option key={n.id} value={n.nodeCode}>
+                          {n.nodeCode} (
+                          {n.status === 'idle'
+                            ? 'آزاد'
+                            : n.status === 'active'
+                            ? 'فعال'
+                            : n.status === 'faulty'
+                            ? 'معیوب'
+                            : 'رزرو'}
+                          )
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">نشانی MAC</label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={form.macAddress || ''}
+                      onChange={(e) => setForm({ ...form, macAddress: e.target.value.toUpperCase() })}
+                      placeholder="AA:BB:CC:DD:EE:FF"
+                      className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm"
+                    />
+                  </div>
+                </div>
+
+                {showSecondaryIp && (
+                  <div className="border-t border-slate-200/80 pt-3.5 dark:border-slate-800">
+                    <div className="rounded-xl border border-[#4F46E5] bg-[#E0E7FF]/70 p-3.5 dark:border-indigo-500/70 dark:bg-indigo-950/35">
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                        <label className="block text-xs font-bold text-[#3730A3] dark:text-indigo-200">
+                          آدرس IP دوم ویندوز | عدد آخر را وارد کنید:
+                        </label>
+                        {secondarySubnetPrefix && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFullSecondaryIpMode((prev) => {
+                                const next = !prev;
+                                if (next && !form.secondaryIpAddress && secondaryLastOctet) {
+                                  setForm((f) => ({
+                                    ...f,
+                                    secondaryIpAddress: composeIpAddress(secondarySubnetPrefix, secondaryLastOctet),
+                                  }));
+                                }
+                                return next;
+                              });
+                            }}
+                            className="text-[11px] font-semibold text-[#3730A3] hover:underline dark:text-indigo-300"
+                          >
+                            {fullSecondaryIpMode ? 'پیشوند خودکار' : 'تغییر کل IP'}
+                          </button>
+                        )}
+                      </div>
+
+                      {fullSecondaryIpMode || !secondarySubnetPrefix ? (
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={form.secondaryIpAddress || ''}
+                          onChange={(e) =>
+                            setForm({ ...form, secondaryIpAddress: toEnglishDigits(e.target.value) })
+                          }
+                          placeholder="172.31.14.88"
+                          className="font-code h-[38px] w-full rounded-lg border border-[#4F46E5] bg-white px-3 text-left text-sm font-bold text-[#3730A3] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/40 sm:max-w-xs dark:border-indigo-500 dark:bg-slate-900 dark:text-indigo-200"
+                        />
+                      ) : (
+                        <div className="flex h-[38px] items-stretch sm:max-w-xs" dir="ltr">
+                          <span className="font-code flex items-center rounded-l-lg border border-r-0 border-[#4F46E5] bg-[#E0E7FF] px-3 text-sm font-bold text-[#3730A3] dark:border-indigo-500 dark:bg-indigo-900/70 dark:text-indigo-100">
+                            {secondarySubnetPrefix}
+                          </span>
+                          <input
+                            type="text"
+                            dir="ltr"
+                            maxLength={3}
+                            value={secondaryLastOctet}
+                            onChange={(e) => setSecondaryLastOctet(normalizeLastOctet(e.target.value))}
+                            placeholder="1..254"
+                            className="font-code min-w-0 flex-1 rounded-r-lg border border-[#4F46E5] bg-white px-2.5 text-center text-sm font-bold text-[#3730A3] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/40 dark:border-indigo-500 dark:bg-slate-900 dark:text-indigo-100"
+                          />
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">نود پچ‌پنل</label>
-                  <select
-                    value={form.networkNode || ''}
-                    onChange={(e) => setForm({ ...form, networkNode: e.target.value })}
-                    className="input-field font-persian h-[38px] w-full rounded-lg px-3 text-sm"
-                  >
-                    <option value="">— انتخاب نود —</option>
-                    {nodes.map((n) => (
-                      <option key={n.id} value={n.nodeCode}>
-                        {n.nodeCode} (
-                        {n.status === 'idle'
-                          ? 'آزاد'
-                          : n.status === 'active'
-                          ? 'فعال'
-                          : n.status === 'faulty'
-                          ? 'معیوب'
-                          : 'رزرو'}
-                        )
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">نشانی MAC</label>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={form.macAddress || ''}
-                    onChange={(e) => setForm({ ...form, macAddress: e.target.value.toUpperCase() })}
-                    placeholder="AA:BB:CC:DD:EE:FF"
-                    className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm"
-                  />
-                </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -1241,6 +1358,41 @@ export function AssetsView({
           </button>
         }
       >
+        {historyAsset && (historyAsset.ipAddress || historyAsset.secondaryIpAddress || historyAsset.networkNode) && (
+          <div className="surface-subtle mb-4 grid grid-cols-1 gap-2.5 rounded-xl p-3.5 text-xs sm:grid-cols-2">
+            {historyAsset.secondaryIpAddress ? (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500 dark:text-slate-400">آدرس IP اول</span>
+                  <span className="font-code font-bold text-slate-800 dark:text-slate-100">
+                    {historyAsset.ipAddress || '—'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[#3730A3] dark:text-indigo-300">آدرس IP دوم</span>
+                  <span className="font-code font-bold text-[#3730A3] dark:text-indigo-200">
+                    {historyAsset.secondaryIpAddress}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500 dark:text-slate-400">آدرس IP</span>
+                <span className="font-code font-bold text-slate-800 dark:text-slate-100">
+                  {historyAsset.ipAddress || '—'}
+                </span>
+              </div>
+            )}
+            {historyAsset.networkNode && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500 dark:text-slate-400">نود شبکه</span>
+                <span className="font-code font-bold text-slate-800 dark:text-slate-100">
+                  {historyAsset.networkNode}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
         {assetTransfers.length === 0 && assetMaintLogs.length === 0 ? (
           <p className="py-8 text-center text-sm text-slate-500">سابقه‌ای برای این تجهیز ثبت نشده است.</p>
         ) : (

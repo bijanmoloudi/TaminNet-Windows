@@ -159,7 +159,7 @@ export function SyncView({ branch, onRefresh, onToast }: SyncViewProps) {
       <div>
         <h2 className="text-[1.43rem] font-bold">همگام‌سازی دوطرفه USB با نسخه اندروید</h2>
         <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-          پروتکل استاندارد TaminNetSyncPackage | نسخه ۱.۲ | دیتابیس Schema v7 | کاملاً آفلاین بدون نیاز به اینترنت
+          پروتکل استاندارد TaminNetSyncPackage | نسخه ۱.۳ | دیتابیس Schema v8 | کاملاً آفلاین بدون نیاز به اینترنت
         </p>
       </div>
 

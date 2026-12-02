@@ -9,7 +9,7 @@ import type {
   NetworkNode,
 } from '../src/types/taminnet';
 import { formatJalali, toEnglishDigits, toPersianDigits } from '../src/utils/jalali';
-import { buildAssetDisplayTitle, buildAssetSpecSummary } from '../src/utils/format';
+import { buildAssetDisplayTitle, buildAssetSpecSummary, formatDualIpPair } from '../src/utils/format';
 
 const BORDER_THIN: Partial<ExcelJS.Borders> = {
   top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
@@ -218,23 +218,45 @@ export async function generateAssetsReportBuffer(branch: Branch, assets: Asset[]
   wb.creator = 'تأمین نت';
   wb.created = new Date();
 
-  const { ws } = initOfficialLandscapeSheet(wb, 'اموال و تجهیزات', 'گزارش جامع اموال و تجهیزات شعبه', branch, [
-    { header: 'ردیف', key: 'rowNum', width: 7 },
-    { header: 'کد اموال', key: 'assetCode', width: 16 },
-    { header: 'دسته‌بندی', key: 'category', width: 17 },
-    { header: 'شرح تجهیز', key: 'title', width: 28 },
-    { header: 'مشخصات فنی', key: 'specs', width: 34 },
-    { header: 'شماره سریال', key: 'serialNumber', width: 17 },
-    { header: 'نود شبکه', key: 'networkNode', width: 11 },
-    { header: 'نشانی IP', key: 'ipAddress', width: 16 },
-    { header: 'تحویل‌گیرنده', key: 'currentEmployeeName', width: 22 },
-    { header: 'واحد', key: 'currentLocationName', width: 22 },
-    { header: 'وضعیت', key: 'status', width: 14 },
-    { header: 'تاریخ تحویل', key: 'assignedDate', width: 13 },
-  ]);
+  const hasDualIp =
+    Boolean((branch.secondarySubnetPrefix || '').trim()) ||
+    assets.some((a) => Boolean((a.secondaryIpAddress || '').trim()));
+
+  const columns = hasDualIp
+    ? [
+        { header: 'ردیف', key: 'rowNum', width: 7 },
+        { header: 'کد اموال', key: 'assetCode', width: 16 },
+        { header: 'دسته‌بندی', key: 'category', width: 17 },
+        { header: 'شرح تجهیز', key: 'title', width: 26 },
+        { header: 'مشخصات فنی', key: 'specs', width: 32 },
+        { header: 'شماره سریال', key: 'serialNumber', width: 16 },
+        { header: 'نود شبکه', key: 'networkNode', width: 11 },
+        { header: 'آدرس IP اول', key: 'ipAddress', width: 15 },
+        { header: 'آدرس IP دوم', key: 'secondaryIpAddress', width: 15 },
+        { header: 'تحویل‌گیرنده', key: 'currentEmployeeName', width: 20 },
+        { header: 'واحد', key: 'currentLocationName', width: 20 },
+        { header: 'وضعیت', key: 'status', width: 14 },
+        { header: 'تاریخ تحویل', key: 'assignedDate', width: 13 },
+      ]
+    : [
+        { header: 'ردیف', key: 'rowNum', width: 7 },
+        { header: 'کد اموال', key: 'assetCode', width: 16 },
+        { header: 'دسته‌بندی', key: 'category', width: 17 },
+        { header: 'شرح تجهیز', key: 'title', width: 28 },
+        { header: 'مشخصات فنی', key: 'specs', width: 34 },
+        { header: 'شماره سریال', key: 'serialNumber', width: 17 },
+        { header: 'نود شبکه', key: 'networkNode', width: 11 },
+        { header: 'نشانی IP', key: 'ipAddress', width: 16 },
+        { header: 'تحویل‌گیرنده', key: 'currentEmployeeName', width: 22 },
+        { header: 'واحد', key: 'currentLocationName', width: 22 },
+        { header: 'وضعیت', key: 'status', width: 14 },
+        { header: 'تاریخ تحویل', key: 'assignedDate', width: 13 },
+      ];
+
+  const { ws } = initOfficialLandscapeSheet(wb, 'اموال و تجهیزات', 'گزارش جامع اموال و تجهیزات شعبه', branch, columns);
 
   assets.forEach((a, idx) => {
-    const r = ws.addRow({
+    const baseRow: Record<string, string> = {
       rowNum: toPersianDigits(idx + 1),
       assetCode: a.assetCode,
       category: a.computerType ? `${a.category} | ${a.computerType}` : a.category,
@@ -243,12 +265,14 @@ export async function generateAssetsReportBuffer(branch: Branch, assets: Asset[]
       serialNumber: a.serialNumber || '—',
       networkNode: a.networkNode || '—',
       ipAddress: a.ipAddress || '—',
+      ...(hasDualIp ? { secondaryIpAddress: a.secondaryIpAddress || '—' } : {}),
       currentEmployeeName: a.currentEmployeeName || '—',
       currentLocationName: a.currentLocationName || '—',
       status: a.status,
       assignedDate: formatJalali(a.assignedDate, true),
-    });
-    styleDataRow(r, idx, [2, 6, 7, 8], [11]);
+    };
+    const r = ws.addRow(baseRow);
+    styleDataRow(r, idx, hasDualIp ? [2, 6, 7, 8, 9] : [2, 6, 7, 8], hasDualIp ? [12] : [11]);
   });
 
   const arrayBuffer = await wb.xlsx.writeBuffer();
@@ -387,7 +411,8 @@ export async function generateHandoverReceiptBuffer(
       : buildAssetDisplayTitle(asset);
 
     const specs = buildAssetSpecSummary(asset);
-    const serialOrIp = [asset.serialNumber, asset.ipAddress].filter(Boolean).join(' | ') || '—';
+    const ipPair = formatDualIpPair(asset.ipAddress, asset.secondaryIpAddress);
+    const serialOrIp = [asset.serialNumber, ipPair].filter(Boolean).join(' | ') || '—';
 
     const vals = [
       toPersianDigits(idx + 1),
@@ -526,17 +551,36 @@ export async function generateNetworkReportBuffer(branch: Branch, nodes: Network
   wb.creator = 'تأمین نت';
   wb.created = new Date();
 
-  const { ws } = initOfficialLandscapeSheet(wb, 'پچ‌پنل و شبکه', 'گزارش پچ‌پنل‌ها و نودهای شبکه شعبه', branch, [
-    { header: 'ردیف', key: 'rowNum', width: 7 },
-    { header: 'کد نود', key: 'nodeCode', width: 12 },
-    { header: 'پچ‌پنل', key: 'patchPanel', width: 10 },
-    { header: 'شماره پورت', key: 'portNumber', width: 12 },
-    { header: 'رک محل استقرار', key: 'rackLocation', width: 22 },
-    { header: 'وضعیت', key: 'status', width: 14 },
-    { header: 'تجهیز متصل', key: 'connectedDeviceTitle', width: 28 },
-    { header: 'نشانی IP', key: 'ipAddress', width: 17 },
-    { header: 'واحد / کاربر', key: 'locationOrUser', width: 26 },
-  ]);
+  const hasDualIp =
+    Boolean((branch.secondarySubnetPrefix || '').trim()) ||
+    nodes.some((n) => Boolean((n.secondaryIpAddress || '').trim()));
+
+  const columns = hasDualIp
+    ? [
+        { header: 'ردیف', key: 'rowNum', width: 7 },
+        { header: 'کد نود', key: 'nodeCode', width: 12 },
+        { header: 'پچ‌پنل', key: 'patchPanel', width: 10 },
+        { header: 'شماره پورت', key: 'portNumber', width: 12 },
+        { header: 'رک محل استقرار', key: 'rackLocation', width: 20 },
+        { header: 'وضعیت', key: 'status', width: 13 },
+        { header: 'تجهیز متصل', key: 'connectedDeviceTitle', width: 26 },
+        { header: 'آدرس IP اول', key: 'ipAddress', width: 16 },
+        { header: 'آدرس IP دوم', key: 'secondaryIpAddress', width: 16 },
+        { header: 'واحد / کاربر', key: 'locationOrUser', width: 24 },
+      ]
+    : [
+        { header: 'ردیف', key: 'rowNum', width: 7 },
+        { header: 'کد نود', key: 'nodeCode', width: 12 },
+        { header: 'پچ‌پنل', key: 'patchPanel', width: 10 },
+        { header: 'شماره پورت', key: 'portNumber', width: 12 },
+        { header: 'رک محل استقرار', key: 'rackLocation', width: 22 },
+        { header: 'وضعیت', key: 'status', width: 14 },
+        { header: 'تجهیز متصل', key: 'connectedDeviceTitle', width: 28 },
+        { header: 'نشانی IP', key: 'ipAddress', width: 17 },
+        { header: 'واحد / کاربر', key: 'locationOrUser', width: 26 },
+      ];
+
+  const { ws } = initOfficialLandscapeSheet(wb, 'پچ‌پنل و شبکه', 'گزارش پچ‌پنل‌ها و نودهای شبکه شعبه', branch, columns);
 
   const statusMap: Record<string, string> = { active: 'فعال', reserved: 'رزرو', idle: 'آزاد', faulty: 'معیوب' };
   nodes.forEach((n, idx) => {
@@ -549,9 +593,10 @@ export async function generateNetworkReportBuffer(branch: Branch, nodes: Network
       status: statusMap[n.status] || n.status,
       connectedDeviceTitle: n.connectedDeviceTitle || '—',
       ipAddress: n.ipAddress || '—',
+      ...(hasDualIp ? { secondaryIpAddress: n.secondaryIpAddress || '—' } : {}),
       locationOrUser: n.locationOrUser || '—',
     });
-    styleDataRow(r, idx, [2, 3, 8], [6]);
+    styleDataRow(r, idx, hasDualIp ? [2, 3, 8, 9] : [2, 3, 8], [6]);
   });
 
   const arrayBuffer = await wb.xlsx.writeBuffer();
@@ -720,20 +765,42 @@ export async function generateBranchReportBuffer(
   wb.creator = 'تأمین نت';
   wb.created = new Date();
 
-  const { ws: wsAssets } = initOfficialLandscapeSheet(wb, 'اموال و تجهیزات', 'گزارش جامع اموال و تجهیزات شعبه', branch, [
-    { header: 'ردیف', key: 'rowNum', width: 7 },
-    { header: 'کد اموال', key: 'assetCode', width: 16 },
-    { header: 'دسته‌بندی', key: 'category', width: 17 },
-    { header: 'شرح تجهیز', key: 'title', width: 28 },
-    { header: 'مشخصات فنی', key: 'specs', width: 34 },
-    { header: 'شماره سریال', key: 'serialNumber', width: 17 },
-    { header: 'نود شبکه', key: 'networkNode', width: 11 },
-    { header: 'نشانی IP', key: 'ipAddress', width: 16 },
-    { header: 'تحویل‌گیرنده', key: 'currentEmployeeName', width: 22 },
-    { header: 'واحد', key: 'currentLocationName', width: 22 },
-    { header: 'وضعیت', key: 'status', width: 14 },
-    { header: 'تاریخ تحویل', key: 'assignedDate', width: 13 },
-  ]);
+  const hasDualAssetIp =
+    Boolean((branch.secondarySubnetPrefix || '').trim()) ||
+    assets.some((a) => Boolean((a.secondaryIpAddress || '').trim()));
+
+  const assetColumns = hasDualAssetIp
+    ? [
+        { header: 'ردیف', key: 'rowNum', width: 7 },
+        { header: 'کد اموال', key: 'assetCode', width: 16 },
+        { header: 'دسته‌بندی', key: 'category', width: 17 },
+        { header: 'شرح تجهیز', key: 'title', width: 26 },
+        { header: 'مشخصات فنی', key: 'specs', width: 32 },
+        { header: 'شماره سریال', key: 'serialNumber', width: 16 },
+        { header: 'نود شبکه', key: 'networkNode', width: 11 },
+        { header: 'آدرس IP اول', key: 'ipAddress', width: 15 },
+        { header: 'آدرس IP دوم', key: 'secondaryIpAddress', width: 15 },
+        { header: 'تحویل‌گیرنده', key: 'currentEmployeeName', width: 20 },
+        { header: 'واحد', key: 'currentLocationName', width: 20 },
+        { header: 'وضعیت', key: 'status', width: 14 },
+        { header: 'تاریخ تحویل', key: 'assignedDate', width: 13 },
+      ]
+    : [
+        { header: 'ردیف', key: 'rowNum', width: 7 },
+        { header: 'کد اموال', key: 'assetCode', width: 16 },
+        { header: 'دسته‌بندی', key: 'category', width: 17 },
+        { header: 'شرح تجهیز', key: 'title', width: 28 },
+        { header: 'مشخصات فنی', key: 'specs', width: 34 },
+        { header: 'شماره سریال', key: 'serialNumber', width: 17 },
+        { header: 'نود شبکه', key: 'networkNode', width: 11 },
+        { header: 'نشانی IP', key: 'ipAddress', width: 16 },
+        { header: 'تحویل‌گیرنده', key: 'currentEmployeeName', width: 22 },
+        { header: 'واحد', key: 'currentLocationName', width: 22 },
+        { header: 'وضعیت', key: 'status', width: 14 },
+        { header: 'تاریخ تحویل', key: 'assignedDate', width: 13 },
+      ];
+
+  const { ws: wsAssets } = initOfficialLandscapeSheet(wb, 'اموال و تجهیزات', 'گزارش جامع اموال و تجهیزات شعبه', branch, assetColumns);
   assets.forEach((a, idx) => {
     const r = wsAssets.addRow({
       rowNum: toPersianDigits(idx + 1),
@@ -744,25 +811,45 @@ export async function generateBranchReportBuffer(
       serialNumber: a.serialNumber || '—',
       networkNode: a.networkNode || '—',
       ipAddress: a.ipAddress || '—',
+      ...(hasDualAssetIp ? { secondaryIpAddress: a.secondaryIpAddress || '—' } : {}),
       currentEmployeeName: a.currentEmployeeName || '—',
       currentLocationName: a.currentLocationName || '—',
       status: a.status,
       assignedDate: formatJalali(a.assignedDate, true),
     });
-    styleDataRow(r, idx, [2, 6, 7, 8], [11]);
+    styleDataRow(r, idx, hasDualAssetIp ? [2, 6, 7, 8, 9] : [2, 6, 7, 8], hasDualAssetIp ? [12] : [11]);
   });
 
-  const { ws: wsNet } = initOfficialLandscapeSheet(wb, 'پچ‌پنل و شبکه', 'گزارش پچ‌پنل‌ها و نودهای شبکه شعبه', branch, [
-    { header: 'ردیف', key: 'rowNum', width: 7 },
-    { header: 'کد نود', key: 'nodeCode', width: 12 },
-    { header: 'پچ‌پنل', key: 'patchPanel', width: 10 },
-    { header: 'شماره پورت', key: 'portNumber', width: 12 },
-    { header: 'رک محل استقرار', key: 'rackLocation', width: 22 },
-    { header: 'وضعیت', key: 'status', width: 14 },
-    { header: 'تجهیز متصل', key: 'connectedDeviceTitle', width: 28 },
-    { header: 'نشانی IP', key: 'ipAddress', width: 17 },
-    { header: 'واحد / کاربر', key: 'locationOrUser', width: 26 },
-  ]);
+  const hasDualNodeIp =
+    Boolean((branch.secondarySubnetPrefix || '').trim()) ||
+    nodes.some((n) => Boolean((n.secondaryIpAddress || '').trim()));
+
+  const netColumns = hasDualNodeIp
+    ? [
+        { header: 'ردیف', key: 'rowNum', width: 7 },
+        { header: 'کد نود', key: 'nodeCode', width: 12 },
+        { header: 'پچ‌پنل', key: 'patchPanel', width: 10 },
+        { header: 'شماره پورت', key: 'portNumber', width: 12 },
+        { header: 'رک محل استقرار', key: 'rackLocation', width: 20 },
+        { header: 'وضعیت', key: 'status', width: 13 },
+        { header: 'تجهیز متصل', key: 'connectedDeviceTitle', width: 26 },
+        { header: 'آدرس IP اول', key: 'ipAddress', width: 16 },
+        { header: 'آدرس IP دوم', key: 'secondaryIpAddress', width: 16 },
+        { header: 'واحد / کاربر', key: 'locationOrUser', width: 24 },
+      ]
+    : [
+        { header: 'ردیف', key: 'rowNum', width: 7 },
+        { header: 'کد نود', key: 'nodeCode', width: 12 },
+        { header: 'پچ‌پنل', key: 'patchPanel', width: 10 },
+        { header: 'شماره پورت', key: 'portNumber', width: 12 },
+        { header: 'رک محل استقرار', key: 'rackLocation', width: 22 },
+        { header: 'وضعیت', key: 'status', width: 14 },
+        { header: 'تجهیز متصل', key: 'connectedDeviceTitle', width: 28 },
+        { header: 'نشانی IP', key: 'ipAddress', width: 17 },
+        { header: 'واحد / کاربر', key: 'locationOrUser', width: 26 },
+      ];
+
+  const { ws: wsNet } = initOfficialLandscapeSheet(wb, 'پچ‌پنل و شبکه', 'گزارش پچ‌پنل‌ها و نودهای شبکه شعبه', branch, netColumns);
   const statusMap: Record<string, string> = { active: 'فعال', reserved: 'رزرو', idle: 'آزاد', faulty: 'معیوب' };
   nodes.forEach((n, idx) => {
     const r = wsNet.addRow({
@@ -774,9 +861,10 @@ export async function generateBranchReportBuffer(
       status: statusMap[n.status] || n.status,
       connectedDeviceTitle: n.connectedDeviceTitle || '—',
       ipAddress: n.ipAddress || '—',
+      ...(hasDualNodeIp ? { secondaryIpAddress: n.secondaryIpAddress || '—' } : {}),
       locationOrUser: n.locationOrUser || '—',
     });
-    styleDataRow(r, idx, [2, 3, 8], [6]);
+    styleDataRow(r, idx, hasDualNodeIp ? [2, 3, 8, 9] : [2, 3, 8], [6]);
   });
 
   const { ws: wsTickets } = initOfficialLandscapeSheet(wb, 'تعمیرات و سرویس', 'گزارش تیکت‌ها و سوابق تعمیرات', branch, [

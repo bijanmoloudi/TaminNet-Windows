@@ -6,7 +6,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DesktopModal } from '../components/DesktopModal';
 import { IP_PREFIX_PRESETS } from '../constants/branchPresets';
 import type { Branch } from '../types/taminnet';
-import { normalizeBranchCode, normalizeSubnetPrefix } from '../utils/format';
+import { formatBranchRanges, normalizeBranchCode, normalizeSubnetPrefix } from '../utils/format';
 import { toPersianDigits } from '../utils/jalali';
 
 interface BranchesViewProps {
@@ -33,9 +33,12 @@ export function BranchesView({
     orgTitle: activeBranch.orgTitle,
     itOfficerName: activeBranch.itOfficerName,
     subnetPrefix: activeBranch.subnetPrefix,
+    isMergedBranch: Boolean((activeBranch.secondarySubnetPrefix || '').trim()),
+    secondarySubnetPrefix: activeBranch.secondarySubnetPrefix || '',
   });
 
   useEffect(() => {
+    const sec = (activeBranch.secondarySubnetPrefix || '').trim();
     setActiveForm({
       branchCode: activeBranch.branchCode,
       branchName: activeBranch.branchName,
@@ -44,6 +47,8 @@ export function BranchesView({
       orgTitle: activeBranch.orgTitle,
       itOfficerName: activeBranch.itOfficerName,
       subnetPrefix: activeBranch.subnetPrefix,
+      isMergedBranch: Boolean(sec),
+      secondarySubnetPrefix: sec,
     });
   }, [activeBranch]);
 
@@ -58,6 +63,8 @@ export function BranchesView({
     orgTitle: 'سازمان تأمین اجتماعی',
     itOfficerName: '',
     subnetPrefix: '172.31.',
+    isMergedBranch: false,
+    secondarySubnetPrefix: '',
   });
 
   const [deleteTarget, setDeleteTarget] = useState<Branch | null>(null);
@@ -70,14 +77,22 @@ export function BranchesView({
       onToast('کد شعبه ۴ رقمی و نام شعبه الزامی هستند.', 'error');
       return;
     }
+    const cleanSecondary = activeForm.isMergedBranch ? normalizeSubnetPrefix(activeForm.secondarySubnetPrefix) : '';
+    if (activeForm.isMergedBranch && !cleanSecondary) {
+      onToast('در حالت شعبه ادغامی، وارد کردن رنج IP دوم ویندوز الزامی است.', 'error');
+      return;
+    }
     setSaving(true);
     try {
       await api.updateBranch(activeBranch.id, {
-        ...activeForm,
-        province: activeForm.province || 'یزد',
         branchCode: code,
         branchName: activeForm.branchName.trim(),
+        province: activeForm.province || 'یزد',
+        city: activeForm.city,
+        orgTitle: activeForm.orgTitle,
+        itOfficerName: activeForm.itOfficerName,
         subnetPrefix: normalizeSubnetPrefix(activeForm.subnetPrefix),
+        secondarySubnetPrefix: cleanSecondary,
       });
       onToast('مشخصات شعبه فعال ذخیره شد.');
       await onRefreshAll();
@@ -98,12 +113,15 @@ export function BranchesView({
       orgTitle: 'سازمان تأمین اجتماعی',
       itOfficerName: '',
       subnetPrefix: '172.31.',
+      isMergedBranch: false,
+      secondarySubnetPrefix: '',
     });
     setModalOpen(true);
   };
 
   const openEditBranch = (b: Branch) => {
     setEditingBranch(b);
+    const sec = (b.secondarySubnetPrefix || '').trim();
     setModalForm({
       branchCode: b.branchCode,
       branchName: b.branchName,
@@ -112,6 +130,8 @@ export function BranchesView({
       orgTitle: b.orgTitle,
       itOfficerName: b.itOfficerName,
       subnetPrefix: b.subnetPrefix,
+      isMergedBranch: Boolean(sec),
+      secondarySubnetPrefix: sec,
     });
     setModalOpen(true);
   };
@@ -123,14 +143,22 @@ export function BranchesView({
       onToast('کد شعبه ۴ رقمی و نام شعبه الزامی هستند.', 'error');
       return;
     }
+    const cleanSecondary = modalForm.isMergedBranch ? normalizeSubnetPrefix(modalForm.secondarySubnetPrefix) : '';
+    if (modalForm.isMergedBranch && !cleanSecondary) {
+      onToast('در حالت شعبه ادغامی، وارد کردن رنج IP دوم ویندوز الزامی است.', 'error');
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
-        ...modalForm,
-        province: modalForm.province || 'یزد',
         branchCode: code,
         branchName: modalForm.branchName.trim(),
+        province: modalForm.province || 'یزد',
+        city: modalForm.city,
+        orgTitle: modalForm.orgTitle,
+        itOfficerName: modalForm.itOfficerName,
         subnetPrefix: normalizeSubnetPrefix(modalForm.subnetPrefix),
+        secondarySubnetPrefix: cleanSecondary,
       };
       if (editingBranch) {
         await api.updateBranch(editingBranch.id, payload);
@@ -246,7 +274,7 @@ export function BranchesView({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium">رنج و پیشوند IP شعبه</label>
+            <label className="mb-1.5 block text-xs font-medium">رنج IP اصلی شعبه</label>
             <ComboInput
               value={activeForm.subnetPrefix}
               onChange={(val) => setActiveForm({ ...activeForm, subnetPrefix: val })}
@@ -264,6 +292,59 @@ export function BranchesView({
               onChange={(e) => setActiveForm({ ...activeForm, orgTitle: e.target.value })}
               className="input-field h-[38px] w-full rounded-lg px-3.5 text-sm"
             />
+          </div>
+
+          <div className="surface-subtle space-y-3 rounded-xl p-4 sm:col-span-2 lg:col-span-3">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                  این شعبه ادغامی است
+                </div>
+                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  با فعال‌سازی، رنج IP دوم فقط هنگام ثبت تجهیزات ویندوزی روی همان یک نود شبکه نمایش داده می‌شود
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={activeForm.isMergedBranch}
+                onClick={() =>
+                  setActiveForm((prev) => {
+                    const next = !prev.isMergedBranch;
+                    return {
+                      ...prev,
+                      isMergedBranch: next,
+                      secondarySubnetPrefix:
+                        next && !prev.secondarySubnetPrefix.trim() ? '172.31.' : prev.secondarySubnetPrefix,
+                    };
+                  })
+                }
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                  activeForm.isMergedBranch ? 'bg-[#4F46E5]' : 'bg-slate-300 dark:bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
+                    activeForm.isMergedBranch ? '-translate-x-6' : '-translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {activeForm.isMergedBranch && (
+              <div className="sm:max-w-xs">
+                <label className="mb-1.5 block text-xs font-semibold text-[#3730A3] dark:text-indigo-300">
+                  رنج IP دوم ویندوز
+                </label>
+                <ComboInput
+                  value={activeForm.secondarySubnetPrefix}
+                  onChange={(val) => setActiveForm({ ...activeForm, secondarySubnetPrefix: val })}
+                  options={IP_PREFIX_PRESETS}
+                  placeholder="172.31.14."
+                  ltr
+                />
+              </div>
+            )}
           </div>
 
           <div className="flex items-end justify-end sm:col-span-2 lg:col-span-3">
@@ -308,9 +389,9 @@ export function BranchesView({
                         .filter(Boolean)
                         .join(' | ')}
                     </div>
-                    {b.subnetPrefix && (
-                      <div className="font-code mt-1 text-xs text-slate-500 dark:text-slate-400">
-                        IP: {b.subnetPrefix}x
+                    {(b.subnetPrefix || b.secondarySubnetPrefix) && (
+                      <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                        {formatBranchRanges(b.subnetPrefix, b.secondarySubnetPrefix)}
                       </div>
                     )}
                   </div>
@@ -433,7 +514,7 @@ export function BranchesView({
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium">پیشوند شبکه IP شعبه</label>
+            <label className="mb-1.5 block text-xs font-medium">رنج IP اصلی شعبه</label>
             <ComboInput
               value={modalForm.subnetPrefix}
               onChange={(val) => setModalForm({ ...modalForm, subnetPrefix: val })}
@@ -450,6 +531,57 @@ export function BranchesView({
               onChange={(e) => setModalForm({ ...modalForm, orgTitle: e.target.value })}
               className="input-field h-[38px] w-full rounded-lg px-3 text-sm"
             />
+          </div>
+          <div className="surface-subtle space-y-3 rounded-xl p-3.5 sm:col-span-2">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                  این شعبه ادغامی است
+                </div>
+                <p className="mt-0.5 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+                  با فعال‌سازی، رنج IP دوم فقط هنگام ثبت تجهیزات ویندوزی روی همان یک نود شبکه نمایش داده می‌شود
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={modalForm.isMergedBranch}
+                onClick={() =>
+                  setModalForm((prev) => {
+                    const next = !prev.isMergedBranch;
+                    return {
+                      ...prev,
+                      isMergedBranch: next,
+                      secondarySubnetPrefix:
+                        next && !prev.secondarySubnetPrefix.trim() ? '172.31.' : prev.secondarySubnetPrefix,
+                    };
+                  })
+                }
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                  modalForm.isMergedBranch ? 'bg-[#4F46E5]' : 'bg-slate-300 dark:bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
+                    modalForm.isMergedBranch ? '-translate-x-6' : '-translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+            {modalForm.isMergedBranch && (
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-[#3730A3] dark:text-indigo-300">
+                  رنج IP دوم ویندوز
+                </label>
+                <ComboInput
+                  value={modalForm.secondarySubnetPrefix}
+                  onChange={(val) => setModalForm({ ...modalForm, secondarySubnetPrefix: val })}
+                  options={IP_PREFIX_PRESETS}
+                  placeholder="172.31.14."
+                  ltr
+                />
+              </div>
+            )}
           </div>
         </div>
       </DesktopModal>

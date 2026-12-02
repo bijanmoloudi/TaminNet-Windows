@@ -20,6 +20,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DesktopModal } from '../components/DesktopModal';
 import { BUILDING_PRESETS, FLOOR_PRESETS } from '../constants/branchPresets';
 import type { Asset, Branch, ConfigOption, Employee, LocationItem } from '../types/taminnet';
+import { formatDualIpPair } from '../utils/format';
 import { toEnglishDigits, toPersianDigits } from '../utils/jalali';
 import { groupJobRolesByUnit, sortJobRoleNamesByUnit } from '../utils/jobRoles';
 
@@ -94,11 +95,13 @@ export function PeopleUnitsView({
   }, [jobRoleOptions, roleSearch]);
   const groupedRoles = useMemo(() => groupJobRolesByUnit(filteredRoleOptions), [filteredRoleOptions]);
 
-  const assetCountByEmp = useMemo(() => {
-    const map = new Map<number, number>();
+  const assetsByEmp = useMemo(() => {
+    const map = new Map<number, Asset[]>();
     assets.forEach((a) => {
       if (a.currentEmployeeId) {
-        map.set(a.currentEmployeeId, (map.get(a.currentEmployeeId) || 0) + 1);
+        const list = map.get(a.currentEmployeeId) || [];
+        list.push(a);
+        map.set(a.currentEmployeeId, list);
       }
     });
     return map;
@@ -201,7 +204,7 @@ export function PeopleUnitsView({
   };
 
   const handleEmployeeHandover = async (emp: Employee) => {
-    const count = assetCountByEmp.get(emp.id) || 0;
+    const count = (assetsByEmp.get(emp.id) || []).length;
     if (count === 0) {
       onToast('هیچ تجهیزی به نام این همکار ثبت نشده است.', 'error');
       return;
@@ -546,7 +549,8 @@ export function PeopleUnitsView({
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                   {filteredEmployees.map((emp) => {
-                    const count = assetCountByEmp.get(emp.id) || 0;
+                    const empAssets = assetsByEmp.get(emp.id) || [];
+                    const count = empAssets.length;
                     return (
                       <tr key={emp.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                         <td className="px-4 py-3 font-semibold">{emp.fullName}</td>
@@ -560,8 +564,26 @@ export function PeopleUnitsView({
                         <td className="px-4 py-3 font-code text-xs text-slate-600 dark:text-slate-300">
                           {[emp.phoneNumber, emp.extensionNumber].filter(Boolean).join(' | ') || '—'}
                         </td>
-                        <td className="px-4 py-3 text-xs font-semibold tabular-nums">
-                          {toPersianDigits(count)} قلم
+                        <td className="px-4 py-3 text-xs">
+                          <div className="font-semibold tabular-nums">{toPersianDigits(count)} قلم</div>
+                          {empAssets.length > 0 && (
+                            <div className="mt-1 space-y-0.5 font-code text-[11px] text-slate-600 dark:text-slate-300">
+                              {empAssets.slice(0, 3).map((a) => {
+                                const ipPair = formatDualIpPair(a.ipAddress, a.secondaryIpAddress);
+                                return (
+                                  <div key={a.id} className="truncate" dir="ltr">
+                                    {a.assetCode}
+                                    {ipPair ? ` (${ipPair})` : ''}
+                                  </div>
+                                );
+                              })}
+                              {empAssets.length > 3 && (
+                                <div className="font-persian text-[10px] text-slate-400">
+                                  +{toPersianDigits(empAssets.length - 3)} مورد دیگر
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-1">

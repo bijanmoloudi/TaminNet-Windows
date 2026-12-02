@@ -41,6 +41,7 @@ import {
   normalizeBranchCode,
   normalizeSubnetPrefix,
   sanitizeAssetByCategory,
+  supportsDualIp,
 } from './src/utils/format';
 import { toEnglishDigits } from './src/utils/jalali';
 
@@ -120,15 +121,27 @@ app.post('/api/branches', (req, res) => {
   const orgTitle = String(req.body?.orgTitle ?? '').trim() || 'سازمان تأمین اجتماعی';
   const itOfficerName = String(req.body?.itOfficerName ?? '').trim();
   const subnetPrefix = normalizeSubnetPrefix(String(req.body?.subnetPrefix ?? ''));
+  const rawSecondarySubnet = String(req.body?.secondarySubnetPrefix ?? '').trim();
+  const secondarySubnetPrefix = rawSecondarySubnet ? normalizeSubnetPrefix(rawSecondarySubnet) : '';
   const createdAt = Date.now();
 
   const tx = db.transaction(() => {
     const info = db
       .prepare(
-        `INSERT INTO branches (branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, createdAt)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO branches (branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, secondarySubnetPrefix, createdAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, createdAt);
+      .run(
+        branchCode,
+        branchName,
+        province,
+        city,
+        orgTitle,
+        itOfficerName,
+        subnetPrefix,
+        secondarySubnetPrefix,
+        createdAt
+      );
     const branchId = Number(info.lastInsertRowid);
     // Automatic 16 standard locations (همکف) + 6 patch panels A..F (144 ports)
     seedBranchDefaults(branchId);
@@ -152,8 +165,10 @@ app.put('/api/branches/:id', (req, res) => {
   if (duplicate) {
     return res.status(409).json({ error: 'شعبه دیگری با این کد وجود دارد.' });
   }
+  const rawSecondarySubnet = String(req.body?.secondarySubnetPrefix ?? '').trim();
+  const secondarySubnetPrefix = rawSecondarySubnet ? normalizeSubnetPrefix(rawSecondarySubnet) : '';
   db.prepare(
-    `UPDATE branches SET branchCode=?, branchName=?, province=?, city=?, orgTitle=?, itOfficerName=?, subnetPrefix=? WHERE id=?`
+    `UPDATE branches SET branchCode=?, branchName=?, province=?, city=?, orgTitle=?, itOfficerName=?, subnetPrefix=?, secondarySubnetPrefix=? WHERE id=?`
   ).run(
     branchCode,
     branchName,
@@ -162,6 +177,7 @@ app.put('/api/branches/:id', (req, res) => {
     String(req.body?.orgTitle ?? '').trim() || 'سازمان تأمین اجتماعی',
     String(req.body?.itOfficerName ?? '').trim(),
     normalizeSubnetPrefix(String(req.body?.subnetPrefix ?? '')),
+    secondarySubnetPrefix,
     id
   );
   const updated = db.prepare('SELECT * FROM branches WHERE id = ?').get(id);
@@ -230,39 +246,68 @@ app.get('/api/dashboard', (req, res) => {
     .prepare('SELECT * FROM maintenance_tickets WHERE branchId = ? ORDER BY sentDate DESC, id DESC LIMIT 6')
     .all(branchId);
 
-  // Real-time IP conflict detection across assets and unlinked network nodes
+  // Real-time IP conflict detection across BOTH ipAddress and secondaryIpAddress
   const ipMap = new Map<string, string[]>();
   const ipAssets = db
-    .prepare("SELECT id, assetCode, category, brand, model, ipAddress FROM assets WHERE branchId = ? AND TRIM(ipAddress) != ''")
-    .all(branchId) as Array<{ id: number; assetCode: string; category: string; brand: string; model: string; ipAddress: string }>;
+    .prepare(
+      "SELECT id, assetCode, category, brand, model, ipAddress, secondaryIpAddress FROM assets WHERE branchId = ? AND (TRIM(ipAddress) != '' OR TRIM(secondaryIpAddress) != '')"
+    )
+    .all(branchId) as Array<{
+      id: number;
+      assetCode: string;
+      category: string;
+      brand: string;
+      model: string;
+      ipAddress: string;
+      secondaryIpAddress: string;
+    }>;
   const linkedAssetIdsByIp = new Set<string>();
-  for (const a of ipAssets) {
-    const ip = toEnglishDigits(a.ipAddress).trim();
-    if (!ip) continue;
-    const label = `${a.assetCode} (${[a.category, a.brand, a.model].filter(Boolean).join(' ')})`;
-    const list = ipMap.get(ip) || [];
+  const pushIpEntry = (ip: string, label: string, assetId?: number) => {
+    const clean = toEnglishDigits(ip || '').trim();
+    if (!clean) return;
+    const list = ipMap.get(clean) || [];
     list.push(label);
-    ipMap.set(ip, list);
-    linkedAssetIdsByIp.add(`${ip}::${a.id}`);
+    ipMap.set(clean, list);
+    if (assetId) linkedAssetIdsByIp.add(`${clean}::${assetId}`);
+  };
+  for (const a of ipAssets) {
+    const baseLabel = `${a.assetCode} (${[a.category, a.brand, a.model].filter(Boolean).join(' ')})`;
+    if (a.ipAddress?.trim()) {
+      pushIpEntry(a.ipAddress, baseLabel, a.id);
+    }
+    if (a.secondaryIpAddress?.trim()) {
+      pushIpEntry(a.secondaryIpAddress, `${baseLabel} [IP2]`, a.id);
+    }
   }
   const ipNodes = db
-    .prepare("SELECT nodeCode, connectedAssetId, connectedDeviceTitle, ipAddress FROM network_nodes WHERE branchId = ? AND TRIM(ipAddress) != ''")
-    .all(branchId) as Array<{ nodeCode: string; connectedAssetId: number | null; connectedDeviceTitle: string; ipAddress: string }>;
+    .prepare(
+      "SELECT nodeCode, connectedAssetId, connectedDeviceTitle, ipAddress, secondaryIpAddress FROM network_nodes WHERE branchId = ? AND (TRIM(ipAddress) != '' OR TRIM(secondaryIpAddress) != '')"
+    )
+    .all(branchId) as Array<{
+      nodeCode: string;
+      connectedAssetId: number | null;
+      connectedDeviceTitle: string;
+      ipAddress: string;
+      secondaryIpAddress: string;
+    }>;
   for (const n of ipNodes) {
-    const ip = toEnglishDigits(n.ipAddress).trim();
-    if (!ip) continue;
-    // Do not count the same linked asset + port as a duplicate conflict
-    if (n.connectedAssetId && linkedAssetIdsByIp.has(`${ip}::${n.connectedAssetId}`)) {
-      continue;
+    const baseLabel = `نود ${n.nodeCode}${n.connectedDeviceTitle ? ` (${n.connectedDeviceTitle})` : ''}`;
+    for (const [rawIp, suffix] of [
+      [n.ipAddress, ''],
+      [n.secondaryIpAddress, ' [IP2]'],
+    ] as const) {
+      const ip = toEnglishDigits(rawIp || '').trim();
+      if (!ip) continue;
+      // Do not count the same linked asset + port as a duplicate conflict
+      if (n.connectedAssetId && linkedAssetIdsByIp.has(`${ip}::${n.connectedAssetId}`)) {
+        continue;
+      }
+      pushIpEntry(ip, `${baseLabel}${suffix}`);
     }
-    const label = `نود ${n.nodeCode}${n.connectedDeviceTitle ? ` (${n.connectedDeviceTitle})` : ''}`;
-    const list = ipMap.get(ip) || [];
-    list.push(label);
-    ipMap.set(ip, list);
   }
   const ipConflicts = Array.from(ipMap.entries())
     .filter(([, items]) => items.length > 1)
-    .map(([ipAddress, items]) => ({ ipAddress, items }));
+    .map(([ip, items]) => ({ ip, items }));
 
   res.json({
     totalAssets: assetStats.totalAssets || 0,
@@ -508,7 +553,7 @@ function syncNodeWithAsset(branchId: number, asset: Asset): void {
   // Disconnect any node previously pointing to this asset if nodeCode changed
   db.prepare(
     `UPDATE network_nodes
-     SET status='idle', connectedAssetId=NULL, connectedDeviceTitle='', ipAddress='', locationOrUser=''
+     SET status='idle', connectedAssetId=NULL, connectedDeviceTitle='', ipAddress='', secondaryIpAddress='', locationOrUser=''
      WHERE branchId=? AND connectedAssetId=? AND UPPER(nodeCode) != ?`
   ).run(branchId, asset.id, nodeCode);
 
@@ -522,11 +567,12 @@ function syncNodeWithAsset(branchId: number, asset: Asset): void {
           ? `کیس ${asset.caseName || asset.assetCode}`
           : [asset.category, asset.brand, asset.model].filter(Boolean).join(' ');
       const locUser = [asset.currentEmployeeName, asset.currentLocationName].filter(Boolean).join(' | ');
+      const secIp = supportsDualIp(asset.category, asset.computerType) ? (asset.secondaryIpAddress || '') : '';
       db.prepare(
         `UPDATE network_nodes
-         SET status='active', connectedAssetId=?, connectedDeviceTitle=?, ipAddress=?, locationOrUser=?
+         SET status='active', connectedAssetId=?, connectedDeviceTitle=?, ipAddress=?, secondaryIpAddress=?, locationOrUser=?
          WHERE id=?`
-      ).run(asset.id, title || asset.assetCode, asset.ipAddress, locUser, existingNode.id);
+      ).run(asset.id, title || asset.assetCode, asset.ipAddress, secIp, locUser, existingNode.id);
     }
   }
 }
@@ -577,21 +623,26 @@ app.post('/api/assets', (req, res) => {
     .get(branchId, assetCode);
   if (dup) return res.status(409).json({ error: 'تجهیزی با این کد اموال در شعبه فعال ثبت شده است.' });
 
+  const isNet = clean.isNetworkEnabled ? 1 : 0;
+  const catVal = String(clean.category || 'کامپیوتر').trim();
+  const subVal = String(clean.computerType || '').trim();
+  const secIpVal = isNet && supportsDualIp(catVal, subVal) ? String(clean.secondaryIpAddress || '').trim() : '';
+
   const info = db
     .prepare(
       `INSERT INTO assets (
         branchId, assetCode, category, computerType, brand, model, screenSize,
         cpuType, cpuSeries, ramSize, storageDetails, motherboard, caseName, powerRating,
-        serialNumber, networkNode, ipAddress, macAddress, voipExtension, isNetworkEnabled,
+        serialNumber, networkNode, ipAddress, secondaryIpAddress, macAddress, voipExtension, isNetworkEnabled,
         status, currentEmployeeId, currentEmployeeName, currentLocationName,
         assignedDate, lastMaintenanceDate, notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       branchId,
       assetCode,
-      String(clean.category || 'کامپیوتر').trim(),
-      String(clean.computerType || '').trim(),
+      catVal,
+      subVal,
       String(clean.brand || '').trim(),
       String(clean.model || '').trim(),
       String(clean.screenSize || '').trim(),
@@ -605,9 +656,10 @@ app.post('/api/assets', (req, res) => {
       String(clean.serialNumber || '').trim(),
       String(clean.networkNode || '').trim().toUpperCase(),
       String(clean.ipAddress || '').trim(),
+      secIpVal,
       String(clean.macAddress || '').trim(),
       String(clean.voipExtension || '').trim(),
-      clean.isNetworkEnabled ? 1 : 0,
+      isNet,
       String(clean.status || (clean.currentEmployeeName ? 'فعال - تحویل' : 'موجود در انبار')).trim(),
       clean.currentEmployeeId ? Number(clean.currentEmployeeId) : null,
       String(clean.currentEmployeeName || '').trim(),
@@ -655,18 +707,23 @@ app.put('/api/assets/:id', (req, res) => {
     .get(prev.branchId, assetCode, id);
   if (dup) return res.status(409).json({ error: 'کد اموال تکراری است.' });
 
+  const isNet = clean.isNetworkEnabled ? 1 : 0;
+  const catVal = String(clean.category || prev.category).trim();
+  const subVal = String(clean.computerType ?? '').trim();
+  const secIpVal = isNet && supportsDualIp(catVal, subVal) ? String(clean.secondaryIpAddress ?? '').trim() : '';
+
   db.prepare(
     `UPDATE assets SET
       assetCode=?, category=?, computerType=?, brand=?, model=?, screenSize=?,
       cpuType=?, cpuSeries=?, ramSize=?, storageDetails=?, motherboard=?, caseName=?, powerRating=?,
-      serialNumber=?, networkNode=?, ipAddress=?, macAddress=?, voipExtension=?, isNetworkEnabled=?,
+      serialNumber=?, networkNode=?, ipAddress=?, secondaryIpAddress=?, macAddress=?, voipExtension=?, isNetworkEnabled=?,
       status=?, currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?,
       assignedDate=?, lastMaintenanceDate=?, notes=?
      WHERE id=?`
   ).run(
     assetCode,
-    String(clean.category || prev.category).trim(),
-    String(clean.computerType ?? '').trim(),
+    catVal,
+    subVal,
     String(clean.brand ?? '').trim(),
     String(clean.model ?? '').trim(),
     String(clean.screenSize ?? '').trim(),
@@ -680,9 +737,10 @@ app.put('/api/assets/:id', (req, res) => {
     String(clean.serialNumber ?? '').trim(),
     String(clean.networkNode ?? '').trim().toUpperCase(),
     String(clean.ipAddress ?? '').trim(),
+    secIpVal,
     String(clean.macAddress ?? '').trim(),
     String(clean.voipExtension ?? '').trim(),
-    clean.isNetworkEnabled ? 1 : 0,
+    isNet,
     String(clean.status || prev.status).trim(),
     clean.currentEmployeeId ? Number(clean.currentEmployeeId) : null,
     String(clean.currentEmployeeName ?? '').trim(),
@@ -703,7 +761,7 @@ app.delete('/api/assets/:id', (req, res) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) return res.status(400).json({ error: 'شناسه معتبر نیست.' });
   db.prepare(
-    "UPDATE network_nodes SET status='idle', connectedAssetId=NULL, connectedDeviceTitle='', ipAddress='', locationOrUser='' WHERE connectedAssetId=?"
+    "UPDATE network_nodes SET status='idle', connectedAssetId=NULL, connectedDeviceTitle='', ipAddress='', secondaryIpAddress='', locationOrUser='' WHERE connectedAssetId=?"
   ).run(id);
   db.prepare('DELETE FROM assets WHERE id = ?').run(id);
   res.json({ ok: true });
@@ -745,7 +803,7 @@ app.post('/api/assets/:id/transfer', (req, res) => {
 
     if (returningToStorage) {
       db.prepare(
-        `UPDATE assets SET currentEmployeeId=NULL, currentEmployeeName='', currentLocationName=?, assignedDate=?, status=?, networkNode='' WHERE id=?`
+        `UPDATE assets SET currentEmployeeId=NULL, currentEmployeeName='', currentLocationName=?, assignedDate=?, status=?, networkNode='', secondaryIpAddress='' WHERE id=?`
       ).run(toLocation || 'انبار فناوری اطلاعات', transferDate, newStatus, asset.id);
     } else {
       db.prepare(
@@ -1024,19 +1082,30 @@ app.put('/api/network-nodes/:id', (req, res) => {
   const connectedAssetId = clearBinding ? null : (req.body?.connectedAssetId ? Number(req.body.connectedAssetId) : null);
   const connectedDeviceTitle = clearBinding ? '' : String(req.body?.connectedDeviceTitle ?? '').trim();
   const ipAddress = clearBinding ? '' : toEnglishDigits(String(req.body?.ipAddress ?? '')).trim();
+  let secondaryIpAddress = clearBinding ? '' : toEnglishDigits(String(req.body?.secondaryIpAddress ?? '')).trim();
   const locationOrUser = clearBinding ? '' : String(req.body?.locationOrUser ?? '').trim();
   const rackLocation = String(req.body?.rackLocation ?? prev.rackLocation).trim() || 'رک سوئیچ‌ها';
 
+  if (connectedAssetId) {
+    const linkedAsset = db
+      .prepare('SELECT category, computerType FROM assets WHERE id = ?')
+      .get(connectedAssetId) as { category: string; computerType: string } | undefined;
+    if (linkedAsset && !supportsDualIp(linkedAsset.category, linkedAsset.computerType)) {
+      secondaryIpAddress = '';
+    }
+  }
+
   db.prepare(
     `UPDATE network_nodes
-     SET status=?, connectedAssetId=?, connectedDeviceTitle=?, ipAddress=?, vlan='', switchPort='', locationOrUser=?, rackLocation=?
+     SET status=?, connectedAssetId=?, connectedDeviceTitle=?, ipAddress=?, secondaryIpAddress=?, vlan='', switchPort='', locationOrUser=?, rackLocation=?
      WHERE id=?`
-  ).run(status, connectedAssetId, connectedDeviceTitle, ipAddress, locationOrUser, rackLocation, id);
+  ).run(status, connectedAssetId, connectedDeviceTitle, ipAddress, secondaryIpAddress, locationOrUser, rackLocation, id);
 
   if (connectedAssetId) {
-    db.prepare('UPDATE assets SET networkNode=?, ipAddress=?, isNetworkEnabled=1 WHERE id=?').run(
+    db.prepare('UPDATE assets SET networkNode=?, ipAddress=?, secondaryIpAddress=?, isNetworkEnabled=1 WHERE id=?').run(
       prev.nodeCode,
       ipAddress,
+      secondaryIpAddress,
       connectedAssetId
     );
   }
@@ -1751,7 +1820,7 @@ app.post('/api/admin/clear-branch-data', (req, res) => {
     db.prepare('DELETE FROM employees WHERE branchId = ?').run(branchId);
     db.prepare('DELETE FROM consumables WHERE branchId = ?').run(branchId);
     db.prepare(
-      "UPDATE network_nodes SET status='idle', connectedAssetId=NULL, connectedDeviceTitle='', ipAddress='', locationOrUser='' WHERE branchId = ?"
+      "UPDATE network_nodes SET status='idle', connectedAssetId=NULL, connectedDeviceTitle='', ipAddress='', secondaryIpAddress='', locationOrUser='' WHERE branchId = ?"
     ).run(branchId);
   });
   tx();
@@ -1777,16 +1846,16 @@ app.post('/api/admin/factory-reset', (_req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// 11. USB Sync Protocol v1.1 (Schema v7) — MTP File & Direct ADB Bridge (Port 18475)
+// 11. USB Sync Protocol v1.3 (Schema v8) — MTP File & Direct ADB Bridge (Port 18475)
 // ---------------------------------------------------------------------------
 function getLocalSyncStatus() {
   const branchCount = (db.prepare('SELECT COUNT(*) as c FROM branches').get() as { c: number }).c;
   const assetCount = (db.prepare('SELECT COUNT(*) as c FROM assets').get() as { c: number }).c;
   return {
     app: 'TaminNet',
-    version: '1.2',
+    version: '1.3',
     platform: 'WINDOWS',
-    schemaVersion: 7,
+    schemaVersion: 8,
     device: os.hostname() || 'Windows-PC',
     branchCount,
     assetCount,

@@ -10,10 +10,12 @@ import {
   buildAssetDisplayTitle,
   composeIpAddress,
   extractLastOctet,
+  formatDualIpPair,
   normalizeLastOctet,
   normalizeSubnetPrefix,
+  supportsDualIp,
 } from '../utils/format';
-import { toPersianDigits } from '../utils/jalali';
+import { toEnglishDigits, toPersianDigits } from '../utils/jalali';
 
 interface NetworkViewProps {
   branch: Branch;
@@ -54,6 +56,11 @@ export function NetworkView({
     connectedAssetId: null as number | null,
     connectedDeviceTitle: '',
     lastOctet: '',
+    fullIpMode: false,
+    fullIpAddress: '',
+    secondaryLastOctet: '',
+    fullSecondaryIpMode: false,
+    fullSecondaryIpAddress: '',
     locationOrUser: '',
     rackLocation: 'رک شعبه اصلی',
   });
@@ -69,6 +76,7 @@ export function NetworkView({
   const [saving, setSaving] = useState(false);
 
   const subnetPrefix = normalizeSubnetPrefix(branch.subnetPrefix || '172.31.11.');
+  const secondarySubnetPrefix = normalizeSubnetPrefix(branch.secondarySubnetPrefix || '');
   const racks = useMemo(() => {
     const base = configOptions.filter((o) => o.category === 'RACK').map((o) => o.optionValue);
     return base.length > 0 ? base : ['رک شعبه اصلی', 'رک سوئیچ‌ها', 'رک شعبه ادغامی'];
@@ -97,26 +105,34 @@ export function NetworkView({
 
   const selectedPanel = panels.includes(activePanel) ? activePanel : panels[0] || '';
 
-  // Real-time duplicate IP detection across network nodes and unlinked assets
+  // Real-time duplicate IP detection across BOTH ipAddress and secondaryIpAddress
   const duplicateIpMap = useMemo(() => {
     const ipOwners = new Map<string, string[]>();
-    const linkedAssetIds = new Set<number>();
+    const linkedAssetIps = new Set<string>();
+
+    const record = (rawIp: string | undefined, ownerLabel: string, linkedAssetId?: number | null) => {
+      const ip = toEnglishDigits(rawIp || '').trim();
+      if (!ip) return;
+      if (linkedAssetId) linkedAssetIps.add(`${ip}::${linkedAssetId}`);
+      const list = ipOwners.get(ip) || [];
+      list.push(ownerLabel);
+      ipOwners.set(ip, list);
+    };
 
     nodes.forEach((n) => {
-      const ip = (n.ipAddress || '').trim();
-      if (!ip) return;
-      if (n.connectedAssetId) linkedAssetIds.add(n.connectedAssetId);
-      const list = ipOwners.get(ip) || [];
-      list.push(`پورت ${n.nodeCode}`);
-      ipOwners.set(ip, list);
+      record(n.ipAddress, `پورت ${n.nodeCode}`, n.connectedAssetId);
+      record(n.secondaryIpAddress, `پورت ${n.nodeCode} [IP2]`, n.connectedAssetId);
     });
 
     assets.forEach((a) => {
-      const ip = (a.ipAddress || '').trim();
-      if (!ip || linkedAssetIds.has(a.id)) return;
-      const list = ipOwners.get(ip) || [];
-      list.push(`اموال ${a.assetCode}`);
-      ipOwners.set(ip, list);
+      const ip1 = toEnglishDigits(a.ipAddress || '').trim();
+      if (ip1 && !linkedAssetIps.has(`${ip1}::${a.id}`)) {
+        record(ip1, `اموال ${a.assetCode}`);
+      }
+      const ip2 = toEnglishDigits(a.secondaryIpAddress || '').trim();
+      if (ip2 && !linkedAssetIps.has(`${ip2}::${a.id}`)) {
+        record(ip2, `اموال ${a.assetCode} [IP2]`);
+      }
     });
 
     const conflicts = new Map<string, string[]>();
@@ -127,12 +143,19 @@ export function NetworkView({
   }, [nodes, assets]);
 
   const filteredNodes = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = toEnglishDigits(search).trim().toLowerCase();
     return nodes.filter((n) => {
       if (!q && selectedPanel && n.patchPanel !== selectedPanel) return false;
       if (rackFilter !== 'ALL' && n.rackLocation !== rackFilter) return false;
       if (!q) return true;
-      return [n.nodeCode, n.connectedDeviceTitle, n.ipAddress, n.locationOrUser, n.rackLocation]
+      return [
+        n.nodeCode,
+        n.connectedDeviceTitle,
+        n.ipAddress,
+        n.secondaryIpAddress || '',
+        n.locationOrUser,
+        n.rackLocation,
+      ]
         .join(' ')
         .toLowerCase()
         .includes(q);
@@ -147,13 +170,41 @@ export function NetworkView({
     return { total: nodes.length, active, reserved, faulty, idle };
   }, [nodes]);
 
+  const selectedLinkedAsset = useMemo(
+    () => (nodeForm.connectedAssetId ? assets.find((a) => a.id === nodeForm.connectedAssetId) || null : null),
+    [assets, nodeForm.connectedAssetId]
+  );
+
+  const nodeSupportsSecondaryIp = selectedLinkedAsset
+    ? supportsDualIp(selectedLinkedAsset.category, selectedLinkedAsset.computerType)
+    : true;
+
+  const showNodeSecondaryIp =
+    nodeForm.status !== 'idle' &&
+    nodeForm.status !== 'faulty' &&
+    nodeSupportsSecondaryIp &&
+    (Boolean(secondarySubnetPrefix) ||
+      Boolean((editingNode?.secondaryIpAddress || '').trim()) ||
+      Boolean(nodeForm.secondaryLastOctet.trim()) ||
+      Boolean(nodeForm.fullSecondaryIpAddress.trim()));
+
   const openNodeEditor = (node: NetworkNode) => {
     setEditingNode(node);
+    const ip1 = (node.ipAddress || '').trim();
+    const ip2 = (node.secondaryIpAddress || '').trim();
+    const customIp1 = Boolean(ip1) && !ip1.startsWith(subnetPrefix);
+    const customIp2 = Boolean(ip2) && (!secondarySubnetPrefix || !ip2.startsWith(secondarySubnetPrefix));
+
     setNodeForm({
       status: node.status,
       connectedAssetId: node.connectedAssetId,
       connectedDeviceTitle: node.connectedDeviceTitle,
-      lastOctet: extractLastOctet(node.ipAddress, subnetPrefix),
+      lastOctet: extractLastOctet(ip1, subnetPrefix),
+      fullIpMode: customIp1,
+      fullIpAddress: ip1,
+      secondaryLastOctet: extractLastOctet(ip2, secondarySubnetPrefix),
+      fullSecondaryIpMode: customIp2,
+      fullSecondaryIpAddress: ip2,
       locationOrUser: node.locationOrUser,
       rackLocation: node.rackLocation || 'رک شعبه اصلی',
     });
@@ -164,12 +215,25 @@ export function NetworkView({
     if (!editingNode) return;
     setSaving(true);
     try {
-      const ipAddress = nodeForm.status === 'idle' ? '' : composeIpAddress(subnetPrefix, nodeForm.lastOctet);
+      const clearBinding = nodeForm.status === 'idle' || nodeForm.status === 'faulty';
+      const ipAddress = clearBinding
+        ? ''
+        : nodeForm.fullIpMode
+        ? toEnglishDigits(nodeForm.fullIpAddress).trim()
+        : composeIpAddress(subnetPrefix, nodeForm.lastOctet);
+      const secondaryIpAddress =
+        clearBinding || !nodeSupportsSecondaryIp
+          ? ''
+          : nodeForm.fullSecondaryIpMode || !secondarySubnetPrefix
+          ? toEnglishDigits(nodeForm.fullSecondaryIpAddress).trim()
+          : composeIpAddress(secondarySubnetPrefix, nodeForm.secondaryLastOctet);
+
       await api.updateNetworkNode(editingNode.id, {
         status: nodeForm.status,
         connectedAssetId: nodeForm.connectedAssetId,
         connectedDeviceTitle: nodeForm.connectedDeviceTitle,
         ipAddress,
+        secondaryIpAddress,
         locationOrUser: nodeForm.locationOrUser,
         rackLocation: nodeForm.rackLocation,
       });
@@ -248,6 +312,19 @@ export function NetworkView({
           <h2 className="text-[1.43rem] font-bold">پچ‌پنل و نودهای شبکه</h2>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             {`کل پورت‌ها ${toPersianDigits(stats.total)} | فعال ${toPersianDigits(stats.active)} | رزرو ${toPersianDigits(stats.reserved)} | معیوب ${toPersianDigits(stats.faulty)} | آزاد ${toPersianDigits(stats.idle)}`}
+          </p>
+          <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+            {secondarySubnetPrefix ? (
+              <>
+                رنج IP شعبه: <span className="font-code font-semibold">{subnetPrefix}x</span>
+                <span className="mx-2 text-slate-400">|</span>
+                دوم: <span className="font-code font-semibold text-[#3730A3] dark:text-indigo-300">{secondarySubnetPrefix}x</span>
+              </>
+            ) : (
+              <>
+                رنج IP شعبه: <span className="font-code font-semibold">{subnetPrefix}x</span>
+              </>
+            )}
           </p>
         </div>
 
@@ -367,12 +444,18 @@ export function NetworkView({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
         {filteredNodes.map((node) => {
           const ip = (node.ipAddress || '').trim();
-          const hasConflict = Boolean(ip && duplicateIpMap.has(ip));
+          const ip2 = (node.secondaryIpAddress || '').trim();
+          const hasConflict = Boolean((ip && duplicateIpMap.has(ip)) || (ip2 && duplicateIpMap.has(ip2)));
+          const hasBothIps = Boolean(ip && ip2);
+          const dualOctetsLabel = hasBothIps
+            ? `${extractLastOctet(ip, subnetPrefix) || ip}/${extractLastOctet(ip2, secondarySubnetPrefix) || ip2}`
+            : '';
           return (
             <button
               key={node.id}
               type="button"
               onClick={() => openNodeEditor(node)}
+              title={hasBothIps ? formatDualIpPair(ip, ip2) : ip || node.rackLocation}
               className={`rounded-xl border p-3.5 text-right transition-colors hover:border-[var(--tamin-primary)] ${portVisualStyle(
                 node.status,
                 hasConflict
@@ -401,7 +484,13 @@ export function NetworkView({
                 {node.connectedDeviceTitle || node.locationOrUser || 'بدون اتصال'}
               </div>
               <div className="mt-1 truncate font-code text-[11px] text-slate-500 dark:text-slate-400">
-                {node.ipAddress || node.rackLocation}
+                {hasBothIps ? (
+                  <span className="font-semibold text-[#3730A3] dark:text-indigo-300" dir="ltr">
+                    {dualOctetsLabel}
+                  </span>
+                ) : (
+                  ip || ip2 || node.rackLocation
+                )}
               </div>
             </button>
           );
@@ -483,7 +572,31 @@ export function NetworkView({
             />
           </div>
 
-          {nodeForm.status !== 'idle' && (
+          {editingNode && (editingNode.ipAddress || editingNode.secondaryIpAddress) && (
+            <div className="surface-subtle space-y-1.5 rounded-xl px-3.5 py-2.5 text-xs">
+              {editingNode.secondaryIpAddress ? (
+                <>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500 dark:text-slate-400">آدرس IP اول فعلی</span>
+                    <span className="font-code font-bold">{editingNode.ipAddress || '—'}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-[#3730A3] dark:text-indigo-300">آدرس IP دوم فعلی</span>
+                    <span className="font-code font-bold text-[#3730A3] dark:text-indigo-200">
+                      {editingNode.secondaryIpAddress}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">آدرس IP فعلی</span>
+                  <span className="font-code font-bold">{editingNode.ipAddress}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {nodeForm.status !== 'idle' && nodeForm.status !== 'faulty' && (
             <>
               <div>
                 <label className="mb-1.5 block text-xs font-medium">اتصال به تجهیز ثبت‌شده</label>
@@ -492,17 +605,35 @@ export function NetworkView({
                   onChange={(e) => {
                     const id = e.target.value ? Number(e.target.value) : null;
                     const found = assets.find((a) => a.id === id);
-                    setNodeForm((prev) => ({
-                      ...prev,
-                      connectedAssetId: id,
-                      connectedDeviceTitle: found ? buildAssetDisplayTitle(found) : prev.connectedDeviceTitle,
-                      lastOctet: found?.ipAddress
-                        ? extractLastOctet(found.ipAddress, subnetPrefix)
-                        : prev.lastOctet,
-                      locationOrUser: found
-                        ? [found.currentEmployeeName, found.currentLocationName].filter(Boolean).join(' | ')
-                        : prev.locationOrUser,
-                    }));
+                    setNodeForm((prev) => {
+                      if (!found) {
+                        return { ...prev, connectedAssetId: id };
+                      }
+                      const canDual = supportsDualIp(found.category, found.computerType);
+                      const foundIp1 = (found.ipAddress || '').trim();
+                      const foundIp2 = canDual ? (found.secondaryIpAddress || '').trim() : '';
+                      const custom1 = Boolean(foundIp1) && !foundIp1.startsWith(subnetPrefix);
+                      const custom2 =
+                        Boolean(foundIp2) && (!secondarySubnetPrefix || !foundIp2.startsWith(secondarySubnetPrefix));
+                      return {
+                        ...prev,
+                        connectedAssetId: id,
+                        connectedDeviceTitle: buildAssetDisplayTitle(found),
+                        fullIpMode: custom1,
+                        fullIpAddress: foundIp1,
+                        lastOctet: foundIp1 ? extractLastOctet(foundIp1, subnetPrefix) : prev.lastOctet,
+                        fullSecondaryIpMode: canDual ? custom2 : false,
+                        fullSecondaryIpAddress: foundIp2,
+                        secondaryLastOctet: canDual
+                          ? foundIp2
+                            ? extractLastOctet(foundIp2, secondarySubnetPrefix)
+                            : ''
+                          : '',
+                        locationOrUser: [found.currentEmployeeName, found.currentLocationName]
+                          .filter(Boolean)
+                          .join(' | '),
+                      };
+                    });
                   }}
                   className="input-field font-persian h-[38px] w-full rounded-lg px-3 text-sm"
                 >
@@ -526,22 +657,116 @@ export function NetworkView({
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-medium">نشانی IP</label>
-                <div className="flex h-[38px] items-stretch" dir="ltr">
-                  <span className="font-code flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-100 px-3 text-sm font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                    {subnetPrefix}
-                  </span>
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <label className="block text-xs font-medium">
+                    {showNodeSecondaryIp ? 'آدرس IP اول' : 'نشانی IP'}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setNodeForm((prev) => {
+                        const next = !prev.fullIpMode;
+                        return {
+                          ...prev,
+                          fullIpMode: next,
+                          fullIpAddress:
+                            next && !prev.fullIpAddress && prev.lastOctet
+                              ? composeIpAddress(subnetPrefix, prev.lastOctet)
+                              : prev.fullIpAddress,
+                        };
+                      })
+                    }
+                    className="text-[11px] font-semibold text-[var(--tamin-primary)] hover:underline"
+                  >
+                    {nodeForm.fullIpMode ? 'پیشوند خودکار' : 'تغییر کل IP'}
+                  </button>
+                </div>
+                {nodeForm.fullIpMode ? (
                   <input
                     type="text"
                     dir="ltr"
-                    maxLength={3}
-                    value={nodeForm.lastOctet}
-                    onChange={(e) => setNodeForm({ ...nodeForm, lastOctet: normalizeLastOctet(e.target.value) })}
-                    placeholder="1..254"
-                    className="input-field font-code flex-1 rounded-r-lg px-3 text-center text-sm font-bold"
+                    value={nodeForm.fullIpAddress}
+                    onChange={(e) => setNodeForm({ ...nodeForm, fullIpAddress: toEnglishDigits(e.target.value) })}
+                    placeholder="172.31.11.45"
+                    className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm font-bold"
                   />
-                </div>
+                ) : (
+                  <div className="flex h-[38px] items-stretch" dir="ltr">
+                    <span className="font-code flex items-center rounded-l-lg border border-r-0 border-cyan-600/40 bg-cyan-50 px-3 text-sm font-bold text-cyan-900 dark:border-cyan-700 dark:bg-cyan-950/50 dark:text-cyan-200">
+                      {subnetPrefix}
+                    </span>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      maxLength={3}
+                      value={nodeForm.lastOctet}
+                      onChange={(e) => setNodeForm({ ...nodeForm, lastOctet: normalizeLastOctet(e.target.value) })}
+                      placeholder="1..254"
+                      className="input-field font-code flex-1 rounded-r-lg px-3 text-center text-sm font-bold"
+                    />
+                  </div>
+                )}
               </div>
+
+              {showNodeSecondaryIp && (
+                <div className="rounded-xl border border-[#4F46E5] bg-[#E0E7FF]/70 p-3 dark:border-indigo-500/70 dark:bg-indigo-950/35">
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <label className="block text-xs font-bold text-[#3730A3] dark:text-indigo-200">
+                      آدرس IP دوم ویندوز | عدد آخر را وارد کنید:
+                    </label>
+                    {secondarySubnetPrefix && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNodeForm((prev) => {
+                            const next = !prev.fullSecondaryIpMode;
+                            return {
+                              ...prev,
+                              fullSecondaryIpMode: next,
+                              fullSecondaryIpAddress:
+                                next && !prev.fullSecondaryIpAddress && prev.secondaryLastOctet
+                                  ? composeIpAddress(secondarySubnetPrefix, prev.secondaryLastOctet)
+                                  : prev.fullSecondaryIpAddress,
+                            };
+                          })
+                        }
+                        className="text-[11px] font-semibold text-[#3730A3] hover:underline dark:text-indigo-300"
+                      >
+                        {nodeForm.fullSecondaryIpMode ? 'پیشوند خودکار' : 'تغییر کل IP'}
+                      </button>
+                    )}
+                  </div>
+                  {nodeForm.fullSecondaryIpMode || !secondarySubnetPrefix ? (
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={nodeForm.fullSecondaryIpAddress}
+                      onChange={(e) =>
+                        setNodeForm({ ...nodeForm, fullSecondaryIpAddress: toEnglishDigits(e.target.value) })
+                      }
+                      placeholder="172.31.14.88"
+                      className="font-code h-[38px] w-full rounded-lg border border-[#4F46E5] bg-white px-3 text-left text-sm font-bold text-[#3730A3] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/40 dark:border-indigo-500 dark:bg-slate-900 dark:text-indigo-200"
+                    />
+                  ) : (
+                    <div className="flex h-[38px] items-stretch" dir="ltr">
+                      <span className="font-code flex items-center rounded-l-lg border border-r-0 border-[#4F46E5] bg-[#E0E7FF] px-3 text-sm font-bold text-[#3730A3] dark:border-indigo-500 dark:bg-indigo-900/70 dark:text-indigo-100">
+                        {secondarySubnetPrefix}
+                      </span>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        maxLength={3}
+                        value={nodeForm.secondaryLastOctet}
+                        onChange={(e) =>
+                          setNodeForm({ ...nodeForm, secondaryLastOctet: normalizeLastOctet(e.target.value) })
+                        }
+                        placeholder="1..254"
+                        className="font-code flex-1 rounded-r-lg border border-[#4F46E5] bg-white px-3 text-center text-sm font-bold text-[#3730A3] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/40 dark:border-indigo-500 dark:bg-slate-900 dark:text-indigo-100"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div>
                 <label className="mb-1.5 block text-xs font-medium">کاربر یا واحد</label>

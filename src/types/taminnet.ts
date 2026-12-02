@@ -26,6 +26,7 @@ export interface Branch {
   orgTitle: string;
   itOfficerName: string;
   subnetPrefix: string;
+  secondarySubnetPrefix: string;
   createdAt: number;
 }
 
@@ -72,6 +73,7 @@ export interface Asset {
   serialNumber: string;
   networkNode: string;
   ipAddress: string;
+  secondaryIpAddress: string;
   macAddress: string;
   voipExtension: string;
   isNetworkEnabled: number;
@@ -147,6 +149,7 @@ export interface NetworkNode {
   connectedAssetId: number | null;
   connectedDeviceTitle: string;
   ipAddress: string;
+  secondaryIpAddress: string;
   vlan: string;
   switchPort: string;
   locationOrUser: string;
@@ -226,7 +229,7 @@ export interface BranchBackupSnapshot {
 
 export interface TaminNetSyncPackage {
   packageType: 'TAMIN_NET_USB_SYNC';
-  schemaVersion: 7;
+  schemaVersion: 8 | 7;
   exportedAt: number;
   sourcePlatform: 'WINDOWS' | 'ANDROID';
   sourceDevice: string;

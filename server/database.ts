@@ -326,6 +326,7 @@ export async function initDatabase(): Promise<void> {
       orgTitle TEXT NOT NULL DEFAULT 'سازمان تأمین اجتماعی',
       itOfficerName TEXT NOT NULL DEFAULT '',
       subnetPrefix TEXT NOT NULL DEFAULT '172.31.',
+      secondarySubnetPrefix TEXT NOT NULL DEFAULT '',
       createdAt INTEGER NOT NULL
     );
 
@@ -374,6 +375,7 @@ export async function initDatabase(): Promise<void> {
       serialNumber TEXT NOT NULL DEFAULT '',
       networkNode TEXT NOT NULL DEFAULT '',
       ipAddress TEXT NOT NULL DEFAULT '',
+      secondaryIpAddress TEXT NOT NULL DEFAULT '',
       macAddress TEXT NOT NULL DEFAULT '',
       voipExtension TEXT NOT NULL DEFAULT '',
       isNetworkEnabled INTEGER NOT NULL DEFAULT 0,
@@ -453,6 +455,7 @@ export async function initDatabase(): Promise<void> {
       connectedAssetId INTEGER,
       connectedDeviceTitle TEXT NOT NULL DEFAULT '',
       ipAddress TEXT NOT NULL DEFAULT '',
+      secondaryIpAddress TEXT NOT NULL DEFAULT '',
       vlan TEXT NOT NULL DEFAULT '',
       switchPort TEXT NOT NULL DEFAULT '',
       locationOrUser TEXT NOT NULL DEFAULT '',
@@ -543,6 +546,11 @@ export async function initDatabase(): Promise<void> {
   ensureColumn('consumable_issues', 'serialNumber', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('consumable_issues', 'actionType', "TEXT NOT NULL DEFAULT 'تحویل اولیه'");
   ensureColumn('consumable_issues', 'fromEmployeeName', "TEXT NOT NULL DEFAULT ''");
+
+  // Safe Schema v7 -> v8 column migrations for Dual Static IP (Merged Branches)
+  ensureColumn('branches', 'secondarySubnetPrefix', "TEXT NOT NULL DEFAULT ''");
+  ensureColumn('assets', 'secondaryIpAddress', "TEXT NOT NULL DEFAULT ''");
+  ensureColumn('network_nodes', 'secondaryIpAddress', "TEXT NOT NULL DEFAULT ''");
 
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_consumables_serial ON consumables(serialNumber);
