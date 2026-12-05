@@ -305,7 +305,7 @@ function TaminNetShell() {
         {/* Quiet Jalali Date & Version Footer */}
         <div className="dialog-chrome flex items-center justify-between border-t border-slate-200/80 px-5 py-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
           <span>{formatJalaliLong(Date.now())}</span>
-          <span className="font-code text-[11px]">v1.3</span>
+          <span className="font-code text-[11px]">v1.4</span>
         </div>
       </aside>
 

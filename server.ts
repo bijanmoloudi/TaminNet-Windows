@@ -56,7 +56,7 @@ const app = express();
 app.use(express.json({ limit: '25mb' }));
 app.use(express.raw({ type: 'application/octet-stream', limit: '15mb' }));
 
-// Strict allowlisted loopback ports for Android ADB Bridge (v1.1-v1.3: 18475, legacy/v1.0: 8765)
+// Strict allowlisted loopback ports for Android ADB Bridge (v1.1-v1.4: 18475, legacy/v1.0: 8765)
 const ADB_BRIDGE_PORT = 18475;
 const ADB_BRIDGE_PORTS = [18475, 8765] as const;
 const VALID_POLICIES = new Set<SyncPolicy>(['SMART', 'PREFER_WINDOWS', 'PREFER_ANDROID']);
@@ -1892,14 +1892,14 @@ app.post('/api/admin/factory-reset', (_req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// 11. USB Sync Protocol v1.3 (Schema v8) — MTP File & Direct ADB Bridge (Port 18475)
+// 11. USB Sync Protocol v1.4 (Schema v8) — MTP File & Direct ADB Bridge (Port 18475)
 // ---------------------------------------------------------------------------
 function getLocalSyncStatus() {
   const branchCount = (db.prepare('SELECT COUNT(*) as c FROM branches').get() as { c: number }).c;
   const assetCount = (db.prepare('SELECT COUNT(*) as c FROM assets').get() as { c: number }).c;
   return {
     app: 'TaminNet',
-    version: '1.3',
+    version: '1.4',
     platform: 'WINDOWS',
     schemaVersion: 8,
     device: os.hostname() || 'Windows-PC',
