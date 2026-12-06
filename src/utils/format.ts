@@ -9,6 +9,33 @@ export function normalizeBranchCode(raw: string): string {
   return toEnglishDigits(raw).replace(/[^0-9]/g, '').slice(0, 4);
 }
 
+export function generateNextUnlabeledAssetCode(
+  branchCode: string,
+  existingBranchAssetCodes: string[]
+): string {
+  const digits = toEnglishDigits(branchCode || '').replace(/[^0-9]/g, '') || '0000';
+  const prefix = `NT-${digits}-`;
+  let maxSeq = 0;
+
+  for (const raw of existingBranchAssetCodes) {
+    const code = toEnglishDigits(raw || '').trim().toUpperCase();
+    if (code.startsWith(prefix)) {
+      const seq = Number.parseInt(code.slice(prefix.length), 10);
+      if (Number.isFinite(seq) && seq > maxSeq) {
+        maxSeq = seq;
+      }
+    }
+  }
+
+  return `${prefix}${String(maxSeq + 1).padStart(3, '0')}`;
+}
+
+export function isUnlabeledAsset(asset: { assetCode?: string | null; hasAssetTag?: boolean | number | null }): boolean {
+  if (asset.hasAssetTag === false || asset.hasAssetTag === 0) return true;
+  if (asset.hasAssetTag === true || asset.hasAssetTag === 1) return false;
+  return toEnglishDigits(asset.assetCode || '').trim().toUpperCase().startsWith('NT-');
+}
+
 export function normalizeSubnetPrefix(raw: string): string {
   const cleaned = toEnglishDigits(raw).trim().replace(/[^0-9.]/g, '');
   if (!cleaned) return '';

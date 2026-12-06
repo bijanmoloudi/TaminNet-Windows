@@ -191,11 +191,16 @@ export function SettingsView({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-[1.43rem] font-bold">تنظیمات اپلیکیشن</h2>
-        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-          رنج IP شبکه و حالت شعبه ادغامی | ظاهر و نمایش برنامه | پشتیبان‌گیری و بازیابی | پاکسازی
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-[1.43rem] font-bold">تنظیمات اپلیکیشن</h2>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            رنج IP شبکه و حالت شعبه ادغامی | ظاهر و نمایش برنامه | پشتیبان‌گیری و بازیابی | پاکسازی
+          </p>
+        </div>
+        <div className="surface-subtle rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">
+          نسخه ۱.۵ | پروتکل همگام‌سازی ۹
+        </div>
       </div>
 
       {/* Card 1: رنج IP شبکه و حالت شعبه ادغامی */}
@@ -418,7 +423,7 @@ export function SettingsView({
           <div>
             <h3 className="text-[1.14rem] font-semibold">۳. پشتیبان‌گیری و بازیابی اطلاعات</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              تهیه نسخه پشتیبان کامل JSON با فرمت استاندارد v8 (سازگار با v7)، بازیابی فایل پشتیبان و دسترسی به همگام‌سازی USB
+              تهیه نسخه پشتیبان کامل JSON با فرمت استاندارد v9 (سازگار با v8 و v7)، بازیابی فایل پشتیبان و دسترسی به همگام‌سازی USB
             </p>
           </div>
         </div>

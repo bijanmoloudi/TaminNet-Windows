@@ -77,6 +77,7 @@ export interface Asset {
   macAddress: string;
   voipExtension: string;
   isNetworkEnabled: number;
+  hasAssetTag: boolean;
   status: string;
   currentEmployeeId: number | null;
   currentEmployeeName: string;
@@ -229,7 +230,7 @@ export interface BranchBackupSnapshot {
 
 export interface TaminNetSyncPackage {
   packageType: 'TAMIN_NET_USB_SYNC' | 'taminnet_sync';
-  schemaVersion: 8 | 7;
+  schemaVersion: 9 | 8 | 7;
   exportedAt: number;
   sourcePlatform: 'WINDOWS' | 'ANDROID';
   sourceDevice: string;

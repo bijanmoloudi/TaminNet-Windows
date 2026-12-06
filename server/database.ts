@@ -379,6 +379,7 @@ export async function initDatabase(): Promise<void> {
       macAddress TEXT NOT NULL DEFAULT '',
       voipExtension TEXT NOT NULL DEFAULT '',
       isNetworkEnabled INTEGER NOT NULL DEFAULT 0,
+      hasAssetTag INTEGER NOT NULL DEFAULT 1,
       status TEXT NOT NULL DEFAULT 'موجود در انبار',
       currentEmployeeId INTEGER,
       currentEmployeeName TEXT NOT NULL DEFAULT '',
@@ -551,6 +552,10 @@ export async function initDatabase(): Promise<void> {
   ensureColumn('branches', 'secondarySubnetPrefix', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('assets', 'secondaryIpAddress', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('network_nodes', 'secondaryIpAddress', "TEXT NOT NULL DEFAULT ''");
+
+  // Safe Schema v8 -> v9 column migration for Unlabeled Equipment (hasAssetTag)
+  ensureColumn('assets', 'hasAssetTag', 'INTEGER NOT NULL DEFAULT 1');
+  db.prepare("UPDATE assets SET hasAssetTag = 0 WHERE UPPER(TRIM(assetCode)) LIKE 'NT-%'").run();
 
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_consumables_serial ON consumables(serialNumber);

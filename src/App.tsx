@@ -62,7 +62,7 @@ const NAV_ITEMS: Array<{
   section?: 'ops' | 'admin';
 }> = [
   { key: 'dashboard', label: 'پیشخوان شعبه', icon: LayoutDashboard, section: 'ops' },
-  { key: 'assets', label: 'اموال و تجهیزات', icon: HardDrive, section: 'ops' },
+  { key: 'assets', label: 'تجهیزات', icon: HardDrive, section: 'ops' },
   { key: 'consumables', label: 'انبارداری قطعات مصرفی', icon: Package, section: 'ops' },
   { key: 'network', label: 'پچ‌پنل و شبکه', icon: Network, section: 'ops' },
   { key: 'maintenance', label: 'تعمیرات و سرویس', icon: Wrench, section: 'ops' },
@@ -305,7 +305,7 @@ function TaminNetShell() {
         {/* Quiet Jalali Date & Version Footer */}
         <div className="dialog-chrome flex items-center justify-between border-t border-slate-200/80 px-5 py-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
           <span>{formatJalaliLong(Date.now())}</span>
-          <span className="font-code text-[11px]">v1.4</span>
+          <span className="font-code text-[11px]">v1.5</span>
         </div>
       </aside>
 

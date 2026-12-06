@@ -9,7 +9,13 @@ import type {
   NetworkNode,
 } from '../src/types/taminnet';
 import { formatJalali, toEnglishDigits, toPersianDigits } from '../src/utils/jalali';
-import { buildAssetDisplayTitle, buildAssetSpecSummary, formatDualIpPair } from '../src/utils/format';
+import {
+  buildAssetDisplayTitle,
+  buildAssetSpecSummary,
+  formatDualIpPair,
+  isUnlabeledAsset,
+  supportsDualIp,
+} from '../src/utils/format';
 
 const BORDER_THIN: Partial<ExcelJS.Borders> = {
   top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
@@ -44,6 +50,9 @@ const SUBHEADER_FILL: ExcelJS.Fill = {
 };
 
 function getStatusStyle(status: string): { fill: string; color: string } | null {
+  if (status === 'دارای برچسب') {
+    return { fill: 'FFECFDF5', color: 'FF047857' };
+  }
   if (
     [
       'فعال',
@@ -60,6 +69,7 @@ function getStatusStyle(status: string): { fill: string; color: string } | null 
   }
   if (
     [
+      'فاقد برچسب',
       'در انتظار تعمیر',
       'در حال تعمیر',
       'رزرو',
@@ -102,7 +112,8 @@ function initOfficialLandscapeSheet(
   sheetName: string,
   reportTitle: string,
   branch: Branch,
-  columns: Array<{ header: string; key: string; width: number }>
+  columns: Array<{ header: string; key: string; width: number }>,
+  extraSubtitle = ''
 ): { ws: ExcelJS.Worksheet; headerRowIndex: number } {
   const headerRowIndex = 5;
   const lastCol = colLetter(columns.length);
@@ -143,12 +154,13 @@ function initOfficialLandscapeSheet(
   c2.alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getRow(2).height = 24;
 
-  // Row 3: Branch Metadata (IT Officer / Jalali Date — no province)
+  // Row 3: Branch Metadata (IT Officer / Jalali Date / Optional Summary)
   ws.mergeCells(`A3:${lastCol}3`);
   const c3 = ws.getCell('A3');
   c3.value = [
     branch.itOfficerName ? `مسئول فناوری اطلاعات: ${branch.itOfficerName}` : '',
     `تاریخ گزارش: ${formatJalali(Date.now(), true)}`,
+    extraSubtitle,
   ]
     .filter(Boolean)
     .join('  |  ');
@@ -220,12 +232,19 @@ export async function generateAssetsReportBuffer(branch: Branch, assets: Asset[]
 
   const hasDualIp =
     Boolean((branch.secondarySubnetPrefix || '').trim()) ||
-    assets.some((a) => Boolean((a.secondaryIpAddress || '').trim()));
+    assets.some((a) => supportsDualIp(a.category, a.computerType) && Boolean((a.secondaryIpAddress || '').trim()));
+
+  const unlabeledCount = assets.filter((a) => isUnlabeledAsset(a)).length;
+  const assetsSummaryNote =
+    unlabeledCount > 0
+      ? `تعداد کل: ${toPersianDigits(assets.length)} قلم | فاقد برچسب: ${toPersianDigits(unlabeledCount)}`
+      : `تعداد کل: ${toPersianDigits(assets.length)} قلم`;
 
   const columns = hasDualIp
     ? [
         { header: 'ردیف', key: 'rowNum', width: 7 },
-        { header: 'کد اموال', key: 'assetCode', width: 15 },
+        { header: 'کد اموال / شناسه', key: 'assetCode', width: 16 },
+        { header: 'وضعیت برچسب', key: 'tagStatus', width: 14 },
         { header: 'دسته', key: 'category', width: 15 },
         { header: 'زیرگروه', key: 'subCategory', width: 13 },
         { header: 'برند / نام کیس', key: 'brandOrCase', width: 16 },
@@ -245,7 +264,8 @@ export async function generateAssetsReportBuffer(branch: Branch, assets: Asset[]
       ]
     : [
         { header: 'ردیف', key: 'rowNum', width: 7 },
-        { header: 'کد اموال', key: 'assetCode', width: 15 },
+        { header: 'کد اموال / شناسه', key: 'assetCode', width: 16 },
+        { header: 'وضعیت برچسب', key: 'tagStatus', width: 14 },
         { header: 'دسته', key: 'category', width: 15 },
         { header: 'زیرگروه', key: 'subCategory', width: 13 },
         { header: 'برند / نام کیس', key: 'brandOrCase', width: 16 },
@@ -263,13 +283,23 @@ export async function generateAssetsReportBuffer(branch: Branch, assets: Asset[]
         { header: 'توضیحات', key: 'notes', width: 22 },
       ];
 
-  const { ws } = initOfficialLandscapeSheet(wb, 'اموال و تجهیزات', 'گزارش جامع اموال و تجهیزات شعبه', branch, columns);
+  const { ws } = initOfficialLandscapeSheet(
+    wb,
+    'تجهیزات شعبه',
+    'گزارش جامع تجهیزات و اموال فناوری اطلاعات شعبه',
+    branch,
+    columns,
+    assetsSummaryNote
+  );
 
   assets.forEach((a, idx) => {
     const isCase = a.category === 'کامپیوتر' && a.computerType === 'کیس';
+    const unlabeled = isUnlabeledAsset(a);
+    const secIpDisplay = supportsDualIp(a.category, a.computerType) ? a.secondaryIpAddress || '—' : '—';
     const baseRow: Record<string, string> = {
       rowNum: toPersianDigits(idx + 1),
       assetCode: a.assetCode,
+      tagStatus: unlabeled ? 'فاقد برچسب' : 'دارای برچسب',
       category: a.category || '—',
       subCategory: a.computerType || '—',
       brandOrCase: (isCase ? a.caseName : a.brand) || '—',
@@ -280,7 +310,7 @@ export async function generateAssetsReportBuffer(branch: Branch, assets: Asset[]
       currentEmployeeName: a.currentEmployeeName || '—',
       networkNode: a.networkNode || '—',
       ipAddress: a.ipAddress || '—',
-      ...(hasDualIp ? { secondaryIpAddress: a.secondaryIpAddress || '—' } : {}),
+      ...(hasDualIp ? { secondaryIpAddress: secIpDisplay } : {}),
       macAddress: a.macAddress || '—',
       voipExtension: a.voipExtension || '—',
       status: a.status,
@@ -291,8 +321,8 @@ export async function generateAssetsReportBuffer(branch: Branch, assets: Asset[]
     styleDataRow(
       r,
       idx,
-      hasDualIp ? [2, 7, 11, 12, 13, 14, 15] : [2, 7, 11, 12, 13, 14],
-      hasDualIp ? [16] : [15]
+      hasDualIp ? [2, 8, 12, 13, 14, 15, 16] : [2, 8, 12, 13, 14, 15],
+      hasDualIp ? [3, 17] : [3, 16]
     );
   });
 
@@ -406,7 +436,7 @@ export async function generateHandoverReceiptBuffer(
 
   // Assets Table Header
   ws.getRow(headerRowIdx).height = 26;
-  const headers = ['ردیف', 'کد اموال', 'دسته‌بندی', 'شرح تجهیز', 'مشخصات فنی', 'شماره سریال / IP'];
+  const headers = ['ردیف', 'کد اموال / شناسه', 'دسته‌بندی', 'شرح تجهیز', 'مشخصات فنی', 'شماره سریال / IP'];
   headers.forEach((h, i) => {
     const cell = ws.getRow(headerRowIdx).getCell(i + 1);
     cell.value = h;
@@ -432,12 +462,15 @@ export async function generateHandoverReceiptBuffer(
       : buildAssetDisplayTitle(asset);
 
     const specs = buildAssetSpecSummary(asset);
-    const ipPair = formatDualIpPair(asset.ipAddress, asset.secondaryIpAddress);
+    const ipPair = supportsDualIp(asset.category, asset.computerType)
+      ? formatDualIpPair(asset.ipAddress, asset.secondaryIpAddress)
+      : (asset.ipAddress || '').trim();
     const serialOrIp = [asset.serialNumber, ipPair].filter(Boolean).join(' | ') || '—';
+    const codeDisplay = isUnlabeledAsset(asset) ? `${asset.assetCode} (فاقد برچسب)` : asset.assetCode;
 
     const vals = [
       toPersianDigits(idx + 1),
-      asset.assetCode,
+      codeDisplay,
       asset.computerType ? `${asset.category} | ${asset.computerType}` : asset.category,
       title,
       specs,
@@ -794,12 +827,19 @@ export async function generateBranchReportBuffer(
 
   const hasDualAssetIp =
     Boolean((branch.secondarySubnetPrefix || '').trim()) ||
-    assets.some((a) => Boolean((a.secondaryIpAddress || '').trim()));
+    assets.some((a) => supportsDualIp(a.category, a.computerType) && Boolean((a.secondaryIpAddress || '').trim()));
+
+  const unlabeledCount = assets.filter((a) => isUnlabeledAsset(a)).length;
+  const branchAssetsSummary =
+    unlabeledCount > 0
+      ? `تعداد کل: ${toPersianDigits(assets.length)} قلم | فاقد برچسب: ${toPersianDigits(unlabeledCount)}`
+      : `تعداد کل: ${toPersianDigits(assets.length)} قلم`;
 
   const assetColumns = hasDualAssetIp
     ? [
         { header: 'ردیف', key: 'rowNum', width: 7 },
-        { header: 'کد اموال', key: 'assetCode', width: 15 },
+        { header: 'کد اموال / شناسه', key: 'assetCode', width: 16 },
+        { header: 'وضعیت برچسب', key: 'tagStatus', width: 14 },
         { header: 'دسته', key: 'category', width: 15 },
         { header: 'زیرگروه', key: 'subCategory', width: 13 },
         { header: 'برند / نام کیس', key: 'brandOrCase', width: 16 },
@@ -819,7 +859,8 @@ export async function generateBranchReportBuffer(
       ]
     : [
         { header: 'ردیف', key: 'rowNum', width: 7 },
-        { header: 'کد اموال', key: 'assetCode', width: 15 },
+        { header: 'کد اموال / شناسه', key: 'assetCode', width: 16 },
+        { header: 'وضعیت برچسب', key: 'tagStatus', width: 14 },
         { header: 'دسته', key: 'category', width: 15 },
         { header: 'زیرگروه', key: 'subCategory', width: 13 },
         { header: 'برند / نام کیس', key: 'brandOrCase', width: 16 },
@@ -837,12 +878,22 @@ export async function generateBranchReportBuffer(
         { header: 'توضیحات', key: 'notes', width: 22 },
       ];
 
-  const { ws: wsAssets } = initOfficialLandscapeSheet(wb, 'اموال و تجهیزات', 'گزارش جامع اموال و تجهیزات شعبه', branch, assetColumns);
+  const { ws: wsAssets } = initOfficialLandscapeSheet(
+    wb,
+    'تجهیزات شعبه',
+    'گزارش جامع تجهیزات و اموال فناوری اطلاعات شعبه',
+    branch,
+    assetColumns,
+    branchAssetsSummary
+  );
   assets.forEach((a, idx) => {
     const isCase = a.category === 'کامپیوتر' && a.computerType === 'کیس';
+    const unlabeled = isUnlabeledAsset(a);
+    const secIpDisplay = supportsDualIp(a.category, a.computerType) ? a.secondaryIpAddress || '—' : '—';
     const r = wsAssets.addRow({
       rowNum: toPersianDigits(idx + 1),
       assetCode: a.assetCode,
+      tagStatus: unlabeled ? 'فاقد برچسب' : 'دارای برچسب',
       category: a.category || '—',
       subCategory: a.computerType || '—',
       brandOrCase: (isCase ? a.caseName : a.brand) || '—',
@@ -853,7 +904,7 @@ export async function generateBranchReportBuffer(
       currentEmployeeName: a.currentEmployeeName || '—',
       networkNode: a.networkNode || '—',
       ipAddress: a.ipAddress || '—',
-      ...(hasDualAssetIp ? { secondaryIpAddress: a.secondaryIpAddress || '—' } : {}),
+      ...(hasDualAssetIp ? { secondaryIpAddress: secIpDisplay } : {}),
       macAddress: a.macAddress || '—',
       voipExtension: a.voipExtension || '—',
       status: a.status,
@@ -863,8 +914,8 @@ export async function generateBranchReportBuffer(
     styleDataRow(
       r,
       idx,
-      hasDualAssetIp ? [2, 7, 11, 12, 13, 14, 15] : [2, 7, 11, 12, 13, 14],
-      hasDualAssetIp ? [16] : [15]
+      hasDualAssetIp ? [2, 8, 12, 13, 14, 15, 16] : [2, 8, 12, 13, 14, 15],
+      hasDualAssetIp ? [3, 17] : [3, 16]
     );
   });
 

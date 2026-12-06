@@ -16,7 +16,7 @@ import type {
   SyncPolicy,
   TaminNetSyncPackage,
 } from '../src/types/taminnet';
-import { normalizeAssetCode, normalizeSubnetPrefix, sanitizeAssetByCategory } from '../src/utils/format';
+import { normalizeAssetCode, normalizeSubnetPrefix, sanitizeAssetByCategory, supportsDualIp } from '../src/utils/format';
 
 function normalizeStr(s: unknown): string {
   return String(s ?? '').trim();
@@ -122,15 +122,23 @@ export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | n
     )
     .all(branchId) as BranchBackupSnapshot['employees'];
 
-  const assets = db
+  const rawAssets = db
     .prepare(
       `SELECT assetCode, category, computerType, brand, model, screenSize, cpuType, cpuSeries, ramSize,
               storageDetails, motherboard, caseName, powerRating, serialNumber, networkNode, ipAddress,
-              secondaryIpAddress, macAddress, voipExtension, isNetworkEnabled, status, currentEmployeeName,
+              secondaryIpAddress, macAddress, voipExtension, isNetworkEnabled, hasAssetTag, status, currentEmployeeName,
               currentLocationName, assignedDate, lastMaintenanceDate, notes
        FROM assets WHERE branchId = ? ORDER BY id`
     )
-    .all(branchId) as BranchBackupSnapshot['assets'];
+    .all(branchId) as Array<
+      Omit<Asset, 'id' | 'branchId' | 'currentEmployeeId' | 'hasAssetTag'> & { hasAssetTag?: boolean | number }
+    >;
+
+  const assets: BranchBackupSnapshot['assets'] = rawAssets.map((a) => ({
+    ...a,
+    hasAssetTag: a.hasAssetTag !== 0 && a.hasAssetTag !== false,
+    secondaryIpAddress: supportsDualIp(a.category, a.computerType) ? (a.secondaryIpAddress || '') : '',
+  }));
 
   const transfers = db
     .prepare(
@@ -194,7 +202,7 @@ export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | n
     .all(branchId) as NonNullable<BranchBackupSnapshot['consumableIssues']>;
 
   return {
-    schemaVersion: 8,
+    schemaVersion: 9,
     exportedAt: Date.now(),
     branch: {
       branchCode: branch.branchCode,
@@ -237,7 +245,7 @@ export function exportFullSyncPackage(branchId?: number): TaminNetSyncPackage {
   const deviceName = os.hostname() || 'Windows-PC';
   return {
     packageType: 'TAMIN_NET_USB_SYNC',
-    schemaVersion: 8,
+    schemaVersion: 9,
     exportedAt: Date.now(),
     sourcePlatform: 'WINDOWS',
     sourceDevice: deviceName,
@@ -292,7 +300,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
     // Single-branch BranchBackupSnapshot compatibility
     snapshots = [obj as unknown as BranchBackupSnapshot];
   } else {
-    throw new Error('فایل انتخاب‌شده قالب استاندارد تأمین نت (Schema v7/v8) را ندارد.');
+    throw new Error('فایل انتخاب‌شده قالب استاندارد تأمین نت (Schema v7/v8/v9) را ندارد.');
   }
 
   // Incoming wins on conflict if PREFER_ANDROID (since this server is Windows)
@@ -511,6 +519,17 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
         const codeKey = normalizeAssetCode(incAsset.assetCode || '');
         if (!codeKey) continue;
 
+        const rawTag = (rawIncAsset as { hasAssetTag?: unknown }).hasAssetTag;
+        const parsedHasTag =
+          typeof rawTag === 'boolean'
+            ? rawTag
+            : typeof rawTag === 'number'
+              ? rawTag !== 0
+              : !codeKey.toUpperCase().startsWith('NT-');
+        const incCat = normalizeStr(incAsset.category) || 'کامپیوتر';
+        const incSub = normalizeStr(incAsset.computerType);
+        const incSecIp = supportsDualIp(incCat, incSub) ? normalizeStr(incAsset.secondaryIpAddress) : '';
+
         const empMatch = incAsset.currentEmployeeName
           ? empByName.get(collapseSpaces(incAsset.currentEmployeeName))
           : undefined;
@@ -522,16 +541,16 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
               `INSERT INTO assets (
                 branchId, assetCode, category, computerType, brand, model, screenSize,
                 cpuType, cpuSeries, ramSize, storageDetails, motherboard, caseName, powerRating,
-                serialNumber, networkNode, ipAddress, secondaryIpAddress, macAddress, voipExtension, isNetworkEnabled,
+                serialNumber, networkNode, ipAddress, secondaryIpAddress, macAddress, voipExtension, isNetworkEnabled, hasAssetTag,
                 status, currentEmployeeId, currentEmployeeName, currentLocationName,
                 assignedDate, lastMaintenanceDate, notes
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
             )
             .run(
               branchId,
               codeKey,
-              normalizeStr(incAsset.category) || 'کامپیوتر',
-              normalizeStr(incAsset.computerType),
+              incCat,
+              incSub,
               normalizeStr(incAsset.brand),
               normalizeStr(incAsset.model),
               normalizeStr(incAsset.screenSize),
@@ -545,10 +564,11 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
               normalizeStr(incAsset.serialNumber),
               normalizeStr(incAsset.networkNode),
               normalizeStr(incAsset.ipAddress),
-              normalizeStr(incAsset.secondaryIpAddress),
+              incSecIp,
               normalizeStr(incAsset.macAddress),
               normalizeStr(incAsset.voipExtension),
               incAsset.isNetworkEnabled ? 1 : 0,
+              parsedHasTag ? 1 : 0,
               normalizeStr(incAsset.status) || (normalizeStr(incAsset.currentEmployeeName) ? 'فعال - تحویل' : 'موجود در انبار'),
               empMatch ? empMatch.id : null,
               normalizeStr(incAsset.currentEmployeeName),
@@ -567,6 +587,8 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
           const nextIsNet = preferInc
             ? (incAsset.isNetworkEnabled ? 1 : existing.isNetworkEnabled)
             : (existing.isNetworkEnabled || (incAsset.isNetworkEnabled ? 1 : 0));
+          const existingHasTag = (existing.hasAssetTag as unknown) !== 0 && existing.hasAssetTag !== false;
+          const nextHasTag = preferInc ? parsedHasTag : existingHasTag;
 
           const merged = sanitizeAssetByCategory({
             category: chooseValue(existing.category, normalizeStr(incAsset.category), preferInc),
@@ -586,7 +608,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             ipAddress: chooseValue(existing.ipAddress, normalizeStr(incAsset.ipAddress), preferInc),
             secondaryIpAddress: chooseValue(
               existing.secondaryIpAddress || '',
-              normalizeStr(incAsset.secondaryIpAddress),
+              incSecIp,
               preferInc
             ),
             macAddress: chooseValue(existing.macAddress, normalizeStr(incAsset.macAddress), preferInc),
@@ -602,6 +624,9 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
           const nextEmpId = merged.currentEmployeeName
             ? (empByName.get(collapseSpaces(merged.currentEmployeeName))?.id ?? existing.currentEmployeeId)
             : null;
+          const nextSecIp = supportsDualIp(merged.category || 'کامپیوتر', merged.computerType || '')
+            ? (merged.secondaryIpAddress || '')
+            : '';
 
           const changed =
             merged.category !== existing.category ||
@@ -614,7 +639,8 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             merged.motherboard !== existing.motherboard ||
             merged.networkNode !== existing.networkNode ||
             merged.ipAddress !== existing.ipAddress ||
-            (merged.secondaryIpAddress || '') !== (existing.secondaryIpAddress || '') ||
+            nextSecIp !== (existing.secondaryIpAddress || '') ||
+            nextHasTag !== existingHasTag ||
             merged.status !== existing.status ||
             merged.currentEmployeeName !== existing.currentEmployeeName ||
             merged.currentLocationName !== existing.currentLocationName ||
@@ -625,7 +651,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
               `UPDATE assets SET
                 category=?, computerType=?, brand=?, model=?, screenSize=?,
                 cpuType=?, cpuSeries=?, ramSize=?, storageDetails=?, motherboard=?, caseName=?, powerRating=?,
-                serialNumber=?, networkNode=?, ipAddress=?, secondaryIpAddress=?, macAddress=?, voipExtension=?, isNetworkEnabled=?,
+                serialNumber=?, networkNode=?, ipAddress=?, secondaryIpAddress=?, macAddress=?, voipExtension=?, isNetworkEnabled=?, hasAssetTag=?,
                 status=?, currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?,
                 assignedDate=?, lastMaintenanceDate=?, notes=?
                WHERE id=?`
@@ -645,10 +671,11 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
               merged.serialNumber || '',
               merged.networkNode || '',
               merged.ipAddress || '',
-              merged.secondaryIpAddress || '',
+              nextSecIp,
               merged.macAddress || '',
               merged.voipExtension || '',
               nextIsNet,
+              nextHasTag ? 1 : 0,
               merged.status || (merged.currentEmployeeName ? 'فعال - تحویل' : 'موجود در انبار'),
               nextEmpId,
               merged.currentEmployeeName || '',

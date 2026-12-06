@@ -5,15 +5,16 @@ import {
   Copy,
   FileSpreadsheet,
   History,
+  Info,
   Pencil,
   Plus,
   RotateCcw,
   ScanBarcode,
   Search,
+  Tag,
   Trash2,
   UserSearch,
   Wrench,
-  X,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { ComboInput } from '../components/ComboInput';
@@ -48,6 +49,7 @@ import {
   composeIpAddress,
   extractLastOctet,
   isNetworkDefaultCategory,
+  isUnlabeledAsset,
   normalizeAssetCode,
   normalizeLastOctet,
   normalizeSubnetPrefix,
@@ -88,6 +90,7 @@ const emptyAssetForm = (branchCode: string): Partial<Asset> => ({
   macAddress: '',
   voipExtension: '',
   isNetworkEnabled: 1,
+  hasAssetTag: true,
   status: 'موجود در انبار',
   currentEmployeeId: null,
   currentEmployeeName: '',
@@ -127,6 +130,7 @@ export function AssetsView({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [tagFilter, setTagFilter] = useState<'ALL' | 'TAGGED' | 'UNTAGGED'>('ALL');
   const [locationFilter, setLocationFilter] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<'newest' | 'code' | 'category' | 'location' | 'status'>('newest');
 
@@ -201,15 +205,29 @@ export function AssetsView({
     }
   };
 
+  const { taggedCount, untaggedCount } = useMemo(() => {
+    let tagged = 0;
+    let untagged = 0;
+    for (const a of assets) {
+      if (isUnlabeledAsset(a)) untagged++;
+      else tagged++;
+    }
+    return { taggedCount: tagged, untaggedCount: untagged };
+  }, [assets]);
+
   const filteredAssets = useMemo(() => {
     const q = toEnglishDigits(search).trim().toLowerCase();
     const list = assets.filter((a) => {
       if (categoryFilter !== 'ALL' && a.category !== categoryFilter) return false;
       if (statusFilter !== 'ALL' && a.status !== statusFilter) return false;
       if (locationFilter !== 'ALL' && a.currentLocationName !== locationFilter) return false;
+      const unlabeled = isUnlabeledAsset(a);
+      if (tagFilter === 'TAGGED' && unlabeled) return false;
+      if (tagFilter === 'UNTAGGED' && !unlabeled) return false;
       if (!q) return true;
       const hay = [
         a.assetCode,
+        unlabeled ? 'فاقد برچسب بدون برچسب' : 'دارای برچسب',
         a.category,
         a.computerType,
         a.brand,
@@ -221,6 +239,7 @@ export function AssetsView({
         a.networkNode,
         a.ipAddress,
         a.secondaryIpAddress || '',
+        a.voipExtension || '',
         a.currentEmployeeName,
         a.currentLocationName,
       ]
@@ -241,7 +260,7 @@ export function AssetsView({
       sorted.sort((a, b) => b.id - a.id);
     }
     return sorted;
-  }, [assets, search, categoryFilter, statusFilter, locationFilter, sortBy]);
+  }, [assets, search, categoryFilter, statusFilter, tagFilter, locationFilter, sortBy]);
 
   const openNewForm = () => {
     setEditingId(null);
@@ -255,7 +274,7 @@ export function AssetsView({
 
   const openEditForm = (asset: Asset) => {
     setEditingId(asset.id);
-    setForm({ ...asset });
+    setForm({ ...asset, hasAssetTag: !isUnlabeledAsset(asset) });
     const hasCustomPrefix = Boolean(asset.ipAddress) && !asset.ipAddress.startsWith(subnetPrefix);
     setFullIpMode(hasCustomPrefix);
     setLastOctet(extractLastOctet(asset.ipAddress, subnetPrefix));
@@ -269,6 +288,7 @@ export function AssetsView({
   };
 
   const openDuplicateForm = (asset: Asset) => {
+    const sourceUnlabeled = isUnlabeledAsset(asset);
     setEditingId(null);
     setForm({
       ...emptyAssetForm(branch.branchCode),
@@ -285,7 +305,8 @@ export function AssetsView({
       screenSize: asset.screenSize,
       powerRating: asset.powerRating,
       notes: asset.notes,
-      assetCode: branch.branchCode ? `${branch.branchCode}/` : '',
+      hasAssetTag: !sourceUnlabeled,
+      assetCode: sourceUnlabeled ? '' : branch.branchCode ? `${branch.branchCode}/` : '',
       serialNumber: '',
       networkNode: '',
       ipAddress: '',
@@ -303,16 +324,18 @@ export function AssetsView({
     setSecondaryLastOctet('');
     setFullSecondaryIpMode(false);
     setFormOpen(true);
-    onToast(`مشخصات فنی ${asset.assetCode} کپی شد؛ کد اموال جدید را وارد کنید.`);
+    onToast(
+      sourceUnlabeled
+        ? `مشخصات فنی ${asset.assetCode} کپی شد؛ شناسه داخلی جدید به‌صورت خودکار صادر می‌شود.`
+        : `مشخصات فنی ${asset.assetCode} کپی شد؛ کد اموال جدید را وارد یا آن را فاقد برچسب ثبت کنید.`
+    );
   };
 
   const handleSaveAsset = async (e: React.FormEvent) => {
     e.preventDefault();
     const code = normalizeAssetCode(form.assetCode || '');
-    if (!code) {
-      onToast('کد اموال الزامی است.', 'error');
-      return;
-    }
+    const effectiveHasTag = form.hasAssetTag !== false && Boolean(code) && !code.endsWith('/');
+
     setSaving(true);
     try {
       const cat = form.category || 'کامپیوتر';
@@ -331,7 +354,8 @@ export function AssetsView({
 
       const payload: Partial<Asset> = {
         ...form,
-        assetCode: code,
+        hasAssetTag: effectiveHasTag,
+        assetCode: effectiveHasTag ? code : editingId && code.toUpperCase().startsWith('NT-') ? code : '',
         ipAddress,
         secondaryIpAddress,
         networkNode: form.isNetworkEnabled ? (form.networkNode || '').trim().toUpperCase() : '',
@@ -340,8 +364,12 @@ export function AssetsView({
         await api.updateAsset(editingId, payload);
         onToast('مشخصات تجهیز به‌روزرسانی شد.');
       } else {
-        await api.createAsset(branch.id, payload);
-        onToast('تجهیز جدید با موفقیت ثبت شد.');
+        const created = await api.createAsset(branch.id, payload);
+        onToast(
+          isUnlabeledAsset(created)
+            ? `تجهیز فاقد برچسب با شناسه ${created.assetCode} ثبت شد.`
+            : 'تجهیز جدید با موفقیت ثبت شد.'
+        );
       }
       setFormOpen(false);
       await onRefresh();
@@ -513,9 +541,10 @@ export function AssetsView({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-[1.43rem] font-bold">مدیریت اموال و تجهیزات</h2>
+          <h2 className="text-[1.43rem] font-bold">مدیریت تجهیزات</h2>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             {`نمایش ${toPersianDigits(filteredAssets.length)} از ${toPersianDigits(assets.length)} تجهیز ثبت‌شده در شعبه`}
+            {untaggedCount > 0 ? ` · ${toPersianDigits(untaggedCount)} قلم فاقد برچسب` : ''}
           </p>
         </div>
 
@@ -526,7 +555,7 @@ export function AssetsView({
             className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
           >
             <FileSpreadsheet className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
-            گزارش اکسل اموال
+            گزارش اکسل تجهیزات
           </button>
           <button
             type="button"
@@ -534,7 +563,7 @@ export function AssetsView({
             className="btn-primary inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0"
           >
             <Plus className="h-4 w-4" />
-            ثبت تجهیز جدید
+            ثبت تجهیز
           </button>
         </div>
       </div>
@@ -617,21 +646,50 @@ export function AssetsView({
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800/80">
-            {['ALL', ...ASSET_STATUSES].map((st) => (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
-                key={st}
                 type="button"
-                onClick={() => setStatusFilter(st)}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  statusFilter === st
-                    ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                onClick={() => setTagFilter((prev) => (prev === 'TAGGED' ? 'ALL' : 'TAGGED'))}
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  tagFilter === 'TAGGED'
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800 dark:border-emerald-500 dark:bg-emerald-950/40 dark:text-emerald-300'
+                    : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800/60'
                 }`}
               >
-                {st === 'ALL' ? 'همه وضعیت‌ها' : st}
+                <Tag className="h-3.5 w-3.5" />
+                {`دارای برچسب (${toPersianDigits(taggedCount)})`}
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setTagFilter((prev) => (prev === 'UNTAGGED' ? 'ALL' : 'UNTAGGED'))}
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  tagFilter === 'UNTAGGED'
+                    ? 'border-amber-500 bg-amber-50 text-amber-800 dark:border-amber-500 dark:bg-amber-950/40 dark:text-amber-300'
+                    : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800/60'
+                }`}
+              >
+                <Tag className="h-3.5 w-3.5" />
+                {`فاقد برچسب (${toPersianDigits(untaggedCount)})`}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800/80">
+              {['ALL', ...ASSET_STATUSES].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    statusFilter === st
+                      ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                  }`}
+                >
+                  {st === 'ALL' ? 'همه وضعیت‌ها' : st}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>
@@ -661,7 +719,7 @@ export function AssetsView({
             <table className="w-full border-collapse text-right text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300">
-                  <th className="px-4 py-3 whitespace-nowrap">کد اموال</th>
+                  <th className="px-4 py-3 whitespace-nowrap">کد اموال / شناسه</th>
                   <th className="px-4 py-3 whitespace-nowrap">شرح و مشخصات</th>
                   <th className="px-4 py-3 whitespace-nowrap">شبکه و IP</th>
                   <th className="px-4 py-3 whitespace-nowrap">تحویل‌گیرنده و واحد</th>
@@ -670,14 +728,25 @@ export function AssetsView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                {filteredAssets.map((asset) => (
+                {filteredAssets.map((asset) => {
+                  const unlabeled = isUnlabeledAsset(asset);
+                  const showAssetSecIp =
+                    Boolean(asset.secondaryIpAddress) && supportsDualIp(asset.category, asset.computerType);
+                  return (
                   <tr
                     key={asset.id}
                     className="transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
                   >
                     <td className="px-4 py-3 align-top">
-                      <div className="font-code text-sm font-semibold text-[var(--tamin-primary)]">
-                        {asset.assetCode}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-code text-sm font-semibold text-[var(--tamin-primary)]">
+                          {asset.assetCode}
+                        </span>
+                        {unlabeled && (
+                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 whitespace-nowrap">
+                            فاقد برچسب
+                          </span>
+                        )}
                       </div>
                       <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                         {asset.computerType
@@ -692,10 +761,10 @@ export function AssetsView({
                       </div>
                     </td>
                     <td className="px-4 py-3 align-top text-xs">
-                      {asset.ipAddress || asset.secondaryIpAddress || asset.networkNode ? (
+                      {asset.ipAddress || showAssetSecIp || asset.networkNode ? (
                         <div className="font-code space-y-0.5">
                           <div>{asset.ipAddress || '—'}</div>
-                          {asset.secondaryIpAddress && (
+                          {showAssetSecIp && (
                             <div className="font-semibold text-[#3730A3] dark:text-indigo-300">
                               IP2: {asset.secondaryIpAddress}
                             </div>
@@ -774,7 +843,8 @@ export function AssetsView({
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -784,7 +854,7 @@ export function AssetsView({
       {/* Add / Edit Asset Modal — Windows Desktop Layout with Sticky Header & Footer */}
       <DesktopModal
         open={formOpen}
-        title={editingId ? 'ویرایش مشخصات تجهیز' : 'ثبت تجهیز جدید'}
+        title={editingId ? 'ویرایش مشخصات تجهیز' : 'ثبت تجهیز جدید در شعبه'}
         subtitle={`شعبه ${branch.branchName} · کد ${toPersianDigits(branch.branchCode)}`}
         onClose={() => setFormOpen(false)}
         maxWidthClass="max-w-4xl"
@@ -813,20 +883,69 @@ export function AssetsView({
           <div className="space-y-4">
             <div className="form-section-title">۱. شناسایی و دسته‌بندی تجهیز</div>
 
+            {/* Unlabeled Equipment Toggle Switch Card */}
+            <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 transition-colors hover:bg-slate-100/70 dark:border-slate-700 dark:bg-slate-800/50 dark:hover:bg-slate-800">
+              <div>
+                <div className="text-xs font-bold text-slate-800 dark:text-slate-100">فاقد برچسب اموال</div>
+                <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  برای تجهیزات بدون پلاک اموال؛ شناسه داخلی خودکار صادر می‌شود
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={form.hasAssetTag === false}
+                onChange={(e) => {
+                  const isUnlabeled = e.target.checked;
+                  setForm((prev) => {
+                    const prevCode = (prev.assetCode || '').trim();
+                    const nextCode = isUnlabeled
+                      ? prevCode
+                      : prevCode.toUpperCase().startsWith('NT-') || !prevCode
+                        ? branch.branchCode
+                          ? `${branch.branchCode}/`
+                          : ''
+                        : prevCode;
+                    return { ...prev, hasAssetTag: !isUnlabeled, assetCode: nextCode };
+                  });
+                }}
+                className="h-4 w-4 shrink-0 rounded accent-amber-600"
+              />
+            </label>
+
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
               <div className="sm:col-span-4">
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  کد اموال <span className="text-red-600">*</span>
-                </label>
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={form.assetCode || ''}
-                  onChange={(e) => setForm({ ...form, assetCode: normalizeAssetCode(e.target.value) })}
-                  placeholder={`${branch.branchCode}/1234`}
-                  className="input-field font-code h-[38px] w-full rounded-lg px-3.5 text-left text-sm font-bold"
-                  required
-                />
+                {form.hasAssetTag === false ? (
+                  <div className="rounded-lg border border-amber-300 bg-amber-50/80 px-3.5 py-2.5 text-xs leading-5 text-amber-900 dark:border-amber-800/80 dark:bg-amber-950/35 dark:text-amber-200">
+                    {editingId && (form.assetCode || '').toUpperCase().startsWith('NT-') ? (
+                      <>
+                        <div className="font-semibold">
+                          شناسه پیگیری داخلی: <span className="font-code font-bold">{form.assetCode}</span>
+                        </div>
+                        <div className="mt-0.5 text-[11px] opacity-90">
+                          قابل تخصیص به پرسنل، واحد یا انبار شعبه
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        شناسه داخلی یکتا (<span className="font-code font-bold">NT-{branch.branchCode || '0000'}-...</span>) پس از ثبت به‌صورت خودکار ایجاد می‌شود و قابل تخصیص به پرسنل یا انبار است.
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      کد برچسب اموال شعبه (اختیاری)
+                    </label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={form.assetCode || ''}
+                      onChange={(e) => setForm({ ...form, assetCode: normalizeAssetCode(e.target.value) })}
+                      placeholder={`${branch.branchCode}/1234`}
+                      className="input-field font-code h-[38px] w-full rounded-lg px-3.5 text-left text-sm font-bold"
+                    />
+                  </>
+                )}
               </div>
 
               <div className="sm:col-span-8">
@@ -1148,7 +1267,11 @@ export function AssetsView({
                   <div>
                     <div className="mb-1.5 flex items-center justify-between gap-2">
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                        {showSecondaryIp ? 'آدرس IP اول شعبه' : 'نشانی IP شعبه'}
+                        {isVoip
+                          ? 'آدرس IP تلفن VoIP (شعبه اصلی)'
+                          : showSecondaryIp
+                            ? 'آدرس IP اول شعبه'
+                            : 'نشانی IP شعبه'}
                       </label>
                       <button
                         type="button"
@@ -1289,6 +1412,16 @@ export function AssetsView({
                     </div>
                   </div>
                 )}
+                {!showSecondaryIp &&
+                  Boolean(secondarySubnetPrefix) &&
+                  (isVoip || currentCategory === 'چاپگر') && (
+                    <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50/70 px-3.5 py-2.5 text-xs text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-200">
+                      <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
+                      <span>
+                        برای تلفن‌های VoIP و چاپگرهای تحت شبکه فقط آدرس IP شعبه اصلی ذخیره می‌شود و نیازی به رنج شعبه ادغامی نیست.
+                      </span>
+                    </div>
+                  )}
               </div>
             )}
           </div>
@@ -1471,9 +1604,15 @@ export function AssetsView({
         title="تایم‌لاین یکپارچه تجهیز (تحویل و تعمیرات)"
         subtitle={
           historyAsset ? (
-            <>
-              <span className="font-code">{historyAsset.assetCode}</span> · {buildAssetDisplayTitle(historyAsset)}
-            </>
+            isUnlabeledAsset(historyAsset) ? (
+              <>
+                فاقد برچسب اموال (<span className="font-code">{historyAsset.assetCode}</span>) | {historyAsset.status} · {buildAssetDisplayTitle(historyAsset)}
+              </>
+            ) : (
+              <>
+                <span className="font-code">{historyAsset.assetCode}</span> | {historyAsset.status} · {buildAssetDisplayTitle(historyAsset)}
+              </>
+            )
           ) : undefined
         }
         onClose={() => setHistoryAsset(null)}
@@ -1488,9 +1627,29 @@ export function AssetsView({
           </button>
         }
       >
-        {historyAsset && (historyAsset.ipAddress || historyAsset.secondaryIpAddress || historyAsset.networkNode) && (
+        {historyAsset && (
           <div className="surface-subtle mb-4 grid grid-cols-1 gap-2.5 rounded-xl p-3.5 text-xs sm:grid-cols-2">
-            {historyAsset.secondaryIpAddress ? (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-500 dark:text-slate-400">وضعیت برچسب اموال</span>
+              {isUnlabeledAsset(historyAsset) ? (
+                <span className="rounded bg-amber-100 px-2 py-0.5 font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                  فاقد برچسب اموال
+                </span>
+              ) : (
+                <span className="rounded bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  دارای برچسب اموال
+                </span>
+              )}
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-500 dark:text-slate-400">
+                {isUnlabeledAsset(historyAsset) ? 'شناسه پیگیری داخلی' : 'کد اموال'}
+              </span>
+              <span className="font-code font-bold text-slate-800 dark:text-slate-100">
+                {historyAsset.assetCode}
+              </span>
+            </div>
+            {historyAsset.secondaryIpAddress && supportsDualIp(historyAsset.category, historyAsset.computerType) ? (
               <>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-slate-500 dark:text-slate-400">آدرس IP اول</span>
@@ -1505,19 +1664,27 @@ export function AssetsView({
                   </span>
                 </div>
               </>
-            ) : (
+            ) : historyAsset.ipAddress ? (
               <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-500 dark:text-slate-400">آدرس IP</span>
                 <span className="font-code font-bold text-slate-800 dark:text-slate-100">
-                  {historyAsset.ipAddress || '—'}
+                  {historyAsset.ipAddress}
                 </span>
               </div>
-            )}
+            ) : null}
             {historyAsset.networkNode && (
               <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-500 dark:text-slate-400">نود شبکه</span>
                 <span className="font-code font-bold text-slate-800 dark:text-slate-100">
                   {historyAsset.networkNode}
+                </span>
+              </div>
+            )}
+            {historyAsset.voipExtension && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500 dark:text-slate-400">شماره داخلی VoIP</span>
+                <span className="font-code font-bold text-slate-800 dark:text-slate-100">
+                  {historyAsset.voipExtension}
                 </span>
               </div>
             )}

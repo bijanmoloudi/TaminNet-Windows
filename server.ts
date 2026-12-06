@@ -39,6 +39,7 @@ import type {
   SyncPolicy,
 } from './src/types/taminnet';
 import {
+  generateNextUnlabeledAssetCode,
   normalizeAssetCode,
   normalizeBranchCode,
   normalizeSubnetPrefix,
@@ -647,19 +648,41 @@ function autoLearnAssetOptions(asset: Partial<Asset>): void {
   if (asset.powerRating) ensureConfigOption('HARDWARE', 'UPS_RATING', asset.powerRating);
 }
 
+function normalizeAssetRow(row: unknown): Asset {
+  const r = row as Omit<Asset, 'hasAssetTag'> & { hasAssetTag?: boolean | number };
+  return {
+    ...r,
+    hasAssetTag: r.hasAssetTag !== 0 && r.hasAssetTag !== false,
+  };
+}
+
 app.get('/api/assets', (req, res) => {
   const branchId = getBranchIdParam(req, res);
   if (!branchId) return;
   const rows = db.prepare('SELECT * FROM assets WHERE branchId = ? ORDER BY id DESC').all(branchId);
-  res.json(rows);
+  res.json(rows.map(normalizeAssetRow));
 });
 
 app.post('/api/assets', (req, res) => {
   const branchId = getBranchIdParam(req, res);
   if (!branchId) return;
   const clean = sanitizeAssetByCategory(req.body || {});
-  const assetCode = normalizeAssetCode(clean.assetCode || '');
-  if (!assetCode) return res.status(400).json({ error: 'کد اموال الزامی است.' });
+  const cleanedCode = normalizeAssetCode(clean.assetCode || '');
+  const rawHasTag = clean.hasAssetTag !== false && (clean.hasAssetTag as unknown) !== 0;
+  const resolvedHasTag = rawHasTag && cleanedCode.length > 0 && !cleanedCode.endsWith('/');
+
+  let assetCode: string;
+  if (resolvedHasTag) {
+    assetCode = cleanedCode;
+  } else {
+    const branchRow = db.prepare('SELECT branchCode FROM branches WHERE id = ?').get(branchId) as
+      | { branchCode: string }
+      | undefined;
+    const existingCodes = (
+      db.prepare('SELECT assetCode FROM assets WHERE branchId = ?').all(branchId) as Array<{ assetCode: string }>
+    ).map((r) => r.assetCode);
+    assetCode = generateNextUnlabeledAssetCode(branchRow?.branchCode || '0000', existingCodes);
+  }
 
   const dup = db
     .prepare('SELECT id FROM assets WHERE branchId = ? AND assetCode = ?')
@@ -676,10 +699,10 @@ app.post('/api/assets', (req, res) => {
       `INSERT INTO assets (
         branchId, assetCode, category, computerType, brand, model, screenSize,
         cpuType, cpuSeries, ramSize, storageDetails, motherboard, caseName, powerRating,
-        serialNumber, networkNode, ipAddress, secondaryIpAddress, macAddress, voipExtension, isNetworkEnabled,
+        serialNumber, networkNode, ipAddress, secondaryIpAddress, macAddress, voipExtension, isNetworkEnabled, hasAssetTag,
         status, currentEmployeeId, currentEmployeeName, currentLocationName,
         assignedDate, lastMaintenanceDate, notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       branchId,
@@ -703,6 +726,7 @@ app.post('/api/assets', (req, res) => {
       String(clean.macAddress || '').trim(),
       String(clean.voipExtension || '').trim(),
       isNet,
+      resolvedHasTag ? 1 : 0,
       String(clean.status || (clean.currentEmployeeName ? 'فعال - تحویل' : 'موجود در انبار')).trim(),
       clean.currentEmployeeId ? Number(clean.currentEmployeeId) : null,
       String(clean.currentEmployeeName || '').trim(),
@@ -712,23 +736,26 @@ app.post('/api/assets', (req, res) => {
       String(clean.notes || '').trim()
     );
 
-  const created = db.prepare('SELECT * FROM assets WHERE id = ?').get(Number(info.lastInsertRowid)) as Asset;
+  const created = normalizeAssetRow(
+    db.prepare('SELECT * FROM assets WHERE id = ?').get(Number(info.lastInsertRowid))
+  );
   autoLearnAssetOptions(created);
   syncNodeWithAsset(branchId, created);
 
-  // Record initial assignment transfer if assigned to someone
-  if (created.currentEmployeeName || created.currentLocationName) {
+  // Record initial registration / assignment transfer log
+  if (created.currentEmployeeName || created.currentLocationName || !resolvedHasTag) {
     db.prepare(
       `INSERT INTO asset_transfers (branchId, assetId, assetCode, fromEmployeeId, fromEmployeeName, toEmployeeId, toEmployeeName, fromLocation, toLocation, transferDate, transferReason, documentNumber)
-       VALUES (?, ?, ?, NULL, '', ?, ?, 'انبار فناوری اطلاعات', ?, ?, 'تخصیص به همکار', '')`
+       VALUES (?, ?, ?, NULL, '', ?, ?, 'انبار فناوری اطلاعات', ?, ?, ?, '')`
     ).run(
       branchId,
       created.id,
       created.assetCode,
       created.currentEmployeeId,
       created.currentEmployeeName,
-      created.currentLocationName,
-      created.assignedDate || Date.now()
+      created.currentLocationName || 'انبار فناوری اطلاعات',
+      created.assignedDate || Date.now(),
+      resolvedHasTag ? 'ثبت تجهیز جدید' : 'ثبت تجهیز فاقد برچسب'
     );
   }
 
@@ -738,12 +765,36 @@ app.post('/api/assets', (req, res) => {
 app.put('/api/assets/:id', (req, res) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) return res.status(400).json({ error: 'شناسه معتبر نیست.' });
-  const prev = db.prepare('SELECT * FROM assets WHERE id = ?').get(id) as Asset | undefined;
-  if (!prev) return res.status(404).json({ error: 'تجهیز یافت نشد.' });
+  const prevRaw = db.prepare('SELECT * FROM assets WHERE id = ?').get(id);
+  if (!prevRaw) return res.status(404).json({ error: 'تجهیز یافت نشد.' });
+  const prev = normalizeAssetRow(prevRaw);
 
   const clean = sanitizeAssetByCategory(req.body || {});
-  const assetCode = normalizeAssetCode(clean.assetCode || prev.assetCode);
-  if (!assetCode) return res.status(400).json({ error: 'کد اموال الزامی است.' });
+  const cleanedCode = normalizeAssetCode(clean.assetCode ?? '');
+  const rawHasTag =
+    clean.hasAssetTag !== undefined
+      ? clean.hasAssetTag !== false && (clean.hasAssetTag as unknown) !== 0
+      : prev.hasAssetTag;
+  const resolvedHasTag = rawHasTag && cleanedCode.length > 0 && !cleanedCode.endsWith('/');
+
+  let assetCode: string;
+  if (resolvedHasTag) {
+    assetCode = cleanedCode;
+  } else if (prev.assetCode.trim().toUpperCase().startsWith('NT-')) {
+    assetCode = prev.assetCode.trim().toUpperCase();
+  } else if (cleanedCode.toUpperCase().startsWith('NT-')) {
+    assetCode = cleanedCode.toUpperCase();
+  } else {
+    const branchRow = db.prepare('SELECT branchCode FROM branches WHERE id = ?').get(prev.branchId) as
+      | { branchCode: string }
+      | undefined;
+    const existingCodes = (
+      db.prepare('SELECT assetCode FROM assets WHERE branchId = ? AND id != ?').all(prev.branchId, id) as Array<{
+        assetCode: string;
+      }>
+    ).map((r) => r.assetCode);
+    assetCode = generateNextUnlabeledAssetCode(branchRow?.branchCode || '0000', existingCodes);
+  }
 
   const dup = db
     .prepare('SELECT id FROM assets WHERE branchId = ? AND assetCode = ? AND id != ?')
@@ -755,46 +806,62 @@ app.put('/api/assets/:id', (req, res) => {
   const subVal = String(clean.computerType ?? '').trim();
   const secIpVal = isNet && supportsDualIp(catVal, subVal) ? String(clean.secondaryIpAddress ?? '').trim() : '';
 
-  db.prepare(
-    `UPDATE assets SET
-      assetCode=?, category=?, computerType=?, brand=?, model=?, screenSize=?,
-      cpuType=?, cpuSeries=?, ramSize=?, storageDetails=?, motherboard=?, caseName=?, powerRating=?,
-      serialNumber=?, networkNode=?, ipAddress=?, secondaryIpAddress=?, macAddress=?, voipExtension=?, isNetworkEnabled=?,
-      status=?, currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?,
-      assignedDate=?, lastMaintenanceDate=?, notes=?
-     WHERE id=?`
-  ).run(
-    assetCode,
-    catVal,
-    subVal,
-    String(clean.brand ?? '').trim(),
-    String(clean.model ?? '').trim(),
-    String(clean.screenSize ?? '').trim(),
-    String(clean.cpuType ?? '').trim(),
-    String(clean.cpuSeries ?? '').trim(),
-    String(clean.ramSize ?? '').trim(),
-    String(clean.storageDetails ?? '').trim(),
-    String(clean.motherboard ?? '').trim(),
-    String(clean.caseName ?? '').trim(),
-    String(clean.powerRating ?? '').trim(),
-    String(clean.serialNumber ?? '').trim(),
-    String(clean.networkNode ?? '').trim().toUpperCase(),
-    String(clean.ipAddress ?? '').trim(),
-    secIpVal,
-    String(clean.macAddress ?? '').trim(),
-    String(clean.voipExtension ?? '').trim(),
-    isNet,
-    String(clean.status || prev.status).trim(),
-    clean.currentEmployeeId ? Number(clean.currentEmployeeId) : null,
-    String(clean.currentEmployeeName ?? '').trim(),
-    String(clean.currentLocationName ?? '').trim(),
-    clean.assignedDate !== undefined ? clean.assignedDate : prev.assignedDate,
-    clean.lastMaintenanceDate !== undefined ? clean.lastMaintenanceDate : prev.lastMaintenanceDate,
-    String(clean.notes ?? '').trim(),
-    id
-  );
+  const updateTx = db.transaction(() => {
+    db.prepare(
+      `UPDATE assets SET
+        assetCode=?, category=?, computerType=?, brand=?, model=?, screenSize=?,
+        cpuType=?, cpuSeries=?, ramSize=?, storageDetails=?, motherboard=?, caseName=?, powerRating=?,
+        serialNumber=?, networkNode=?, ipAddress=?, secondaryIpAddress=?, macAddress=?, voipExtension=?, isNetworkEnabled=?, hasAssetTag=?,
+        status=?, currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?,
+        assignedDate=?, lastMaintenanceDate=?, notes=?
+       WHERE id=?`
+    ).run(
+      assetCode,
+      catVal,
+      subVal,
+      String(clean.brand ?? '').trim(),
+      String(clean.model ?? '').trim(),
+      String(clean.screenSize ?? '').trim(),
+      String(clean.cpuType ?? '').trim(),
+      String(clean.cpuSeries ?? '').trim(),
+      String(clean.ramSize ?? '').trim(),
+      String(clean.storageDetails ?? '').trim(),
+      String(clean.motherboard ?? '').trim(),
+      String(clean.caseName ?? '').trim(),
+      String(clean.powerRating ?? '').trim(),
+      String(clean.serialNumber ?? '').trim(),
+      String(clean.networkNode ?? '').trim().toUpperCase(),
+      String(clean.ipAddress ?? '').trim(),
+      secIpVal,
+      String(clean.macAddress ?? '').trim(),
+      String(clean.voipExtension ?? '').trim(),
+      isNet,
+      resolvedHasTag ? 1 : 0,
+      String(clean.status || prev.status).trim(),
+      clean.currentEmployeeId ? Number(clean.currentEmployeeId) : null,
+      String(clean.currentEmployeeName ?? '').trim(),
+      String(clean.currentLocationName ?? '').trim(),
+      clean.assignedDate !== undefined ? clean.assignedDate : prev.assignedDate,
+      clean.lastMaintenanceDate !== undefined ? clean.lastMaintenanceDate : prev.lastMaintenanceDate,
+      String(clean.notes ?? '').trim(),
+      id
+    );
 
-  const updated = db.prepare('SELECT * FROM assets WHERE id = ?').get(id) as Asset;
+    if (assetCode !== prev.assetCode) {
+      db.prepare('UPDATE asset_transfers SET assetCode = ? WHERE assetId = ?').run(assetCode, id);
+      db.prepare('UPDATE maintenance_tickets SET assetCode = ? WHERE assetId = ?').run(assetCode, id);
+      db.prepare('UPDATE maintenance_logs SET assetCode = ? WHERE assetId = ?').run(assetCode, id);
+      db.prepare('UPDATE consumables SET currentAssetCode = ? WHERE branchId = ? AND currentAssetCode = ?').run(
+        assetCode,
+        prev.branchId,
+        prev.assetCode
+      );
+      db.prepare('UPDATE consumable_issues SET assetCode = ? WHERE assetId = ?').run(assetCode, id);
+    }
+  });
+  updateTx();
+
+  const updated = normalizeAssetRow(db.prepare('SELECT * FROM assets WHERE id = ?').get(id));
   autoLearnAssetOptions(updated);
   syncNodeWithAsset(prev.branchId, updated);
   res.json(updated);
@@ -813,8 +880,9 @@ app.delete('/api/assets/:id', (req, res) => {
 app.post('/api/assets/:id/transfer', (req, res) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) return res.status(400).json({ error: 'شناسه معتبر نیست.' });
-  const asset = db.prepare('SELECT * FROM assets WHERE id = ?').get(id) as Asset | undefined;
-  if (!asset) return res.status(404).json({ error: 'تجهیز یافت نشد.' });
+  const assetRaw = db.prepare('SELECT * FROM assets WHERE id = ?').get(id);
+  if (!assetRaw) return res.status(404).json({ error: 'تجهیز یافت نشد.' });
+  const asset = normalizeAssetRow(assetRaw);
 
   const toEmployeeId = req.body?.toEmployeeId ? Number(req.body.toEmployeeId) : null;
   const toEmployeeName = String(req.body?.toEmployeeName ?? '').trim();
@@ -824,6 +892,7 @@ app.post('/api/assets/:id/transfer', (req, res) => {
   const newStatus = String(req.body?.status ?? asset.status).trim();
   const transferDate = Number(req.body?.transferDate) || Date.now();
   const returningToStorage = !toEmployeeId && !toEmployeeName && (newStatus === 'موجود در انبار' || newStatus === 'اسقاطی');
+  const nextSecondaryIp = supportsDualIp(asset.category, asset.computerType) ? (asset.secondaryIpAddress || '') : '';
 
   const tx = db.transaction(() => {
     db.prepare(
@@ -850,13 +919,13 @@ app.post('/api/assets/:id/transfer', (req, res) => {
       ).run(toLocation || 'انبار فناوری اطلاعات', transferDate, newStatus, asset.id);
     } else {
       db.prepare(
-        `UPDATE assets SET currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?, assignedDate=?, status=? WHERE id=?`
-      ).run(toEmployeeId, toEmployeeName, toLocation, transferDate, newStatus, asset.id);
+        `UPDATE assets SET currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?, assignedDate=?, status=?, secondaryIpAddress=? WHERE id=?`
+      ).run(toEmployeeId, toEmployeeName, toLocation, transferDate, newStatus, nextSecondaryIp, asset.id);
     }
   });
 
   tx();
-  const updated = db.prepare('SELECT * FROM assets WHERE id = ?').get(id) as Asset;
+  const updated = normalizeAssetRow(db.prepare('SELECT * FROM assets WHERE id = ?').get(id));
   syncNodeWithAsset(asset.branchId, updated);
   res.json(updated);
 });
@@ -1892,16 +1961,16 @@ app.post('/api/admin/factory-reset', (_req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// 11. USB Sync Protocol v1.4 (Schema v8) — MTP File & Direct ADB Bridge (Port 18475)
+// 11. USB Sync Protocol v1.5 (Schema v9) — MTP File & Direct ADB Bridge (Port 18475)
 // ---------------------------------------------------------------------------
 function getLocalSyncStatus() {
   const branchCount = (db.prepare('SELECT COUNT(*) as c FROM branches').get() as { c: number }).c;
   const assetCount = (db.prepare('SELECT COUNT(*) as c FROM assets').get() as { c: number }).c;
   return {
     app: 'TaminNet',
-    version: '1.4',
+    version: '1.5',
     platform: 'WINDOWS',
-    schemaVersion: 8,
+    schemaVersion: 9,
     device: os.hostname() || 'Windows-PC',
     branchCount,
     assetCount,
@@ -2169,7 +2238,7 @@ app.post('/api/sync/adb/ping', async (_req, res) => {
       ...raw,
       app: String(raw.app || 'TaminNet'),
       platform: String(raw.platform || 'ANDROID'),
-      schemaVersion: Number(raw.schemaVersion || 8),
+      schemaVersion: Number(raw.schemaVersion || 9),
       device: String(raw.device || raw.deviceName || 'گوشی اندروید'),
       pinRequired: Boolean(raw.pinRequired ?? true),
     };
