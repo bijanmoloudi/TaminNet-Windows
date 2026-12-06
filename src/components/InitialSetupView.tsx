@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Upload, ShieldCheck } from 'lucide-react';
+import { Upload } from 'lucide-react';
 import { api } from '../api/client';
 import { ComboInput } from './ComboInput';
 import { IP_PREFIX_PRESETS } from '../constants/branchPresets';
@@ -112,10 +112,6 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
           </label>
         </div>
 
-        <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">
-          برای شروع کار با دیتابیس محلی آفلاین، مشخصات شعبه خود را وارد کنید. پس از ثبت، ۱۶ واحد استاندارد شعبه و ۶ پچ‌پنل A تا F به‌صورت خودکار ایجاد می‌شوند.
-        </p>
-
         {error && (
           <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
             {error}
@@ -203,7 +199,7 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
                   این شعبه ادغامی است
                 </div>
                 <p className="mt-0.5 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
-                  با فعال‌سازی، رنج IP دوم فقط هنگام ثبت تجهیزات ویندوزی روی همان یک نود شبکه نمایش داده می‌شود
+                  فعال‌سازی رنج IP دوم برای تجهیزات ویندوزی
                 </p>
               </div>
               <button
@@ -250,10 +246,10 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
           <div className="surface-subtle flex items-center justify-between gap-4 rounded-xl p-4 sm:col-span-2">
             <div className="min-w-0 flex-1">
               <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                ایجاد ۱۶ واحد استاندارد شعبه
+                ایجاد واحدهای استاندارد شعبه
               </div>
               <p className="mt-0.5 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
-                در صورت فعال بودن، ۱۶ واحد اداری استاندارد شعبه (همکف) به‌صورت خودکار ایجاد می‌شوند (۶ پچ‌پنل A تا F همیشه ساخته می‌شوند)
+                ایجاد خودکار واحدهای اداری پیش‌فرض شعبه
               </p>
             </div>
             <button
@@ -273,11 +269,7 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
             </button>
           </div>
 
-          <div className="flex items-center justify-between border-t border-slate-200 pt-5 sm:col-span-2 dark:border-slate-800">
-            <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
-              <span>ذخیره‌سازی کاملاً آفلاین و محلی در SQLite</span>
-            </div>
+          <div className="flex items-center justify-end border-t border-slate-200 pt-5 sm:col-span-2 dark:border-slate-800">
             <button
               type="submit"
               disabled={saving}

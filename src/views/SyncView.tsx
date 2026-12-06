@@ -161,7 +161,7 @@ export function SyncView({ branch, onRefresh, onToast }: SyncViewProps) {
       <div>
         <h2 className="text-[1.43rem] font-bold">همگام‌سازی دوطرفه USB با نسخه اندروید</h2>
         <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-          پروتکل استاندارد TaminNetSyncPackage | نسخه ۱.۵ | دیتابیس Schema v9 | کاملاً آفلاین بدون نیاز به اینترنت
+          همگام‌سازی اطلاعات با نسخه موبایل (نسخه ۱.۵)
         </p>
       </div>
 
@@ -202,20 +202,20 @@ export function SyncView({ branch, onRefresh, onToast }: SyncViewProps) {
               <div>
                 <h3 className="text-[1.14rem] font-semibold">روش اول | اتصال مستقیم با کابل USB</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  پل امن محلی روی <span className="font-code">127.0.0.1:18475</span> از طریق ADB Forward و هدر <span className="font-code">X-Sync-Token</span>
+                  اتصال مستقیم گوشی با کابل USB
                 </p>
               </div>
             </div>
 
             <ol className="mt-4 space-y-2 text-xs leading-6 text-slate-600 dark:text-slate-300">
-              <li>۱. گوشی را با کابل USB به رایانه وصل کرده و در اپلیکیشن اندروید پل همگام‌سازی USB را روشن کنید.</li>
-              <li>۲. دکمه «اتصال به گوشی» را بزنید و در صورت نمایش پیام <span className="font-code">Allow USB debugging</span> روی گوشی، گزینه <span className="font-semibold">OK</span> (و تیک Always allow) را بزنید.</li>
-              <li>۳. کد امنیتی ۴ رقمی نمایش‌داده‌شده در گوشی را وارد کرده و «همگام‌سازی کامل دوطرفه» را اجرا کنید.</li>
+              <li>۱. گوشی را با کابل USB وصل کرده و در اپلیکیشن موبایل، همگام‌سازی USB را روشن کنید.</li>
+              <li>۲. دکمه «اتصال به گوشی» را بزنید و پیام تأیید روی گوشی را قبول کنید.</li>
+              <li>۳. کد ۴ رقمی روی گوشی را وارد کرده و «همگام‌سازی کامل دوطرفه» را بزنید.</li>
             </ol>
 
             {(pinging || syncingAdb) && (
               <div className="mt-4 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs leading-6 text-sky-800 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300">
-                در حال برقراری ارتباط با گوشی... اگر پیام «Allow USB debugging» روی صفحه گوشی ظاهر شد، گزینه OK را بزنید؛ برنامه تا ۲۰ ثانیه منتظر تأیید شما می‌ماند.
+                در حال اتصال به گوشی... در صورت نمایش پیام روی گوشی، گزینه OK را بزنید.
               </div>
             )}
 
@@ -223,8 +223,7 @@ export function SyncView({ branch, onRefresh, onToast }: SyncViewProps) {
               <div className="mt-4 flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
                 <Smartphone className="h-4 w-4 shrink-0" />
                 <span>
-                  متصل به {phoneInfo.device} | {phoneInfo.platform} | نسخه دیتابیس v{phoneInfo.schemaVersion}
-                  {phoneInfo.port ? ` | پورت ${phoneInfo.port}` : ''}
+                  متصل به {phoneInfo.device} | {phoneInfo.platform}
                 </span>
               </div>
             )}
@@ -287,15 +286,14 @@ export function SyncView({ branch, onRefresh, onToast }: SyncViewProps) {
               <div>
                 <h3 className="text-[1.14rem] font-semibold">روش دوم | انتقال فایل USB بدون USB Debugging</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  تبادل مستقیم فایل استاندارد <span className="font-code">TaminNet-Sync.json</span> از طریق MTP
+                  تبادل فایل <span className="font-code">TaminNet-Sync.json</span>
                 </p>
               </div>
             </div>
 
             <ol className="mt-4 space-y-2 text-xs leading-6 text-slate-600 dark:text-slate-300">
-              <li>۱. در گوشی دکمه «ذخیره بسته همگام‌سازی برای ویندوز» را بزنید و فایل JSON را از طریق کابل USB روی سیستم انتخاب کنید.</li>
-              <li>۲. پس از ادغام هوشمند در ویندوز، نسخه ادغام‌شده را ذخیره کرده و روی گوشی کپی کنید.</li>
-              <li>۳. از هر دو فرمت چندشعبه‌ای <span className="font-code">TAMIN_NET_USB_SYNC</span> و تک‌شعبه‌ای <span className="font-code">BranchBackupSnapshot</span> پشتیبانی می‌شود.</li>
+              <li>۱. در گوشی خروجی همگام‌سازی بگیرید و فایل JSON را در اینجا انتخاب کنید.</li>
+              <li>۲. پس از ادغام، فایل خروجی را ذخیره کرده و روی گوشی کپی کنید.</li>
             </ol>
           </div>
 

@@ -176,7 +176,7 @@ function TaminNetShell() {
 
   useEffect(() => {
     loadBranchesAndOptions()
-      .catch(() => showToast('خطا در اتصال به دیتابیس محلی', 'error'))
+      .catch(() => showToast('خطا در بارگذاری اطلاعات برنامه', 'error'))
       .finally(() => setInitializing(false));
   }, [loadBranchesAndOptions, showToast]);
 
@@ -334,7 +334,7 @@ function TaminNetShell() {
           onBranchCreated={(created) => {
             setBranches([created]);
             handleSwitchBranch(created.id);
-            showToast(`شعبه ${created.branchName} با ۱۶ واحد استاندارد و ۶ پچ‌پنل A تا F ایجاد شد.`);
+            showToast(`شعبه ${created.branchName} با موفقیت ایجاد شد.`);
           }}
           onSyncImported={async () => {
             await loadBranchesAndOptions();
@@ -653,7 +653,7 @@ function TaminNetShell() {
       <DesktopModal
         open={quickSearchOpen}
         title="جستجوی سریع سراسری"
-        subtitle={`جستجو در تجهیزات، پرسنل، پورت‌های شبکه، تیکت‌ها و قطعات مصرفی شعبه ${activeBranch.branchName}`}
+        subtitle={`شعبه ${activeBranch.branchName}`}
         onClose={() => {
           setQuickSearchOpen(false);
           setQuickSearchQuery('');
@@ -675,7 +675,7 @@ function TaminNetShell() {
 
           {!quickSearchQuery.trim() ? (
             <div className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-              عبارتی برای جستجو وارد کنید — با کلیک روی هر نتیجه مستقیماً به بخش مربوطه منتقل می‌شوید.
+              عبارتی برای جستجو وارد کنید.
             </div>
           ) : globalSearchResults.total === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
@@ -861,7 +861,7 @@ function TaminNetShell() {
       <DesktopModal
         open={alertsOpen}
         title="مرکز هشدارها و وضعیت شعبه"
-        subtitle={`پایش تداخل IP، تیکت‌های باز، وضعیت قطعات مصرفی و تجهیزات فاقد برچسب شعبه ${activeBranch.branchName}`}
+        subtitle={`شعبه ${activeBranch.branchName}`}
         onClose={() => setAlertsOpen(false)}
         maxWidthClass="max-w-xl"
       >

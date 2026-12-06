@@ -193,7 +193,7 @@ export function DashboardView({
             <div>
               <h3 className="text-base font-bold">شروع سریع راه‌اندازی شعبه {branch.branchName}</h3>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                ۱۶ واحد استاندارد و ۶ پچ‌پنل شبکه (۱۴۴ پورت) به‌صورت خودکار ایجاد شده‌اند. برای شروع، پرسنل یا اولین تجهیز شعبه را ثبت کنید.
+                برای شروع، پرسنل یا اولین تجهیز شعبه را ثبت کنید.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">

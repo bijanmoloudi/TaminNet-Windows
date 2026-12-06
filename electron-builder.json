@@ -11,6 +11,20 @@
     "electron/**/*",
     "package.json"
   ],
+  "asarUnpack": [
+    "electron/icon.ico",
+    "electron/icon.png"
+  ],
+  "extraResources": [
+    {
+      "from": "electron/icon.ico",
+      "to": "icon.ico"
+    },
+    {
+      "from": "electron/icon.png",
+      "to": "icon.png"
+    }
+  ],
   "win": {
     "icon": "electron/icon.ico",
     "signAndEditExecutable": false,
@@ -33,7 +47,8 @@
     "shortcutName": "TaminNet",
     "installerIcon": "electron/icon.ico",
     "uninstallerIcon": "electron/icon.ico",
-    "installerHeaderIcon": "electron/icon.ico"
+    "installerHeaderIcon": "electron/icon.ico",
+    "include": "electron/installer.nsh"
   },
   "portable": {
     "artifactName": "TaminNet-Portable-${version}.exe"

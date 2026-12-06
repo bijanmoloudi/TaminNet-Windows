@@ -172,11 +172,7 @@ export function BranchesView({
           seedStandardLocations: modalForm.seedStandardLocations,
         });
         onSwitchBranch(created.id);
-        onToast(
-          modalForm.seedStandardLocations
-            ? 'شعبه جدید با ۱۶ واحد استاندارد و ۶ پچ‌پنل A تا F ایجاد شد.'
-            : 'شعبه جدید با ۶ پچ‌پنل A تا F ایجاد شد.'
-        );
+        onToast('شعبه جدید با موفقیت ایجاد شد.');
       }
       setModalOpen(false);
       await onRefreshAll();
@@ -208,7 +204,7 @@ export function BranchesView({
         <div>
           <h2 className="text-[1.43rem] font-bold">مدیریت شعبات</h2>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            {`${toPersianDigits(branches.length)} شعبه مستقل ثبت‌شده | ایزوله‌سازی کامل اطلاعات هر شعبه`}
+            {`${toPersianDigits(branches.length)} شعبه ثبت‌شده`}
           </p>
         </div>
 
@@ -450,11 +446,7 @@ export function BranchesView({
       <DesktopModal
         open={modalOpen}
         title={editingBranch ? 'ویرایش مشخصات شعبه' : 'تعریف شعبه جدید'}
-        subtitle={
-          editingBranch
-            ? `کد شعبه ${editingBranch.branchCode}`
-            : 'با ایجاد شعبه جدید، ۱۶ واحد استاندارد و ۶ پچ‌پنل A تا F به‌صورت خودکار تعریف می‌شوند'
-        }
+        subtitle={editingBranch ? `کد شعبه ${editingBranch.branchCode}` : undefined}
         onClose={() => setModalOpen(false)}
         maxWidthClass="max-w-lg"
         onSubmit={handleSaveModal}
@@ -549,7 +541,7 @@ export function BranchesView({
                   این شعبه ادغامی است
                 </div>
                 <p className="mt-0.5 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
-                  با فعال‌سازی، رنج IP دوم فقط هنگام ثبت تجهیزات ویندوزی روی همان یک نود شبکه نمایش داده می‌شود
+                  فعال‌سازی رنج IP دوم برای تجهیزات ویندوزی
                 </p>
               </div>
               <button
@@ -597,10 +589,10 @@ export function BranchesView({
             <div className="surface-subtle flex items-center justify-between gap-3 rounded-xl p-3.5 sm:col-span-2">
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                  ایجاد ۱۶ واحد استاندارد شعبه
+                  ایجاد واحدهای استاندارد شعبه
                 </div>
                 <p className="mt-0.5 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
-                  ۱۶ واحد اداری استاندارد به‌صورت خودکار ایجاد شوند (۶ پچ‌پنل A تا F همیشه ساخته می‌شوند)
+                  ایجاد خودکار واحدهای اداری پیش‌فرض شعبه
                 </p>
               </div>
               <button

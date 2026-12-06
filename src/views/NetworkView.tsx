@@ -915,7 +915,7 @@ export function NetworkView({
       <DesktopModal
         open={Boolean(renamePanelTarget)}
         title={`تغییر نام پچ‌پنل ${renamePanelTarget || ''}`}
-        subtitle="کد تمام پورت‌های این پنل و نود شبکه تجهیزات متصل به‌صورت خودکار به‌روزرسانی می‌شود"
+        subtitle="کد پورت‌ها و نود تجهیزات متصل به‌صورت خودکار به‌روزرسانی می‌شود"
         onClose={() => setRenamePanelTarget(null)}
         maxWidthClass="max-w-md"
         onSubmit={handleRenamePanel}

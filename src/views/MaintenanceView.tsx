@@ -737,7 +737,7 @@ export function MaintenanceView({
       <DesktopModal
         open={logModalOpen}
         title="ثبت لاگ سرویس دوره‌ای"
-        subtitle="ثبت اقدامات پیشگیرانه، بررسی رک یا سرویس‌های دوره‌ای شعبه"
+        subtitle="ثبت گزارش سرویس دوره‌ای شعبه"
         onClose={() => setLogModalOpen(false)}
         maxWidthClass="max-w-lg"
         onSubmit={handleSaveLog}

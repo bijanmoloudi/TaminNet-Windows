@@ -1224,7 +1224,7 @@ export function ConsumablesView({
             {editingItem ? 'ویرایش کالای سریال‌دار' : 'ثبت کالای سریال‌دار جدید در انبار'}
           </span>
         }
-        subtitle="ثبت قطعه مصرفی با شماره سریال یکتا برای ردیابی کامل تحویل و جابجایی"
+        subtitle="ثبت قطعه مصرفی با شماره سریال"
         onClose={() => setItemModalOpen(false)}
         maxWidthClass="max-w-2xl"
         onSubmit={handleSaveItem}

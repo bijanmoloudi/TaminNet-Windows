@@ -182,7 +182,7 @@ export function SettingsView({
     return {
       title: 'بازگردانی کامل سامانه به حالت اولیه',
       step1Message:
-        'تمامی شعبات، اموال، پرسنل، شبکه، تیکت‌ها و قطعات مصرفی از دیتابیس محلی حذف شده و برنامه به صفحه راه‌اندازی اولیه برمی‌گردد.',
+        'تمامی شعبات، اموال، پرسنل، شبکه، تیکت‌ها و قطعات مصرفی حذف شده و برنامه به صفحه راه‌اندازی اولیه برمی‌گردد.',
       step2Prompt: 'این عملیات غیرقابل بازگشت است. تنها در صورتی ادامه دهید که پشتیبان کامل دارید.',
       confirmKeyword: 'حذف کامل',
       finalActionLabel: 'پاکسازی و بازگردانی کامل',
@@ -195,11 +195,11 @@ export function SettingsView({
         <div>
           <h2 className="text-[1.43rem] font-bold">تنظیمات اپلیکیشن</h2>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            رنج IP شبکه و حالت شعبه ادغامی | ظاهر و نمایش برنامه | پشتیبان‌گیری و بازیابی | پاکسازی
+            تنظیمات شبکه، ظاهر، پشتیبان‌گیری و پاکسازی
           </p>
         </div>
         <div className="surface-subtle rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">
-          نسخه ۱.۵ | پروتکل همگام‌سازی ۹
+          نسخه ۱.۵
         </div>
       </div>
 
@@ -210,7 +210,7 @@ export function SettingsView({
           <div>
             <h3 className="text-[1.14rem] font-semibold">۱. رنج IP شبکه و حالت شعبه ادغامی</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              پیکربندی پیشوند IP شعبه فعال ({activeBranch.branchName}) و فعال‌سازی اختیاری رنج IP دوم ویندوز برای شعب ادغامی
+              تنظیم رنج IP شعبه {activeBranch.branchName}
             </p>
           </div>
         </div>
@@ -252,7 +252,7 @@ export function SettingsView({
                 این شعبه ادغامی است
               </div>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                با فعال‌سازی، رنج IP دوم فقط هنگام ثبت تجهیزات ویندوزی روی همان یک نود شبکه نمایش داده می‌شود
+                فعال‌سازی رنج IP دوم برای تجهیزات ویندوزی
               </p>
             </div>
             <button
@@ -300,7 +300,7 @@ export function SettingsView({
           <div>
             <h3 className="text-[1.14rem] font-semibold">۲. ظاهر و نمایش برنامه</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              تغییرات حالت نمایش، تم رنگی و اندازه فونت بلافاصله روی کل سامانه اعمال می‌شوند.
+              تنظیم حالت نمایش، تم رنگی و اندازه فونت
             </p>
           </div>
         </div>
@@ -423,7 +423,7 @@ export function SettingsView({
           <div>
             <h3 className="text-[1.14rem] font-semibold">۳. پشتیبان‌گیری و بازیابی اطلاعات</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              تهیه نسخه پشتیبان کامل JSON با فرمت استاندارد v9 (سازگار با v8 و v7)، بازیابی فایل پشتیبان و دسترسی به همگام‌سازی USB
+              تهیه و بازیابی فایل پشتیبان (JSON)
             </p>
           </div>
         </div>
@@ -477,7 +477,7 @@ export function SettingsView({
           <div>
             <h3 className="text-[1.14rem] font-semibold">۴. بازگردانی به پیش‌فرض و پاکسازی</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              تمامی عملیات این بخش دارای هشدار تأیید دو مرحله‌ای هستند.
+              عملیات این بخش با تأیید دو مرحله‌ای انجام می‌شود.
             </p>
           </div>
         </div>
@@ -521,7 +521,7 @@ export function SettingsView({
             <div>
               <div className="text-sm font-semibold">بازگردانی کارخانه‌ای سامانه</div>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                حذف کل شعبات و دیتابیس و بازگشت به صفحه راه‌اندازی اولیه تمیز
+                حذف کل اطلاعات و بازگشت به صفحه راه‌اندازی اولیه
               </p>
             </div>
             <button
