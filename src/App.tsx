@@ -1,18 +1,23 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
+  Bell,
   Building2,
+  CheckCircle2,
   FileSpreadsheet,
   HardDrive,
   LayoutDashboard,
   ListChecks,
   Network,
   Package,
+  Search,
   Settings,
   Usb,
   Users,
   Wrench,
 } from 'lucide-react';
 import { api } from './api/client';
+import { DesktopModal } from './components/DesktopModal';
 import { InitialSetupView } from './components/InitialSetupView';
 import { ThemeProvider } from './context/ThemeContext';
 import type {
@@ -28,8 +33,8 @@ import type {
   MaintenanceTicket,
   NetworkNode,
 } from './types/taminnet';
-import { formatBranchRanges } from './utils/format';
-import { formatJalaliLong, toPersianDigits } from './utils/jalali';
+import { buildAssetDisplayTitle, formatBranchRanges, isUnlabeledAsset } from './utils/format';
+import { formatJalaliLong, toEnglishDigits, toPersianDigits } from './utils/jalali';
 import { AssetsView } from './views/AssetsView';
 import { BranchesView } from './views/BranchesView';
 import { ConsumablesView } from './views/ConsumablesView';
@@ -94,10 +99,25 @@ function TaminNetShell() {
   const [configOptions, setConfigOptions] = useState<ConfigOption[]>([]);
   const [loadingBranchData, setLoadingBranchData] = useState(false);
 
+  const [quickSearchOpen, setQuickSearchOpen] = useState(false);
+  const [quickSearchQuery, setQuickSearchQuery] = useState('');
+  const [alertsOpen, setAlertsOpen] = useState(false);
+
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
     setToast({ message, type });
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setQuickSearchOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   useEffect(() => {
@@ -180,6 +200,123 @@ function TaminNetShell() {
   };
 
   const activeBranch = branches.find((b) => b.id === activeBranchId) || null;
+
+  const globalSearchResults = useMemo(() => {
+    const raw = quickSearchQuery.trim();
+    if (!raw) {
+      return { assets: [], employees: [], nodes: [], tickets: [], consumables: [], total: 0 };
+    }
+    const q = toEnglishDigits(raw).toLowerCase();
+    const matchText = (...parts: Array<string | number | null | undefined>) =>
+      toEnglishDigits(parts.filter(Boolean).join(' ')).toLowerCase().includes(q);
+
+    const matchedAssets = assets
+      .filter((a) =>
+        matchText(
+          a.assetCode,
+          a.category,
+          a.computerType,
+          a.brand,
+          a.model,
+          a.caseName,
+          a.motherboard,
+          a.serialNumber,
+          a.networkNode,
+          a.ipAddress,
+          a.secondaryIpAddress,
+          a.currentEmployeeName,
+          a.currentLocationName
+        )
+      )
+      .slice(0, 8);
+
+    const matchedEmployees = employees
+      .filter((e) =>
+        matchText(
+          e.fullName,
+          e.personnelNumber,
+          e.nationalCode,
+          e.defaultLocation,
+          e.roleTitle,
+          e.phoneNumber,
+          e.extensionNumber
+        )
+      )
+      .slice(0, 6);
+
+    const matchedNodes = nodes
+      .filter((n) =>
+        matchText(
+          n.nodeCode,
+          n.patchPanel,
+          n.ipAddress,
+          n.secondaryIpAddress,
+          n.connectedDeviceTitle,
+          n.locationOrUser,
+          n.rackLocation
+        )
+      )
+      .slice(0, 6);
+
+    const matchedTickets = tickets
+      .filter((t) =>
+        matchText(
+          t.ticketNumber,
+          t.assetCode,
+          t.assetTitle,
+          t.issueDescription,
+          t.employeeName,
+          t.vendorOrServiceCenter,
+          t.status
+        )
+      )
+      .slice(0, 6);
+
+    const matchedConsumables = consumables
+      .filter((c) =>
+        matchText(
+          c.serialNumber,
+          c.name,
+          c.category,
+          c.brand,
+          c.model,
+          c.currentEmployeeName,
+          c.currentAssetCode
+        )
+      )
+      .slice(0, 6);
+
+    return {
+      assets: matchedAssets,
+      employees: matchedEmployees,
+      nodes: matchedNodes,
+      tickets: matchedTickets,
+      consumables: matchedConsumables,
+      total:
+        matchedAssets.length +
+        matchedEmployees.length +
+        matchedNodes.length +
+        matchedTickets.length +
+        matchedConsumables.length,
+    };
+  }, [quickSearchQuery, assets, employees, nodes, tickets, consumables]);
+
+  const alertsData = useMemo(() => {
+    const ipConflicts = summary?.ipConflicts || [];
+    const openTickets = tickets.filter((t) => t.status !== 'تکمیل شده');
+    const faultyConsumables = consumables.filter((c) => c.status === 'خراب / اسقاط');
+    const inStockConsumables = consumables.filter((c) => (c.status || 'موجود در انبار') === 'موجود در انبار').length;
+    const unlabeledAssets = assets.filter((a) => isUnlabeledAsset(a));
+    const badgeCount = ipConflicts.length + openTickets.length + faultyConsumables.length;
+    return {
+      ipConflicts,
+      openTickets,
+      faultyConsumables,
+      inStockConsumables,
+      unlabeledAssets,
+      badgeCount,
+    };
+  }, [summary, tickets, consumables, assets]);
 
   if (initializing) {
     return (
@@ -332,7 +469,35 @@ function TaminNetShell() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setQuickSearchOpen(true)}
+              className="btn-secondary inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0"
+              title="جستجوی سریع در تجهیزات، پرسنل، پورت‌ها و تیکت‌ها (Ctrl+K)"
+            >
+              <Search className="h-3.5 w-3.5 text-slate-400" />
+              <span>جستجوی سریع</span>
+              <span className="font-code hidden rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] text-slate-400 xl:inline dark:border-slate-700 dark:bg-slate-800">
+                Ctrl+K
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAlertsOpen(true)}
+              className="btn-secondary relative inline-flex h-9 w-9 items-center justify-center rounded-lg shrink-0"
+              title="مرکز هشدارها و وضعیت شعبه"
+              aria-label="مرکز هشدارها"
+            >
+              <Bell className="h-4 w-4 text-slate-600 dark:text-slate-300" />
+              {alertsData.badgeCount > 0 && (
+                <span className="absolute -top-1 -left-1 flex min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-4 text-white shadow-xs">
+                  {toPersianDigits(alertsData.badgeCount > 99 ? 99 : alertsData.badgeCount)}
+                </span>
+              )}
+            </button>
+
             <div className="flex items-center gap-2">
               <label
                 htmlFor="header-branch-switcher"
@@ -483,6 +648,347 @@ function TaminNetShell() {
           )}
         </main>
       </div>
+
+      {/* Global Quick Search Modal */}
+      <DesktopModal
+        open={quickSearchOpen}
+        title="جستجوی سریع سراسری"
+        subtitle={`جستجو در تجهیزات، پرسنل، پورت‌های شبکه، تیکت‌ها و قطعات مصرفی شعبه ${activeBranch.branchName}`}
+        onClose={() => {
+          setQuickSearchOpen(false);
+          setQuickSearchQuery('');
+        }}
+        maxWidthClass="max-w-2xl"
+      >
+        <div className="space-y-4">
+          <div className="relative">
+            <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              autoFocus
+              value={quickSearchQuery}
+              onChange={(e) => setQuickSearchQuery(e.target.value)}
+              placeholder="کد اموال، نام همکار، کد نود، آدرس IP، شماره سریال یا شماره تیکت را تایپ کنید..."
+              className="input-field h-11 w-full rounded-xl pl-4 pr-10 text-sm"
+            />
+          </div>
+
+          {!quickSearchQuery.trim() ? (
+            <div className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+              عبارتی برای جستجو وارد کنید — با کلیک روی هر نتیجه مستقیماً به بخش مربوطه منتقل می‌شوید.
+            </div>
+          ) : globalSearchResults.total === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+              هیچ موردی مطابق با «{quickSearchQuery.trim()}» در این شعبه یافت نشد.
+            </div>
+          ) : (
+            <div className="max-h-[420px] space-y-4 overflow-y-auto pl-1">
+              {globalSearchResults.assets.length > 0 && (
+                <div>
+                  <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    <HardDrive className="h-3.5 w-3.5" />
+                    تجهیزات ({toPersianDigits(globalSearchResults.assets.length)})
+                  </div>
+                  <div className="space-y-1">
+                    {globalSearchResults.assets.map((a) => (
+                      <button
+                        key={a.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveTab('assets');
+                          setQuickSearchOpen(false);
+                          setQuickSearchQuery('');
+                        }}
+                        className="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-white px-3.5 py-2 text-right text-xs transition-colors hover:border-[var(--tamin-primary)] dark:border-slate-800 dark:bg-slate-900/60"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-code font-bold text-[var(--tamin-primary)]">{a.assetCode}</span>
+                          <span className="mx-2 text-slate-300">|</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-100">
+                            {buildAssetDisplayTitle(a)}
+                          </span>
+                          {a.currentEmployeeName && (
+                            <span className="mr-2 text-slate-500 dark:text-slate-400">
+                              ({a.currentEmployeeName})
+                            </span>
+                          )}
+                        </div>
+                        <span className="font-code shrink-0 text-[11px] text-slate-500">
+                          {a.ipAddress || a.networkNode || a.status}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {globalSearchResults.employees.length > 0 && (
+                <div>
+                  <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    <Users className="h-3.5 w-3.5" />
+                    پرسنل ({toPersianDigits(globalSearchResults.employees.length)})
+                  </div>
+                  <div className="space-y-1">
+                    {globalSearchResults.employees.map((emp) => (
+                      <button
+                        key={emp.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveTab('people');
+                          setQuickSearchOpen(false);
+                          setQuickSearchQuery('');
+                        }}
+                        className="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-white px-3.5 py-2 text-right text-xs transition-colors hover:border-[var(--tamin-primary)] dark:border-slate-800 dark:bg-slate-900/60"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-semibold text-slate-800 dark:text-slate-100">{emp.fullName}</span>
+                          {emp.defaultLocation && (
+                            <span className="mr-2 text-slate-500 dark:text-slate-400">· {emp.defaultLocation}</span>
+                          )}
+                        </div>
+                        <span className="font-code shrink-0 text-[11px] text-slate-500">
+                          {emp.personnelNumber || emp.extensionNumber || emp.roleTitle}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {globalSearchResults.nodes.length > 0 && (
+                <div>
+                  <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    <Network className="h-3.5 w-3.5" />
+                    پورت‌های شبکه ({toPersianDigits(globalSearchResults.nodes.length)})
+                  </div>
+                  <div className="space-y-1">
+                    {globalSearchResults.nodes.map((n) => (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveTab('network');
+                          setQuickSearchOpen(false);
+                          setQuickSearchQuery('');
+                        }}
+                        className="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-white px-3.5 py-2 text-right text-xs transition-colors hover:border-[var(--tamin-primary)] dark:border-slate-800 dark:bg-slate-900/60"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-code font-bold text-[var(--tamin-primary)]">{n.nodeCode}</span>
+                          <span className="mx-2 text-slate-300">|</span>
+                          <span className="text-slate-700 dark:text-slate-200">
+                            {n.connectedDeviceTitle || n.locationOrUser || 'پورت آزاد'}
+                          </span>
+                        </div>
+                        <span className="font-code shrink-0 text-[11px] text-slate-500">
+                          {n.ipAddress || n.rackLocation}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {globalSearchResults.tickets.length > 0 && (
+                <div>
+                  <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    <Wrench className="h-3.5 w-3.5" />
+                    تیکت‌های تعمیرات ({toPersianDigits(globalSearchResults.tickets.length)})
+                  </div>
+                  <div className="space-y-1">
+                    {globalSearchResults.tickets.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveTab('maintenance');
+                          setQuickSearchOpen(false);
+                          setQuickSearchQuery('');
+                        }}
+                        className="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-white px-3.5 py-2 text-right text-xs transition-colors hover:border-[var(--tamin-primary)] dark:border-slate-800 dark:bg-slate-900/60"
+                      >
+                        <div className="min-w-0 truncate">
+                          <span className="font-code font-bold text-[var(--tamin-primary)]">{t.ticketNumber}</span>
+                          <span className="mx-2 text-slate-300">|</span>
+                          <span className="text-slate-700 dark:text-slate-200">{t.issueDescription}</span>
+                        </div>
+                        <span className="shrink-0 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                          {t.status}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {globalSearchResults.consumables.length > 0 && (
+                <div>
+                  <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    <Package className="h-3.5 w-3.5" />
+                    قطعات مصرفی ({toPersianDigits(globalSearchResults.consumables.length)})
+                  </div>
+                  <div className="space-y-1">
+                    {globalSearchResults.consumables.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveTab('consumables');
+                          setQuickSearchOpen(false);
+                          setQuickSearchQuery('');
+                        }}
+                        className="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-white px-3.5 py-2 text-right text-xs transition-colors hover:border-[var(--tamin-primary)] dark:border-slate-800 dark:bg-slate-900/60"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-code font-bold text-[var(--tamin-primary)]">
+                            {c.serialNumber || '—'}
+                          </span>
+                          <span className="mx-2 text-slate-300">|</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-100">{c.name}</span>
+                        </div>
+                        <span className="shrink-0 text-[11px] text-slate-500">{c.status}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </DesktopModal>
+
+      {/* Alerts Center Modal */}
+      <DesktopModal
+        open={alertsOpen}
+        title="مرکز هشدارها و وضعیت شعبه"
+        subtitle={`پایش تداخل IP، تیکت‌های باز، وضعیت قطعات مصرفی و تجهیزات فاقد برچسب شعبه ${activeBranch.branchName}`}
+        onClose={() => setAlertsOpen(false)}
+        maxWidthClass="max-w-xl"
+      >
+        <div className="space-y-3.5">
+          {alertsData.badgeCount === 0 && alertsData.unlabeledAssets.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 py-8 text-center dark:border-emerald-900/60 dark:bg-emerald-950/30">
+              <CheckCircle2 className="h-8 w-8 text-emerald-600 dark:text-emerald-400" />
+              <div className="text-sm font-bold text-emerald-800 dark:text-emerald-200">
+                همه شاخص‌های شعبه در وضعیت عادی است
+              </div>
+              <p className="text-xs text-emerald-700/80 dark:text-emerald-300/80">
+                تداخل IP، تیکت باز یا قطعه مصرفی معیوب ثبت نشده است.
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* IP Conflicts */}
+              {alertsData.ipConflicts.length > 0 && (
+                <div className="rounded-xl border border-red-200 bg-red-50/80 p-3.5 dark:border-red-900/60 dark:bg-red-950/30">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-red-700 dark:text-red-300">
+                      <AlertTriangle className="h-4 w-4" />
+                      تداخل آدرس IP ({toPersianDigits(alertsData.ipConflicts.length)} مورد)
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('network');
+                        setAlertsOpen(false);
+                      }}
+                      className="rounded-md bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-700"
+                    >
+                      بررسی در شبکه
+                    </button>
+                  </div>
+                  <div className="mt-2 space-y-1 text-xs text-red-800 dark:text-red-200">
+                    {alertsData.ipConflicts.slice(0, 5).map((cf) => (
+                      <div key={cf.ip} className="truncate">
+                        <span className="font-code font-bold">{cf.ip}</span>: {cf.items.join(' · ')}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Open Maintenance Tickets */}
+              {alertsData.openTickets.length > 0 && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 dark:border-amber-900/60 dark:bg-amber-950/30">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-amber-800 dark:text-amber-300">
+                      <Wrench className="h-4 w-4" />
+                      تیکت‌های باز تعمیرات ({toPersianDigits(alertsData.openTickets.length)} مورد)
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('maintenance');
+                        setAlertsOpen(false);
+                      }}
+                      className="rounded-md bg-amber-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-700"
+                    >
+                      مشاهده تعمیرات
+                    </button>
+                  </div>
+                  <div className="mt-2 space-y-1 text-xs text-amber-900 dark:text-amber-200">
+                    {alertsData.openTickets.slice(0, 4).map((t) => (
+                      <div key={t.id} className="truncate">
+                        <span className="font-code font-semibold">{t.ticketNumber}</span> · {t.assetTitle || t.assetCode || 'تجهیز'} — {t.status}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Consumables Alerts */}
+              {alertsData.faultyConsumables.length > 0 && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5 dark:border-rose-900/60 dark:bg-rose-950/30">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-rose-700 dark:text-rose-300">
+                      <Package className="h-4 w-4" />
+                      قطعات مصرفی خراب / اسقاط ({toPersianDigits(alertsData.faultyConsumables.length)} قلم)
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('consumables');
+                        setAlertsOpen(false);
+                      }}
+                      className="rounded-md bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-700"
+                    >
+                      انبار مصرفی
+                    </button>
+                  </div>
+                  <p className="mt-1.5 text-xs text-rose-800/90 dark:text-rose-200/90">
+                    موجودی سالم در انبار مصرفی: {toPersianDigits(alertsData.inStockConsumables)} قلم
+                  </p>
+                </div>
+              )}
+
+              {/* Unlabeled Assets Summary */}
+              {alertsData.unlabeledAssets.length > 0 && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-900/60">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+                      <HardDrive className="h-4 w-4 text-amber-600" />
+                      تجهیزات فاقد برچسب اموال ({toPersianDigits(alertsData.unlabeledAssets.length)} قلم)
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('assets');
+                        setAlertsOpen(false);
+                      }}
+                      className="btn-secondary rounded-md px-2.5 py-1 text-[11px] font-semibold"
+                    >
+                      مشاهده تجهیزات
+                    </button>
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    این تجهیزات با شناسه موقت <span className="font-code">NT-</span> ثبت شده‌اند و پس از دریافت پلاک اموال قابل به‌روزرسانی هستند.
+                  </p>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </DesktopModal>
 
       {/* Toast Banner */}
       {toast && (

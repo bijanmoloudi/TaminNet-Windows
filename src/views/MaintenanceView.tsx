@@ -73,6 +73,7 @@ export function MaintenanceView({
   });
 
   const [deleteTarget, setDeleteTarget] = useState<MaintenanceTicket | null>(null);
+  const [deleteLogTarget, setDeleteLogTarget] = useState<MaintenanceLog | null>(null);
   const [saving, setSaving] = useState(false);
 
   const repairTypes = configOptions.filter((o) => o.category === 'REPAIR_TYPE').map((o) => o.optionValue);
@@ -224,6 +225,21 @@ export function MaintenanceView({
       await onRefresh();
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'خطا در حذف تیکت', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteLog = async () => {
+    if (!deleteLogTarget) return;
+    setSaving(true);
+    try {
+      await api.deleteMaintenanceLog(deleteLogTarget.id);
+      onToast('گزارش سرویس حذف شد.');
+      setDeleteLogTarget(null);
+      await onRefresh();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در حذف گزارش سرویس', 'error');
     } finally {
       setSaving(false);
     }
@@ -471,9 +487,19 @@ export function MaintenanceView({
                         .join(' | ')}
                     </div>
                   </div>
-                  <div className="text-left text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                    <div>{formatJalaliDateTime(l.loggedAt)}</div>
-                    {l.costAmount > 0 && <div className="mt-0.5 font-medium">{formatCurrencyRial(l.costAmount)}</div>}
+                  <div className="flex items-center gap-3">
+                    <div className="text-left text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                      <div>{formatJalaliDateTime(l.loggedAt)}</div>
+                      {l.costAmount > 0 && <div className="mt-0.5 font-medium">{formatCurrencyRial(l.costAmount)}</div>}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteLogTarget(l)}
+                      title="حذف گزارش سرویس"
+                      className="rounded-lg p-1.5 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
                 </div>
               ))}
@@ -799,6 +825,16 @@ export function MaintenanceView({
         loading={saving}
         onConfirm={handleDeleteTicket}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteLogTarget)}
+        title="حذف گزارش سرویس"
+        message={deleteLogTarget ? `آیا از حذف گزارش «${deleteLogTarget.actionTitle}» مطمئن هستید؟` : ''}
+        confirmLabel="حذف گزارش"
+        loading={saving}
+        onConfirm={handleDeleteLog}
+        onCancel={() => setDeleteLogTarget(null)}
       />
     </div>
   );

@@ -281,11 +281,11 @@ function buildDefaultConfigOptions(): Array<{ category: string; itemGroup: strin
     add('REPAIR_VENDOR', 'ALL', r);
   }
 
-  // TRANSFER_REASON (v1.2)
+  // TRANSFER_REASON (v1.2+)
   for (const r of [
     'تخصیص به همکار',
     'جابجایی بین واحدها',
-    'عودت به انبار IT',
+    'عودت به انبار فناوری اطلاعات',
     'جایگزینی تجهیز معیوب',
     'ارسال جهت اسقاط',
   ]) {
@@ -386,6 +386,7 @@ export async function initDatabase(): Promise<void> {
       currentLocationName TEXT NOT NULL DEFAULT '',
       assignedDate INTEGER,
       lastMaintenanceDate INTEGER,
+      updatedAt INTEGER,
       notes TEXT NOT NULL DEFAULT '',
       FOREIGN KEY (branchId) REFERENCES branches(id) ON DELETE CASCADE
     );
@@ -553,8 +554,9 @@ export async function initDatabase(): Promise<void> {
   ensureColumn('assets', 'secondaryIpAddress', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('network_nodes', 'secondaryIpAddress', "TEXT NOT NULL DEFAULT ''");
 
-  // Safe Schema v8 -> v9 column migration for Unlabeled Equipment (hasAssetTag)
+  // Safe Schema v8 -> v9 column migration for Unlabeled Equipment (hasAssetTag) & recency (updatedAt)
   ensureColumn('assets', 'hasAssetTag', 'INTEGER NOT NULL DEFAULT 1');
+  ensureColumn('assets', 'updatedAt', 'INTEGER');
   db.prepare("UPDATE assets SET hasAssetTag = 0 WHERE UPPER(TRIM(assetCode)) LIKE 'NT-%'").run();
 
   db.exec(`
@@ -638,6 +640,20 @@ export async function initDatabase(): Promise<void> {
 
     db.prepare("UPDATE consumable_issues SET actionType = 'تحویل به همکار' WHERE actionType = 'تحویل اولیه'").run();
     db.prepare("UPDATE consumable_issues SET actionType = 'جابجایی بین همکاران' WHERE actionType = 'جابجایی همکار'").run();
+
+    db.prepare(
+      "UPDATE asset_transfers SET transferReason = 'عودت به انبار فناوری اطلاعات' WHERE transferReason = 'عودت به انبار IT'"
+    ).run();
+    const hasNewTransferReason = db
+      .prepare("SELECT id FROM config_options WHERE category='TRANSFER_REASON' AND optionValue='عودت به انبار فناوری اطلاعات'")
+      .get();
+    if (hasNewTransferReason) {
+      db.prepare("DELETE FROM config_options WHERE category='TRANSFER_REASON' AND optionValue='عودت به انبار IT'").run();
+    } else {
+      db.prepare(
+        "UPDATE config_options SET optionValue='عودت به انبار فناوری اطلاعات' WHERE category='TRANSFER_REASON' AND optionValue='عودت به انبار IT'"
+      ).run();
+    }
   });
   migrateStatusesTx();
 

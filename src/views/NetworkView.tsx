@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, FileSpreadsheet, Plus, Search, Trash2, UserSearch } from 'lucide-react';
+import { AlertTriangle, FileSpreadsheet, Pencil, Plus, Search, Trash2, UserSearch } from 'lucide-react';
 import { api } from '../api/client';
 import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -73,6 +73,8 @@ export function NetworkView({
     rackLocation: 'رک شعبه اصلی',
   });
   const [deletePanelTarget, setDeletePanelTarget] = useState<string | null>(null);
+  const [renamePanelTarget, setRenamePanelTarget] = useState<string | null>(null);
+  const [renamePanelValue, setRenamePanelValue] = useState('');
   const [saving, setSaving] = useState(false);
 
   const subnetPrefix = normalizeSubnetPrefix(branch.subnetPrefix || '172.31.11.');
@@ -270,6 +272,26 @@ export function NetworkView({
     }
   };
 
+  const handleRenamePanel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!renamePanelTarget) return;
+    const nextLabel = renamePanelValue.trim().toUpperCase();
+    if (!nextLabel) return;
+    setSaving(true);
+    try {
+      const res = await api.renamePatchPanel(branch.id, renamePanelTarget, nextLabel);
+      onToast(`پچ‌پنل ${renamePanelTarget} به ${res.patchPanel} تغییر نام یافت (${toPersianDigits(res.updated)} پورت به‌روزرسانی شد).`);
+      setActivePanel(res.patchPanel);
+      setRenamePanelTarget(null);
+      setRenamePanelValue('');
+      await onRefresh();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در تغییر نام پچ‌پنل', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleDeletePanel = async () => {
     if (!deletePanelTarget) return;
     setSaving(true);
@@ -338,14 +360,27 @@ export function NetworkView({
             گزارش اکسل شبکه
           </button>
           {selectedPanel && (
-            <button
-              type="button"
-              onClick={() => setDeletePanelTarget(selectedPanel)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:text-red-400 dark:hover:bg-red-950/40 whitespace-nowrap shrink-0"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              حذف پنل {selectedPanel}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setRenamePanelTarget(selectedPanel);
+                  setRenamePanelValue(selectedPanel);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                تغییر نام پنل {selectedPanel}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeletePanelTarget(selectedPanel)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:text-red-400 dark:hover:bg-red-950/40 whitespace-nowrap shrink-0"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                حذف پنل {selectedPanel}
+              </button>
+            </>
           )}
           <button
             type="button"
@@ -875,6 +910,58 @@ export function NetworkView({
         }}
         onClose={() => setEmpPickerOpen(false)}
       />
+
+      {/* Rename Patch Panel Modal */}
+      <DesktopModal
+        open={Boolean(renamePanelTarget)}
+        title={`تغییر نام پچ‌پنل ${renamePanelTarget || ''}`}
+        subtitle="کد تمام پورت‌های این پنل و نود شبکه تجهیزات متصل به‌صورت خودکار به‌روزرسانی می‌شود"
+        onClose={() => setRenamePanelTarget(null)}
+        maxWidthClass="max-w-md"
+        onSubmit={handleRenamePanel}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setRenamePanelTarget(null)}
+              className="btn-secondary rounded-lg px-4 py-2 text-xs font-medium"
+            >
+              انصراف
+            </button>
+            <button
+              type="submit"
+              disabled={saving || !renamePanelValue.trim()}
+              className="btn-primary rounded-lg px-5 py-2 text-xs font-semibold"
+            >
+              {saving ? 'در حال ذخیره...' : 'ثبت نام جدید'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <div>
+            <label className="mb-1.5 block text-xs font-medium">
+              حرف یا کد جدید پچ‌پنل <span className="text-red-600">*</span>
+            </label>
+            <input
+              type="text"
+              dir="ltr"
+              maxLength={6}
+              value={renamePanelValue}
+              onChange={(e) => setRenamePanelValue(e.target.value.toUpperCase())}
+              placeholder="G"
+              className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm font-bold"
+              required
+            />
+          </div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            مثلاً اگر پنل <span className="font-code font-semibold">{renamePanelTarget}</span> را به{' '}
+            <span className="font-code font-semibold">{renamePanelValue.trim().toUpperCase() || 'H'}</span> تغییر دهید،
+            نود <span className="font-code">{renamePanelTarget}01</span> به{' '}
+            <span className="font-code">{renamePanelValue.trim().toUpperCase() || 'H'}01</span> تبدیل می‌شود.
+          </p>
+        </div>
+      </DesktopModal>
 
       <ConfirmDialog
         open={Boolean(deletePanelTarget)}

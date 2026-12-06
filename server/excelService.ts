@@ -83,7 +83,7 @@ function getStatusStyle(status: string): { fill: string; color: string } | null 
   ) {
     return { fill: 'FFFEF3C7', color: 'FFB45309' };
   }
-  if (['اسقاطی', 'اسقاط و راکد', 'خراب / اسقاط', 'بحرانی', 'حیاتی', 'معیوب'].includes(status)) {
+  if (['اسقاطی', 'اسقاط و راکد', 'خراب / اسقاط', 'عودت (خراب / اسقاط)', 'بحرانی', 'حیاتی', 'معیوب'].includes(status)) {
     return { fill: 'FFFEE2E2', color: 'FFDC2626' };
   }
   if (['در انبار', 'آزاد', 'ثبت شده', 'در حال بررسی', 'تحویل به همکار', 'تحویل اولیه'].includes(status)) {
@@ -348,13 +348,13 @@ export async function generateHandoverReceiptBuffer(
     views: [{ rightToLeft: true, state: 'frozen', ySplit: headerRowIdx }],
     pageSetup: {
       paperSize: 9, // A4
-      orientation: 'portrait',
+      orientation: 'landscape',
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 0,
       horizontalDpi: 300,
       verticalDpi: 300,
-      margins: { left: 0.4, right: 0.4, top: 0.45, bottom: 0.55, header: 0.2, footer: 0.25 },
+      margins: { left: 0.35, right: 0.35, top: 0.45, bottom: 0.55, header: 0.2, footer: 0.25 },
       printTitlesRow: `${headerRowIdx}:${headerRowIdx}`,
     },
     headerFooter: {
@@ -364,41 +364,44 @@ export async function generateHandoverReceiptBuffer(
 
   ws.columns = [
     { key: 'rowNum', width: 7 },
-    { key: 'assetCode', width: 16 },
-    { key: 'category', width: 17 },
-    { key: 'title', width: 28 },
-    { key: 'specs', width: 32 },
-    { key: 'serial', width: 19 },
+    { key: 'assetCode', width: 18 },
+    { key: 'category', width: 16 },
+    { key: 'title', width: 24 },
+    { key: 'specs', width: 28 },
+    { key: 'serial', width: 17 },
+    { key: 'networkNode', width: 12 },
+    { key: 'ipAddress', width: 18 },
+    { key: 'status', width: 15 },
   ];
 
   // Official Org Header
-  ws.mergeCells('A1:F1');
+  ws.mergeCells('A1:I1');
   const r1 = ws.getCell('A1');
   r1.value = branch.orgTitle || 'سازمان تأمین اجتماعی';
   r1.font = { name: 'B Nazanin', size: 16, bold: true, color: { argb: 'FF053D70' } };
   r1.alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getRow(1).height = 28;
 
-  ws.mergeCells('A2:F2');
+  ws.mergeCells('A2:I2');
   const r2 = ws.getCell('A2');
   r2.value = `صورتجلسه تحویل تجهیزات و اموال فناوری اطلاعات | ${branch.branchName} | کد شعبه ${toPersianDigits(branch.branchCode || '—')}`;
   r2.font = { name: 'B Nazanin', size: 13, bold: true, color: { argb: 'FF0F172A' } };
   r2.alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getRow(2).height = 24;
 
-  ws.mergeCells('A3:C3');
+  ws.mergeCells('A3:E3');
   ws.getCell('A3').value = `تاریخ تنظیم: ${formatJalali(Date.now(), true)}`;
   ws.getCell('A3').font = { name: 'B Nazanin', size: 11, bold: true };
   ws.getCell('A3').alignment = { horizontal: 'right', vertical: 'middle' };
 
-  ws.mergeCells('D3:F3');
-  ws.getCell('D3').value = `شماره صورتجلسه: ${toPersianDigits(documentNumber || `${branch.branchCode}-${Date.now().toString().slice(-5)}`)}`;
-  ws.getCell('D3').font = { name: 'Tahoma', size: 10, bold: true };
-  ws.getCell('D3').alignment = { horizontal: 'left', vertical: 'middle' };
+  ws.mergeCells('F3:I3');
+  ws.getCell('F3').value = `شماره صورتجلسه: ${toPersianDigits(documentNumber || `${branch.branchCode}-${Date.now().toString().slice(-5)}`)}`;
+  ws.getCell('F3').font = { name: 'Tahoma', size: 10, bold: true };
+  ws.getCell('F3').alignment = { horizontal: 'left', vertical: 'middle' };
   ws.getRow(3).height = 20;
 
   // Recipient Info Box
-  ws.mergeCells('A5:F5');
+  ws.mergeCells('A5:I5');
   const sec1 = ws.getCell('A5');
   sec1.value = 'مشخصات همکار تحویل‌گیرنده';
   sec1.font = { name: 'B Nazanin', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -415,18 +418,20 @@ export async function generateHandoverReceiptBuffer(
   infoRows.forEach((ir, idx) => {
     const rowIdx = 6 + idx;
     ws.getRow(rowIdx).height = 22;
+    ws.mergeCells(`A${rowIdx}:B${rowIdx}`);
     ws.getCell(`A${rowIdx}`).value = ir[0];
-    ws.mergeCells(`B${rowIdx}:C${rowIdx}`);
-    ws.getCell(`B${rowIdx}`).value = ir[1];
-    ws.getCell(`D${rowIdx}`).value = ir[2];
+    ws.mergeCells(`C${rowIdx}:D${rowIdx}`);
+    ws.getCell(`C${rowIdx}`).value = ir[1];
     ws.mergeCells(`E${rowIdx}:F${rowIdx}`);
-    ws.getCell(`E${rowIdx}`).value = ir[3];
+    ws.getCell(`E${rowIdx}`).value = ir[2];
+    ws.mergeCells(`G${rowIdx}:I${rowIdx}`);
+    ws.getCell(`G${rowIdx}`).value = ir[3];
 
-    ['A', 'B', 'C', 'D', 'E', 'F'].forEach((col) => {
+    ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'].forEach((col) => {
       const cell = ws.getCell(`${col}${rowIdx}`);
       cell.border = BORDER_THIN;
       cell.alignment = { horizontal: 'right', vertical: 'middle' };
-      const isLabel = col === 'A' || col === 'D';
+      const isLabel = col === 'A' || col === 'B' || col === 'E' || col === 'F';
       cell.font = { name: isLabel ? 'B Nazanin' : 'Tahoma', size: isLabel ? 11 : 10, bold: isLabel };
       if (isLabel) {
         cell.fill = SUBHEADER_FILL;
@@ -436,7 +441,17 @@ export async function generateHandoverReceiptBuffer(
 
   // Assets Table Header
   ws.getRow(headerRowIdx).height = 26;
-  const headers = ['ردیف', 'کد اموال / شناسه', 'دسته‌بندی', 'شرح تجهیز', 'مشخصات فنی', 'شماره سریال / IP'];
+  const headers = [
+    'ردیف',
+    'کد اموال / شناسه',
+    'دسته‌بندی',
+    'شرح تجهیز',
+    'مشخصات فنی',
+    'شماره سریال',
+    'نود شبکه',
+    'آدرس IP',
+    'وضعیت',
+  ];
   headers.forEach((h, i) => {
     const cell = ws.getRow(headerRowIdx).getCell(i + 1);
     cell.value = h;
@@ -465,7 +480,6 @@ export async function generateHandoverReceiptBuffer(
     const ipPair = supportsDualIp(asset.category, asset.computerType)
       ? formatDualIpPair(asset.ipAddress, asset.secondaryIpAddress)
       : (asset.ipAddress || '').trim();
-    const serialOrIp = [asset.serialNumber, ipPair].filter(Boolean).join(' | ') || '—';
     const codeDisplay = isUnlabeledAsset(asset) ? `${asset.assetCode} (فاقد برچسب)` : asset.assetCode;
 
     const vals = [
@@ -474,22 +488,33 @@ export async function generateHandoverReceiptBuffer(
       asset.computerType ? `${asset.category} | ${asset.computerType}` : asset.category,
       title,
       specs,
-      serialOrIp,
+      asset.serialNumber || '—',
+      asset.networkNode || '—',
+      ipPair || '—',
+      asset.status || 'فعال - تحویل',
     ];
 
     vals.forEach((v, i) => {
       const cell = row.getCell(i + 1);
       cell.value = v;
       cell.border = BORDER_THIN;
-      const isCodeCol = i === 1 || i === 5;
+      const isCodeCol = i === 1 || i === 5 || i === 6 || i === 7;
+      const isStatusCol = i === 8;
       cell.font = { name: isCodeCol ? 'Tahoma' : 'B Nazanin', size: isCodeCol ? 10 : 11, bold: isCodeCol };
       cell.alignment = {
-        horizontal: i === 0 || isCodeCol ? 'center' : 'right',
+        horizontal: i === 0 || isCodeCol || isStatusCol ? 'center' : 'right',
         vertical: 'middle',
         wrapText: true,
       };
       if (idx % 2 === 1) {
         cell.fill = ZEBRA_FILL;
+      }
+      if (isStatusCol) {
+        const stStyle = getStatusStyle(String(v).trim());
+        if (stStyle) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: stStyle.fill } };
+          cell.font = { name: 'B Nazanin', size: 11, bold: true, color: { argb: stStyle.color } };
+        }
       }
     });
     currentRow++;
@@ -497,7 +522,7 @@ export async function generateHandoverReceiptBuffer(
 
   // Commitment Statement
   currentRow += 1;
-  ws.mergeCells(`A${currentRow}:F${currentRow + 1}`);
+  ws.mergeCells(`A${currentRow}:I${currentRow + 1}`);
   const pledgeCell = ws.getCell(`A${currentRow}`);
   pledgeCell.value =
     'اینجانب تحویل‌گیرنده تجهیزات فوق، اقلام مندرج در جدول بالا را به‌صورت سالم و کامل تحویل گرفته و متعهد می‌گردم ضمن نگهداری صحیح و استفاده صرفاً اداری، از هرگونه جابجایی، باز کردن قطعات یا واگذاری به غیر بدون هماهنگی کتبی واحد فناوری اطلاعات شعبه خودداری نمایم.';
@@ -508,17 +533,17 @@ export async function generateHandoverReceiptBuffer(
   ws.getRow(currentRow).height = 24;
   ws.getRow(currentRow + 1).height = 24;
 
-  // 3-Column Signature & Stamp Box
+  // 3-Column Signature & Stamp Box across 9 columns (A..C | D..F | G..I)
   const sigHeaderRow = currentRow + 3;
   ws.getRow(sigHeaderRow).height = 24;
-  ws.mergeCells(`A${sigHeaderRow}:B${sigHeaderRow}`);
-  ws.mergeCells(`C${sigHeaderRow}:D${sigHeaderRow}`);
-  ws.mergeCells(`E${sigHeaderRow}:F${sigHeaderRow}`);
+  ws.mergeCells(`A${sigHeaderRow}:C${sigHeaderRow}`);
+  ws.mergeCells(`D${sigHeaderRow}:F${sigHeaderRow}`);
+  ws.mergeCells(`G${sigHeaderRow}:I${sigHeaderRow}`);
 
   const sigTitles: Array<[string, string]> = [
     [`A${sigHeaderRow}`, `تحویل‌گیرنده: ${employee.fullName}`],
-    [`C${sigHeaderRow}`, `مسئول فناوری اطلاعات شعبه: ${branch.itOfficerName || '—'}`],
-    [`E${sigHeaderRow}`, 'رئیس / معاون شعبه'],
+    [`D${sigHeaderRow}`, `مسئول فناوری اطلاعات شعبه: ${branch.itOfficerName || '—'}`],
+    [`G${sigHeaderRow}`, 'رئیس / معاون شعبه'],
   ];
   sigTitles.forEach(([ref, text]) => {
     const c = ws.getCell(ref);
@@ -531,13 +556,13 @@ export async function generateHandoverReceiptBuffer(
 
   const sigBoxStart = sigHeaderRow + 1;
   const sigBoxEnd = sigHeaderRow + 3;
-  ws.mergeCells(`A${sigBoxStart}:B${sigBoxEnd}`);
-  ws.mergeCells(`C${sigBoxStart}:D${sigBoxEnd}`);
-  ws.mergeCells(`E${sigBoxStart}:F${sigBoxEnd}`);
+  ws.mergeCells(`A${sigBoxStart}:C${sigBoxEnd}`);
+  ws.mergeCells(`D${sigBoxStart}:F${sigBoxEnd}`);
+  ws.mergeCells(`G${sigBoxStart}:I${sigBoxEnd}`);
   for (let r = sigBoxStart; r <= sigBoxEnd; r++) {
     ws.getRow(r).height = 22;
   }
-  [`A${sigBoxStart}`, `C${sigBoxStart}`, `E${sigBoxStart}`].forEach((ref) => {
+  [`A${sigBoxStart}`, `D${sigBoxStart}`, `G${sigBoxStart}`].forEach((ref) => {
     const c = ws.getCell(ref);
     c.value = 'امضاء و مهر';
     c.font = { name: 'B Nazanin', size: 10, color: { argb: 'FF64748B' } };
@@ -819,7 +844,8 @@ export async function generateBranchReportBuffer(
   nodes: NetworkNode[],
   tickets: MaintenanceTicket[],
   consumables: Consumable[],
-  consumableIssues: ConsumableIssue[] = []
+  consumableIssues: ConsumableIssue[] = [],
+  meta?: { employeesCount?: number; locationsCount?: number }
 ): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'تأمین نت';
@@ -830,6 +856,204 @@ export async function generateBranchReportBuffer(
     assets.some((a) => supportsDualIp(a.category, a.computerType) && Boolean((a.secondaryIpAddress || '').trim()));
 
   const unlabeledCount = assets.filter((a) => isUnlabeledAsset(a)).length;
+  const activeAssetsCount = assets.filter((a) => a.status === 'فعال - تحویل' || a.status === 'فعال').length;
+  const storageAssetsCount = assets.filter((a) => a.status === 'موجود در انبار' || a.status === 'در انبار').length;
+  const repairAssetsCount = assets.filter((a) => a.status === 'در انتظار تعمیر' || a.status === 'در حال تعمیر').length;
+  const scrapAssetsCount = assets.filter((a) => a.status === 'اسقاطی' || a.status === 'اسقاط و راکد').length;
+
+  const activePortsCount = nodes.filter((n) => n.status === 'active').length;
+  const reservedPortsCount = nodes.filter((n) => n.status === 'reserved').length;
+  const faultyPortsCount = nodes.filter((n) => n.status === 'faulty').length;
+  const idlePortsCount = nodes.filter((n) => n.status === 'idle').length;
+
+  const openTicketsCount = tickets.filter((t) => t.status !== 'تکمیل شده').length;
+  const doneTicketsCount = tickets.filter((t) => t.status === 'تکمیل شده').length;
+
+  const inStockConsCount = consumables.filter((c) => (c.status || 'موجود در انبار') === 'موجود در انبار').length;
+  const issuedConsCount = consumables.filter((c) => c.status === 'تحویل به همکار').length;
+  const faultyConsCount = consumables.filter((c) => c.status === 'خراب / اسقاط').length;
+
+  // Sheet 0: Executive Summary (خلاصه مدیریتی) — Android Parity
+  const wsSum = wb.addWorksheet('خلاصه مدیریتی', {
+    views: [{ rightToLeft: true }],
+    pageSetup: {
+      paperSize: 9,
+      orientation: 'landscape',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 1,
+      horizontalDpi: 300,
+      verticalDpi: 300,
+      margins: { left: 0.4, right: 0.4, top: 0.45, bottom: 0.55, header: 0.2, footer: 0.25 },
+    },
+    headerFooter: {
+      oddFooter: '&Cصفحه &P از &N',
+    },
+  });
+  wsSum.columns = [
+    { key: 'c1', width: 26 },
+    { key: 'c2', width: 16 },
+    { key: 'c3', width: 26 },
+    { key: 'c4', width: 16 },
+    { key: 'c5', width: 24 },
+    { key: 'c6', width: 16 },
+  ];
+
+  wsSum.mergeCells('A1:F1');
+  wsSum.getCell('A1').value = branch.orgTitle || 'سازمان تأمین اجتماعی';
+  wsSum.getCell('A1').font = { name: 'B Nazanin', size: 16, bold: true, color: { argb: 'FF053D70' } };
+  wsSum.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
+  wsSum.getRow(1).height = 28;
+
+  wsSum.mergeCells('A2:F2');
+  wsSum.getCell('A2').value = `گزارش خلاصه مدیریتی فناوری اطلاعات | ${branch.branchName} | کد شعبه ${toPersianDigits(branch.branchCode || '—')}`;
+  wsSum.getCell('A2').font = { name: 'B Nazanin', size: 13, bold: true, color: { argb: 'FF0F172A' } };
+  wsSum.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle' };
+  wsSum.getRow(2).height = 24;
+
+  wsSum.mergeCells('A3:F3');
+  const subnetDesc = branch.secondarySubnetPrefix
+    ? `رنج شبکه: ${branch.subnetPrefix}x و ${branch.secondarySubnetPrefix}x`
+    : `رنج شبکه: ${branch.subnetPrefix}x`;
+  wsSum.getCell('A3').value = [
+    branch.itOfficerName ? `مسئول فناوری اطلاعات: ${branch.itOfficerName}` : '',
+    subnetDesc,
+    `تاریخ گزارش: ${formatJalali(Date.now(), true)}`,
+  ]
+    .filter(Boolean)
+    .join('  |  ');
+  wsSum.getCell('A3').font = { name: 'B Nazanin', size: 11, bold: true, color: { argb: 'FF334155' } };
+  wsSum.getCell('A3').fill = SUBHEADER_FILL;
+  wsSum.getCell('A3').alignment = { horizontal: 'center', vertical: 'middle' };
+  wsSum.getCell('A3').border = BORDER_THIN;
+  wsSum.getRow(3).height = 22;
+  wsSum.getRow(4).height = 8;
+
+  wsSum.mergeCells('A5:F5');
+  wsSum.getCell('A5').value = 'شاخص‌های کلیدی وضعیت شعبه (KPI)';
+  wsSum.getCell('A5').font = { name: 'B Nazanin', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+  wsSum.getCell('A5').fill = HEADER_FILL;
+  wsSum.getCell('A5').alignment = { horizontal: 'right', vertical: 'middle' };
+  wsSum.getRow(5).height = 25;
+
+  const kpiRows: Array<[string, string, string, string, string, string]> = [
+    [
+      'تعداد کل تجهیزات',
+      toPersianDigits(assets.length),
+      'تجهیزات فعال - تحویل',
+      toPersianDigits(activeAssetsCount),
+      'موجود در انبار تجهیزات',
+      toPersianDigits(storageAssetsCount),
+    ],
+    [
+      'تجهیزات در انتظار / حال تعمیر',
+      toPersianDigits(repairAssetsCount),
+      'تجهیزات اسقاطی',
+      toPersianDigits(scrapAssetsCount),
+      'تجهیزات فاقد برچسب اموال',
+      toPersianDigits(unlabeledCount),
+    ],
+    [
+      'کل پورت‌های پچ‌پنل',
+      toPersianDigits(nodes.length),
+      'پورت‌های فعال / رزرو',
+      `${toPersianDigits(activePortsCount)} / ${toPersianDigits(reservedPortsCount)}`,
+      'پورت‌های آزاد / معیوب',
+      `${toPersianDigits(idlePortsCount)} / ${toPersianDigits(faultyPortsCount)}`,
+    ],
+    [
+      'کل تیکت‌های تعمیرات',
+      toPersianDigits(tickets.length),
+      'تیکت‌های باز (جاری)',
+      toPersianDigits(openTicketsCount),
+      'تیکت‌های تکمیل‌شده',
+      toPersianDigits(doneTicketsCount),
+    ],
+    [
+      'کل قطعات مصرفی سریال‌دار',
+      toPersianDigits(consumables.length),
+      'مصرفی موجود / تحویل‌شده',
+      `${toPersianDigits(inStockConsCount)} / ${toPersianDigits(issuedConsCount)}`,
+      'مصرفی خراب / اسقاط',
+      toPersianDigits(faultyConsCount),
+    ],
+    [
+      'تعداد پرسنل ثبت‌شده',
+      toPersianDigits(meta?.employeesCount ?? 0),
+      'تعداد واحدهای استقرار',
+      toPersianDigits(meta?.locationsCount ?? 0),
+      'کل رویدادهای تحویل مصرفی',
+      toPersianDigits(consumableIssues.length),
+    ],
+  ];
+
+  kpiRows.forEach((kr, idx) => {
+    const rIdx = 6 + idx;
+    const row = wsSum.getRow(rIdx);
+    row.height = 23;
+    kr.forEach((val, cIdx) => {
+      const cell = row.getCell(cIdx + 1);
+      cell.value = val;
+      cell.border = BORDER_THIN;
+      const isLabel = cIdx % 2 === 0;
+      cell.font = { name: isLabel ? 'B Nazanin' : 'Tahoma', size: isLabel ? 11 : 10, bold: true, color: { argb: isLabel ? 'FF334155' : 'FF053D70' } };
+      cell.fill = isLabel ? SUBHEADER_FILL : idx % 2 === 1 ? ZEBRA_FILL : { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
+      cell.alignment = { horizontal: isLabel ? 'right' : 'center', vertical: 'middle' };
+    });
+  });
+
+  // Category Breakdown Table
+  const catSectionRow = 14;
+  wsSum.mergeCells(`A${catSectionRow}:F${catSectionRow}`);
+  wsSum.getCell(`A${catSectionRow}`).value = 'تفکیک تجهیزات شعبه بر اساس دسته‌بندی';
+  wsSum.getCell(`A${catSectionRow}`).font = { name: 'B Nazanin', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+  wsSum.getCell(`A${catSectionRow}`).fill = HEADER_FILL;
+  wsSum.getCell(`A${catSectionRow}`).alignment = { horizontal: 'right', vertical: 'middle' };
+  wsSum.getRow(catSectionRow).height = 25;
+
+  const catHeaderRow = wsSum.getRow(catSectionRow + 1);
+  catHeaderRow.height = 24;
+  ['ردیف', 'دسته‌بندی تجهیز', 'تعداد کل', 'فعال - تحویل', 'موجود در انبار', 'تعمیر / اسقاط'].forEach((h, i) => {
+    const cell = catHeaderRow.getCell(i + 1);
+    cell.value = h;
+    cell.font = { name: 'B Nazanin', size: 11, bold: true, color: { argb: 'FF053D70' } };
+    cell.fill = SUBHEADER_FILL;
+    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    cell.border = BORDER_THIN;
+  });
+
+  const catGroups = new Map<string, { total: number; active: number; storage: number; other: number }>();
+  for (const a of assets) {
+    const cat = a.category || 'سایر';
+    const cur = catGroups.get(cat) || { total: 0, active: 0, storage: 0, other: 0 };
+    cur.total++;
+    if (a.status === 'فعال - تحویل' || a.status === 'فعال') cur.active++;
+    else if (a.status === 'موجود در انبار' || a.status === 'در انبار') cur.storage++;
+    else cur.other++;
+    catGroups.set(cat, cur);
+  }
+  const sortedCats = Array.from(catGroups.entries()).sort((a, b) => b[1].total - a[1].total);
+  sortedCats.forEach(([catName, stats], idx) => {
+    const r = wsSum.getRow(catSectionRow + 2 + idx);
+    r.height = 22;
+    const vals = [
+      toPersianDigits(idx + 1),
+      catName,
+      toPersianDigits(stats.total),
+      toPersianDigits(stats.active),
+      toPersianDigits(stats.storage),
+      toPersianDigits(stats.other),
+    ];
+    vals.forEach((v, i) => {
+      const cell = r.getCell(i + 1);
+      cell.value = v;
+      cell.border = BORDER_THIN;
+      cell.font = { name: i === 1 ? 'B Nazanin' : 'Tahoma', size: i === 1 ? 11 : 10, bold: i === 1 || i === 2 };
+      cell.alignment = { horizontal: i === 1 ? 'right' : 'center', vertical: 'middle' };
+      if (idx % 2 === 1) cell.fill = ZEBRA_FILL;
+    });
+  });
+
   const branchAssetsSummary =
     unlabeledCount > 0
       ? `تعداد کل: ${toPersianDigits(assets.length)} قلم | فاقد برچسب: ${toPersianDigits(unlabeledCount)}`
@@ -1091,14 +1315,15 @@ export async function generateEmployeeTemplateBuffer(): Promise<Buffer> {
       verticalDpi: 300,
     },
   });
+  // Aligned with Android mobile app column order
   ws.columns = [
     { header: 'نام و نام خانوادگی', key: 'fullName', width: 26 },
-    { header: 'کد پرسنلی', key: 'personnelNumber', width: 16 },
+    { header: 'شماره پرسنلی', key: 'personnelNumber', width: 16 },
     { header: 'کد ملی', key: 'nationalCode', width: 16 },
-    { header: 'واحد', key: 'defaultLocation', width: 24 },
-    { header: 'سمت', key: 'roleTitle', width: 20 },
-    { header: 'شماره تماس', key: 'phoneNumber', width: 16 },
-    { header: 'داخلی', key: 'extensionNumber', width: 12 },
+    { header: 'شماره موبایل', key: 'phoneNumber', width: 16 },
+    { header: 'واحد سازمانی', key: 'defaultLocation', width: 24 },
+    { header: 'سمت سازمانی', key: 'roleTitle', width: 24 },
+    { header: 'داخلی تلفن', key: 'extensionNumber', width: 14 },
   ];
   const header = ws.getRow(1);
   header.height = 26;
@@ -1107,6 +1332,25 @@ export async function generateEmployeeTemplateBuffer(): Promise<Buffer> {
     cell.fill = HEADER_FILL;
     cell.alignment = { horizontal: 'center', vertical: 'middle' };
     cell.border = BORDER_HEADER;
+  });
+
+  // 1 sample guidance row matching Android template
+  const sampleRow = ws.addRow({
+    fullName: 'علی رضایی',
+    personnelNumber: '123456',
+    nationalCode: '4431234567',
+    phoneNumber: '09131234567',
+    defaultLocation: 'واحد فناوری اطلاعات',
+    roleTitle: 'مسئول واحد فناوری اطلاعات',
+    extensionNumber: '101',
+  });
+  sampleRow.height = 23;
+  sampleRow.eachCell((cell, colNumber) => {
+    const isCode = colNumber === 2 || colNumber === 3 || colNumber === 4 || colNumber === 7;
+    cell.font = { name: isCode ? 'Tahoma' : 'B Nazanin', size: isCode ? 10 : 11, italic: true, color: { argb: 'FF475569' } };
+    cell.fill = ZEBRA_FILL;
+    cell.alignment = { horizontal: isCode ? 'center' : 'right', vertical: 'middle' };
+    cell.border = BORDER_THIN;
   });
 
   const arrayBuffer = await wb.xlsx.writeBuffer();
@@ -1136,18 +1380,18 @@ export async function parseEmployeesFromExcel(buffer: Buffer): Promise<ParsedEmp
     if (text.includes('نام') || text.includes('fullname') || text.includes('name')) colMap.fullName = colNumber;
     else if (text.includes('پرسنلی') || text.includes('personnel')) colMap.personnelNumber = colNumber;
     else if (text.includes('ملی') || text.includes('national')) colMap.nationalCode = colNumber;
+    else if (text.includes('داخلی') || text.includes('ext')) colMap.extensionNumber = colNumber;
     else if (text.includes('واحد') || text.includes('اتاق') || text.includes('location')) colMap.defaultLocation = colNumber;
     else if (text.includes('سمت') || text.includes('role')) colMap.roleTitle = colNumber;
-    else if (text.includes('تلفن') || text.includes('تماس') || text.includes('موبایل') || text.includes('phone')) colMap.phoneNumber = colNumber;
-    else if (text.includes('داخلی') || text.includes('ext')) colMap.extensionNumber = colNumber;
+    else if (text.includes('موبایل') || text.includes('تماس') || text.includes('تلفن') || text.includes('phone')) colMap.phoneNumber = colNumber;
   });
 
   const idxFullName = colMap.fullName || 1;
   const idxPers = colMap.personnelNumber || 2;
   const idxNat = colMap.nationalCode || 3;
-  const idxLoc = colMap.defaultLocation || 4;
-  const idxRole = colMap.roleTitle || 5;
-  const idxPhone = colMap.phoneNumber || 6;
+  const idxPhone = colMap.phoneNumber || 4;
+  const idxLoc = colMap.defaultLocation || 5;
+  const idxRole = colMap.roleTitle || 6;
   const idxExt = colMap.extensionNumber || 7;
 
   const cellText = (row: ExcelJS.Row, col: number): string => {
@@ -1180,8 +1424,9 @@ export async function parseEmployeesFromExcel(buffer: Buffer): Promise<ParsedEmp
  * Sample UTF-8 BOM CSV template for importing branch employees (mobile & automation compatible).
  */
 export function generateEmployeeCsvTemplateBuffer(): Buffer {
-  const header = 'نام و نام خانوادگی,کد پرسنلی,کد ملی,واحد,سمت,شماره تماس,داخلی\r\n';
-  return Buffer.from('\uFEFF' + header, 'utf8');
+  const header = 'نام و نام خانوادگی,شماره پرسنلی,کد ملی,شماره موبایل,واحد سازمانی,سمت سازمانی,داخلی تلفن\r\n';
+  const sample = 'علی رضایی,123456,4431234567,09131234567,واحد فناوری اطلاعات,مسئول واحد فناوری اطلاعات,101\r\n';
+  return Buffer.from('\uFEFF' + header + sample, 'utf8');
 }
 
 function splitCsvLine(line: string, delimiter: string): string[] {
@@ -1225,18 +1470,18 @@ export function parseEmployeesFromCsv(buffer: Buffer): ParsedEmployeeRow[] {
     if (text.includes('نام') || text.includes('fullname') || text.includes('name')) colMap.fullName = idx;
     else if (text.includes('پرسنلی') || text.includes('personnel')) colMap.personnelNumber = idx;
     else if (text.includes('ملی') || text.includes('national')) colMap.nationalCode = idx;
+    else if (text.includes('داخلی') || text.includes('ext')) colMap.extensionNumber = idx;
     else if (text.includes('واحد') || text.includes('اتاق') || text.includes('location')) colMap.defaultLocation = idx;
     else if (text.includes('سمت') || text.includes('role')) colMap.roleTitle = idx;
-    else if (text.includes('تلفن') || text.includes('تماس') || text.includes('موبایل') || text.includes('phone')) colMap.phoneNumber = idx;
-    else if (text.includes('داخلی') || text.includes('ext')) colMap.extensionNumber = idx;
+    else if (text.includes('موبایل') || text.includes('تماس') || text.includes('تلفن') || text.includes('phone')) colMap.phoneNumber = idx;
   });
 
   const idxFullName = colMap.fullName ?? 0;
   const idxPers = colMap.personnelNumber ?? 1;
   const idxNat = colMap.nationalCode ?? 2;
-  const idxLoc = colMap.defaultLocation ?? 3;
-  const idxRole = colMap.roleTitle ?? 4;
-  const idxPhone = colMap.phoneNumber ?? 5;
+  const idxPhone = colMap.phoneNumber ?? 3;
+  const idxLoc = colMap.defaultLocation ?? 4;
+  const idxRole = colMap.roleTitle ?? 5;
   const idxExt = colMap.extensionNumber ?? 6;
 
   const results: ParsedEmployeeRow[] = [];

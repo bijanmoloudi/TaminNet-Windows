@@ -1518,14 +1518,14 @@ export function AssetsView({
                   toEmployeeId: null,
                   toEmployeeName: '',
                   toLocation: 'انبار فناوری اطلاعات',
-                  transferReason: 'عودت به انبار IT',
+                  transferReason: 'عودت به انبار فناوری اطلاعات',
                   status: 'موجود در انبار',
                 }))
               }
               className="inline-flex items-center gap-1 rounded-md bg-amber-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 whitespace-nowrap"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              عودت به انبار IT
+              عودت به انبار فناوری اطلاعات
             </button>
           </div>
 

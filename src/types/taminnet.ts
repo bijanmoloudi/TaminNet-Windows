@@ -84,6 +84,7 @@ export interface Asset {
   currentLocationName: string;
   assignedDate: number | null;
   lastMaintenanceDate: number | null;
+  updatedAt?: number | null;
   notes: string;
 }
 
@@ -182,7 +183,11 @@ export interface Consumable {
   currentAssetTitle: string;
 }
 
-export type ConsumableActionType = 'تحویل به همکار' | 'جابجایی بین همکاران' | 'عودت به انبار';
+export type ConsumableActionType =
+  | 'تحویل به همکار'
+  | 'جابجایی بین همکاران'
+  | 'عودت به انبار'
+  | 'عودت (خراب / اسقاط)';
 
 export interface ConsumableIssue {
   id: number;
@@ -325,6 +330,7 @@ export const ISSUE_ACTION_TYPES = [
   'تحویل به همکار',
   'جابجایی بین همکاران',
   'عودت به انبار',
+  'عودت (خراب / اسقاط)',
 ] as const;
 
 export const TICKET_STATUSES = [

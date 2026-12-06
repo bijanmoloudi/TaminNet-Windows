@@ -158,6 +158,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ ...payload, branchId }),
     }),
+  deleteMaintenanceLog: (id: number) =>
+    request<{ ok: boolean }>(`/api/maintenance-logs/${id}`, { method: 'DELETE' }),
 
   // Network Nodes
   getNetworkNodes: (branchId: number) => request<NetworkNode[]>(`/api/network-nodes?branchId=${branchId}`),
@@ -166,6 +168,14 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ ...payload, branchId }),
     }),
+  renamePatchPanel: (branchId: number, panel: string, newPanel: string) =>
+    request<{ ok: boolean; patchPanel: string; updated: number }>(
+      `/api/network-nodes/panel/${encodeURIComponent(panel)}/rename?branchId=${branchId}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ newPanel }),
+      }
+    ),
   deletePatchPanel: (branchId: number, panel: string) =>
     request<{ ok: boolean }>(`/api/network-nodes/panel/${encodeURIComponent(panel)}?branchId=${branchId}`, {
       method: 'DELETE',

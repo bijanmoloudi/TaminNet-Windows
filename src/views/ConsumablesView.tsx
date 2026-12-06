@@ -70,7 +70,10 @@ function statusBadgeClass(status: string): string {
 }
 
 function actionBadgeClass(actionType: string): string {
-  if (actionType === 'عودت به انبار') {
+  if (actionType === 'عودت (خراب / اسقاط)') {
+    return 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300';
+  }
+  if (actionType.startsWith('عودت')) {
     return 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300';
   }
   if (actionType === 'جابجایی بین همکاران' || actionType === 'جابجایی همکار') {
@@ -396,7 +399,7 @@ export function ConsumablesView({
     return consumableIssues.filter(
       (i) =>
         i.employeeName === issueForm.employeeName &&
-        i.actionType !== 'عودت به انبار' &&
+        !(i.actionType || '').startsWith('عودت') &&
         (i.category === issueTarget.category || i.consumableName === issueTarget.name)
     );
   }, [issueTarget, issueForm.employeeName, consumableIssues]);
@@ -1129,8 +1132,11 @@ export function ConsumablesView({
                         <div className="relative space-y-4 pr-6 before:absolute before:right-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200 dark:before:bg-slate-700">
                           {group.eventsAsc.map((ev) => {
                             const action = ev.actionType || 'تحویل به همکار';
-                            const isReturn = action === 'عودت به انبار';
-                            const dotColor = isReturn
+                            const isFaultyReturn = action === 'عودت (خراب / اسقاط)';
+                            const isReturn = action.startsWith('عودت');
+                            const dotColor = isFaultyReturn
+                              ? 'bg-red-500'
+                              : isReturn
                               ? 'bg-amber-500'
                               : action === 'جابجایی بین همکاران' || action === 'جابجایی همکار'
                               ? 'bg-indigo-500'

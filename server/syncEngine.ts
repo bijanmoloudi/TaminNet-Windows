@@ -95,6 +95,15 @@ function normalizeSyncWarehouseLabel(raw: unknown): string {
   return v;
 }
 
+function normalizeSyncConsumableActionType(raw: unknown): string {
+  const v = collapseSpaces(raw);
+  if (v === 'تحویل اولیه' || v === 'تحویل به همکار') return 'تحویل به همکار';
+  if (v === 'جابجایی همکار' || v === 'جابجایی بین همکاران') return 'جابجایی بین همکاران';
+  if (v === 'عودت (خراب / اسقاط)') return 'عودت (خراب / اسقاط)';
+  if (v.startsWith('عودت')) return 'عودت به انبار';
+  return v || 'تحویل به همکار';
+}
+
 function chooseValue<T extends string>(
   localVal: T,
   incomingVal: T,
@@ -127,7 +136,7 @@ export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | n
       `SELECT assetCode, category, computerType, brand, model, screenSize, cpuType, cpuSeries, ramSize,
               storageDetails, motherboard, caseName, powerRating, serialNumber, networkNode, ipAddress,
               secondaryIpAddress, macAddress, voipExtension, isNetworkEnabled, hasAssetTag, status, currentEmployeeName,
-              currentLocationName, assignedDate, lastMaintenanceDate, notes
+              currentLocationName, assignedDate, lastMaintenanceDate, updatedAt, notes
        FROM assets WHERE branchId = ? ORDER BY id`
     )
     .all(branchId) as Array<
@@ -536,6 +545,10 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
         const existing = assetByCode.get(codeKey);
 
         if (!existing) {
+          const initialUpdatedAt =
+            Number(incAsset.updatedAt || 0) ||
+            Math.max(Number(incAsset.assignedDate || 0), Number(incAsset.lastMaintenanceDate || 0)) ||
+            Date.now();
           const res = db
             .prepare(
               `INSERT INTO assets (
@@ -543,8 +556,8 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
                 cpuType, cpuSeries, ramSize, storageDetails, motherboard, caseName, powerRating,
                 serialNumber, networkNode, ipAddress, secondaryIpAddress, macAddress, voipExtension, isNetworkEnabled, hasAssetTag,
                 status, currentEmployeeId, currentEmployeeName, currentLocationName,
-                assignedDate, lastMaintenanceDate, notes
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                assignedDate, lastMaintenanceDate, updatedAt, notes
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
             )
             .run(
               branchId,
@@ -575,14 +588,23 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
               normalizeStr(incAsset.currentLocationName),
               incAsset.assignedDate ?? null,
               incAsset.lastMaintenanceDate ?? null,
+              initialUpdatedAt,
               normalizeStr(incAsset.notes)
             );
           const inserted = db.prepare('SELECT * FROM assets WHERE id = ?').get(Number(res.lastInsertRowid)) as Asset;
           assetByCode.set(codeKey, inserted);
           report.assetsAdded++;
         } else {
-          const localFresh = Math.max(existing.assignedDate || 0, existing.lastMaintenanceDate || 0);
-          const incFresh = Math.max(incAsset.assignedDate || 0, incAsset.lastMaintenanceDate || 0);
+          const localFresh = Math.max(
+            Number(existing.updatedAt || 0),
+            Number(existing.assignedDate || 0),
+            Number(existing.lastMaintenanceDate || 0)
+          );
+          const incFresh = Math.max(
+            Number(incAsset.updatedAt || 0),
+            Number(incAsset.assignedDate || 0),
+            Number(incAsset.lastMaintenanceDate || 0)
+          );
           const preferInc = incomingAlwaysWins || (!localAlwaysWins && incFresh > localFresh);
           const nextIsNet = preferInc
             ? (incAsset.isNetworkEnabled ? 1 : existing.isNetworkEnabled)
@@ -628,18 +650,28 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             ? (merged.secondaryIpAddress || '')
             : '';
 
+          const nextUpdatedAt = Math.max(Number(existing.updatedAt || 0), Number(incAsset.updatedAt || 0)) || Date.now();
+
           const changed =
             merged.category !== existing.category ||
             merged.computerType !== existing.computerType ||
             merged.brand !== existing.brand ||
             merged.model !== existing.model ||
+            merged.screenSize !== existing.screenSize ||
             merged.cpuType !== existing.cpuType ||
+            merged.cpuSeries !== existing.cpuSeries ||
             merged.ramSize !== existing.ramSize ||
+            merged.storageDetails !== existing.storageDetails ||
             merged.caseName !== existing.caseName ||
             merged.motherboard !== existing.motherboard ||
+            merged.powerRating !== existing.powerRating ||
+            merged.serialNumber !== existing.serialNumber ||
             merged.networkNode !== existing.networkNode ||
             merged.ipAddress !== existing.ipAddress ||
             nextSecIp !== (existing.secondaryIpAddress || '') ||
+            merged.macAddress !== existing.macAddress ||
+            merged.voipExtension !== existing.voipExtension ||
+            nextIsNet !== existing.isNetworkEnabled ||
             nextHasTag !== existingHasTag ||
             merged.status !== existing.status ||
             merged.currentEmployeeName !== existing.currentEmployeeName ||
@@ -653,7 +685,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
                 cpuType=?, cpuSeries=?, ramSize=?, storageDetails=?, motherboard=?, caseName=?, powerRating=?,
                 serialNumber=?, networkNode=?, ipAddress=?, secondaryIpAddress=?, macAddress=?, voipExtension=?, isNetworkEnabled=?, hasAssetTag=?,
                 status=?, currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?,
-                assignedDate=?, lastMaintenanceDate=?, notes=?
+                assignedDate=?, lastMaintenanceDate=?, updatedAt=?, notes=?
                WHERE id=?`
             ).run(
               merged.category || 'کامپیوتر',
@@ -682,6 +714,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
               merged.currentLocationName || '',
               nextAssigned,
               nextMaint,
+              nextUpdatedAt,
               merged.notes || '',
               existing.id
             );
@@ -830,25 +863,54 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
           ticketByNum.set(tNum, inserted);
           report.ticketsAdded++;
         } else {
+          const rankTicketStatus = (st: string) =>
+            st === 'تکمیل شده' ? 3 : st === 'در حال تعمیر' ? 2 : 1;
+          const incReturn = Number(incT.returnDate || 0);
+          const localReturn = Number(existing.returnDate || 0);
+          const incRank = rankTicketStatus(normalizedTicketStatus);
+          const localRank = rankTicketStatus(existing.status);
           const preferInc =
             incomingAlwaysWins ||
-            (!localAlwaysWins && (Number(incT.returnDate || 0) > Number(existing.returnDate || 0)));
-          const nextStatus = chooseValue(existing.status, normalizedTicketStatus, preferInc);
+            (!localAlwaysWins && (incReturn > localReturn || (incReturn === localReturn && incRank > localRank)));
+
+          const nextIssueDesc = chooseValue(existing.issueDescription, normalizeStr(incT.issueDescription), preferInc);
+          const nextRepairType = chooseValue(existing.repairType, normalizeStr(incT.repairType), preferInc);
           const nextRepairLoc = chooseValue(existing.repairLocation, normalizedRepairLoc, preferInc);
+          const nextVendor = chooseValue(existing.vendorOrServiceCenter, normalizeStr(incT.vendorOrServiceCenter), preferInc);
+          const nextPriority = chooseValue(existing.priority, normalizeStr(incT.priority) || 'عادی', preferInc);
+          const nextStatus = chooseValue(existing.status, normalizedTicketStatus, preferInc);
           const nextSolution = chooseValue(existing.solutionNotes, normalizeStr(incT.solutionNotes), preferInc);
           const nextReturn = preferInc ? (incT.returnDate ?? existing.returnDate) : (existing.returnDate ?? incT.returnDate ?? null);
           const nextCost = preferInc ? (Number(incT.costAmount) || existing.costAmount) : (existing.costAmount || Number(incT.costAmount) || 0);
 
           if (
-            nextStatus !== existing.status ||
+            nextIssueDesc !== existing.issueDescription ||
+            nextRepairType !== existing.repairType ||
             nextRepairLoc !== existing.repairLocation ||
+            nextVendor !== existing.vendorOrServiceCenter ||
+            nextPriority !== existing.priority ||
+            nextStatus !== existing.status ||
             nextSolution !== existing.solutionNotes ||
             nextReturn !== existing.returnDate ||
             nextCost !== existing.costAmount
           ) {
             db.prepare(
-              `UPDATE maintenance_tickets SET status=?, repairLocation=?, solutionNotes=?, returnDate=?, costAmount=? WHERE id=?`
-            ).run(nextStatus, nextRepairLoc, nextSolution, nextReturn, nextCost, existing.id);
+              `UPDATE maintenance_tickets
+               SET issueDescription=?, repairType=?, repairLocation=?, vendorOrServiceCenter=?,
+                   priority=?, status=?, returnDate=?, costAmount=?, solutionNotes=?
+               WHERE id=?`
+            ).run(
+              nextIssueDesc,
+              nextRepairType,
+              nextRepairLoc,
+              nextVendor,
+              nextPriority,
+              nextStatus,
+              nextReturn,
+              nextCost,
+              nextSolution,
+              existing.id
+            );
             report.ticketsUpdated++;
           }
         }
@@ -889,6 +951,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
         const incStatus = normalizeSyncConsumableStatus(incC.status);
 
         if (!existing) {
+          const clearedInit = incStatus !== 'تحویل به همکار';
           const res = db.prepare(
             `INSERT INTO consumables (
               branchId, name, category, compatibleModel, quantity, minThreshold, unit, notes, updatedAt,
@@ -910,11 +973,11 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             normalizeStr(incC.model),
             normalizeStr(incC.connectionType),
             incStatus,
-            incEmpMatch?.id ?? null,
-            incEmpName,
-            normalizeStr(incC.currentLocationName),
-            normalizeAssetCode(incC.currentAssetCode || ''),
-            normalizeStr(incC.currentAssetTitle)
+            clearedInit ? null : (incEmpMatch?.id ?? null),
+            clearedInit ? '' : incEmpName,
+            clearedInit ? '' : normalizeStr(incC.currentLocationName),
+            clearedInit ? '' : normalizeAssetCode(incC.currentAssetCode || ''),
+            clearedInit ? '' : normalizeStr(incC.currentAssetTitle)
           );
           const createdCons = db.prepare('SELECT * FROM consumables WHERE id = ?').get(Number(res.lastInsertRowid)) as Consumable;
           consByKey.set(key, createdCons);
@@ -928,7 +991,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
           if (preferInc) {
             const nextEmpName = chooseValue(existing.currentEmployeeName || '', incEmpName, true);
             const nextStatus = incC.status ? normalizeSyncConsumableStatus(incC.status) : (existing.status || 'موجود در انبار');
-            const clearedHolder = nextStatus === 'موجود در انبار';
+            const clearedHolder = nextStatus !== 'تحویل به همکار';
             const resolvedEmpName = clearedHolder ? '' : nextEmpName;
             const resolvedEmpId = resolvedEmpName ? (empByName.get(collapseSpaces(resolvedEmpName))?.id ?? null) : null;
             db.prepare(
@@ -977,7 +1040,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
       const issueKeys = new Set(
         existingIssues.map(
           (iss) =>
-            `${normalizeStr(iss.serialNumber).toUpperCase()}|${collapseSpaces(iss.consumableName).toLowerCase()}|${collapseSpaces(iss.employeeName).toLowerCase()}|${iss.issuedAt}|${collapseSpaces(iss.actionType || 'تحویل به همکار')}|${iss.quantity}`
+            `${normalizeStr(iss.serialNumber).toUpperCase()}|${collapseSpaces(iss.consumableName).toLowerCase()}|${collapseSpaces(iss.employeeName).toLowerCase()}|${iss.issuedAt}|${normalizeSyncConsumableActionType(iss.actionType)}|${iss.quantity}`
         )
       );
 
@@ -987,7 +1050,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
         const issuedAt = Number(incIss.issuedAt) || 0;
         const qty = Math.max(1, Number(incIss.quantity) || 1);
         const serial = normalizeStr(incIss.serialNumber);
-        const actionType = collapseSpaces(incIss.actionType) || 'تحویل به همکار';
+        const actionType = normalizeSyncConsumableActionType(incIss.actionType);
         const fromEmp = normalizeSyncWarehouseLabel(incIss.fromEmployeeName) || 'انبار فناوری اطلاعات';
         if (!cName || !empName) continue;
 

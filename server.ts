@@ -694,6 +694,7 @@ app.post('/api/assets', (req, res) => {
   const subVal = String(clean.computerType || '').trim();
   const secIpVal = isNet && supportsDualIp(catVal, subVal) ? String(clean.secondaryIpAddress || '').trim() : '';
 
+  const nowTs = Date.now();
   const info = db
     .prepare(
       `INSERT INTO assets (
@@ -701,8 +702,8 @@ app.post('/api/assets', (req, res) => {
         cpuType, cpuSeries, ramSize, storageDetails, motherboard, caseName, powerRating,
         serialNumber, networkNode, ipAddress, secondaryIpAddress, macAddress, voipExtension, isNetworkEnabled, hasAssetTag,
         status, currentEmployeeId, currentEmployeeName, currentLocationName,
-        assignedDate, lastMaintenanceDate, notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        assignedDate, lastMaintenanceDate, updatedAt, notes
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       branchId,
@@ -731,8 +732,9 @@ app.post('/api/assets', (req, res) => {
       clean.currentEmployeeId ? Number(clean.currentEmployeeId) : null,
       String(clean.currentEmployeeName || '').trim(),
       String(clean.currentLocationName || '').trim(),
-      clean.assignedDate ? Number(clean.assignedDate) : clean.currentEmployeeName ? Date.now() : null,
+      clean.assignedDate ? Number(clean.assignedDate) : clean.currentEmployeeName ? nowTs : null,
       clean.lastMaintenanceDate ? Number(clean.lastMaintenanceDate) : null,
+      nowTs,
       String(clean.notes || '').trim()
     );
 
@@ -813,7 +815,7 @@ app.put('/api/assets/:id', (req, res) => {
         cpuType=?, cpuSeries=?, ramSize=?, storageDetails=?, motherboard=?, caseName=?, powerRating=?,
         serialNumber=?, networkNode=?, ipAddress=?, secondaryIpAddress=?, macAddress=?, voipExtension=?, isNetworkEnabled=?, hasAssetTag=?,
         status=?, currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?,
-        assignedDate=?, lastMaintenanceDate=?, notes=?
+        assignedDate=?, lastMaintenanceDate=?, updatedAt=?, notes=?
        WHERE id=?`
     ).run(
       assetCode,
@@ -843,6 +845,7 @@ app.put('/api/assets/:id', (req, res) => {
       String(clean.currentLocationName ?? '').trim(),
       clean.assignedDate !== undefined ? clean.assignedDate : prev.assignedDate,
       clean.lastMaintenanceDate !== undefined ? clean.lastMaintenanceDate : prev.lastMaintenanceDate,
+      Date.now(),
       String(clean.notes ?? '').trim(),
       id
     );
@@ -915,12 +918,12 @@ app.post('/api/assets/:id/transfer', (req, res) => {
 
     if (returningToStorage) {
       db.prepare(
-        `UPDATE assets SET currentEmployeeId=NULL, currentEmployeeName='', currentLocationName=?, assignedDate=?, status=?, networkNode='', secondaryIpAddress='' WHERE id=?`
-      ).run(toLocation || 'انبار فناوری اطلاعات', transferDate, newStatus, asset.id);
+        `UPDATE assets SET currentEmployeeId=NULL, currentEmployeeName='', currentLocationName=?, assignedDate=?, updatedAt=?, status=?, networkNode='', secondaryIpAddress='' WHERE id=?`
+      ).run(toLocation || 'انبار فناوری اطلاعات', transferDate, Date.now(), newStatus, asset.id);
     } else {
       db.prepare(
-        `UPDATE assets SET currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?, assignedDate=?, status=?, secondaryIpAddress=? WHERE id=?`
-      ).run(toEmployeeId, toEmployeeName, toLocation, transferDate, newStatus, nextSecondaryIp, asset.id);
+        `UPDATE assets SET currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?, assignedDate=?, updatedAt=?, status=?, secondaryIpAddress=? WHERE id=?`
+      ).run(toEmployeeId, toEmployeeName, toLocation, transferDate, Date.now(), newStatus, nextSecondaryIp, asset.id);
     }
   });
 
@@ -1148,6 +1151,13 @@ app.post('/api/maintenance-logs', (req, res) => {
   res.status(201).json(db.prepare('SELECT * FROM maintenance_logs WHERE id = ?').get(Number(info.lastInsertRowid)));
 });
 
+app.delete('/api/maintenance-logs/:id', (req, res) => {
+  const id = parsePositiveInt(req.params.id);
+  if (!id) return res.status(400).json({ error: 'شناسه معتبر نیست.' });
+  db.prepare('DELETE FROM maintenance_logs WHERE id = ?').run(id);
+  res.json({ ok: true });
+});
+
 // ---------------------------------------------------------------------------
 // 7. Network Nodes & Patch Panels (NO VLAN, NO SwitchPort)
 // ---------------------------------------------------------------------------
@@ -1173,11 +1183,66 @@ app.post('/api/network-nodes/panel', (req, res) => {
   res.status(201).json({ patchPanel, created });
 });
 
+app.put('/api/network-nodes/panel/:panel/rename', (req, res) => {
+  const branchId = getBranchIdParam(req, res);
+  if (!branchId) return;
+  const oldPanel = String(req.params.panel ?? '').trim().toUpperCase();
+  const newPanel = String(req.body?.newPanel ?? '').trim().toUpperCase();
+  if (!oldPanel || !newPanel || !/^[A-Z0-9_-]{1,6}$/.test(newPanel)) {
+    return res.status(400).json({ error: 'نام جدید پچ‌پنل باید حروف یا عدد انگلیسی کوتاه باشد (مثلاً G).' });
+  }
+  if (oldPanel === newPanel) {
+    return res.json({ ok: true, patchPanel: newPanel, updated: 0 });
+  }
+
+  const oldNodes = db
+    .prepare('SELECT id, portNumber, nodeCode, connectedAssetId FROM network_nodes WHERE branchId = ? AND UPPER(patchPanel) = ?')
+    .all(branchId, oldPanel) as Array<{ id: number; portNumber: number; nodeCode: string; connectedAssetId: number | null }>;
+  if (oldNodes.length === 0) {
+    return res.status(404).json({ error: 'پچ‌پنل مورد نظر در این شعبه یافت نشد.' });
+  }
+
+  const conflict = db
+    .prepare('SELECT id FROM network_nodes WHERE branchId = ? AND UPPER(patchPanel) = ? LIMIT 1')
+    .get(branchId, newPanel);
+  if (conflict) {
+    return res.status(409).json({ error: `پچ‌پنل «${newPanel}» هم‌اکنون در این شعبه وجود دارد.` });
+  }
+
+  const nowTs = Date.now();
+  const renameTx = db.transaction(() => {
+    const updNode = db.prepare('UPDATE network_nodes SET patchPanel = ?, nodeCode = ? WHERE id = ?');
+    const updAssetByCode = db.prepare(
+      'UPDATE assets SET networkNode = ?, updatedAt = ? WHERE branchId = ? AND UPPER(networkNode) = UPPER(?)'
+    );
+    for (const n of oldNodes) {
+      const nextCode = `${newPanel}${String(n.portNumber).padStart(2, '0')}`;
+      updNode.run(newPanel, nextCode, n.id);
+      updAssetByCode.run(nextCode, nowTs, branchId, n.nodeCode);
+    }
+  });
+  renameTx();
+
+  res.json({ ok: true, patchPanel: newPanel, updated: oldNodes.length });
+});
+
 app.delete('/api/network-nodes/panel/:panel', (req, res) => {
   const branchId = getBranchIdParam(req, res);
   if (!branchId) return;
   const panel = String(req.params.panel ?? '').trim().toUpperCase();
-  db.prepare('DELETE FROM network_nodes WHERE branchId = ? AND UPPER(patchPanel) = ?').run(branchId, panel);
+  const panelNodes = db
+    .prepare('SELECT nodeCode FROM network_nodes WHERE branchId = ? AND UPPER(patchPanel) = ?')
+    .all(branchId, panel) as Array<{ nodeCode: string }>;
+  const delTx = db.transaction(() => {
+    const nowTs = Date.now();
+    for (const pn of panelNodes) {
+      db.prepare(
+        "UPDATE assets SET networkNode='', ipAddress='', secondaryIpAddress='', updatedAt=? WHERE branchId=? AND UPPER(networkNode)=UPPER(?)"
+      ).run(nowTs, branchId, pn.nodeCode);
+    }
+    db.prepare('DELETE FROM network_nodes WHERE branchId = ? AND UPPER(patchPanel) = ?').run(branchId, panel);
+  });
+  delTx();
   res.json({ ok: true });
 });
 
@@ -1207,26 +1272,40 @@ app.put('/api/network-nodes/:id', (req, res) => {
     }
   }
 
-  db.prepare(
-    `UPDATE network_nodes
-     SET status=?, connectedAssetId=?, connectedDeviceTitle=?, ipAddress=?, secondaryIpAddress=?, vlan='', switchPort='', locationOrUser=?, rackLocation=?
-     WHERE id=?`
-  ).run(status, connectedAssetId, connectedDeviceTitle, ipAddress, secondaryIpAddress, locationOrUser, rackLocation, id);
+  const nowTs = Date.now();
+  const updateNodeTx = db.transaction(() => {
+    db.prepare(
+      `UPDATE network_nodes
+       SET status=?, connectedAssetId=?, connectedDeviceTitle=?, ipAddress=?, secondaryIpAddress=?, vlan='', switchPort='', locationOrUser=?, rackLocation=?
+       WHERE id=?`
+    ).run(status, connectedAssetId, connectedDeviceTitle, ipAddress, secondaryIpAddress, locationOrUser, rackLocation, id);
 
-  if (connectedAssetId) {
-    db.prepare('UPDATE assets SET networkNode=?, ipAddress=?, secondaryIpAddress=?, isNetworkEnabled=1 WHERE id=?').run(
-      prev.nodeCode,
-      ipAddress,
-      secondaryIpAddress,
-      connectedAssetId
-    );
-  }
+    if (prev.connectedAssetId && prev.connectedAssetId !== connectedAssetId) {
+      db.prepare(
+        "UPDATE assets SET networkNode='', ipAddress='', secondaryIpAddress='', updatedAt=? WHERE id=? AND UPPER(networkNode)=UPPER(?)"
+      ).run(nowTs, prev.connectedAssetId, prev.nodeCode);
+    }
+
+    if (connectedAssetId) {
+      db.prepare(
+        'UPDATE assets SET networkNode=?, ipAddress=?, secondaryIpAddress=?, isNetworkEnabled=1, updatedAt=? WHERE id=?'
+      ).run(prev.nodeCode, ipAddress, secondaryIpAddress, nowTs, connectedAssetId);
+    }
+  });
+  updateNodeTx();
+
   res.json(db.prepare('SELECT * FROM network_nodes WHERE id = ?').get(id));
 });
 
 app.delete('/api/network-nodes/:id', (req, res) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) return res.status(400).json({ error: 'شناسه پورت معتبر نیست.' });
+  const prev = db.prepare('SELECT * FROM network_nodes WHERE id = ?').get(id) as NetworkNode | undefined;
+  if (prev?.connectedAssetId) {
+    db.prepare(
+      "UPDATE assets SET networkNode='', ipAddress='', secondaryIpAddress='', updatedAt=? WHERE id=? AND UPPER(networkNode)=UPPER(?)"
+    ).run(Date.now(), prev.connectedAssetId, prev.nodeCode);
+  }
   db.prepare('DELETE FROM network_nodes WHERE id = ?').run(id);
   res.json({ ok: true });
 });
@@ -1491,7 +1570,9 @@ app.post('/api/consumables/:id/return', (req, res) => {
   if (!item) return res.status(404).json({ error: 'قطعه مصرفی یافت نشد.' });
 
   const fromEmployeeName = item.currentEmployeeName || 'نامشخص';
-  const nextStatus = req.body?.markFaulty ? 'خراب / اسقاط' : 'موجود در انبار';
+  const markFaulty = Boolean(req.body?.markFaulty);
+  const nextStatus = markFaulty ? 'خراب / اسقاط' : 'موجود در انبار';
+  const actionType = markFaulty ? 'عودت (خراب / اسقاط)' : 'عودت به انبار';
   const notes = String(req.body?.notes ?? '').trim();
   const returnedAt = Date.now();
 
@@ -1510,7 +1591,7 @@ app.post('/api/consumables/:id/return', (req, res) => {
           branchId, consumableId, consumableName, category, unit, quantity,
           employeeId, employeeName, locationName, assetId, assetCode, assetTitle,
           issuedAt, notes, serialNumber, actionType, fromEmployeeName
-        ) VALUES (?, ?, ?, ?, ?, 1, NULL, 'انبار فناوری اطلاعات', 'انبار فناوری اطلاعات', NULL, ?, ?, ?, ?, ?, 'عودت به انبار', ?)`
+        ) VALUES (?, ?, ?, ?, ?, 1, NULL, 'انبار فناوری اطلاعات', 'انبار فناوری اطلاعات', NULL, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         item.branchId,
@@ -1523,6 +1604,7 @@ app.post('/api/consumables/:id/return', (req, res) => {
         returnedAt,
         notes,
         item.serialNumber || '',
+        actionType,
         fromEmployeeName
       );
     return Number(info.lastInsertRowid);
@@ -1912,8 +1994,22 @@ app.get('/api/reports/branch-excel', async (req, res) => {
     const consumableIssues = db
       .prepare('SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC')
       .all(branchId) as ConsumableIssue[];
+    const employeesCount = (
+      db.prepare('SELECT COUNT(*) as c FROM employees WHERE branchId = ?').get(branchId) as { c: number }
+    ).c;
+    const locationsCount = (
+      db.prepare('SELECT COUNT(*) as c FROM locations WHERE branchId = ?').get(branchId) as { c: number }
+    ).c;
 
-    const buf = await generateBranchReportBuffer(branch, assets, nodes, tickets, consumables, consumableIssues);
+    const buf = await generateBranchReportBuffer(
+      branch,
+      assets,
+      nodes,
+      tickets,
+      consumables,
+      consumableIssues,
+      { employeesCount, locationsCount }
+    );
     sendExcelBuffer(res, buf, `TaminNet_Report_${branch.branchCode}.xlsx`);
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'خطا در تولید گزارش جامع اکسل شعبه' });
