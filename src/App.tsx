@@ -10,6 +10,8 @@ import {
   ListChecks,
   Network,
   Package,
+  PanelRightClose,
+  PanelRightOpen,
   Search,
   Settings,
   Usb,
@@ -33,7 +35,7 @@ import type {
   MaintenanceTicket,
   NetworkNode,
 } from './types/taminnet';
-import { buildAssetDisplayTitle, formatBranchRanges, isUnlabeledAsset } from './utils/format';
+import { buildAssetDisplayTitle, formatBranchTitle, isUnlabeledAsset } from './utils/format';
 import { formatJalaliLong, toEnglishDigits, toPersianDigits } from './utils/jalali';
 import { AssetsView } from './views/AssetsView';
 import { BranchesView } from './views/BranchesView';
@@ -47,6 +49,7 @@ import { SettingsView } from './views/SettingsView';
 import { SyncView } from './views/SyncView';
 
 const ACTIVE_BRANCH_STORAGE = 'taminnet_active_branch_id';
+const SIDEBAR_COLLAPSED_STORAGE = 'taminnet_sidebar_collapsed';
 
 type NavKey =
   | 'dashboard'
@@ -71,10 +74,10 @@ const NAV_ITEMS: Array<{
   { key: 'consumables', label: 'انبارداری قطعات مصرفی', icon: Package, section: 'ops' },
   { key: 'network', label: 'پچ‌پنل و شبکه', icon: Network, section: 'ops' },
   { key: 'maintenance', label: 'تعمیرات و سرویس', icon: Wrench, section: 'ops' },
-  { key: 'people', label: 'پرسنل، واحدها و سمت‌ها', icon: Users, section: 'ops' },
   { key: 'sync', label: 'همگام‌سازی USB', icon: Usb, section: 'ops' },
-  { key: 'branches', label: 'مدیریت شعبات', icon: Building2, section: 'admin' },
   { key: 'presets', label: 'تعاریف و انتخاب‌های سریع', icon: ListChecks, section: 'admin' },
+  { key: 'people', label: 'پرسنل، واحدها و سمت‌ها', icon: Users, section: 'admin' },
+  { key: 'branches', label: 'مدیریت شعبات', icon: Building2, section: 'admin' },
   { key: 'settings', label: 'تنظیمات اپلیکیشن', icon: Settings, section: 'admin' },
 ];
 
@@ -86,6 +89,17 @@ function TaminNetShell() {
     return saved ? Number(saved) : null;
   });
   const [activeTab, setActiveTab] = useState<NavKey>('dashboard');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    return localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE) === '1';
+  });
+
+  const toggleSidebar = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE, next ? '1' : '0');
+      return next;
+    });
+  }, []);
 
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [assets, setAssets] = useState<Asset[]>([]);
@@ -334,7 +348,7 @@ function TaminNetShell() {
           onBranchCreated={(created) => {
             setBranches([created]);
             handleSwitchBranch(created.id);
-            showToast(`شعبه ${created.branchName} با موفقیت ایجاد شد.`);
+            showToast(`${formatBranchTitle(created.branchName)} با موفقیت ایجاد شد.`);
           }}
           onSyncImported={async () => {
             await loadBranchesAndOptions();
@@ -365,30 +379,68 @@ function TaminNetShell() {
 
   return (
     <div className="flex min-h-screen">
-      {/* Desktop Sidebar Navigation (256px) */}
-      <aside className="surface-panel sticky top-0 flex h-screen w-[256px] shrink-0 flex-col rounded-none border-y-0 border-r-0">
-        {/* Brand */}
-        <div className="border-b border-slate-200/80 px-5 py-4 dark:border-slate-800">
-          <div className="flex items-center gap-3">
-            <img
-              src="/icon.png"
-              alt="تأمین نت"
-              className="h-10 w-10 shrink-0 rounded-xl object-cover shadow-sm"
-            />
-            <div className="min-w-0">
-              <div className="truncate text-base font-bold tracking-tight">تأمین نت</div>
-              <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                فناوری اطلاعات شعبه
-              </div>
+      {/* Desktop Collapsible Sidebar Navigation */}
+      <aside
+        className={`surface-panel sticky top-0 flex h-screen shrink-0 flex-col rounded-none border-y-0 border-r-0 transition-[width] duration-200 ease-out ${
+          sidebarCollapsed ? 'w-[72px]' : 'w-[256px]'
+        }`}
+      >
+        {/* Brand & Collapse Toggle */}
+        <div
+          className={`border-b border-slate-200/80 dark:border-slate-800 ${
+            sidebarCollapsed ? 'flex flex-col items-center gap-2.5 px-2 py-3.5' : 'px-4 py-4'
+          }`}
+        >
+          <div className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'justify-between gap-2'}`}>
+            <div className="flex min-w-0 items-center gap-3">
+              <img
+                src="/icon.png"
+                alt="تأمین نت"
+                className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-sm"
+              />
+              {!sidebarCollapsed && (
+                <div className="min-w-0">
+                  <div className="truncate text-base font-bold tracking-tight">تأمین نت</div>
+                  <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                    فناوری اطلاعات شعبه
+                  </div>
+                </div>
+              )}
             </div>
+
+            {!sidebarCollapsed && (
+              <button
+                type="button"
+                onClick={toggleSidebar}
+                title="جمع کردن منو"
+                aria-label="جمع کردن منو"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              >
+                <PanelRightClose className="h-4 w-4" />
+              </button>
+            )}
           </div>
+
+          {sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              title="باز کردن منو"
+              aria-label="باز کردن منو"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            >
+              <PanelRightOpen className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 overflow-y-auto px-3 py-3.5">
-          <div className="mb-1.5 px-3 text-[11px] font-semibold text-slate-400 dark:text-slate-500">
-            عملیات شعبه
-          </div>
+        <nav className={`flex-1 overflow-y-auto py-3.5 ${sidebarCollapsed ? 'px-2' : 'px-3'}`}>
+          {!sidebarCollapsed && (
+            <div className="mb-1.5 px-3 text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+              عملیات شعبه
+            </div>
+          )}
           <div className="space-y-0.5">
             {NAV_ITEMS.filter((i) => i.section === 'ops').map((item) => {
               const Icon = item.icon;
@@ -398,14 +450,18 @@ function TaminNetShell() {
                   key={item.key}
                   type="button"
                   onClick={() => setActiveTab(item.key)}
-                  className={`flex w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap ${
+                  title={sidebarCollapsed ? item.label : undefined}
+                  aria-label={item.label}
+                  className={`flex w-full items-center rounded-lg py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap ${
+                    sidebarCollapsed ? 'justify-center px-0' : 'gap-3 px-3.5'
+                  } ${
                     active
                       ? 'bg-[var(--tamin-primary)] font-semibold text-white shadow-xs'
                       : 'text-slate-700 hover:bg-slate-100/90 dark:text-slate-200 dark:hover:bg-slate-800/70'
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
+                  {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                 </button>
               );
             })}
@@ -413,9 +469,11 @@ function TaminNetShell() {
 
           <div className="my-3.5 border-t border-slate-200/80 dark:border-slate-800" />
 
-          <div className="mb-1.5 px-3 text-[11px] font-semibold text-slate-400 dark:text-slate-500">
-            مدیریت و تنظیمات
-          </div>
+          {!sidebarCollapsed && (
+            <div className="mb-1.5 px-3 text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+              مدیریت و تنظیمات
+            </div>
+          )}
           <div className="space-y-0.5">
             {NAV_ITEMS.filter((i) => i.section === 'admin').map((item) => {
               const Icon = item.icon;
@@ -425,14 +483,18 @@ function TaminNetShell() {
                   key={item.key}
                   type="button"
                   onClick={() => setActiveTab(item.key)}
-                  className={`flex w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap ${
+                  title={sidebarCollapsed ? item.label : undefined}
+                  aria-label={item.label}
+                  className={`flex w-full items-center rounded-lg py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap ${
+                    sidebarCollapsed ? 'justify-center px-0' : 'gap-3 px-3.5'
+                  } ${
                     active
                       ? 'bg-[var(--tamin-primary)] font-semibold text-white shadow-xs'
                       : 'text-slate-700 hover:bg-slate-100/90 dark:text-slate-200 dark:hover:bg-slate-800/70'
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
+                  {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                 </button>
               );
             })}
@@ -440,33 +502,28 @@ function TaminNetShell() {
         </nav>
 
         {/* Quiet Jalali Date & Version Footer */}
-        <div className="dialog-chrome flex items-center justify-between border-t border-slate-200/80 px-5 py-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-          <span>{formatJalaliLong(Date.now())}</span>
-          <span className="font-code text-[11px]">v1.5</span>
+        <div
+          className={`dialog-chrome flex items-center border-t border-slate-200/80 py-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 ${
+            sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-5'
+          }`}
+        >
+          {!sidebarCollapsed && <span className="truncate">{formatJalaliLong(Date.now())}</span>}
+          <span className="font-code text-[11px]">v1.6</span>
         </div>
       </aside>
 
       {/* Main Content Workspace */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Clean Unified Top Application Bar */}
-        <header className="surface-panel sticky top-0 z-20 flex flex-wrap items-center justify-between gap-4 rounded-none border-x-0 border-t-0 px-6 py-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 truncate text-sm">
-              <span className="font-bold text-slate-900 dark:text-white">{activeBranch.branchName}</span>
-              <span className="text-slate-300 dark:text-slate-600">/</span>
-              <span className="font-medium text-slate-600 dark:text-slate-300">
-                {NAV_ITEMS.find((n) => n.key === activeTab)?.label}
-              </span>
-            </div>
-            <div className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
-              {[
-                `کد شعبه ${toPersianDigits(activeBranch.branchCode)}`,
-                activeBranch.itOfficerName ? `مسئول IT: ${activeBranch.itOfficerName}` : '',
-                formatBranchRanges(activeBranch.subnetPrefix, activeBranch.secondarySubnetPrefix),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </div>
+        {/* Clean Minimal Top Application Bar */}
+        <header className="surface-panel sticky top-0 z-20 flex items-center justify-between gap-4 rounded-none border-x-0 border-t-0 px-6 py-3">
+          <div className="flex min-w-0 items-center gap-2.5 text-sm">
+            <span className="truncate font-bold text-slate-900 dark:text-white">
+              {NAV_ITEMS.find((n) => n.key === activeTab)?.label}
+            </span>
+            <span className="text-slate-300 dark:text-slate-600">/</span>
+            <span className="truncate text-xs font-medium text-slate-500 dark:text-slate-400">
+              {formatBranchTitle(activeBranch.branchName)}
+            </span>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -474,10 +531,10 @@ function TaminNetShell() {
               type="button"
               onClick={() => setQuickSearchOpen(true)}
               className="btn-secondary inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0"
-              title="جستجوی سریع در تجهیزات، پرسنل، پورت‌ها و تیکت‌ها (Ctrl+K)"
+              title="جستجوی سریع (Ctrl+K)"
             >
               <Search className="h-3.5 w-3.5 text-slate-400" />
-              <span>جستجوی سریع</span>
+              <span>جستجو</span>
               <span className="font-code hidden rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] text-slate-400 xl:inline dark:border-slate-700 dark:bg-slate-800">
                 Ctrl+K
               </span>
@@ -487,7 +544,7 @@ function TaminNetShell() {
               type="button"
               onClick={() => setAlertsOpen(true)}
               className="btn-secondary relative inline-flex h-9 w-9 items-center justify-center rounded-lg shrink-0"
-              title="مرکز هشدارها و وضعیت شعبه"
+              title="مرکز هشدارها"
               aria-label="مرکز هشدارها"
             >
               <Bell className="h-4 w-4 text-slate-600 dark:text-slate-300" />
@@ -498,39 +555,28 @@ function TaminNetShell() {
               )}
             </button>
 
-            <div className="flex items-center gap-2">
-              <label
-                htmlFor="header-branch-switcher"
-                className="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap"
-              >
-                شعبه فعال
-              </label>
-              <select
-                id="header-branch-switcher"
-                value={activeBranch.id}
-                onChange={(e) => handleSwitchBranch(Number(e.target.value))}
-                className="input-field h-9 rounded-lg px-3 text-xs font-semibold"
-              >
-                {branches.map((b) => {
-                  const ranges = b.secondarySubnetPrefix
-                    ? formatBranchRanges(b.subnetPrefix, b.secondarySubnetPrefix)
-                    : '';
-                  return (
-                    <option key={b.id} value={b.id}>
-                      {b.branchName} · {toPersianDigits(b.branchCode)}
-                      {ranges ? ` (${ranges})` : ''}
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
+            <select
+              id="header-branch-switcher"
+              aria-label="شعبه فعال"
+              value={activeBranch.id}
+              onChange={(e) => handleSwitchBranch(Number(e.target.value))}
+              className="input-field h-9 max-w-[220px] rounded-lg px-3 text-xs font-semibold"
+            >
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {formatBranchTitle(b.branchName)} ({toPersianDigits(b.branchCode)})
+                </option>
+              ))}
+            </select>
+
             <button
               type="button"
               onClick={handleDownloadBranchExcel}
-              className="btn-secondary inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-xs font-semibold whitespace-nowrap shrink-0"
+              className="btn-secondary inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold whitespace-nowrap shrink-0"
+              title="خروجی اکسل جامع شعبه"
             >
               <FileSpreadsheet className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
-              خروجی اکسل شعبه
+              <span className="hidden sm:inline">خروجی اکسل</span>
             </button>
           </div>
         </header>
@@ -653,7 +699,7 @@ function TaminNetShell() {
       <DesktopModal
         open={quickSearchOpen}
         title="جستجوی سریع سراسری"
-        subtitle={`شعبه ${activeBranch.branchName}`}
+        subtitle={formatBranchTitle(activeBranch.branchName)}
         onClose={() => {
           setQuickSearchOpen(false);
           setQuickSearchQuery('');
@@ -861,7 +907,7 @@ function TaminNetShell() {
       <DesktopModal
         open={alertsOpen}
         title="مرکز هشدارها و وضعیت شعبه"
-        subtitle={`شعبه ${activeBranch.branchName}`}
+        subtitle={formatBranchTitle(activeBranch.branchName)}
         onClose={() => setAlertsOpen(false)}
         maxWidthClass="max-w-xl"
       >

@@ -22,9 +22,16 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DesktopModal } from '../components/DesktopModal';
 import { BUILDING_PRESETS, FLOOR_PRESETS } from '../constants/branchPresets';
 import type { Asset, Branch, ConfigOption, Consumable, ConsumableIssue, Employee, LocationItem } from '../types/taminnet';
-import { buildAssetDisplayTitle, formatDualIpPair } from '../utils/format';
+import { buildAssetDisplayTitle, formatBranchTitle, formatDualIpPair } from '../utils/format';
 import { formatJalali, toEnglishDigits, toPersianDigits } from '../utils/jalali';
-import { groupJobRolesByUnit, sortJobRoleNamesByUnit } from '../utils/jobRoles';
+import {
+  getSuggestedRolesForLocation,
+  groupJobRolesByUnit,
+  inferJobRoleCategory,
+  JOB_ROLE_CATEGORIES,
+  matchLocationToRoleCategory,
+  sortJobRoleNamesByUnit,
+} from '../utils/jobRoles';
 
 interface PeopleUnitsViewProps {
   branch: Branch;
@@ -51,6 +58,7 @@ export function PeopleUnitsView({
 }: PeopleUnitsViewProps) {
   const [tab, setTab] = useState<'employees' | 'locations' | 'roles'>('employees');
   const [search, setSearch] = useState('');
+  const [locationFilter, setLocationFilter] = useState<string>('ALL');
 
   // Employee Modal
   const [empModalOpen, setEmpModalOpen] = useState(false);
@@ -79,8 +87,9 @@ export function PeopleUnitsView({
   });
   const [deleteLocTarget, setDeleteLocTarget] = useState<LocationItem | null>(null);
 
-  // Job Roles Management (moved from Presets in v1.1)
+  // Job Roles Management (v1.6: explicit unit category picker)
   const [newRoleTitle, setNewRoleTitle] = useState('');
+  const [newRoleCategory, setNewRoleCategory] = useState<string>(JOB_ROLE_CATEGORIES[0]);
   const [roleSearch, setRoleSearch] = useState('');
   const [editingRoleId, setEditingRoleId] = useState<number | null>(null);
   const [editingRoleValue, setEditingRoleValue] = useState('');
@@ -116,14 +125,21 @@ export function PeopleUnitsView({
 
   const filteredEmployees = useMemo(() => {
     const q = toEnglishDigits(search).trim().toLowerCase();
-    if (!q) return employees;
-    return employees.filter((e) =>
-      [e.fullName, e.personnelNumber, e.nationalCode, e.defaultLocation, e.roleTitle, e.extensionNumber]
+    return employees.filter((e) => {
+      if (locationFilter !== 'ALL' && e.defaultLocation !== locationFilter) return false;
+      if (!q) return true;
+      return [e.fullName, e.personnelNumber, e.nationalCode, e.defaultLocation, e.roleTitle, e.extensionNumber]
         .join(' ')
         .toLowerCase()
-        .includes(q)
-    );
-  }, [employees, search]);
+        .includes(q);
+    });
+  }, [employees, search, locationFilter]);
+
+  const locationNames = useMemo(() => locations.map((l) => l.name), [locations]);
+  const suggestedRolesForSelectedUnit = useMemo(
+    () => getSuggestedRolesForLocation(jobRoleOptions, empForm.defaultLocation),
+    [jobRoleOptions, empForm.defaultLocation]
+  );
 
   const openNewEmp = () => {
     setEditingEmp(null);
@@ -250,12 +266,31 @@ export function PeopleUnitsView({
   const handleSaveRoleOption = async (val: string) => {
     const trimmed = val.trim();
     if (!trimmed) return;
+    const category = matchLocationToRoleCategory(empForm.defaultLocation) || inferJobRoleCategory(trimmed);
     try {
-      await api.createConfigOption({ category: 'JOB_ROLE', itemGroup: 'ALL', optionValue: trimmed });
-      onToast(`سمت «${trimmed}» در فهرست سمت‌های سازمانی ذخیره شد.`);
+      await api.createConfigOption({ category: 'JOB_ROLE', itemGroup: category, optionValue: trimmed });
+      onToast(`سمت «${trimmed}» در دسته «${category}» ذخیره شد.`);
       await onRefresh();
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'خطا در ذخیره سمت سازمانی', 'error');
+    }
+  };
+
+  const handleQuickCreateLocation = async (val: string) => {
+    const trimmed = val.trim();
+    if (!trimmed) return;
+    try {
+      await api.createLocation(branch.id, {
+        name: trimmed,
+        floor: 'همکف',
+        building: 'ساختمان مرکزی',
+        roomCode: '',
+        isStorage: 0,
+      });
+      onToast(`واحد «${trimmed}» ایجاد شد.`);
+      await onRefresh();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در ایجاد واحد', 'error');
     }
   };
 
@@ -317,11 +352,11 @@ export function PeopleUnitsView({
     try {
       await api.createConfigOption({
         category: 'JOB_ROLE',
-        itemGroup: 'ALL',
+        itemGroup: newRoleCategory || JOB_ROLE_CATEGORIES[0],
         optionValue: newRoleTitle.trim(),
       });
       setNewRoleTitle('');
-      onToast('سمت سازمانی جدید اضافه شد.');
+      onToast(`سمت جدید در دسته «${newRoleCategory}» اضافه شد.`);
       await onRefresh();
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'خطا در افزودن سمت سازمانی', 'error');
@@ -527,15 +562,42 @@ export function PeopleUnitsView({
         </div>
 
         {tab === 'employees' && (
-          <div className="relative w-72">
-            <Search className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="جستجوی نام، کد پرسنلی، کد ملی یا واحد..."
-              className="input-field w-full rounded-lg py-2 pl-3 pr-9 text-xs"
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-64">
+              <Search className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="جستجوی نام، کد پرسنلی، کد ملی یا سمت..."
+                className="input-field h-[38px] w-full rounded-lg pl-3 pr-9 text-xs"
+              />
+            </div>
+            <select
+              value={locationFilter}
+              onChange={(e) => setLocationFilter(e.target.value)}
+              className="input-field h-[38px] rounded-lg px-3 text-xs font-medium"
+            >
+              <option value="ALL">همه واحدها</option>
+              {locations.map((loc) => (
+                <option key={loc.id} value={loc.name}>
+                  {loc.name}
+                </option>
+              ))}
+            </select>
+            {(search.trim() || locationFilter !== 'ALL') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('');
+                  setLocationFilter('ALL');
+                }}
+                className="btn-secondary inline-flex h-[38px] items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
+              >
+                <X className="h-3.5 w-3.5" />
+                پاک‌سازی
+              </button>
+            )}
           </div>
         )}
         {tab === 'roles' && (
@@ -546,7 +608,7 @@ export function PeopleUnitsView({
               value={roleSearch}
               onChange={(e) => setRoleSearch(e.target.value)}
               placeholder="فیلتر سمت‌های سازمانی..."
-              className="input-field w-full rounded-lg py-2 pl-3 pr-9 text-xs"
+              className="input-field h-[38px] w-full rounded-lg pl-3 pr-9 text-xs"
             />
           </div>
         )}
@@ -699,18 +761,27 @@ export function PeopleUnitsView({
         </div>
       ) : (
         <div className="space-y-4">
-          {/* Compact Add Job Role Toolbar */}
+          {/* Compact Add Job Role Toolbar with Category Picker */}
           <div className="surface-panel flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3.5">
             <form onSubmit={handleAddRole} className="flex flex-wrap items-center gap-2.5">
-              <label htmlFor="new-job-role-input" className="text-xs font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
-                سمت جدید:
-              </label>
+              <select
+                value={newRoleCategory}
+                onChange={(e) => setNewRoleCategory(e.target.value)}
+                aria-label="دسته سمت"
+                className="input-field h-[38px] rounded-lg px-3 text-xs font-medium"
+              >
+                {JOB_ROLE_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
               <input
                 id="new-job-role-input"
                 type="text"
                 value={newRoleTitle}
                 onChange={(e) => setNewRoleTitle(e.target.value)}
-                placeholder="مثلاً کارشناس تعهدات بیمه‌ای"
+                placeholder="عنوان سمت جدید (مثلاً کارشناس تعهدات بیمه‌ای)"
                 className="input-field h-[38px] w-64 rounded-lg px-3 text-sm sm:w-72"
                 required
               />
@@ -725,7 +796,7 @@ export function PeopleUnitsView({
             </form>
 
             <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
-              {toPersianDigits(filteredRoleOptions.length)} سمت در {toPersianDigits(groupedRoles.length)} واحد سازمانی
+              {toPersianDigits(filteredRoleOptions.length)} سمت در {toPersianDigits(groupedRoles.length)} دسته
             </div>
           </div>
 
@@ -830,7 +901,7 @@ export function PeopleUnitsView({
       <DesktopModal
         open={empModalOpen}
         title={editingEmp ? 'ویرایش مشخصات همکار' : 'افزودن همکار جدید'}
-        subtitle={`شعبه ${branch.branchName} · کد ${toPersianDigits(branch.branchCode)}`}
+        subtitle={`${formatBranchTitle(branch.branchName)} · کد ${toPersianDigits(branch.branchCode)}`}
         onClose={() => setEmpModalOpen(false)}
         maxWidthClass="max-w-xl"
         onSubmit={handleSaveEmp}
@@ -898,18 +969,13 @@ export function PeopleUnitsView({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">واحد محل خدمت</label>
-              <select
+              <ComboInput
                 value={empForm.defaultLocation}
-                onChange={(e) => setEmpForm({ ...empForm, defaultLocation: e.target.value })}
-                className="input-field h-[38px] w-full rounded-lg px-3 text-sm"
-              >
-                <option value="">— انتخاب واحد —</option>
-                {locations.map((l) => (
-                  <option key={l.id} value={l.name}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setEmpForm({ ...empForm, defaultLocation: val })}
+                onCreateOption={handleQuickCreateLocation}
+                options={locationNames}
+                placeholder="جستجو یا انتخاب واحد..."
+              />
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">سمت سازمانی</label>
@@ -918,10 +984,34 @@ export function PeopleUnitsView({
                 onChange={(val) => setEmpForm({ ...empForm, roleTitle: val })}
                 onCreateOption={handleSaveRoleOption}
                 options={jobRoles}
-                placeholder="انتخاب یا تایپ سمت سازمانی"
+                placeholder="جستجو یا انتخاب سمت..."
               />
             </div>
           </div>
+
+          {empForm.defaultLocation && suggestedRolesForSelectedUnit.length > 0 && (
+            <div className="surface-subtle rounded-lg px-3 py-2.5">
+              <div className="mb-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                انتخاب سریع سمت‌های مرتبط با {empForm.defaultLocation}:
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {suggestedRolesForSelectedUnit.slice(0, 8).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => setEmpForm((prev) => ({ ...prev, roleTitle: r }))}
+                    className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                      empForm.roleTitle === r
+                        ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary)] text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-[var(--tamin-primary)] hover:text-[var(--tamin-primary)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+                    }`}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">شماره تماس</label>
@@ -953,7 +1043,7 @@ export function PeopleUnitsView({
       <DesktopModal
         open={locModalOpen}
         title={editingLoc ? 'ویرایش واحد سازمانی' : 'افزودن واحد جدید'}
-        subtitle={`شعبه ${branch.branchName}`}
+        subtitle={formatBranchTitle(branch.branchName)}
         onClose={() => setLocModalOpen(false)}
         maxWidthClass="max-w-lg"
         onSubmit={handleSaveLoc}

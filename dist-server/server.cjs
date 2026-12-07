@@ -94514,13 +94514,20 @@ var import_url = require("url");
 var import_sql = __toESM(require_sql_wasm(), 1);
 
 // src/constants/branchPresets.ts
+var DEFAULT_RACK_PRESETS = [
+  "\u0631\u06A9 \u0634\u0639\u0628\u0647 \u0627\u0635\u0644\u06CC",
+  "\u0631\u06A9 \u0633\u0648\u0626\u06CC\u0686\u200C\u0647\u0627",
+  "\u0631\u06A9 \u0634\u0639\u0628\u0647 \u0627\u062F\u063A\u0627\u0645\u06CC",
+  "\u0631\u06A9 \u062F\u0648\u0631\u0628\u06CC\u0646 \u0646\u0638\u0627\u0631\u062A\u06CC"
+];
 var BRANDS_BY_CATEGORY = {
-  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631": ["HP", "Lenovo", "Dell", "Asus", "MSI", "Master Tech", "ThinAva", "SimAva", "Univo", "Green", "Other"],
-  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631": ["Samsung", "LG", "MSI", "Master Tech", "Asus", "HP", "Dell", "BenQ", "AOC", "Gplus", "Univo", "X.Vision", "Other"],
-  "\u0686\u0627\u067E\u06AF\u0631": ["HP", "G&B", "Gplus", "Canon", "Brother", "Epson", "Samsung", "Kyocera", "Lexmark", "ThinAva", "Other"],
-  "\u0627\u0633\u06A9\u0646\u0631": ["Kodak", "Avision", "Fujitsu", "Canon", "Epson", "HP", "Plustek", "Other"],
-  "\u062A\u0644\u0641\u0646 VoIP": ["Yealink", "Fanvil", "Cisco", "Grandstream", "Avaya", "Panasonic", "Other"],
-  "UPS": ["Faratel", "APC", "Pernik", "Hazhir Sanat", "Alef-Ba", "Master", "Other"],
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631": ["Master Tech", "SimAva", "ThinAva", "Hatron", "HST", "Univo"],
+  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631": ["Samsung", "LG", "MSI", "Univo"],
+  "\u0686\u0627\u067E\u06AF\u0631": ["HP", "G&B", "Gplus"],
+  "\u0627\u0633\u06A9\u0646\u0631": ["Kodak", "Avision"],
+  "\u062A\u0644\u0641\u0646 VoIP": ["Yealink", "Fanvil"],
+  "\u0641\u06A9\u0633": ["Canon"],
+  "UPS": ["Faratel", "APC", "Pernik", "Hazhir Sanat", "Alef-Ba", "Master"],
   "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647": [
     "Cisco",
     "HP Aruba",
@@ -94528,6 +94535,7 @@ var BRANDS_BY_CATEGORY = {
     "D-Link",
     "TP-Link",
     "Ubiquiti",
+    "HP",
     "HPE",
     "Dell",
     "Lenovo",
@@ -94549,96 +94557,87 @@ var BRANDS_BY_CATEGORY = {
     "UGREEN",
     "HPix",
     "Kaveh",
-    "Nexans",
-    "Other"
+    "Nexans"
   ],
-  "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E": ["Lenovo", "HP", "Asus", "Dell", "Samsung", "Acer", "Apple", "Microsoft", "Other"],
-  "\u0633\u0627\u06CC\u0631": ["HP", "Samsung", "LG", "Sony", "Hikvision", "Dahua", "Other"],
-  "\u0645\u0627\u0648\u0633": ["Logitech", "Rapoo", "TSCO", "Farassoo", "Green", "A4Tech", "Genius", "HP", "Lenovo", "Microsoft", "Master Tech", "Other"],
-  "\u06A9\u06CC\u0628\u0648\u0631\u062F": ["Logitech", "Rapoo", "TSCO", "Farassoo", "Green", "A4Tech", "Genius", "HP", "Lenovo", "Microsoft", "Master Tech", "Other"]
+  "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E": ["Lenovo", "HP", "Asus", "Dell", "Samsung", "Acer", "Apple", "Microsoft"],
+  "\u0633\u0627\u06CC\u0631": ["HP", "Samsung", "LG", "Sony", "Hikvision", "Dahua"],
+  "\u0645\u0627\u0648\u0633": ["Logitech", "Rapoo", "TSCO", "Farassoo", "Green", "A4Tech", "Genius", "HP", "Lenovo", "Microsoft", "Master Tech"],
+  "\u06A9\u06CC\u0628\u0648\u0631\u062F": ["Logitech", "Rapoo", "TSCO", "Farassoo", "Green", "A4Tech", "Genius", "HP", "Lenovo", "Microsoft", "Master Tech"]
 };
 var BRANDS_BY_SUBTYPE = {
-  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | \u062A\u06CC\u0646\u200C\u06A9\u0644\u0627\u06CC\u0646\u062A": ["ThinAva", "SimAva", "HP", "Dell Wyse", "Master Tech", "Lenovo", "Other"],
-  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | \u0622\u0644\u200C\u0627\u06CC\u0646\u200C\u0648\u0627\u0646": ["Master Tech", "Univo", "HP", "Lenovo", "Asus", "MSI", "Dell", "Other"],
-  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0633\u0648\u0626\u06CC\u0686": ["Cisco", "HP Aruba", "MikroTik", "D-Link", "TP-Link", "Ubiquiti", "Other"],
-  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0631\u0648\u062A\u0631": ["MikroTik", "Cisco", "Ubiquiti", "TP-Link", "D-Link", "Other"],
-  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0633\u0631\u0648\u0631": ["HPE", "Dell", "Lenovo", "Supermicro", "Other"],
-  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0645\u0648\u062F\u0645": ["D-Link", "TP-Link", "Huawei", "UTel", "Cisco", "Zyxel", "Other"],
-  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 NAS": ["QNAP", "Synology", "WD", "Asustor", "Other"],
-  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0648\u06CC\u067E Gateway": ["Grandstream", "NewRock", "Dinstar", "Yeastar", "Cisco", "Sangoma", "Other"],
-  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | KVM \u0633\u0648\u06CC\u06CC\u0686": ["ATEN", "D-Link", "TP-Link", "TRENDnet", "UGREEN", "Other"],
-  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0631\u06A9": ["HPix", "Kaveh", "Nexans", "Other"]
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | \u062A\u06CC\u0646\u200C\u06A9\u0644\u0627\u06CC\u0646\u062A": ["Master Tech", "SimAva", "ThinAva", "Hatron", "HST", "Univo"],
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | \u0645\u06CC\u0646\u06CC\u200C\u06A9\u06CC\u0633": ["Master Tech", "SimAva", "ThinAva", "Hatron", "HST", "Univo"],
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | \u0622\u0644\u200C\u0627\u06CC\u0646\u200C\u0648\u0627\u0646": ["Master Tech", "SimAva", "ThinAva", "Hatron", "HST", "Univo"],
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | \u06A9\u06CC\u0633": ["Green", "Awest"],
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | \u0633\u0631\u0648\u0631": ["HP"],
+  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0633\u0648\u0626\u06CC\u0686": ["Cisco", "HP Aruba", "MikroTik", "D-Link", "TP-Link", "Ubiquiti"],
+  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0631\u0648\u062A\u0631": ["MikroTik", "Cisco", "Ubiquiti", "TP-Link", "D-Link"],
+  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0633\u0631\u0648\u0631": ["HP"],
+  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0645\u0648\u062F\u0645": ["D-Link", "TP-Link", "Huawei", "UTel", "Cisco", "Zyxel"],
+  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 NAS": ["QNAP", "Synology", "WD", "Asustor"],
+  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0648\u06CC\u067E Gateway": ["Grandstream", "NewRock", "Dinstar", "Yeastar", "Cisco", "Sangoma"],
+  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | KVM \u0633\u0648\u06CC\u06CC\u0686": ["ATEN", "D-Link", "TP-Link", "TRENDnet", "UGREEN"],
+  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0631\u06A9": ["HPix", "Kaveh", "Nexans"]
 };
 var MODELS_BY_GROUP = {
-  // Computer
-  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | HP": ["ProDesk 400 G7", "ProDesk 600 G6", "EliteDesk 800 G6", "ProOne 440 G9", "t640 Thin Client"],
-  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | Lenovo": ["ThinkCentre M70q", "ThinkCentre M720s", "IdeaCentre AIO 3", "V50a AIO"],
-  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | Dell": ["OptiPlex 3080", "OptiPlex 5090", "OptiPlex 7010", "Wyse 3040", "Wyse 5070"],
-  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | Dell Wyse": ["Wyse 3040", "Wyse 5070"],
-  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | Asus": ["ExpertCenter D500", "Vivo AIO V241", "PN64 Mini PC"],
-  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | MSI": ["PRO AP241", "PRO AP242", "Cubi 5 12M"],
-  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | Master Tech": ["MP500", "MP600", "MP700", "AIO 24G"],
-  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | ThinAva": ["TA-100", "TA-200", "TA-400", "MP500"],
-  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | SimAva": ["SA-100", "SA-200", "SA-300"],
-  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | Univo": ["U24 AIO", "U22 AIO", "Mini M1"],
-  // Monitor
-  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | Samsung": ["S22R350", "S24R350", "F22T350", "F24T350", "LS24C310", "S19F355"],
-  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | LG": ["22MK400H", "24MK430H", "22MP410", "24MP400", "20MK400A", "19M38A"],
-  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | MSI": ["PRO MP223", "PRO MP242", "PRO MP243X"],
-  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | Master Tech": ["PA225", "PA245", "GC245"],
-  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | Asus": ["VA229HR", "VA24EHE", "VY249HE", "VP228HE"],
-  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | HP": ["P22v G4", "P24v G4", "M22f", "M24f", "E24 G4"],
-  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | Dell": ["E2222H", "E2422H", "P2222H", "P2422H", "SE2422H"],
-  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | BenQ": ["GW2283", "GW2480", "BL2480"],
-  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | AOC": ["22B2H", "24B2XH", "E2270SWN"],
-  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | Gplus": ["GDM-225JN", "GDM-245JN", "GDM-245LN"],
-  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | Univo": ["U22F", "U24F"],
-  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | X.Vision": ["XL2220AIH", "XL2420AIH"],
-  // Printer
+  // Thin Clients / Computers
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | Master Tech": ["MP500", "MP600"],
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | SimAva": ["E850", "F810", "M810"],
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | ThinAva": ["J1900"],
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | Hatron": ["Compact", "Spark"],
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | HST": [],
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | Univo": ["U3160", "UR1H610", "UR1K3500S"],
+  // Cases
+  "\u06A9\u06CC\u0633 | Green": ["Ava Plus"],
+  "\u06A9\u06CC\u0633 | Awest": [],
+  // Servers (isolated from Thin Clients)
+  "\u0633\u0631\u0648\u0631 | HP": ["ProLiant G5", "ProLiant G8"],
+  // Monitors (sorted cleanly)
+  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | Samsung": [
+    "N1750",
+    "E1945 NX Plus",
+    "S20B315B Plus",
+    "S20C325B Plus",
+    "S20H315B Plus"
+  ],
+  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | LG": [
+    "1750",
+    "1752",
+    "1752S",
+    "1755S",
+    "20MP38HB",
+    "20MP48A",
+    "22MK400H"
+  ],
+  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | MSI": [
+    "G244F (3BB4)",
+    "MD2412P (3PA5)",
+    "PRO MP251 (3PC2)",
+    "PRO MP252 (3PC4)"
+  ],
+  "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | Univo": ["UM2421"],
+  // Printers (sorted cleanly)
   "\u0686\u0627\u067E\u06AF\u0631 | HP": [
     "LaserJet P2014",
-    "LaserJet P2015dn",
+    "LaserJet P2015",
+    "LaserJet P2015d",
     "LaserJet P2035",
-    "LaserJet P2055dn",
-    "LaserJet Pro 400 M401dn",
-    "LaserJet Pro M501dn",
-    "LaserJet M402dn",
-    "LaserJet M404dn",
-    "LaserJet 4003dn",
-    "LaserJet M428fdn",
-    "LaserJet P1102"
+    "LaserJet P2055",
+    "LaserJet P2055d",
+    "LaserJet Pro 400 (M401dn)",
+    "LaserJet Pro M402dn",
+    "LaserJet Pro M501"
   ],
   "\u0686\u0627\u067E\u06AF\u0631 | G&B": ["1402DN"],
-  "\u0686\u0627\u067E\u06AF\u0631 | Gplus": ["GP-G123DN", "GP-L2540"],
-  "\u0686\u0627\u067E\u06AF\u0631 | Canon": [
-    "i-SENSYS LBP6030",
-    "i-SENSYS LBP223dw",
-    "i-SENSYS LBP2900",
-    "i-SENSYS MF3010",
-    "i-SENSYS MF237w",
-    "i-SENSYS MF445dw"
-  ],
-  "\u0686\u0627\u067E\u06AF\u0631 | Brother": ["HL-L2365DW", "HL-L5100DN", "DCP-L2540DW", "MFC-L2700DW", "MFC-L5700DN"],
-  "\u0686\u0627\u067E\u06AF\u0631 | Epson": ["LQ-350", "LQ-2190", "LQ-2090II", "EcoTank L3250", "TM-T88V"],
-  "\u0686\u0627\u067E\u06AF\u0631 | Samsung": ["ML-2160", "M2020", "M2835DW", "SCX-4623F"],
-  "\u0686\u0627\u067E\u06AF\u0631 | Kyocera": ["ECOSYS P2040dn", "ECOSYS M2040dn", "FS-1040"],
-  "\u0686\u0627\u067E\u06AF\u0631 | Lexmark": ["MS321dn", "MS431dn", "MX431adn"],
-  "\u0686\u0627\u067E\u06AF\u0631 | ThinAva": ["MP500", "TP-300"],
-  // Scanner
-  "\u0627\u0633\u06A9\u0646\u0631 | Kodak": ["i2600", "i2620", "i2820", "S2050", "S2070", "E1030"],
-  "\u0627\u0633\u06A9\u0646\u0631 | Avision": ["AD240", "AD250", "AD280", "AD345G", "AV186+"],
-  "\u0627\u0633\u06A9\u0646\u0631 | Fujitsu": ["fi-7160", "fi-8170", "fi-6130", "ScanSnap iX1600"],
-  "\u0627\u0633\u06A9\u0646\u0631 | Canon": ["DR-C240", "DR-M260", "DR-F120", "LiDE 300"],
-  "\u0627\u0633\u06A9\u0646\u0631 | Epson": ["WorkForce DS-530II", "WorkForce DS-770II", "Perfection V39"],
-  "\u0627\u0633\u06A9\u0646\u0631 | HP": ["ScanJet Pro 2600 f1", "ScanJet Pro 3000 s4", "ScanJet Enterprise Flow 5000 s5"],
-  "\u0627\u0633\u06A9\u0646\u0631 | Plustek": ["SmartOffice PS286+", "SmartOffice PS3150U"],
-  // VoIP Phone
-  "\u062A\u0644\u0641\u0646 VoIP | Yealink": ["SIP-T21P E2", "SIP-T27G", "SIP-T31P", "SIP-T33G", "SIP-T42S", "SIP-T46S"],
-  "\u062A\u0644\u0641\u0646 VoIP | Fanvil": ["X3S", "X3SP", "X4U", "X5U", "V62"],
-  "\u062A\u0644\u0641\u0646 VoIP | Cisco": ["CP-7821", "CP-7841", "CP-8841", "SPA504G", "SPA303"],
-  "\u062A\u0644\u0641\u0646 VoIP | Grandstream": ["GXP1625", "GXP1628", "GRP2612P", "GRP2614"],
-  "\u062A\u0644\u0641\u0646 VoIP | Avaya": ["J139", "J169", "9608G"],
-  "\u062A\u0644\u0641\u0646 VoIP | Panasonic": ["KX-HDV130", "KX-HDV230"],
+  "\u0686\u0627\u067E\u06AF\u0631 | Gplus": ["G123DN"],
+  // Scanners (sorted cleanly)
+  "\u0627\u0633\u06A9\u0646\u0631 | Kodak": ["i2600", "i2620"],
+  "\u0627\u0633\u06A9\u0646\u0631 | Avision": ["AD230", "AD240", "AD250", "AD340", "AD345", "AD545", "AD570"],
+  // VoIP Phones (sorted cleanly)
+  "\u062A\u0644\u0641\u0646 VoIP | Yealink": ["T19", "T21E2", "T21P E2", "T30", "T31"],
+  "\u062A\u0644\u0641\u0646 VoIP | Fanvil": ["X3SG Lite"],
+  // Fax
+  "\u0641\u06A9\u0633 | Canon": ["MF4870dn"],
   // UPS
   "UPS | Faratel": ["SDC1000", "SDC1500", "SDC2000", "DSS3000", "SST1000", "SP650"],
   "UPS | APC": ["Back-UPS 1100VA", "Back-UPS 1400VA", "Smart-UPS 1500VA", "Smart-UPS 3000VA"],
@@ -94657,10 +94656,6 @@ var MODELS_BY_GROUP = {
   "\u0631\u0648\u062A\u0631 | Ubiquiti": ["EdgeRouter X", "EdgeRouter 4"],
   "\u0631\u0648\u062A\u0631 | TP-Link": ["ER605", "ER7206"],
   "\u0631\u0648\u062A\u0631 | D-Link": ["DSR-250N", "DSR-500"],
-  "\u0633\u0631\u0648\u0631 | HPE": ["ProLiant DL380 Gen10", "ProLiant DL380 Gen9", "ProLiant DL360 Gen10", "ProLiant ML350 Gen10", "ProLiant ML110 Gen10"],
-  "\u0633\u0631\u0648\u0631 | Dell": ["PowerEdge R740", "PowerEdge R730", "PowerEdge R640", "PowerEdge T440"],
-  "\u0633\u0631\u0648\u0631 | Lenovo": ["ThinkSystem SR650", "ThinkSystem SR550", "ThinkSystem ST550"],
-  "\u0633\u0631\u0648\u0631 | Supermicro": ["SuperServer 6029P", "SuperServer 1029P", "SuperServer 5019S"],
   "\u0645\u0648\u062F\u0645 | D-Link": ["DSL-2740U", "DSL-2750U", "DSL-224", "DWR-921 4G"],
   "\u0645\u0648\u062F\u0645 | TP-Link": ["TD-W8961N", "TD-W9960 VDSL", "Archer VR300", "TL-MR6400 4G"],
   "\u0645\u0648\u062F\u0645 | Huawei": ["B315s 4G", "B535 4G", "HG8245H", "E5577"],
@@ -94692,40 +94687,53 @@ var MODELS_BY_GROUP = {
   "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E | Dell": ["Latitude 3520", "Latitude 5420", "Vostro 3510"],
   "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E | Samsung": ["Galaxy Tab A8", "Galaxy Tab S9 FE", "Galaxy Tab Active4 Pro"],
   "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E | Acer": ["Aspire 5", "TravelMate P2", "Extensa 15"],
-  // Cartridges (25 shared models synced with Android)
+  // Cartridges matched directly to the branch's exact printers & Canon MF4870dn fax (v1.6)
   "\u06A9\u0627\u0631\u062A\u0631\u06CC\u062C": [
-    "HP 05A",
-    "HP 12A",
-    "HP 26A",
-    "HP 35A",
-    "HP 37A",
-    "HP 49A",
-    "HP 53A",
-    "HP 58A",
-    "HP 59A",
-    "HP 78A",
-    "HP 80A",
-    "HP 83A",
-    "HP 85A",
-    "HP 87A",
-    "HP 151A",
-    "Canon 719",
-    "Canon 725",
-    "Canon 728",
-    "Canon 057",
-    "Samsung MLT-D111S",
-    "Samsung MLT-D101S",
-    "Brother TN-2320",
-    "G&B 1402",
-    "Gplus G123",
-    "Gplus L2540"
+    "HP 05A (CE505A)",
+    "HP 05X (CE505X)",
+    "HP 26A (CF226A)",
+    "HP 26X (CF226X)",
+    "HP 53A (Q7553A)",
+    "HP 53X (Q7553X)",
+    "HP 80A (CF280A)",
+    "HP 80X (CF280X)",
+    "HP 87A (CF287A)",
+    "HP 87X (CF287X)",
+    "G&B T402",
+    "Gplus G23",
+    "Canon 728"
   ]
 };
 var HARDWARE_PRESETS = {
-  CPU_TYPE: ["Celeron", "Pentium", "Core i3", "Core i5", "Core i7", "Core i9", "Ryzen 3", "Ryzen 5", "Ryzen 7", "Xeon"],
-  CPU_SERIES: ["Gen 4", "Gen 6", "Gen 7", "Gen 8", "Gen 9", "Gen 10", "Gen 11", "Gen 12", "Gen 13", "Gen 14"],
-  RAM_SIZE: ["4 GB", "8 GB", "16 GB", "32 GB", "64 GB"],
+  // User / Client Systems (based on Yazd branch fleet)
+  CPU_TYPE: [
+    "Intel Celeron J1900",
+    "Intel Celeron J3160",
+    "Intel Pentium G645",
+    "Intel Pentium G2030",
+    "Intel Core i3-3210",
+    "Intel Core i3-5005U",
+    "Intel Core i3-9100",
+    "Intel Core i3-12100",
+    "Intel Core i5-12400",
+    "Intel Core i5-1335U",
+    "Intel Core i5-13400",
+    "Intel Core i5-14400"
+  ],
+  CPU_SERIES: [
+    "J-Series (Thin Client)",
+    "Gen 2",
+    "Gen 3",
+    "Gen 5",
+    "Gen 9",
+    "Gen 12",
+    "Gen 13",
+    "Gen 14"
+  ],
+  RAM_SIZE: ["2 GB", "4 GB", "8 GB", "16 GB", "32 GB"],
   STORAGE: [
+    "60GB SSD",
+    "120GB SSD",
     "128GB SSD",
     "256GB SSD",
     "512GB SSD",
@@ -94736,36 +94744,61 @@ var HARDWARE_PRESETS = {
     "512GB SSD + 1TB HDD"
   ],
   MOTHERBOARD: [
-    "Asus H610M-K",
-    "Asus H510M-K",
-    "Asus H410M-K",
-    "Asus H310M-K",
-    "Asus H110M-C",
-    "Asus H81M-C",
-    "Gigabyte H610M",
-    "Gigabyte H510M",
-    "Gigabyte H310M",
-    "Gigabyte H81M",
-    "MSI PRO H610M",
-    "MSI H510M-A",
-    "ECS H81H3",
-    "Biostar H610MH"
+    "ASUS PRIME H610T2-CSM D4",
+    "ASUS PRIME H610T5-CSM D4",
+    "ASUS PRIME H310T2 R2.0",
+    "ASUS PRIME B760M-K",
+    "ASUS H61-PLUS",
+    "ASUS P8H61/USB3 R2.0",
+    "ASUS J1900I-C",
+    "Gigabyte H610M H V2 DDR4",
+    "JETWAY NLBT-I Series",
+    "ECS BSWI-D",
+    "sharevdi HK-BDW01",
+    "AMI Aptio CRB"
+  ],
+  // Server Systems (HP ProLiant G5 & HP ProLiant G8)
+  SERVER_CPU_TYPE: [
+    "Intel Xeon E5420",
+    "Intel Xeon E5450",
+    "Intel Xeon X5460",
+    "Intel Xeon E5-2620",
+    "Intel Xeon E5-2620 v2",
+    "Intel Xeon E5-2640 v2",
+    "Intel Xeon E5-2650 v2",
+    "Intel Xeon E5-2670 v2"
+  ],
+  SERVER_CPU_SERIES: [
+    "Xeon 5400 (G5)",
+    "Xeon E5 v1 (G8)",
+    "Xeon E5 v2 (G8)"
+  ],
+  SERVER_RAM_SIZE: [
+    "8 GB ECC",
+    "16 GB ECC",
+    "32 GB ECC",
+    "64 GB ECC",
+    "128 GB ECC"
+  ],
+  SERVER_STORAGE: [
+    "300GB SAS",
+    "600GB SAS",
+    "900GB SAS",
+    "1.2TB SAS",
+    "2TB SAS",
+    "256GB SSD",
+    "512GB SSD",
+    "1TB SSD"
+  ],
+  SERVER_MOTHERBOARD: [
+    "HP ProLiant G5 System Board",
+    "HP ProLiant G8 System Board"
   ],
   CASE_NAME: [
-    "Green Ava",
-    "Green Oraman",
-    "Green Pars Evo",
-    "Green Aria",
-    "Green Wee",
-    "Green Hiwa",
-    "Master Tech T300",
-    "TSCO TC 4480",
-    "Viera",
-    "Next",
-    "Perfect",
-    "Generic ATX"
+    "Green Ava Plus",
+    "Awest"
   ],
-  MONITOR_SIZE: ['19"', '20"', '22"', '24"'],
+  MONITOR_SIZE: ['17"', '19"', '20"', '22"', '24"'],
   UPS_RATING: ["650VA", "1000VA", "1500VA", "2000VA", "3000VA", "6KVA", "10KVA"]
 };
 function resolveBrandItemGroup(category, subType) {
@@ -94778,6 +94811,12 @@ function resolveBrandItemGroup(category, subType) {
 }
 function resolveModelItemGroup(category, brand, subType) {
   const normCat = category === "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633" ? "UPS" : category;
+  if ((normCat === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" || normCat === "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647") && subType === "\u0633\u0631\u0648\u0631") {
+    return `\u0633\u0631\u0648\u0631 | ${brand}`;
+  }
+  if (normCat === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" && subType === "\u06A9\u06CC\u0633") {
+    return `\u06A9\u06CC\u0633 | ${brand}`;
+  }
   if (normCat === "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647" && subType) {
     return `${subType} | ${brand}`;
   }
@@ -94990,29 +95029,29 @@ function buildDefaultConfigOptions() {
     }
   }
   const jobRoles = [
-    "\u0631\u0626\u06CC\u0633 \u0634\u0639\u0628\u0647",
-    "\u0645\u0639\u0627\u0648\u0646 \u0634\u0639\u0628\u0647",
-    "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A",
-    "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A",
-    "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0627\u062F\u0627\u0631\u06CC",
-    "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0627\u062F\u0627\u0631\u06CC",
-    "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0645\u0627\u0644\u06CC",
-    "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0645\u0627\u0644\u06CC",
-    "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A",
-    "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A",
-    "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647",
-    "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647",
-    "\u0645\u0633\u0626\u0648\u0644 \u0645\u0637\u0627\u0644\u0628\u0627\u062A",
-    "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646",
-    "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646",
-    "\u0645\u0633\u0626\u0648\u0644 \u062A\u0639\u0647\u062F\u0627\u062A \u0628\u06CC\u0645\u0647\u200C\u0627\u06CC",
-    "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC",
-    "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC",
-    "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0628\u0627\u0632\u0631\u0633\u06CC",
-    "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0628\u0627\u0632\u0631\u0633\u06CC"
+    ["\u0645\u062F\u06CC\u0631\u06CC\u062A \u0634\u0639\u0628\u0647", "\u0631\u0626\u06CC\u0633 \u0634\u0639\u0628\u0647"],
+    ["\u0645\u062F\u06CC\u0631\u06CC\u062A \u0634\u0639\u0628\u0647", "\u0645\u0639\u0627\u0648\u0646 \u0634\u0639\u0628\u0647"],
+    ["\u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A"],
+    ["\u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A"],
+    ["\u0627\u062F\u0627\u0631\u06CC", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0627\u062F\u0627\u0631\u06CC"],
+    ["\u0627\u062F\u0627\u0631\u06CC", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0627\u062F\u0627\u0631\u06CC"],
+    ["\u0645\u0627\u0644\u06CC", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0645\u0627\u0644\u06CC"],
+    ["\u0645\u0627\u0644\u06CC", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0645\u0627\u0644\u06CC"],
+    ["\u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A"],
+    ["\u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A"],
+    ["\u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647"],
+    ["\u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647"],
+    ["\u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647", "\u0645\u0633\u0626\u0648\u0644 \u0645\u0637\u0627\u0644\u0628\u0627\u062A"],
+    ["\u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646"],
+    ["\u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646"],
+    ["\u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", "\u0645\u0633\u0626\u0648\u0644 \u062A\u0639\u0647\u062F\u0627\u062A \u0628\u06CC\u0645\u0647\u200C\u0627\u06CC"],
+    ["\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC"],
+    ["\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC"],
+    ["\u0628\u0627\u0632\u0631\u0633\u06CC", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0628\u0627\u0632\u0631\u0633\u06CC"],
+    ["\u0628\u0627\u0632\u0631\u0633\u06CC", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0628\u0627\u0632\u0631\u0633\u06CC"]
   ];
-  for (const r of jobRoles) add("JOB_ROLE", "ALL", r);
-  for (const r of ["\u0631\u06A9 \u0633\u0648\u0626\u06CC\u0686\u200C\u0647\u0627", "\u0631\u06A9 \u0634\u0639\u0628\u0647 \u0627\u0635\u0644\u06CC", "\u0631\u06A9 \u0634\u0639\u0628\u0647 \u0627\u062F\u063A\u0627\u0645\u06CC"]) {
+  for (const [grp, title] of jobRoles) add("JOB_ROLE", grp, title);
+  for (const r of DEFAULT_RACK_PRESETS) {
     add("RACK", "ALL", r);
   }
   for (const r of ["\u0633\u062E\u062A\u200C\u0627\u0641\u0632\u0627\u0631\u06CC", "\u0646\u0631\u0645\u200C\u0627\u0641\u0632\u0627\u0631\u06CC", "\u0634\u0628\u06A9\u0647", "\u0633\u0631\u0648\u06CC\u0633 \u062F\u0648\u0631\u0647\u200C\u0627\u06CC", "\u062A\u0639\u0648\u06CC\u0636 \u0642\u0637\u0639\u0647 / \u06A9\u0627\u0631\u062A\u0631\u06CC\u062C"]) {
@@ -95255,6 +95294,11 @@ async function initDatabase() {
       optionValue TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS app_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_employees_branch ON employees(branchId);
     CREATE INDEX IF NOT EXISTS idx_locations_branch ON locations(branchId);
     CREATE INDEX IF NOT EXISTS idx_assets_branch_code ON assets(branchId, assetCode);
@@ -95402,7 +95446,8 @@ async function initDatabase() {
       "\u0631\u06A9 \u0637\u0628\u0642\u0647 \u0647\u0645\u06A9\u0641",
       "\u0631\u06A9 \u0637\u0628\u0642\u0647 \u0627\u0648\u0644",
       "\u0631\u06A9 \u0637\u0628\u0642\u0647 \u062F\u0648\u0645",
-      "\u0631\u06A9 \u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0627\u062F\u063A\u0627\u0645\u06CC"
+      "\u0631\u06A9 \u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0627\u062F\u063A\u0627\u0645\u06CC",
+      "\u0631\u06A9 \u0633\u0631\u0648\u0631"
     ];
     const deprecatedMonitorSizes = ["19 \u0627\u06CC\u0646\u0686", "20 \u0627\u06CC\u0646\u0686", "22 \u0627\u06CC\u0646\u0686", "24 \u0627\u06CC\u0646\u0686", "27 \u0627\u06CC\u0646\u0686"];
     const renamedJobRoles = [
@@ -95452,6 +95497,59 @@ async function initDatabase() {
       }
     });
     tx();
+  }
+  const v16Flag = db.prepare("SELECT value FROM app_meta WHERE key = 'presets_v1_6_applied'").get();
+  if (!v16Flag) {
+    const migrateV16Tx = db.transaction(() => {
+      db.prepare("DELETE FROM config_options WHERE category IN ('BRAND', 'MODEL')").run();
+      db.prepare("DELETE FROM config_options WHERE category = 'HARDWARE' AND itemGroup = 'CASE_NAME'").run();
+      const insertOpt = db.prepare(
+        "INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES (?, ?, ?)"
+      );
+      for (const opt of DEFAULT_CONFIG_OPTIONS) {
+        if (opt.category === "BRAND" || opt.category === "MODEL" || opt.category === "RACK" || opt.category === "JOB_ROLE" || opt.category === "HARDWARE" && (opt.itemGroup === "CASE_NAME" || opt.itemGroup === "MONITOR_SIZE")) {
+          insertOpt.run(opt.category, opt.itemGroup, opt.optionValue);
+        }
+      }
+      db.prepare(`
+        DELETE FROM config_options
+        WHERE category = 'JOB_ROLE' AND itemGroup = 'ALL'
+          AND EXISTS (
+            SELECT 1 FROM config_options c2
+            WHERE c2.category = 'JOB_ROLE'
+              AND c2.itemGroup != 'ALL'
+              AND LOWER(c2.optionValue) = LOWER(config_options.optionValue)
+          )
+      `).run();
+      db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_applied', '1')").run();
+    });
+    migrateV16Tx();
+  }
+  const v16HwFlag = db.prepare("SELECT value FROM app_meta WHERE key = 'presets_v1_6_hw_applied'").get();
+  if (!v16HwFlag) {
+    const migrateV16HwTx = db.transaction(() => {
+      db.prepare(
+        `DELETE FROM config_options
+         WHERE category = 'HARDWARE'
+           AND itemGroup IN (
+             'CPU_TYPE', 'CPU_SERIES', 'RAM_SIZE', 'STORAGE', 'MOTHERBOARD',
+             'SERVER_CPU_TYPE', 'SERVER_CPU_SERIES', 'SERVER_RAM_SIZE', 'SERVER_STORAGE', 'SERVER_MOTHERBOARD'
+           )`
+      ).run();
+      db.prepare(
+        "DELETE FROM config_options WHERE category = 'RACK' AND optionValue = '\u0631\u06A9 \u0633\u0631\u0648\u0631' AND NOT EXISTS (SELECT 1 FROM network_nodes WHERE rackLocation = '\u0631\u06A9 \u0633\u0631\u0648\u0631')"
+      ).run();
+      const insertOpt = db.prepare(
+        "INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES (?, ?, ?)"
+      );
+      for (const opt of DEFAULT_CONFIG_OPTIONS) {
+        if (opt.category === "HARDWARE" || opt.category === "RACK") {
+          insertOpt.run(opt.category, opt.itemGroup, opt.optionValue);
+        }
+      }
+      db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_hw_applied', '1')").run();
+    });
+    migrateV16HwTx();
   }
 }
 function seedDefaultConfigOptions() {
@@ -99513,7 +99611,7 @@ function getLocalSyncStatus() {
   const assetCount = db.prepare("SELECT COUNT(*) as c FROM assets").get().c;
   return {
     app: "TaminNet",
-    version: "1.5",
+    version: "1.6",
     platform: "WINDOWS",
     schemaVersion: 9,
     device: import_os2.default.hostname() || "Windows-PC",

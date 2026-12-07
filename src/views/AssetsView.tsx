@@ -1,20 +1,19 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
   ClipboardList,
   Copy,
   FileSpreadsheet,
   History,
-  Info,
   Pencil,
   Plus,
   RotateCcw,
-  ScanBarcode,
   Search,
   Tag,
   Trash2,
   UserSearch,
   Wrench,
+  X,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { ComboInput } from '../components/ComboInput';
@@ -48,6 +47,7 @@ import {
   buildAssetSpecSummary,
   composeIpAddress,
   extractLastOctet,
+  formatBranchTitle,
   isNetworkDefaultCategory,
   isUnlabeledAsset,
   normalizeAssetCode,
@@ -127,28 +127,27 @@ export function AssetsView({
   onToast,
 }: AssetsViewProps) {
   const [search, setSearch] = useState('');
-  const searchInputRef = useRef<HTMLInputElement>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [tagFilter, setTagFilter] = useState<'ALL' | 'TAGGED' | 'UNTAGGED'>('ALL');
   const [locationFilter, setLocationFilter] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<'newest' | 'code' | 'category' | 'location' | 'status'>('newest');
 
-  const triggerBarcodeScanFocus = () => {
-    setSearch('');
-    setTimeout(() => searchInputRef.current?.focus(), 0);
-  };
+  const hasActiveFilters = Boolean(
+    search.trim() ||
+      categoryFilter !== 'ALL' ||
+      statusFilter !== 'ALL' ||
+      tagFilter !== 'ALL' ||
+      locationFilter !== 'ALL'
+  );
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'F2') {
-        e.preventDefault();
-        triggerBarcodeScanFocus();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  const clearAllFilters = () => {
+    setSearch('');
+    setCategoryFilter('ALL');
+    setStatusFilter('ALL');
+    setTagFilter('ALL');
+    setLocationFilter('ALL');
+  };
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -502,6 +501,7 @@ export function AssetsView({
   const isComputer = currentCategory === 'کامپیوتر';
   const isLaptopTablet = currentCategory === 'تبلت و لپ‌تاپ';
   const isCase = isComputer && form.computerType === 'کیس';
+  const isServer = (isComputer || currentCategory === 'تجهیزات شبکه') && form.computerType === 'سرور';
   const isMonitor = currentCategory === 'مانیتور';
   const isUps = currentCategory === 'UPS' || currentCategory === 'یو‌پی‌اس';
   const isVoip = currentCategory === 'تلفن VoIP';
@@ -511,19 +511,26 @@ export function AssetsView({
     (Boolean(secondarySubnetPrefix) || Boolean((form.secondaryIpAddress || '').trim()));
 
   const brandItemGroup = resolveBrandItemGroup(currentCategory, form.computerType);
+  const hasSubtypeSpecificBrands = Boolean(BRANDS_BY_SUBTYPE[brandItemGroup]);
   const brandsForCategory = mergeUniqueCaseInsensitive(
-    BRANDS_BY_SUBTYPE[brandItemGroup] || BRANDS_BY_CATEGORY[currentCategory === 'یو‌پی‌اس' ? 'UPS' : currentCategory] || [],
+    BRANDS_BY_SUBTYPE[brandItemGroup] ||
+      BRANDS_BY_CATEGORY[currentCategory === 'یو‌پی‌اس' ? 'UPS' : currentCategory] ||
+      [],
     getOptions('BRAND', brandItemGroup),
-    brandItemGroup !== currentCategory ? getOptions('BRAND', currentCategory) : []
+    brandItemGroup !== currentCategory && !hasSubtypeSpecificBrands ? getOptions('BRAND', currentCategory) : []
   );
 
   const modelItemGroup = form.brand ? resolveModelItemGroup(currentCategory, form.brand, form.computerType) : '';
+  const isIsolatedSubtypeModel =
+    currentCategory === 'کامپیوتر' && (form.computerType === 'سرور' || form.computerType === 'کیس');
   const modelsForBrand = form.brand
     ? mergeUniqueCaseInsensitive(
-        MODELS_BY_GROUP[modelItemGroup] || MODELS_BY_GROUP[`${currentCategory} | ${form.brand}`] || [],
+        MODELS_BY_GROUP[modelItemGroup] ||
+          (!isIsolatedSubtypeModel ? MODELS_BY_GROUP[`${currentCategory} | ${form.brand}`] : undefined) ||
+          [],
         getOptions('MODEL', modelItemGroup),
-        getOptions('MODEL', `${currentCategory} | ${form.brand}`),
-        getOptions('MODEL', form.brand)
+        !isIsolatedSubtypeModel ? getOptions('MODEL', `${currentCategory} | ${form.brand}`) : [],
+        !isIsolatedSubtypeModel ? getOptions('MODEL', form.brand) : []
       )
     : [];
 
@@ -569,43 +576,23 @@ export function AssetsView({
       </div>
 
       {/* Filter Toolbar */}
-      <div className="surface-panel rounded-xl p-4 space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[240px] flex-1">
+      <div className="surface-panel rounded-xl p-3.5 space-y-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative min-w-[230px] flex-1">
             <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
-              ref={searchInputRef}
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  const cleaned = toEnglishDigits(search).trim();
-                  setSearch(cleaned);
-                  if (cleaned && filteredAssets.length === 1) {
-                    openEditForm(filteredAssets[0]);
-                  }
-                }
-              }}
-              placeholder="جستجو با کد اموال (اسکنر بارکد USB)، زیرگروه، برند، مدل، IP، نود، همکار یا واحد..."
-              className="input-field w-full rounded-lg py-2 pl-4 pr-10 text-sm"
+              placeholder="جستجو با کد اموال، برند، مدل، IP، نود، همکار یا واحد..."
+              className="input-field h-[38px] w-full rounded-lg pl-3 pr-9 text-xs"
             />
           </div>
-
-          <button
-            type="button"
-            onClick={triggerBarcodeScanFocus}
-            title="آماده‌سازی اسکنر بارکد تفنگی USB (میانبر F2)"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
-          >
-            <ScanBarcode className="h-4 w-4 text-[var(--tamin-primary)]" />
-            اسکن بارکد (F2)
-          </button>
 
           <select
             value={locationFilter}
             onChange={(e) => setLocationFilter(e.target.value)}
-            className="input-field rounded-lg px-3 py-2 text-xs font-medium"
+            className="input-field h-[38px] rounded-lg px-3 text-xs font-medium"
           >
             <option value="ALL">همه واحدها</option>
             {locations.map((loc) => (
@@ -616,29 +603,53 @@ export function AssetsView({
           </select>
 
           <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="input-field h-[38px] rounded-lg px-3 text-xs font-medium"
+          >
+            <option value="ALL">همه وضعیت‌ها</option>
+            {ASSET_STATUSES.map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))}
+          </select>
+
+          <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-            className="input-field rounded-lg px-3 py-2 text-xs font-medium"
+            className="input-field h-[38px] rounded-lg px-3 text-xs font-medium"
           >
-            <option value="newest">مرتب‌سازی: جدیدترین</option>
-            <option value="code">مرتب‌سازی: کد اموال</option>
-            <option value="category">مرتب‌سازی: دسته‌بندی</option>
-            <option value="location">مرتب‌سازی: واحد</option>
-            <option value="status">مرتب‌سازی: وضعیت</option>
+            <option value="newest">جدیدترین</option>
+            <option value="code">کد اموال</option>
+            <option value="category">دسته‌بندی</option>
+            <option value="location">واحد</option>
+            <option value="status">وضعیت</option>
           </select>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="btn-secondary inline-flex h-[38px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0"
+            >
+              <X className="h-3.5 w-3.5" />
+              پاک‌سازی
+            </button>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-2.5 dark:border-slate-800/80">
+          <div className="flex flex-wrap items-center gap-1">
             {['ALL', ...ASSET_CATEGORIES].map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setCategoryFilter(cat)}
-                className={`rounded-md border px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                   categoryFilter === cat
-                    ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
-                    : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800/60'
+                    ? 'bg-[var(--tamin-primary)] text-white shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/70'
                 }`}
               >
                 {cat === 'ALL' ? 'همه دسته‌ها' : cat}
@@ -646,50 +657,41 @@ export function AssetsView({
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setTagFilter((prev) => (prev === 'TAGGED' ? 'ALL' : 'TAGGED'))}
-                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  tagFilter === 'TAGGED'
-                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800 dark:border-emerald-500 dark:bg-emerald-950/40 dark:text-emerald-300'
-                    : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800/60'
-                }`}
-              >
-                <Tag className="h-3.5 w-3.5" />
-                {`دارای برچسب (${toPersianDigits(taggedCount)})`}
-              </button>
-              <button
-                type="button"
-                onClick={() => setTagFilter((prev) => (prev === 'UNTAGGED' ? 'ALL' : 'UNTAGGED'))}
-                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  tagFilter === 'UNTAGGED'
-                    ? 'border-amber-500 bg-amber-50 text-amber-800 dark:border-amber-500 dark:bg-amber-950/40 dark:text-amber-300'
-                    : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800/60'
-                }`}
-              >
-                <Tag className="h-3.5 w-3.5" />
-                {`فاقد برچسب (${toPersianDigits(untaggedCount)})`}
-              </button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800/80">
-              {['ALL', ...ASSET_STATUSES].map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setStatusFilter(st)}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                    statusFilter === st
-                      ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
-                  }`}
-                >
-                  {st === 'ALL' ? 'همه وضعیت‌ها' : st}
-                </button>
-              ))}
-            </div>
+          <div className="filter-segment flex items-center gap-0.5 rounded-lg p-1">
+            <button
+              type="button"
+              onClick={() => setTagFilter('ALL')}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                tagFilter === 'ALL'
+                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
+                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              همه
+            </button>
+            <button
+              type="button"
+              onClick={() => setTagFilter('TAGGED')}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                tagFilter === 'TAGGED'
+                  ? 'bg-white text-emerald-700 shadow-xs dark:bg-slate-900 dark:text-emerald-400'
+                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              <Tag className="h-3 w-3" />
+              {`دارای برچسب (${toPersianDigits(taggedCount)})`}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTagFilter('UNTAGGED')}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                tagFilter === 'UNTAGGED'
+                  ? 'bg-white text-amber-700 shadow-xs dark:bg-slate-900 dark:text-amber-400'
+                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              {`فاقد برچسب (${toPersianDigits(untaggedCount)})`}
+            </button>
           </div>
         </div>
       </div>
@@ -763,10 +765,10 @@ export function AssetsView({
                     <td className="px-4 py-3 align-top text-xs">
                       {asset.ipAddress || showAssetSecIp || asset.networkNode ? (
                         <div className="font-code space-y-0.5">
-                          <div>{asset.ipAddress || '—'}</div>
+                          <div dir="ltr" className="text-right">{asset.ipAddress || '—'}</div>
                           {showAssetSecIp && (
-                            <div className="font-semibold text-[#3730A3] dark:text-indigo-300">
-                              IP2: {asset.secondaryIpAddress}
+                            <div dir="ltr" className="text-right font-semibold text-[var(--tamin-primary)]">
+                              {asset.secondaryIpAddress}
                             </div>
                           )}
                           {asset.networkNode && (
@@ -812,7 +814,7 @@ export function AssetsView({
                           type="button"
                           onClick={() => openDuplicateForm(asset)}
                           title="تکثیر سریع تجهیز"
-                          className="rounded-lg p-1.5 text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/40"
+                          className="rounded-lg p-1.5 text-[var(--tamin-primary)] hover:bg-[var(--tamin-primary-soft)]"
                         >
                           <Copy className="h-4 w-4" />
                         </button>
@@ -855,7 +857,7 @@ export function AssetsView({
       <DesktopModal
         open={formOpen}
         title={editingId ? 'ویرایش مشخصات تجهیز' : 'ثبت تجهیز جدید در شعبه'}
-        subtitle={`شعبه ${branch.branchName} · کد ${toPersianDigits(branch.branchCode)}`}
+        subtitle={`${formatBranchTitle(branch.branchName)} · کد ${toPersianDigits(branch.branchCode)}`}
         onClose={() => setFormOpen(false)}
         maxWidthClass="max-w-4xl"
         onSubmit={handleSaveAsset}
@@ -883,68 +885,58 @@ export function AssetsView({
           <div className="space-y-4">
             <div className="form-section-title">۱. شناسایی و دسته‌بندی تجهیز</div>
 
-            {/* Unlabeled Equipment Toggle Switch Card */}
-            <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 transition-colors hover:bg-slate-100/70 dark:border-slate-700 dark:bg-slate-800/50 dark:hover:bg-slate-800">
-              <div>
-                <div className="text-xs font-bold text-slate-800 dark:text-slate-100">فاقد برچسب اموال</div>
-                <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                  برای تجهیزات بدون پلاک اموال؛ شناسه داخلی خودکار صادر می‌شود
-                </div>
-              </div>
-              <input
-                type="checkbox"
-                checked={form.hasAssetTag === false}
-                onChange={(e) => {
-                  const isUnlabeled = e.target.checked;
-                  setForm((prev) => {
-                    const prevCode = (prev.assetCode || '').trim();
-                    const nextCode = isUnlabeled
-                      ? prevCode
-                      : prevCode.toUpperCase().startsWith('NT-') || !prevCode
-                        ? branch.branchCode
-                          ? `${branch.branchCode}/`
-                          : ''
-                        : prevCode;
-                    return { ...prev, hasAssetTag: !isUnlabeled, assetCode: nextCode };
-                  });
-                }}
-                className="h-4 w-4 shrink-0 rounded accent-amber-600"
-              />
-            </label>
-
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
               <div className="sm:col-span-4">
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    کد برچسب اموال
+                  </label>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={form.hasAssetTag === false}
+                      onChange={(e) => {
+                        const isUnlabeled = e.target.checked;
+                        setForm((prev) => {
+                          const prevCode = (prev.assetCode || '').trim();
+                          const nextCode = isUnlabeled
+                            ? prevCode
+                            : prevCode.toUpperCase().startsWith('NT-') || !prevCode
+                              ? branch.branchCode
+                                ? `${branch.branchCode}/`
+                                : ''
+                              : prevCode;
+                          return { ...prev, hasAssetTag: !isUnlabeled, assetCode: nextCode };
+                        });
+                      }}
+                      className="h-3.5 w-3.5 rounded accent-amber-600"
+                    />
+                    <span>فاقد برچسب اموال</span>
+                  </label>
+                </div>
+
                 {form.hasAssetTag === false ? (
-                  <div className="rounded-lg border border-amber-300 bg-amber-50/80 px-3.5 py-2.5 text-xs leading-5 text-amber-900 dark:border-amber-800/80 dark:bg-amber-950/35 dark:text-amber-200">
+                  <div className="flex h-[38px] items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/75 px-3 text-xs font-medium text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-200">
                     {editingId && (form.assetCode || '').toUpperCase().startsWith('NT-') ? (
                       <>
-                        <div className="font-semibold">
-                          شناسه پیگیری داخلی: <span className="font-code font-bold">{form.assetCode}</span>
-                        </div>
-                        <div className="mt-0.5 text-[11px] opacity-90">
-                          قابل تخصیص به پرسنل، واحد یا انبار شعبه
-                        </div>
+                        <span className="truncate">شناسه داخلی</span>
+                        <span className="font-code shrink-0 font-bold" dir="ltr">
+                          {form.assetCode}
+                        </span>
                       </>
                     ) : (
-                      <>
-                        شناسه داخلی یکتا (<span className="font-code font-bold">NT-{branch.branchCode || '0000'}-...</span>) پس از ثبت به‌صورت خودکار ایجاد می‌شود و قابل تخصیص به پرسنل یا انبار است.
-                      </>
+                      <span className="truncate">شناسه داخلی خودکار صادر می‌شود</span>
                     )}
                   </div>
                 ) : (
-                  <>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                      کد برچسب اموال شعبه (اختیاری)
-                    </label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={form.assetCode || ''}
-                      onChange={(e) => setForm({ ...form, assetCode: normalizeAssetCode(e.target.value) })}
-                      placeholder={`${branch.branchCode}/1234`}
-                      className="input-field font-code h-[38px] w-full rounded-lg px-3.5 text-left text-sm font-bold"
-                    />
-                  </>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={form.assetCode || ''}
+                    onChange={(e) => setForm({ ...form, assetCode: normalizeAssetCode(e.target.value) })}
+                    placeholder={`${branch.branchCode}/1234`}
+                    className="input-field font-code h-[38px] w-full rounded-lg px-3.5 text-left text-sm font-bold"
+                  />
                 )}
               </div>
 
@@ -1099,34 +1091,51 @@ export function AssetsView({
               </div>
             )}
 
-            {(isComputer || isLaptopTablet) && (
+            {(isComputer || isLaptopTablet || isServer) && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 {isCase && (
-                  <>
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">نام کیس</label>
-                      <ComboInput
-                        value={form.caseName || ''}
-                        onChange={(val) => setForm({ ...form, caseName: val })}
-                        onCreateOption={(val) => persistCustomOption('HARDWARE', 'CASE_NAME', val, 'مدل‌های کیس')}
-                        options={mergeUniqueCaseInsensitive(HARDWARE_PRESETS.CASE_NAME, getOptions('HARDWARE', 'CASE_NAME'))}
-                        placeholder="Green Ava"
-                        ltr
-                      />
-                    </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">نام کیس</label>
+                    <ComboInput
+                      value={form.caseName || ''}
+                      onChange={(val) => setForm({ ...form, caseName: val })}
+                      onCreateOption={(val) => persistCustomOption('HARDWARE', 'CASE_NAME', val, 'مدل‌های کیس')}
+                      options={mergeUniqueCaseInsensitive(HARDWARE_PRESETS.CASE_NAME, getOptions('HARDWARE', 'CASE_NAME'))}
+                      placeholder="Green Ava Plus"
+                      ltr
+                    />
+                  </div>
+                )}
 
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">مادربورد</label>
-                      <ComboInput
-                        value={form.motherboard || ''}
-                        onChange={(val) => setForm({ ...form, motherboard: val })}
-                        onCreateOption={(val) => persistCustomOption('HARDWARE', 'MOTHERBOARD', val, 'مادربوردها')}
-                        options={mergeUniqueCaseInsensitive(HARDWARE_PRESETS.MOTHERBOARD, getOptions('HARDWARE', 'MOTHERBOARD'))}
-                        placeholder="Asus H610M-K"
-                        ltr
-                      />
-                    </div>
-                  </>
+                {(isComputer || isServer) && (
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">مادربورد</label>
+                    <ComboInput
+                      value={form.motherboard || ''}
+                      onChange={(val) => setForm({ ...form, motherboard: val })}
+                      onCreateOption={(val) =>
+                        persistCustomOption(
+                          'HARDWARE',
+                          isServer ? 'SERVER_MOTHERBOARD' : 'MOTHERBOARD',
+                          val,
+                          isServer ? 'مادربورد سرور' : 'مادربوردها'
+                        )
+                      }
+                      options={
+                        isServer
+                          ? mergeUniqueCaseInsensitive(
+                              HARDWARE_PRESETS.SERVER_MOTHERBOARD,
+                              getOptions('HARDWARE', 'SERVER_MOTHERBOARD')
+                            )
+                          : mergeUniqueCaseInsensitive(
+                              HARDWARE_PRESETS.MOTHERBOARD,
+                              getOptions('HARDWARE', 'MOTHERBOARD')
+                            )
+                      }
+                      placeholder={isServer ? 'HP ProLiant G8 System Board' : 'ASUS PRIME H610T2-CSM D4'}
+                      ltr
+                    />
+                  </div>
                 )}
 
                 <div>
@@ -1134,9 +1143,23 @@ export function AssetsView({
                   <ComboInput
                     value={form.cpuType || ''}
                     onChange={(val) => setForm({ ...form, cpuType: val })}
-                    onCreateOption={(val) => persistCustomOption('HARDWARE', 'CPU_TYPE', val, 'پردازنده‌ها')}
-                    options={mergeUniqueCaseInsensitive(HARDWARE_PRESETS.CPU_TYPE, getOptions('HARDWARE', 'CPU_TYPE'))}
-                    placeholder="Core i5"
+                    onCreateOption={(val) =>
+                      persistCustomOption(
+                        'HARDWARE',
+                        isServer ? 'SERVER_CPU_TYPE' : 'CPU_TYPE',
+                        val,
+                        isServer ? 'پردازنده سرور' : 'پردازنده‌ها'
+                      )
+                    }
+                    options={
+                      isServer
+                        ? mergeUniqueCaseInsensitive(
+                            HARDWARE_PRESETS.SERVER_CPU_TYPE,
+                            getOptions('HARDWARE', 'SERVER_CPU_TYPE')
+                          )
+                        : mergeUniqueCaseInsensitive(HARDWARE_PRESETS.CPU_TYPE, getOptions('HARDWARE', 'CPU_TYPE'))
+                    }
+                    placeholder={isServer ? 'Intel Xeon E5-2640 v2' : 'Intel Core i3-12100'}
                     ltr
                   />
                 </div>
@@ -1146,9 +1169,26 @@ export function AssetsView({
                   <ComboInput
                     value={form.cpuSeries || ''}
                     onChange={(val) => setForm({ ...form, cpuSeries: val })}
-                    onCreateOption={(val) => persistCustomOption('HARDWARE', 'CPU_SERIES', val, 'نسل پردازنده')}
-                    options={mergeUniqueCaseInsensitive(HARDWARE_PRESETS.CPU_SERIES, getOptions('HARDWARE', 'CPU_SERIES'))}
-                    placeholder="Gen 12"
+                    onCreateOption={(val) =>
+                      persistCustomOption(
+                        'HARDWARE',
+                        isServer ? 'SERVER_CPU_SERIES' : 'CPU_SERIES',
+                        val,
+                        isServer ? 'نسل پردازنده سرور' : 'نسل پردازنده'
+                      )
+                    }
+                    options={
+                      isServer
+                        ? mergeUniqueCaseInsensitive(
+                            HARDWARE_PRESETS.SERVER_CPU_SERIES,
+                            getOptions('HARDWARE', 'SERVER_CPU_SERIES')
+                          )
+                        : mergeUniqueCaseInsensitive(
+                            HARDWARE_PRESETS.CPU_SERIES,
+                            getOptions('HARDWARE', 'CPU_SERIES')
+                          )
+                    }
+                    placeholder={isServer ? 'Xeon E5 v2 (G8)' : 'Gen 12'}
                     ltr
                   />
                 </div>
@@ -1158,9 +1198,23 @@ export function AssetsView({
                   <ComboInput
                     value={form.ramSize || ''}
                     onChange={(val) => setForm({ ...form, ramSize: val })}
-                    onCreateOption={(val) => persistCustomOption('HARDWARE', 'RAM_SIZE', val, 'ظرفیت رم')}
-                    options={mergeUniqueCaseInsensitive(HARDWARE_PRESETS.RAM_SIZE, getOptions('HARDWARE', 'RAM_SIZE'))}
-                    placeholder="8 GB"
+                    onCreateOption={(val) =>
+                      persistCustomOption(
+                        'HARDWARE',
+                        isServer ? 'SERVER_RAM_SIZE' : 'RAM_SIZE',
+                        val,
+                        isServer ? 'رم سرور (ECC)' : 'ظرفیت رم'
+                      )
+                    }
+                    options={
+                      isServer
+                        ? mergeUniqueCaseInsensitive(
+                            HARDWARE_PRESETS.SERVER_RAM_SIZE,
+                            getOptions('HARDWARE', 'SERVER_RAM_SIZE')
+                          )
+                        : mergeUniqueCaseInsensitive(HARDWARE_PRESETS.RAM_SIZE, getOptions('HARDWARE', 'RAM_SIZE'))
+                    }
+                    placeholder={isServer ? '32 GB ECC' : '8 GB'}
                     ltr
                   />
                 </div>
@@ -1170,9 +1224,23 @@ export function AssetsView({
                   <ComboInput
                     value={form.storageDetails || ''}
                     onChange={(val) => setForm({ ...form, storageDetails: val })}
-                    onCreateOption={(val) => persistCustomOption('HARDWARE', 'STORAGE', val, 'حافظه ذخیره‌سازی')}
-                    options={mergeUniqueCaseInsensitive(HARDWARE_PRESETS.STORAGE, getOptions('HARDWARE', 'STORAGE'))}
-                    placeholder="256GB SSD"
+                    onCreateOption={(val) =>
+                      persistCustomOption(
+                        'HARDWARE',
+                        isServer ? 'SERVER_STORAGE' : 'STORAGE',
+                        val,
+                        isServer ? 'ذخیره‌ساز سرور' : 'حافظه ذخیره‌سازی'
+                      )
+                    }
+                    options={
+                      isServer
+                        ? mergeUniqueCaseInsensitive(
+                            HARDWARE_PRESETS.SERVER_STORAGE,
+                            getOptions('HARDWARE', 'SERVER_STORAGE')
+                          )
+                        : mergeUniqueCaseInsensitive(HARDWARE_PRESETS.STORAGE, getOptions('HARDWARE', 'STORAGE'))
+                    }
+                    placeholder={isServer ? '600GB SAS' : '256GB SSD'}
                     ltr
                   />
                 </div>
@@ -1234,16 +1302,6 @@ export function AssetsView({
                   dir="ltr"
                   value={form.serialNumber || ''}
                   onChange={(e) => setForm({ ...form, serialNumber: toEnglishDigits(e.target.value) })}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      const cleanSerial = toEnglishDigits((e.currentTarget.value || '').trim());
-                      setForm((prev) => ({ ...prev, serialNumber: cleanSerial }));
-                      if (cleanSerial) {
-                        onToast('شماره سریال از بارکدخوان دریافت شد.');
-                      }
-                    }
-                  }}
                   placeholder="S/N"
                   className="input-field font-code h-[38px] w-full rounded-lg px-3.5 text-left text-sm"
                 />
@@ -1262,166 +1320,139 @@ export function AssetsView({
             </div>
 
             {Boolean(form.isNetworkEnabled) && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <div>
-                    <div className="mb-1.5 flex items-center justify-between gap-2">
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                        {isVoip
-                          ? 'آدرس IP تلفن VoIP (شعبه اصلی)'
-                          : showSecondaryIp
-                            ? 'آدرس IP اول شعبه'
-                            : 'نشانی IP شعبه'}
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFullIpMode((prev) => {
-                            const next = !prev;
-                            if (next && !form.ipAddress && lastOctet) {
-                              setForm((f) => ({ ...f, ipAddress: composeIpAddress(subnetPrefix, lastOctet) }));
-                            }
-                            return next;
-                          });
-                        }}
-                        className="text-[11px] font-semibold text-[var(--tamin-primary)] hover:underline"
-                      >
-                        {fullIpMode ? 'پیشوند خودکار' : 'تغییر کل IP'}
-                      </button>
-                    </div>
-                    {fullIpMode ? (
+              <div className={`grid grid-cols-1 items-end gap-4 ${showSecondaryIp ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+                <div>
+                  <div className="mb-1.5 flex h-5 items-center justify-between gap-2">
+                    <label className="text-xs font-semibold leading-none text-slate-700 dark:text-slate-200">
+                      {showSecondaryIp ? 'آدرس IP شعبه اصلی' : 'آدرس IP'}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFullIpMode((prev) => {
+                          const next = !prev;
+                          if (next && !form.ipAddress && lastOctet) {
+                            setForm((f) => ({ ...f, ipAddress: composeIpAddress(subnetPrefix, lastOctet) }));
+                          }
+                          return next;
+                        });
+                      }}
+                      className="text-[11px] font-semibold leading-none text-[var(--tamin-primary)] hover:underline whitespace-nowrap"
+                    >
+                      {fullIpMode ? 'پیشوند خودکار' : 'تغییر کل IP'}
+                    </button>
+                  </div>
+                  {fullIpMode ? (
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={form.ipAddress || ''}
+                      onChange={(e) => setForm({ ...form, ipAddress: toEnglishDigits(e.target.value) })}
+                      placeholder="172.31.11.45"
+                      className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm font-semibold"
+                    />
+                  ) : (
+                    <div className="flex h-[38px] items-stretch" dir="ltr">
+                      <span className="font-code flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-100 px-2.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        {subnetPrefix}
+                      </span>
                       <input
                         type="text"
                         dir="ltr"
-                        value={form.ipAddress || ''}
-                        onChange={(e) => setForm({ ...form, ipAddress: toEnglishDigits(e.target.value) })}
-                        placeholder="172.31.11.45"
+                        maxLength={3}
+                        value={lastOctet}
+                        onChange={(e) => setLastOctet(normalizeLastOctet(e.target.value))}
+                        placeholder="1..254"
+                        className="input-field font-code min-w-0 flex-1 rounded-r-lg px-2.5 text-center text-sm font-bold"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {showSecondaryIp && (
+                  <div>
+                    <div className="mb-1.5 flex h-5 items-center justify-between gap-2">
+                      <label className="text-xs font-semibold leading-none text-slate-700 dark:text-slate-200">
+                        آدرس IP شعبه ادغامی
+                      </label>
+                      {secondarySubnetPrefix && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFullSecondaryIpMode((prev) => {
+                              const next = !prev;
+                              if (next && !form.secondaryIpAddress && secondaryLastOctet) {
+                                setForm((f) => ({
+                                  ...f,
+                                  secondaryIpAddress: composeIpAddress(secondarySubnetPrefix, secondaryLastOctet),
+                                }));
+                              }
+                              return next;
+                            });
+                          }}
+                          className="text-[11px] font-semibold leading-none text-[var(--tamin-primary)] hover:underline whitespace-nowrap"
+                        >
+                          {fullSecondaryIpMode ? 'پیشوند خودکار' : 'تغییر کل IP'}
+                        </button>
+                      )}
+                    </div>
+                    {fullSecondaryIpMode || !secondarySubnetPrefix ? (
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={form.secondaryIpAddress || ''}
+                        onChange={(e) =>
+                          setForm({ ...form, secondaryIpAddress: toEnglishDigits(e.target.value) })
+                        }
+                        placeholder="172.31.14.88"
                         className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm font-semibold"
                       />
                     ) : (
                       <div className="flex h-[38px] items-stretch" dir="ltr">
-                        <span className="font-code flex items-center rounded-l-lg border border-r-0 border-cyan-600/40 bg-cyan-50 px-3 text-sm font-bold text-cyan-900 dark:border-cyan-700 dark:bg-cyan-950/50 dark:text-cyan-200">
-                          {subnetPrefix}
+                        <span className="font-code flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-100 px-2.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                          {secondarySubnetPrefix}
                         </span>
                         <input
                           type="text"
                           dir="ltr"
                           maxLength={3}
-                          value={lastOctet}
-                          onChange={(e) => setLastOctet(normalizeLastOctet(e.target.value))}
+                          value={secondaryLastOctet}
+                          onChange={(e) => setSecondaryLastOctet(normalizeLastOctet(e.target.value))}
                           placeholder="1..254"
                           className="input-field font-code min-w-0 flex-1 rounded-r-lg px-2.5 text-center text-sm font-bold"
                         />
                       </div>
                     )}
                   </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">نود پچ‌پنل</label>
-                    <select
-                      value={form.networkNode || ''}
-                      onChange={(e) => setForm({ ...form, networkNode: e.target.value })}
-                      className="input-field font-persian h-[38px] w-full rounded-lg px-3 text-sm"
-                    >
-                      <option value="">— انتخاب نود —</option>
-                      {nodes.map((n) => (
-                        <option key={n.id} value={n.nodeCode}>
-                          {n.nodeCode} (
-                          {n.status === 'idle'
-                            ? 'آزاد'
-                            : n.status === 'active'
-                            ? 'فعال'
-                            : n.status === 'faulty'
-                            ? 'معیوب'
-                            : 'رزرو'}
-                          )
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">نشانی MAC</label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={form.macAddress || ''}
-                      onChange={(e) => setForm({ ...form, macAddress: e.target.value.toUpperCase() })}
-                      placeholder="AA:BB:CC:DD:EE:FF"
-                      className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm"
-                    />
-                  </div>
-                </div>
-
-                {showSecondaryIp && (
-                  <div className="border-t border-slate-200/80 pt-3.5 dark:border-slate-800">
-                    <div className="rounded-xl border border-[#4F46E5] bg-[#E0E7FF]/70 p-3.5 dark:border-indigo-500/70 dark:bg-indigo-950/35">
-                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <label className="block text-xs font-bold text-[#3730A3] dark:text-indigo-200">
-                          آدرس IP دوم ویندوز | عدد آخر را وارد کنید:
-                        </label>
-                        {secondarySubnetPrefix && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setFullSecondaryIpMode((prev) => {
-                                const next = !prev;
-                                if (next && !form.secondaryIpAddress && secondaryLastOctet) {
-                                  setForm((f) => ({
-                                    ...f,
-                                    secondaryIpAddress: composeIpAddress(secondarySubnetPrefix, secondaryLastOctet),
-                                  }));
-                                }
-                                return next;
-                              });
-                            }}
-                            className="text-[11px] font-semibold text-[#3730A3] hover:underline dark:text-indigo-300"
-                          >
-                            {fullSecondaryIpMode ? 'پیشوند خودکار' : 'تغییر کل IP'}
-                          </button>
-                        )}
-                      </div>
-
-                      {fullSecondaryIpMode || !secondarySubnetPrefix ? (
-                        <input
-                          type="text"
-                          dir="ltr"
-                          value={form.secondaryIpAddress || ''}
-                          onChange={(e) =>
-                            setForm({ ...form, secondaryIpAddress: toEnglishDigits(e.target.value) })
-                          }
-                          placeholder="172.31.14.88"
-                          className="font-code h-[38px] w-full rounded-lg border border-[#4F46E5] bg-white px-3 text-left text-sm font-bold text-[#3730A3] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/40 sm:max-w-xs dark:border-indigo-500 dark:bg-slate-900 dark:text-indigo-200"
-                        />
-                      ) : (
-                        <div className="flex h-[38px] items-stretch sm:max-w-xs" dir="ltr">
-                          <span className="font-code flex items-center rounded-l-lg border border-r-0 border-[#4F46E5] bg-[#E0E7FF] px-3 text-sm font-bold text-[#3730A3] dark:border-indigo-500 dark:bg-indigo-900/70 dark:text-indigo-100">
-                            {secondarySubnetPrefix}
-                          </span>
-                          <input
-                            type="text"
-                            dir="ltr"
-                            maxLength={3}
-                            value={secondaryLastOctet}
-                            onChange={(e) => setSecondaryLastOctet(normalizeLastOctet(e.target.value))}
-                            placeholder="1..254"
-                            className="font-code min-w-0 flex-1 rounded-r-lg border border-[#4F46E5] bg-white px-2.5 text-center text-sm font-bold text-[#3730A3] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/40 dark:border-indigo-500 dark:bg-slate-900 dark:text-indigo-100"
-                          />
-                        </div>
-                      )}
-                    </div>
-                  </div>
                 )}
-                {!showSecondaryIp &&
-                  Boolean(secondarySubnetPrefix) &&
-                  (isVoip || currentCategory === 'چاپگر') && (
-                    <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50/70 px-3.5 py-2.5 text-xs text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-200">
-                      <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
-                      <span>
-                        برای تلفن‌های VoIP و چاپگرهای تحت شبکه فقط آدرس IP شعبه اصلی ذخیره می‌شود و نیازی به رنج شعبه ادغامی نیست.
-                      </span>
-                    </div>
-                  )}
+
+                <div>
+                  <div className="mb-1.5 flex h-5 items-center justify-between gap-2">
+                    <label className="text-xs font-semibold leading-none text-slate-700 dark:text-slate-200">
+                      نود پچ‌پنل
+                    </label>
+                  </div>
+                  <select
+                    value={form.networkNode || ''}
+                    onChange={(e) => setForm({ ...form, networkNode: e.target.value })}
+                    className="input-field font-persian h-[38px] w-full rounded-lg px-3 text-sm"
+                  >
+                    <option value="">— انتخاب نود —</option>
+                    {nodes.map((n) => (
+                      <option key={n.id} value={n.nodeCode}>
+                        {n.nodeCode} (
+                        {n.status === 'idle'
+                          ? 'آزاد'
+                          : n.status === 'active'
+                          ? 'فعال'
+                          : n.status === 'faulty'
+                          ? 'معیوب'
+                          : 'رزرو'}
+                        )
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             )}
           </div>
@@ -1652,14 +1683,14 @@ export function AssetsView({
             {historyAsset.secondaryIpAddress && supportsDualIp(historyAsset.category, historyAsset.computerType) ? (
               <>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-500 dark:text-slate-400">آدرس IP اول</span>
-                  <span className="font-code font-bold text-slate-800 dark:text-slate-100">
+                  <span className="text-slate-500 dark:text-slate-400">آدرس IP شعبه اصلی</span>
+                  <span className="font-code font-bold text-slate-800 dark:text-slate-100" dir="ltr">
                     {historyAsset.ipAddress || '—'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-[#3730A3] dark:text-indigo-300">آدرس IP دوم</span>
-                  <span className="font-code font-bold text-[#3730A3] dark:text-indigo-200">
+                  <span className="text-slate-500 dark:text-slate-400">آدرس IP شعبه ادغامی</span>
+                  <span className="font-code font-bold text-[var(--tamin-primary)]" dir="ltr">
                     {historyAsset.secondaryIpAddress}
                   </span>
                 </div>

@@ -5,6 +5,7 @@ import initSqlJs, { type BindParams, type Database as SqlJsDatabase, type SqlVal
 import {
   BRANDS_BY_CATEGORY,
   BRANDS_BY_SUBTYPE,
+  DEFAULT_RACK_PRESETS,
   HARDWARE_PRESETS,
   MODELS_BY_GROUP,
 } from '../src/constants/branchPresets';
@@ -235,33 +236,33 @@ function buildDefaultConfigOptions(): Array<{ category: string; itemGroup: strin
     }
   }
 
-  // JOB_ROLE (20 exact organizational roles grouped by branch unit)
-  const jobRoles = [
-    'رئیس شعبه',
-    'معاون شعبه',
-    'مسئول واحد فناوری اطلاعات',
-    'کارشناس فناوری اطلاعات',
-    'مسئول واحد اداری',
-    'کارشناس اداری',
-    'مسئول واحد مالی',
-    'کارشناس مالی',
-    'مسئول واحد اجرائیات',
-    'کارشناس اجرائیات',
-    'مسئول واحد وصول حق بیمه',
-    'کارشناس وصول حق بیمه',
-    'مسئول مطالبات',
-    'مسئول واحد فنی بیمه‌شدگان',
-    'کارشناس فنی بیمه‌شدگان',
-    'مسئول تعهدات بیمه‌ای',
-    'مسئول واحد نام‌نویسی',
-    'کارشناس نام‌نویسی',
-    'مسئول واحد بازرسی',
-    'کارشناس بازرسی',
+  // JOB_ROLE (20 exact organizational roles with explicit unit categories)
+  const jobRoles: Array<[string, string]> = [
+    ['مدیریت شعبه', 'رئیس شعبه'],
+    ['مدیریت شعبه', 'معاون شعبه'],
+    ['فناوری اطلاعات', 'مسئول واحد فناوری اطلاعات'],
+    ['فناوری اطلاعات', 'کارشناس فناوری اطلاعات'],
+    ['اداری', 'مسئول واحد اداری'],
+    ['اداری', 'کارشناس اداری'],
+    ['مالی', 'مسئول واحد مالی'],
+    ['مالی', 'کارشناس مالی'],
+    ['اجرائیات', 'مسئول واحد اجرائیات'],
+    ['اجرائیات', 'کارشناس اجرائیات'],
+    ['وصول حق بیمه', 'مسئول واحد وصول حق بیمه'],
+    ['وصول حق بیمه', 'کارشناس وصول حق بیمه'],
+    ['وصول حق بیمه', 'مسئول مطالبات'],
+    ['فنی بیمه‌شدگان', 'مسئول واحد فنی بیمه‌شدگان'],
+    ['فنی بیمه‌شدگان', 'کارشناس فنی بیمه‌شدگان'],
+    ['فنی بیمه‌شدگان', 'مسئول تعهدات بیمه‌ای'],
+    ['نام‌نویسی', 'مسئول واحد نام‌نویسی'],
+    ['نام‌نویسی', 'کارشناس نام‌نویسی'],
+    ['بازرسی', 'مسئول واحد بازرسی'],
+    ['بازرسی', 'کارشناس بازرسی'],
   ];
-  for (const r of jobRoles) add('JOB_ROLE', 'ALL', r);
+  for (const [grp, title] of jobRoles) add('JOB_ROLE', grp, title);
 
-  // RACK (3 exact default racks)
-  for (const r of ['رک سوئیچ‌ها', 'رک شعبه اصلی', 'رک شعبه ادغامی']) {
+  // RACK (v1.6 standard racks)
+  for (const r of DEFAULT_RACK_PRESETS) {
     add('RACK', 'ALL', r);
   }
 
@@ -518,6 +519,11 @@ export async function initDatabase(): Promise<void> {
       optionValue TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS app_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_employees_branch ON employees(branchId);
     CREATE INDEX IF NOT EXISTS idx_locations_branch ON locations(branchId);
     CREATE INDEX IF NOT EXISTS idx_assets_branch_code ON assets(branchId, assetCode);
@@ -698,6 +704,7 @@ export async function initDatabase(): Promise<void> {
       'رک طبقه اول',
       'رک طبقه دوم',
       'رک ساختمان ادغامی',
+      'رک سرور',
     ];
     const deprecatedMonitorSizes = ['19 اینچ', '20 اینچ', '22 اینچ', '24 اینچ', '27 اینچ'];
     const renamedJobRoles: Array<[string, string]> = [
@@ -749,6 +756,79 @@ export async function initDatabase(): Promise<void> {
       }
     });
     tx();
+  }
+
+  // One-time v1.6 curated presets migration (replaces bloated v1.2-v1.5 default BRAND/MODEL/CASE_NAME lists
+  // and upgrades JOB_ROLE explicit categories + adds new v1.6 racks cleanly)
+  const v16Flag = db.prepare("SELECT value FROM app_meta WHERE key = 'presets_v1_6_applied'").get() as
+    | { value: string }
+    | undefined;
+  if (!v16Flag) {
+    const migrateV16Tx = db.transaction(() => {
+      // Refresh BRAND, MODEL, and CASE_NAME to clean v1.6 curated fleet defaults
+      db.prepare("DELETE FROM config_options WHERE category IN ('BRAND', 'MODEL')").run();
+      db.prepare("DELETE FROM config_options WHERE category = 'HARDWARE' AND itemGroup = 'CASE_NAME'").run();
+
+      // Remove legacy 'ALL' duplicates for JOB_ROLE if explicit categorized role exists
+      const insertOpt = db.prepare(
+        'INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES (?, ?, ?)'
+      );
+      for (const opt of DEFAULT_CONFIG_OPTIONS) {
+        if (
+          opt.category === 'BRAND' ||
+          opt.category === 'MODEL' ||
+          opt.category === 'RACK' ||
+          opt.category === 'JOB_ROLE' ||
+          (opt.category === 'HARDWARE' && (opt.itemGroup === 'CASE_NAME' || opt.itemGroup === 'MONITOR_SIZE'))
+        ) {
+          insertOpt.run(opt.category, opt.itemGroup, opt.optionValue);
+        }
+      }
+      // Clean up legacy JOB_ROLE rows that still had itemGroup='ALL' when a categorized row with same optionValue now exists
+      db.prepare(`
+        DELETE FROM config_options
+        WHERE category = 'JOB_ROLE' AND itemGroup = 'ALL'
+          AND EXISTS (
+            SELECT 1 FROM config_options c2
+            WHERE c2.category = 'JOB_ROLE'
+              AND c2.itemGroup != 'ALL'
+              AND LOWER(c2.optionValue) = LOWER(config_options.optionValue)
+          )
+      `).run();
+
+      db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_applied', '1')").run();
+    });
+    migrateV16Tx();
+  }
+
+  // One-time v1.6 hardware & rack refinement migration (refreshes client/server CPU, Gen, RAM, 60GB SSD, Motherboard & removes 'رک سرور')
+  const v16HwFlag = db.prepare("SELECT value FROM app_meta WHERE key = 'presets_v1_6_hw_applied'").get() as
+    | { value: string }
+    | undefined;
+  if (!v16HwFlag) {
+    const migrateV16HwTx = db.transaction(() => {
+      db.prepare(
+        `DELETE FROM config_options
+         WHERE category = 'HARDWARE'
+           AND itemGroup IN (
+             'CPU_TYPE', 'CPU_SERIES', 'RAM_SIZE', 'STORAGE', 'MOTHERBOARD',
+             'SERVER_CPU_TYPE', 'SERVER_CPU_SERIES', 'SERVER_RAM_SIZE', 'SERVER_STORAGE', 'SERVER_MOTHERBOARD'
+           )`
+      ).run();
+      db.prepare(
+        "DELETE FROM config_options WHERE category = 'RACK' AND optionValue = 'رک سرور' AND NOT EXISTS (SELECT 1 FROM network_nodes WHERE rackLocation = 'رک سرور')"
+      ).run();
+      const insertOpt = db.prepare(
+        'INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES (?, ?, ?)'
+      );
+      for (const opt of DEFAULT_CONFIG_OPTIONS) {
+        if (opt.category === 'HARDWARE' || opt.category === 'RACK') {
+          insertOpt.run(opt.category, opt.itemGroup, opt.optionValue);
+        }
+      }
+      db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_hw_applied', '1')").run();
+    });
+    migrateV16HwTx();
   }
 }
 

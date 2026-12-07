@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, ClipboardList, FileSpreadsheet, Pencil, Play, Plus, Search, Trash2, Wrench } from 'lucide-react';
+import { CheckCircle2, ClipboardList, FileSpreadsheet, Pencil, Play, Plus, Search, Trash2, Wrench, X } from 'lucide-react';
 import { api } from '../api/client';
 import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -40,6 +40,7 @@ export function MaintenanceView({
   const [tab, setTab] = useState<'tickets' | 'logs'>('tickets');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [priorityFilter, setPriorityFilter] = useState<string>('ALL');
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingTicket, setEditingTicket] = useState<MaintenanceTicket | null>(null);
@@ -112,13 +113,25 @@ export function MaintenanceView({
     const q = toEnglishDigits(search).trim().toLowerCase();
     return tickets.filter((t) => {
       if (statusFilter !== 'ALL' && t.status !== statusFilter) return false;
+      if (priorityFilter !== 'ALL' && t.priority !== priorityFilter) return false;
       if (!q) return true;
       return [t.ticketNumber, t.assetCode, t.assetTitle, t.employeeName, t.issueDescription, t.vendorOrServiceCenter]
         .join(' ')
         .toLowerCase()
         .includes(q);
     });
-  }, [tickets, search, statusFilter]);
+  }, [tickets, search, statusFilter, priorityFilter]);
+
+  const filteredLogs = useMemo(() => {
+    const q = toEnglishDigits(search).trim().toLowerCase();
+    if (!q) return logs;
+    return logs.filter((l) =>
+      [l.actionTitle, l.assetCode, l.ticketNumber, l.technicianName, l.partsUsed, l.notes]
+        .join(' ')
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [logs, search]);
 
   const openNewTicket = () => {
     setEditingTicket(null);
@@ -339,32 +352,60 @@ export function MaintenanceView({
           </button>
         </div>
 
-        {tab === 'tickets' && (
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-64">
-              <Search className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="جستجو در تیکت‌ها..."
-                className="input-field w-full rounded-lg py-2 pl-3 pr-9 text-xs"
-              />
-            </div>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="input-field rounded-lg px-3 py-2 text-xs"
-            >
-              <option value="ALL">همه وضعیت‌ها</option>
-              {TICKET_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-64">
+            <Search className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={tab === 'tickets' ? 'جستجو در تیکت‌ها...' : 'جستجو در گزارش‌های سرویس...'}
+              className="input-field h-[38px] w-full rounded-lg pl-3 pr-9 text-xs"
+            />
           </div>
-        )}
+          {tab === 'tickets' && (
+            <>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="input-field h-[38px] rounded-lg px-3 text-xs font-medium"
+              >
+                <option value="ALL">همه وضعیت‌ها</option>
+                {TICKET_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={priorityFilter}
+                onChange={(e) => setPriorityFilter(e.target.value)}
+                className="input-field h-[38px] rounded-lg px-3 text-xs font-medium"
+              >
+                <option value="ALL">همه اولویت‌ها</option>
+                {TICKET_PRIORITIES.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+          {(search.trim() || statusFilter !== 'ALL' || priorityFilter !== 'ALL') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setStatusFilter('ALL');
+                setPriorityFilter('ALL');
+              }}
+              className="btn-secondary inline-flex h-[38px] items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
+            >
+              <X className="h-3.5 w-3.5" />
+              پاک‌سازی
+            </button>
+          )}
+        </div>
       </div>
 
       {tab === 'tickets' ? (
@@ -468,13 +509,13 @@ export function MaintenanceView({
         </div>
       ) : (
         <div className="surface-panel overflow-hidden rounded-xl">
-          {logs.length === 0 ? (
+          {filteredLogs.length === 0 ? (
             <div className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">
               گزارش سرویسی ثبت نشده است.
             </div>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-              {logs.map((l) => (
+              {filteredLogs.map((l) => (
                 <div key={l.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3.5 text-sm">
                   <div className="space-y-1">
                     <div className="font-semibold">

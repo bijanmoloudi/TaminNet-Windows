@@ -3,23 +3,24 @@
 
 :root {
   --font-scale: 1;
-  --tamin-primary: #053d70;
-  --tamin-primary-hover: #043058;
-  --tamin-primary-soft: rgba(5, 61, 112, 0.09);
-  --tamin-secondary: #00838f;
+  --tamin-primary: #0b4a82;
+  --tamin-primary-hover: #083b68;
+  --tamin-primary-soft: rgba(11, 74, 130, 0.09);
+  --tamin-primary-ring: rgba(11, 74, 130, 0.16);
+  --tamin-secondary: #0d8a96;
   --tamin-on-primary: #ffffff;
 
-  --tamin-canvas: #f1f5f9;
+  --tamin-canvas: #f4f6fa;
   --tamin-surface: #ffffff;
   --tamin-surface-alt: #f8fafc;
-  --tamin-chrome: #f8fafc;
-  --tamin-border: #dce4ee;
-  --tamin-border-strong: #cbd5e1;
+  --tamin-chrome: #fafbfd;
+  --tamin-border: #e3e9f2;
+  --tamin-border-strong: #cfd8e5;
   --tamin-text: #0f172a;
-  --tamin-muted: #475569;
+  --tamin-muted: #526277;
 
-  --shadow-panel: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.03);
-  --shadow-dialog: 0 20px 50px -12px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(15, 23, 42, 0.06);
+  --shadow-panel: 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 12px -4px rgba(15, 23, 42, 0.04);
+  --shadow-dialog: 0 24px 60px -12px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(15, 23, 42, 0.05);
 
   --status-success: #15803d;
   --status-warning: #d97706;
@@ -29,85 +30,95 @@
 
 .dark {
   --tamin-canvas: #0b111b;
-  --tamin-surface: #131c2b;
-  --tamin-surface-alt: #182336;
-  --tamin-chrome: #101826;
-  --tamin-border: #243247;
-  --tamin-border-strong: #334663;
+  --tamin-surface: #121b29;
+  --tamin-surface-alt: #172233;
+  --tamin-chrome: #0f1724;
+  --tamin-border: #233146;
+  --tamin-border-strong: #32445f;
   --tamin-text: #f1f5f9;
   --tamin-muted: #94a3b8;
 
-  --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.28);
   --shadow-dialog: 0 24px 60px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(148, 163, 184, 0.12);
 }
 
 /* Theme 1: آبی تأمین (Default) */
 :root[data-theme="TAMIN_BLUE"] {
-  --tamin-primary: #053d70;
-  --tamin-primary-hover: #043058;
-  --tamin-primary-soft: rgba(5, 61, 112, 0.1);
-  --tamin-secondary: #00838f;
+  --tamin-primary: #0b4a82;
+  --tamin-primary-hover: #083b68;
+  --tamin-primary-soft: rgba(11, 74, 130, 0.09);
+  --tamin-primary-ring: rgba(11, 74, 130, 0.16);
+  --tamin-secondary: #0d8a96;
 }
 .dark[data-theme="TAMIN_BLUE"] {
   --tamin-primary: #3b82c4;
   --tamin-primary-hover: #5395d4;
   --tamin-primary-soft: rgba(59, 130, 196, 0.18);
+  --tamin-primary-ring: rgba(59, 130, 196, 0.28);
   --tamin-secondary: #26a69a;
 }
 
 /* Theme 2: سبز زمردی */
 :root[data-theme="EMERALD_GREEN"] {
-  --tamin-primary: #0f5a46;
-  --tamin-primary-hover: #0b4737;
-  --tamin-primary-soft: rgba(15, 90, 70, 0.1);
+  --tamin-primary: #0f624d;
+  --tamin-primary-hover: #0b4d3c;
+  --tamin-primary-soft: rgba(15, 98, 77, 0.09);
+  --tamin-primary-ring: rgba(15, 98, 77, 0.16);
   --tamin-secondary: #168a6a;
 }
 .dark[data-theme="EMERALD_GREEN"] {
   --tamin-primary: #2ca584;
   --tamin-primary-hover: #3ab895;
   --tamin-primary-soft: rgba(44, 165, 132, 0.18);
+  --tamin-primary-ring: rgba(44, 165, 132, 0.28);
   --tamin-secondary: #34d399;
 }
 
 /* Theme 3: نیلی مدرن */
 :root[data-theme="ROYAL_INDIGO"] {
-  --tamin-primary: #2c3e8c;
-  --tamin-primary-hover: #223171;
-  --tamin-primary-soft: rgba(44, 62, 140, 0.1);
+  --tamin-primary: #314497;
+  --tamin-primary-hover: #25357b;
+  --tamin-primary-soft: rgba(49, 68, 151, 0.09);
+  --tamin-primary-ring: rgba(49, 68, 151, 0.16);
   --tamin-secondary: #4f5bd5;
 }
 .dark[data-theme="ROYAL_INDIGO"] {
   --tamin-primary: #6c7ee1;
   --tamin-primary-hover: #8292ea;
   --tamin-primary-soft: rgba(108, 126, 225, 0.2);
+  --tamin-primary-ring: rgba(108, 126, 225, 0.3);
   --tamin-secondary: #818cf8;
 }
 
 /* Theme 4: کهربایی گرم */
 :root[data-theme="WARM_AMBER"] {
-  --tamin-primary: #8a4b08;
-  --tamin-primary-hover: #6f3c06;
-  --tamin-primary-soft: rgba(138, 75, 8, 0.1);
+  --tamin-primary: #93500b;
+  --tamin-primary-hover: #773f08;
+  --tamin-primary-soft: rgba(147, 80, 11, 0.09);
+  --tamin-primary-ring: rgba(147, 80, 11, 0.16);
   --tamin-secondary: #b86b11;
 }
 .dark[data-theme="WARM_AMBER"] {
   --tamin-primary: #d4892a;
   --tamin-primary-hover: #e29b40;
   --tamin-primary-soft: rgba(212, 137, 42, 0.18);
+  --tamin-primary-ring: rgba(212, 137, 42, 0.28);
   --tamin-secondary: #f59e0b;
 }
 
 /* Theme 5: خاکستری گرافیتی */
 :root[data-theme="GRAPHITE_SLATE"] {
-  --tamin-primary: #273445;
-  --tamin-primary-hover: #1d2734;
-  --tamin-primary-soft: rgba(39, 52, 69, 0.1);
+  --tamin-primary: #2b3a4d;
+  --tamin-primary-hover: #1f2b3a;
+  --tamin-primary-soft: rgba(43, 58, 77, 0.09);
+  --tamin-primary-ring: rgba(43, 58, 77, 0.16);
   --tamin-secondary: #3b6e8c;
 }
 .dark[data-theme="GRAPHITE_SLATE"] {
   --tamin-primary: #647c96;
   --tamin-primary-hover: #7b93ad;
   --tamin-primary-soft: rgba(100, 124, 150, 0.2);
+  --tamin-primary-ring: rgba(100, 124, 150, 0.3);
   --tamin-secondary: #5fa2c7;
 }
 
@@ -177,12 +188,13 @@ body {
 .btn-primary {
   background-color: var(--tamin-primary);
   color: var(--tamin-on-primary);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
-  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), opacity 150ms, transform 120ms;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms, opacity 150ms, transform 120ms;
 }
 
 .btn-primary:hover:not(:disabled) {
   background-color: var(--tamin-primary-hover);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
 }
 
 .btn-primary:active:not(:disabled) {
@@ -198,11 +210,16 @@ body {
   background-color: var(--tamin-surface);
   color: var(--tamin-text);
   border: 1px solid var(--tamin-border-strong);
-  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), border-color 150ms;
+  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), border-color 150ms, color 150ms;
 }
 
 .btn-secondary:hover:not(:disabled) {
   background-color: var(--tamin-surface-alt);
+  border-color: #b4c2d4;
+}
+
+.dark .btn-secondary:hover:not(:disabled) {
+  border-color: #465b7b;
 }
 
 .surface-panel {
@@ -244,7 +261,7 @@ body {
 .input-field:focus {
   outline: none;
   border-color: var(--tamin-primary);
-  box-shadow: 0 0 0 3px var(--tamin-primary-soft);
+  box-shadow: 0 0 0 3px var(--tamin-primary-ring);
 }
 
 /* Keep Persian placeholders clean even inside LTR/monospace code fields */
@@ -275,6 +292,14 @@ body {
   background-color: var(--tamin-border);
 }
 
+/* Clean segmented filter container */
+.filter-segment {
+  background-color: var(--tamin-surface-alt);
+  border: 1px solid var(--tamin-border);
+  border-radius: 0.625rem;
+  padding: 0.25rem;
+}
+
 /* Custom thin desktop scrollbar */
 ::-webkit-scrollbar {
   width: 7px;
@@ -284,9 +309,9 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.3);
+  background: rgba(100, 116, 139, 0.28);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.52);
+  background: rgba(100, 116, 139, 0.48);
 }

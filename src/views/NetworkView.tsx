@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, FileSpreadsheet, Pencil, Plus, Search, Trash2, UserSearch } from 'lucide-react';
+import { AlertTriangle, FileSpreadsheet, Pencil, Plus, Search, Trash2, UserSearch, X } from 'lucide-react';
 import { api } from '../api/client';
 import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -11,6 +11,7 @@ import {
   composeIpAddress,
   extractLastOctet,
   formatDualIpPair,
+  formatSubnetDisplay,
   normalizeLastOctet,
   normalizeSubnetPrefix,
   supportsDualIp,
@@ -48,6 +49,7 @@ export function NetworkView({
 
   const [activePanel, setActivePanel] = useState<string>('A');
   const [rackFilter, setRackFilter] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | NetworkNode['status']>('ALL');
   const [search, setSearch] = useState('');
 
   const [editingNode, setEditingNode] = useState<NetworkNode | null>(null);
@@ -149,6 +151,7 @@ export function NetworkView({
     return nodes.filter((n) => {
       if (!q && selectedPanel && n.patchPanel !== selectedPanel) return false;
       if (rackFilter !== 'ALL' && n.rackLocation !== rackFilter) return false;
+      if (statusFilter !== 'ALL' && n.status !== statusFilter) return false;
       if (!q) return true;
       return [
         n.nodeCode,
@@ -162,7 +165,9 @@ export function NetworkView({
         .toLowerCase()
         .includes(q);
     });
-  }, [nodes, selectedPanel, rackFilter, search]);
+  }, [nodes, selectedPanel, rackFilter, statusFilter, search]);
+
+  const hasActiveFilters = Boolean(search.trim() || rackFilter !== 'ALL' || statusFilter !== 'ALL');
 
   const stats = useMemo(() => {
     const active = nodes.filter((n) => n.status === 'active').length;
@@ -338,13 +343,22 @@ export function NetworkView({
           <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
             {secondarySubnetPrefix ? (
               <>
-                رنج IP شعبه: <span className="font-code font-semibold">{subnetPrefix}x</span>
-                <span className="mx-2 text-slate-400">|</span>
-                دوم: <span className="font-code font-semibold text-[#3730A3] dark:text-indigo-300">{secondarySubnetPrefix}x</span>
+                رنج اصلی:{' '}
+                <span className="font-code font-semibold" dir="ltr">
+                  {formatSubnetDisplay(subnetPrefix)}
+                </span>
+                <span className="mx-2 text-slate-400">·</span>
+                رنج ادغامی:{' '}
+                <span className="font-code font-semibold text-[var(--tamin-primary)]" dir="ltr">
+                  {formatSubnetDisplay(secondarySubnetPrefix)}
+                </span>
               </>
             ) : (
               <>
-                رنج IP شعبه: <span className="font-code font-semibold">{subnetPrefix}x</span>
+                رنج IP شعبه:{' '}
+                <span className="font-code font-semibold" dir="ltr">
+                  {formatSubnetDisplay(subnetPrefix)}
+                </span>
               </>
             )}
           </p>
@@ -393,58 +407,83 @@ export function NetworkView({
         </div>
       </div>
 
-      {/* Controls: Panel Tabs + Rack Filter + Global Node Search */}
-      <div className="surface-panel rounded-xl p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {panels.map((p) => {
-              const pNodes = nodes.filter((n) => n.patchPanel === p);
-              const pActive = pNodes.filter((n) => n.status === 'active').length;
-              return (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => {
-                    setActivePanel(p);
-                    setSearch('');
-                  }}
-                  className={`rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                    selectedPanel === p && !search
-                      ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary)] text-white'
-                      : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  پچ‌پنل <span className="font-code">{p}</span> | {toPersianDigits(pActive)}/{toPersianDigits(pNodes.length)}
-                </button>
-              );
-            })}
+      {/* Controls: Panel Tabs + Rack/Status Filters + Global Node Search */}
+      <div className="surface-panel rounded-xl p-3.5 space-y-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative min-w-[220px] flex-1">
+            <Search className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="جستجو در همه پورت‌ها (کد نود، IP، دستگاه یا کاربر)..."
+              className="input-field h-[38px] w-full rounded-lg pl-3 pr-9 text-xs"
+            />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={rackFilter}
-              onChange={(e) => setRackFilter(e.target.value)}
-              className="input-field rounded-lg px-3 py-2 text-xs"
+          <select
+            value={rackFilter}
+            onChange={(e) => setRackFilter(e.target.value)}
+            className="input-field h-[38px] rounded-lg px-3 text-xs font-medium"
+          >
+            <option value="ALL">همه رک‌ها</option>
+            {racks.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as 'ALL' | NetworkNode['status'])}
+            className="input-field h-[38px] rounded-lg px-3 text-xs font-medium"
+          >
+            <option value="ALL">همه وضعیت‌ها</option>
+            <option value="active">فعال</option>
+            <option value="idle">آزاد</option>
+            <option value="reserved">رزرو</option>
+            <option value="faulty">معیوب</option>
+          </select>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setRackFilter('ALL');
+                setStatusFilter('ALL');
+              }}
+              className="btn-secondary inline-flex h-[38px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0"
             >
-              <option value="ALL">همه رک‌ها</option>
-              {racks.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
+              <X className="h-3.5 w-3.5" />
+              پاک‌سازی
+            </button>
+          )}
+        </div>
 
-            <div className="relative w-60">
-              <Search className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="جستجو در همه پورت‌ها..."
-                className="input-field w-full rounded-lg py-2 pl-3 pr-9 text-xs"
-              />
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5 dark:border-slate-800/80">
+          {panels.map((p) => {
+            const pNodes = nodes.filter((n) => n.patchPanel === p);
+            const pActive = pNodes.filter((n) => n.status === 'active').length;
+            return (
+              <button
+                key={p}
+                type="button"
+                onClick={() => {
+                  setActivePanel(p);
+                  setSearch('');
+                }}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  selectedPanel === p && !search
+                    ? 'bg-[var(--tamin-primary)] text-white shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/70'
+                }`}
+              >
+                پچ‌پنل <span className="font-code">{p}</span> · {toPersianDigits(pActive)}/{toPersianDigits(pNodes.length)}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -520,7 +559,7 @@ export function NetworkView({
               </div>
               <div className="mt-1 truncate font-code text-[11px] text-slate-500 dark:text-slate-400">
                 {hasBothIps ? (
-                  <span className="font-semibold text-[#3730A3] dark:text-indigo-300" dir="ltr">
+                  <span className="font-semibold text-[var(--tamin-primary)]" dir="ltr">
                     {dualOctetsLabel}
                   </span>
                 ) : (
@@ -612,12 +651,12 @@ export function NetworkView({
               {editingNode.secondaryIpAddress ? (
                 <>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-slate-400">آدرس IP اول فعلی</span>
-                    <span className="font-code font-bold">{editingNode.ipAddress || '—'}</span>
+                    <span className="text-slate-500 dark:text-slate-400">آدرس IP شعبه اصلی</span>
+                    <span className="font-code font-bold" dir="ltr">{editingNode.ipAddress || '—'}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-[#3730A3] dark:text-indigo-300">آدرس IP دوم فعلی</span>
-                    <span className="font-code font-bold text-[#3730A3] dark:text-indigo-200">
+                    <span className="text-slate-500 dark:text-slate-400">آدرس IP شعبه ادغامی</span>
+                    <span className="font-code font-bold text-[var(--tamin-primary)]" dir="ltr">
                       {editingNode.secondaryIpAddress}
                     </span>
                   </div>
@@ -625,7 +664,7 @@ export function NetworkView({
               ) : (
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 dark:text-slate-400">آدرس IP فعلی</span>
-                  <span className="font-code font-bold">{editingNode.ipAddress}</span>
+                  <span className="font-code font-bold" dir="ltr">{editingNode.ipAddress}</span>
                 </div>
               )}
             </div>
@@ -691,117 +730,117 @@ export function NetworkView({
                 />
               </div>
 
-              <div>
-                <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <label className="block text-xs font-medium">
-                    {showNodeSecondaryIp ? 'آدرس IP اول' : 'نشانی IP'}
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setNodeForm((prev) => {
-                        const next = !prev.fullIpMode;
-                        return {
-                          ...prev,
-                          fullIpMode: next,
-                          fullIpAddress:
-                            next && !prev.fullIpAddress && prev.lastOctet
-                              ? composeIpAddress(subnetPrefix, prev.lastOctet)
-                              : prev.fullIpAddress,
-                        };
-                      })
-                    }
-                    className="text-[11px] font-semibold text-[var(--tamin-primary)] hover:underline"
-                  >
-                    {nodeForm.fullIpMode ? 'پیشوند خودکار' : 'تغییر کل IP'}
-                  </button>
-                </div>
-                {nodeForm.fullIpMode ? (
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={nodeForm.fullIpAddress}
-                    onChange={(e) => setNodeForm({ ...nodeForm, fullIpAddress: toEnglishDigits(e.target.value) })}
-                    placeholder="172.31.11.45"
-                    className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm font-bold"
-                  />
-                ) : (
-                  <div className="flex h-[38px] items-stretch" dir="ltr">
-                    <span className="font-code flex items-center rounded-l-lg border border-r-0 border-cyan-600/40 bg-cyan-50 px-3 text-sm font-bold text-cyan-900 dark:border-cyan-700 dark:bg-cyan-950/50 dark:text-cyan-200">
-                      {subnetPrefix}
-                    </span>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      maxLength={3}
-                      value={nodeForm.lastOctet}
-                      onChange={(e) => setNodeForm({ ...nodeForm, lastOctet: normalizeLastOctet(e.target.value) })}
-                      placeholder="1..254"
-                      className="input-field font-code flex-1 rounded-r-lg px-3 text-center text-sm font-bold"
-                    />
-                  </div>
-                )}
-              </div>
-
-              {showNodeSecondaryIp && (
-                <div className="rounded-xl border border-[#4F46E5] bg-[#E0E7FF]/70 p-3 dark:border-indigo-500/70 dark:bg-indigo-950/35">
+              <div className={`grid grid-cols-1 gap-3.5 ${showNodeSecondaryIp ? 'sm:grid-cols-2' : ''}`}>
+                <div>
                   <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <label className="block text-xs font-bold text-[#3730A3] dark:text-indigo-200">
-                      آدرس IP دوم ویندوز | عدد آخر را وارد کنید:
+                    <label className="block text-xs font-medium">
+                      {showNodeSecondaryIp ? 'آدرس IP شعبه اصلی' : 'آدرس IP'}
                     </label>
-                    {secondarySubnetPrefix && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setNodeForm((prev) => {
-                            const next = !prev.fullSecondaryIpMode;
-                            return {
-                              ...prev,
-                              fullSecondaryIpMode: next,
-                              fullSecondaryIpAddress:
-                                next && !prev.fullSecondaryIpAddress && prev.secondaryLastOctet
-                                  ? composeIpAddress(secondarySubnetPrefix, prev.secondaryLastOctet)
-                                  : prev.fullSecondaryIpAddress,
-                            };
-                          })
-                        }
-                        className="text-[11px] font-semibold text-[#3730A3] hover:underline dark:text-indigo-300"
-                      >
-                        {nodeForm.fullSecondaryIpMode ? 'پیشوند خودکار' : 'تغییر کل IP'}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setNodeForm((prev) => {
+                          const next = !prev.fullIpMode;
+                          return {
+                            ...prev,
+                            fullIpMode: next,
+                            fullIpAddress:
+                              next && !prev.fullIpAddress && prev.lastOctet
+                                ? composeIpAddress(subnetPrefix, prev.lastOctet)
+                                : prev.fullIpAddress,
+                          };
+                        })
+                      }
+                      className="text-[11px] font-semibold text-[var(--tamin-primary)] hover:underline"
+                    >
+                      {nodeForm.fullIpMode ? 'پیشوند خودکار' : 'تغییر کل IP'}
+                    </button>
                   </div>
-                  {nodeForm.fullSecondaryIpMode || !secondarySubnetPrefix ? (
+                  {nodeForm.fullIpMode ? (
                     <input
                       type="text"
                       dir="ltr"
-                      value={nodeForm.fullSecondaryIpAddress}
-                      onChange={(e) =>
-                        setNodeForm({ ...nodeForm, fullSecondaryIpAddress: toEnglishDigits(e.target.value) })
-                      }
-                      placeholder="172.31.14.88"
-                      className="font-code h-[38px] w-full rounded-lg border border-[#4F46E5] bg-white px-3 text-left text-sm font-bold text-[#3730A3] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/40 dark:border-indigo-500 dark:bg-slate-900 dark:text-indigo-200"
+                      value={nodeForm.fullIpAddress}
+                      onChange={(e) => setNodeForm({ ...nodeForm, fullIpAddress: toEnglishDigits(e.target.value) })}
+                      placeholder="172.31.11.45"
+                      className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm font-bold"
                     />
                   ) : (
                     <div className="flex h-[38px] items-stretch" dir="ltr">
-                      <span className="font-code flex items-center rounded-l-lg border border-r-0 border-[#4F46E5] bg-[#E0E7FF] px-3 text-sm font-bold text-[#3730A3] dark:border-indigo-500 dark:bg-indigo-900/70 dark:text-indigo-100">
-                        {secondarySubnetPrefix}
+                      <span className="font-code flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-100 px-2.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        {subnetPrefix}
                       </span>
                       <input
                         type="text"
                         dir="ltr"
                         maxLength={3}
-                        value={nodeForm.secondaryLastOctet}
-                        onChange={(e) =>
-                          setNodeForm({ ...nodeForm, secondaryLastOctet: normalizeLastOctet(e.target.value) })
-                        }
+                        value={nodeForm.lastOctet}
+                        onChange={(e) => setNodeForm({ ...nodeForm, lastOctet: normalizeLastOctet(e.target.value) })}
                         placeholder="1..254"
-                        className="font-code flex-1 rounded-r-lg border border-[#4F46E5] bg-white px-3 text-center text-sm font-bold text-[#3730A3] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/40 dark:border-indigo-500 dark:bg-slate-900 dark:text-indigo-100"
+                        className="input-field font-code min-w-0 flex-1 rounded-r-lg px-2.5 text-center text-sm font-bold"
                       />
                     </div>
                   )}
                 </div>
-              )}
+
+                {showNodeSecondaryIp && (
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <label className="block text-xs font-medium">آدرس IP شعبه ادغامی</label>
+                      {secondarySubnetPrefix && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setNodeForm((prev) => {
+                              const next = !prev.fullSecondaryIpMode;
+                              return {
+                                ...prev,
+                                fullSecondaryIpMode: next,
+                                fullSecondaryIpAddress:
+                                  next && !prev.fullSecondaryIpAddress && prev.secondaryLastOctet
+                                    ? composeIpAddress(secondarySubnetPrefix, prev.secondaryLastOctet)
+                                    : prev.fullSecondaryIpAddress,
+                              };
+                            })
+                          }
+                          className="text-[11px] font-semibold text-[var(--tamin-primary)] hover:underline"
+                        >
+                          {nodeForm.fullSecondaryIpMode ? 'پیشوند خودکار' : 'تغییر کل IP'}
+                        </button>
+                      )}
+                    </div>
+                    {nodeForm.fullSecondaryIpMode || !secondarySubnetPrefix ? (
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={nodeForm.fullSecondaryIpAddress}
+                        onChange={(e) =>
+                          setNodeForm({ ...nodeForm, fullSecondaryIpAddress: toEnglishDigits(e.target.value) })
+                        }
+                        placeholder="172.31.14.88"
+                        className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm font-bold"
+                      />
+                    ) : (
+                      <div className="flex h-[38px] items-stretch" dir="ltr">
+                        <span className="font-code flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-100 px-2.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                          {secondarySubnetPrefix}
+                        </span>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          maxLength={3}
+                          value={nodeForm.secondaryLastOctet}
+                          onChange={(e) =>
+                            setNodeForm({ ...nodeForm, secondaryLastOctet: normalizeLastOctet(e.target.value) })
+                          }
+                          placeholder="1..254"
+                          className="input-field font-code min-w-0 flex-1 rounded-r-lg px-2.5 text-center text-sm font-bold"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
 
               <div>
                 <label className="mb-1.5 block text-xs font-medium">کاربر یا واحد</label>

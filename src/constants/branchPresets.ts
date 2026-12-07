@@ -1,9 +1,21 @@
 /**
- * Single Source of Truth for TaminNet v1.2 Quick-Select Presets
- * 100% parity with Android BranchPresets.kt (schemaVersion = 7, version = 1.2)
+ * Single Source of Truth for TaminNet v1.6 Quick-Select Presets
+ * Aligned across Windows Desktop & Android Mobile v1.6
  */
 
-export const IP_PREFIX_PRESETS = ['172.31.', '172.16.', '10.10.', '192.168.1.'] as const;
+export const IP_PREFIX_PRESETS = [
+  '172.31.11.',
+  '172.31.12.',
+  '172.31.13.',
+  '172.31.14.',
+  '172.31.15.',
+  '172.31.16.',
+  '172.31.17.',
+  '172.31.18.',
+  '172.31.19.',
+  '172.31.20.',
+  '172.31.',
+] as const;
 
 export const FLOOR_PRESETS = [
   'همکف',
@@ -20,6 +32,13 @@ export const BUILDING_PRESETS = [
   'ساختمان الحاقی',
   'ساختمان بایگانی',
   'واحد کارگزاری',
+] as const;
+
+export const DEFAULT_RACK_PRESETS = [
+  'رک شعبه اصلی',
+  'رک سوئیچ‌ها',
+  'رک شعبه ادغامی',
+  'رک دوربین نظارتی',
 ] as const;
 
 export const SUBTYPES_BY_CATEGORY: Record<string, readonly string[]> = {
@@ -46,15 +65,16 @@ export function getSubTypesForCategory(category: string): readonly string[] {
 }
 
 /**
- * Exact brand lists per category (and subtype where applicable) in Android display priority order.
+ * Curated brand lists per category (v1.6).
  */
 export const BRANDS_BY_CATEGORY: Record<string, readonly string[]> = {
-  'کامپیوتر': ['HP', 'Lenovo', 'Dell', 'Asus', 'MSI', 'Master Tech', 'ThinAva', 'SimAva', 'Univo', 'Green', 'Other'],
-  'مانیتور': ['Samsung', 'LG', 'MSI', 'Master Tech', 'Asus', 'HP', 'Dell', 'BenQ', 'AOC', 'Gplus', 'Univo', 'X.Vision', 'Other'],
-  'چاپگر': ['HP', 'G&B', 'Gplus', 'Canon', 'Brother', 'Epson', 'Samsung', 'Kyocera', 'Lexmark', 'ThinAva', 'Other'],
-  'اسکنر': ['Kodak', 'Avision', 'Fujitsu', 'Canon', 'Epson', 'HP', 'Plustek', 'Other'],
-  'تلفن VoIP': ['Yealink', 'Fanvil', 'Cisco', 'Grandstream', 'Avaya', 'Panasonic', 'Other'],
-  'UPS': ['Faratel', 'APC', 'Pernik', 'Hazhir Sanat', 'Alef-Ba', 'Master', 'Other'],
+  'کامپیوتر': ['Master Tech', 'SimAva', 'ThinAva', 'Hatron', 'HST', 'Univo'],
+  'مانیتور': ['Samsung', 'LG', 'MSI', 'Univo'],
+  'چاپگر': ['HP', 'G&B', 'Gplus'],
+  'اسکنر': ['Kodak', 'Avision'],
+  'تلفن VoIP': ['Yealink', 'Fanvil'],
+  'فکس': ['Canon'],
+  'UPS': ['Faratel', 'APC', 'Pernik', 'Hazhir Sanat', 'Alef-Ba', 'Master'],
   'تجهیزات شبکه': [
     'Cisco',
     'HP Aruba',
@@ -62,6 +82,7 @@ export const BRANDS_BY_CATEGORY: Record<string, readonly string[]> = {
     'D-Link',
     'TP-Link',
     'Ubiquiti',
+    'HP',
     'HPE',
     'Dell',
     'Lenovo',
@@ -84,107 +105,101 @@ export const BRANDS_BY_CATEGORY: Record<string, readonly string[]> = {
     'HPix',
     'Kaveh',
     'Nexans',
-    'Other',
   ],
-  'تبلت و لپ‌تاپ': ['Lenovo', 'HP', 'Asus', 'Dell', 'Samsung', 'Acer', 'Apple', 'Microsoft', 'Other'],
-  'سایر': ['HP', 'Samsung', 'LG', 'Sony', 'Hikvision', 'Dahua', 'Other'],
-  'ماوس': ['Logitech', 'Rapoo', 'TSCO', 'Farassoo', 'Green', 'A4Tech', 'Genius', 'HP', 'Lenovo', 'Microsoft', 'Master Tech', 'Other'],
-  'کیبورد': ['Logitech', 'Rapoo', 'TSCO', 'Farassoo', 'Green', 'A4Tech', 'Genius', 'HP', 'Lenovo', 'Microsoft', 'Master Tech', 'Other'],
+  'تبلت و لپ‌تاپ': ['Lenovo', 'HP', 'Asus', 'Dell', 'Samsung', 'Acer', 'Apple', 'Microsoft'],
+  'سایر': ['HP', 'Samsung', 'LG', 'Sony', 'Hikvision', 'Dahua'],
+  'ماوس': ['Logitech', 'Rapoo', 'TSCO', 'Farassoo', 'Green', 'A4Tech', 'Genius', 'HP', 'Lenovo', 'Microsoft', 'Master Tech'],
+  'کیبورد': ['Logitech', 'Rapoo', 'TSCO', 'Farassoo', 'Green', 'A4Tech', 'Genius', 'HP', 'Lenovo', 'Microsoft', 'Master Tech'],
 };
 
 /**
- * Subtype-specific brand lists (Computer ThinClient/AIO & all 8 Network subtypes).
+ * Subtype-specific brand lists (ThinClient/Case/Server + 8 Network subtypes).
  */
 export const BRANDS_BY_SUBTYPE: Record<string, readonly string[]> = {
-  'کامپیوتر | تین‌کلاینت': ['ThinAva', 'SimAva', 'HP', 'Dell Wyse', 'Master Tech', 'Lenovo', 'Other'],
-  'کامپیوتر | آل‌این‌وان': ['Master Tech', 'Univo', 'HP', 'Lenovo', 'Asus', 'MSI', 'Dell', 'Other'],
-  'تجهیزات شبکه | سوئیچ': ['Cisco', 'HP Aruba', 'MikroTik', 'D-Link', 'TP-Link', 'Ubiquiti', 'Other'],
-  'تجهیزات شبکه | روتر': ['MikroTik', 'Cisco', 'Ubiquiti', 'TP-Link', 'D-Link', 'Other'],
-  'تجهیزات شبکه | سرور': ['HPE', 'Dell', 'Lenovo', 'Supermicro', 'Other'],
-  'تجهیزات شبکه | مودم': ['D-Link', 'TP-Link', 'Huawei', 'UTel', 'Cisco', 'Zyxel', 'Other'],
-  'تجهیزات شبکه | ذخیره‌ساز NAS': ['QNAP', 'Synology', 'WD', 'Asustor', 'Other'],
-  'تجهیزات شبکه | ویپ Gateway': ['Grandstream', 'NewRock', 'Dinstar', 'Yeastar', 'Cisco', 'Sangoma', 'Other'],
-  'تجهیزات شبکه | KVM سوییچ': ['ATEN', 'D-Link', 'TP-Link', 'TRENDnet', 'UGREEN', 'Other'],
-  'تجهیزات شبکه | رک': ['HPix', 'Kaveh', 'Nexans', 'Other'],
+  'کامپیوتر | تین‌کلاینت': ['Master Tech', 'SimAva', 'ThinAva', 'Hatron', 'HST', 'Univo'],
+  'کامپیوتر | مینی‌کیس': ['Master Tech', 'SimAva', 'ThinAva', 'Hatron', 'HST', 'Univo'],
+  'کامپیوتر | آل‌این‌وان': ['Master Tech', 'SimAva', 'ThinAva', 'Hatron', 'HST', 'Univo'],
+  'کامپیوتر | کیس': ['Green', 'Awest'],
+  'کامپیوتر | سرور': ['HP'],
+  'تجهیزات شبکه | سوئیچ': ['Cisco', 'HP Aruba', 'MikroTik', 'D-Link', 'TP-Link', 'Ubiquiti'],
+  'تجهیزات شبکه | روتر': ['MikroTik', 'Cisco', 'Ubiquiti', 'TP-Link', 'D-Link'],
+  'تجهیزات شبکه | سرور': ['HP'],
+  'تجهیزات شبکه | مودم': ['D-Link', 'TP-Link', 'Huawei', 'UTel', 'Cisco', 'Zyxel'],
+  'تجهیزات شبکه | ذخیره‌ساز NAS': ['QNAP', 'Synology', 'WD', 'Asustor'],
+  'تجهیزات شبکه | ویپ Gateway': ['Grandstream', 'NewRock', 'Dinstar', 'Yeastar', 'Cisco', 'Sangoma'],
+  'تجهیزات شبکه | KVM سوییچ': ['ATEN', 'D-Link', 'TP-Link', 'TRENDnet', 'UGREEN'],
+  'تجهیزات شبکه | رک': ['HPix', 'Kaveh', 'Nexans'],
 };
 
 /**
- * Exact models keyed by "<category> | <brand>" or "<subType> | <brand>" for zero cross-category collision.
+ * Curated models keyed by "<category> | <brand>" or "<subType> | <brand>" (v1.6).
  */
 export const MODELS_BY_GROUP: Record<string, readonly string[]> = {
-  // Computer
-  'کامپیوتر | HP': ['ProDesk 400 G7', 'ProDesk 600 G6', 'EliteDesk 800 G6', 'ProOne 440 G9', 't640 Thin Client'],
-  'کامپیوتر | Lenovo': ['ThinkCentre M70q', 'ThinkCentre M720s', 'IdeaCentre AIO 3', 'V50a AIO'],
-  'کامپیوتر | Dell': ['OptiPlex 3080', 'OptiPlex 5090', 'OptiPlex 7010', 'Wyse 3040', 'Wyse 5070'],
-  'کامپیوتر | Dell Wyse': ['Wyse 3040', 'Wyse 5070'],
-  'کامپیوتر | Asus': ['ExpertCenter D500', 'Vivo AIO V241', 'PN64 Mini PC'],
-  'کامپیوتر | MSI': ['PRO AP241', 'PRO AP242', 'Cubi 5 12M'],
-  'کامپیوتر | Master Tech': ['MP500', 'MP600', 'MP700', 'AIO 24G'],
-  'کامپیوتر | ThinAva': ['TA-100', 'TA-200', 'TA-400', 'MP500'],
-  'کامپیوتر | SimAva': ['SA-100', 'SA-200', 'SA-300'],
-  'کامپیوتر | Univo': ['U24 AIO', 'U22 AIO', 'Mini M1'],
+  // Thin Clients / Computers
+  'کامپیوتر | Master Tech': ['MP500', 'MP600'],
+  'کامپیوتر | SimAva': ['E850', 'F810', 'M810'],
+  'کامپیوتر | ThinAva': ['J1900'],
+  'کامپیوتر | Hatron': ['Compact', 'Spark'],
+  'کامپیوتر | HST': [],
+  'کامپیوتر | Univo': ['U3160', 'UR1H610', 'UR1K3500S'],
 
-  // Monitor
-  'مانیتور | Samsung': ['S22R350', 'S24R350', 'F22T350', 'F24T350', 'LS24C310', 'S19F355'],
-  'مانیتور | LG': ['22MK400H', '24MK430H', '22MP410', '24MP400', '20MK400A', '19M38A'],
-  'مانیتور | MSI': ['PRO MP223', 'PRO MP242', 'PRO MP243X'],
-  'مانیتور | Master Tech': ['PA225', 'PA245', 'GC245'],
-  'مانیتور | Asus': ['VA229HR', 'VA24EHE', 'VY249HE', 'VP228HE'],
-  'مانیتور | HP': ['P22v G4', 'P24v G4', 'M22f', 'M24f', 'E24 G4'],
-  'مانیتور | Dell': ['E2222H', 'E2422H', 'P2222H', 'P2422H', 'SE2422H'],
-  'مانیتور | BenQ': ['GW2283', 'GW2480', 'BL2480'],
-  'مانیتور | AOC': ['22B2H', '24B2XH', 'E2270SWN'],
-  'مانیتور | Gplus': ['GDM-225JN', 'GDM-245JN', 'GDM-245LN'],
-  'مانیتور | Univo': ['U22F', 'U24F'],
-  'مانیتور | X.Vision': ['XL2220AIH', 'XL2420AIH'],
+  // Cases
+  'کیس | Green': ['Ava Plus'],
+  'کیس | Awest': [],
 
-  // Printer
+  // Servers (isolated from Thin Clients)
+  'سرور | HP': ['ProLiant G5', 'ProLiant G8'],
+
+  // Monitors (sorted cleanly)
+  'مانیتور | Samsung': [
+    'N1750',
+    'E1945 NX Plus',
+    'S20B315B Plus',
+    'S20C325B Plus',
+    'S20H315B Plus',
+  ],
+  'مانیتور | LG': [
+    '1750',
+    '1752',
+    '1752S',
+    '1755S',
+    '20MP38HB',
+    '20MP48A',
+    '22MK400H',
+  ],
+  'مانیتور | MSI': [
+    'G244F (3BB4)',
+    'MD2412P (3PA5)',
+    'PRO MP251 (3PC2)',
+    'PRO MP252 (3PC4)',
+  ],
+  'مانیتور | Univo': ['UM2421'],
+
+  // Printers (sorted cleanly)
   'چاپگر | HP': [
     'LaserJet P2014',
-    'LaserJet P2015dn',
+    'LaserJet P2015',
+    'LaserJet P2015d',
     'LaserJet P2035',
-    'LaserJet P2055dn',
-    'LaserJet Pro 400 M401dn',
-    'LaserJet Pro M501dn',
-    'LaserJet M402dn',
-    'LaserJet M404dn',
-    'LaserJet 4003dn',
-    'LaserJet M428fdn',
-    'LaserJet P1102',
+    'LaserJet P2055',
+    'LaserJet P2055d',
+    'LaserJet Pro 400 (M401dn)',
+    'LaserJet Pro M402dn',
+    'LaserJet Pro M501',
   ],
   'چاپگر | G&B': ['1402DN'],
-  'چاپگر | Gplus': ['GP-G123DN', 'GP-L2540'],
-  'چاپگر | Canon': [
-    'i-SENSYS LBP6030',
-    'i-SENSYS LBP223dw',
-    'i-SENSYS LBP2900',
-    'i-SENSYS MF3010',
-    'i-SENSYS MF237w',
-    'i-SENSYS MF445dw',
-  ],
-  'چاپگر | Brother': ['HL-L2365DW', 'HL-L5100DN', 'DCP-L2540DW', 'MFC-L2700DW', 'MFC-L5700DN'],
-  'چاپگر | Epson': ['LQ-350', 'LQ-2190', 'LQ-2090II', 'EcoTank L3250', 'TM-T88V'],
-  'چاپگر | Samsung': ['ML-2160', 'M2020', 'M2835DW', 'SCX-4623F'],
-  'چاپگر | Kyocera': ['ECOSYS P2040dn', 'ECOSYS M2040dn', 'FS-1040'],
-  'چاپگر | Lexmark': ['MS321dn', 'MS431dn', 'MX431adn'],
-  'چاپگر | ThinAva': ['MP500', 'TP-300'],
+  'چاپگر | Gplus': ['G123DN'],
 
-  // Scanner
-  'اسکنر | Kodak': ['i2600', 'i2620', 'i2820', 'S2050', 'S2070', 'E1030'],
-  'اسکنر | Avision': ['AD240', 'AD250', 'AD280', 'AD345G', 'AV186+'],
-  'اسکنر | Fujitsu': ['fi-7160', 'fi-8170', 'fi-6130', 'ScanSnap iX1600'],
-  'اسکنر | Canon': ['DR-C240', 'DR-M260', 'DR-F120', 'LiDE 300'],
-  'اسکنر | Epson': ['WorkForce DS-530II', 'WorkForce DS-770II', 'Perfection V39'],
-  'اسکنر | HP': ['ScanJet Pro 2600 f1', 'ScanJet Pro 3000 s4', 'ScanJet Enterprise Flow 5000 s5'],
-  'اسکنر | Plustek': ['SmartOffice PS286+', 'SmartOffice PS3150U'],
+  // Scanners (sorted cleanly)
+  'اسکنر | Kodak': ['i2600', 'i2620'],
+  'اسکنر | Avision': ['AD230', 'AD240', 'AD250', 'AD340', 'AD345', 'AD545', 'AD570'],
 
-  // VoIP Phone
-  'تلفن VoIP | Yealink': ['SIP-T21P E2', 'SIP-T27G', 'SIP-T31P', 'SIP-T33G', 'SIP-T42S', 'SIP-T46S'],
-  'تلفن VoIP | Fanvil': ['X3S', 'X3SP', 'X4U', 'X5U', 'V62'],
-  'تلفن VoIP | Cisco': ['CP-7821', 'CP-7841', 'CP-8841', 'SPA504G', 'SPA303'],
-  'تلفن VoIP | Grandstream': ['GXP1625', 'GXP1628', 'GRP2612P', 'GRP2614'],
-  'تلفن VoIP | Avaya': ['J139', 'J169', '9608G'],
-  'تلفن VoIP | Panasonic': ['KX-HDV130', 'KX-HDV230'],
+  // VoIP Phones (sorted cleanly)
+  'تلفن VoIP | Yealink': ['T19', 'T21E2', 'T21P E2', 'T30', 'T31'],
+  'تلفن VoIP | Fanvil': ['X3SG Lite'],
+
+  // Fax
+  'فکس | Canon': ['MF4870dn'],
 
   // UPS
   'UPS | Faratel': ['SDC1000', 'SDC1500', 'SDC2000', 'DSS3000', 'SST1000', 'SP650'],
@@ -206,11 +221,6 @@ export const MODELS_BY_GROUP: Record<string, readonly string[]> = {
   'روتر | Ubiquiti': ['EdgeRouter X', 'EdgeRouter 4'],
   'روتر | TP-Link': ['ER605', 'ER7206'],
   'روتر | D-Link': ['DSR-250N', 'DSR-500'],
-
-  'سرور | HPE': ['ProLiant DL380 Gen10', 'ProLiant DL380 Gen9', 'ProLiant DL360 Gen10', 'ProLiant ML350 Gen10', 'ProLiant ML110 Gen10'],
-  'سرور | Dell': ['PowerEdge R740', 'PowerEdge R730', 'PowerEdge R640', 'PowerEdge T440'],
-  'سرور | Lenovo': ['ThinkSystem SR650', 'ThinkSystem SR550', 'ThinkSystem ST550'],
-  'سرور | Supermicro': ['SuperServer 6029P', 'SuperServer 1029P', 'SuperServer 5019S'],
 
   'مودم | D-Link': ['DSL-2740U', 'DSL-2750U', 'DSL-224', 'DWR-921 4G'],
   'مودم | TP-Link': ['TD-W8961N', 'TD-W9960 VDSL', 'Archer VR300', 'TL-MR6400 4G'],
@@ -249,41 +259,73 @@ export const MODELS_BY_GROUP: Record<string, readonly string[]> = {
   'تبلت و لپ‌تاپ | Samsung': ['Galaxy Tab A8', 'Galaxy Tab S9 FE', 'Galaxy Tab Active4 Pro'],
   'تبلت و لپ‌تاپ | Acer': ['Aspire 5', 'TravelMate P2', 'Extensa 15'],
 
-  // Cartridges (25 shared models synced with Android)
+  // Cartridges matched directly to the branch's exact printers & Canon MF4870dn fax (v1.6)
   'کارتریج': [
-    'HP 05A',
-    'HP 12A',
-    'HP 26A',
-    'HP 35A',
-    'HP 37A',
-    'HP 49A',
-    'HP 53A',
-    'HP 58A',
-    'HP 59A',
-    'HP 78A',
-    'HP 80A',
-    'HP 83A',
-    'HP 85A',
-    'HP 87A',
-    'HP 151A',
-    'Canon 719',
-    'Canon 725',
+    'HP 05A (CE505A)',
+    'HP 05X (CE505X)',
+    'HP 26A (CF226A)',
+    'HP 26X (CF226X)',
+    'HP 53A (Q7553A)',
+    'HP 53X (Q7553X)',
+    'HP 80A (CF280A)',
+    'HP 80X (CF280X)',
+    'HP 87A (CF287A)',
+    'HP 87X (CF287X)',
+    'G&B T402',
+    'Gplus G23',
     'Canon 728',
-    'Canon 057',
-    'Samsung MLT-D111S',
-    'Samsung MLT-D101S',
-    'Brother TN-2320',
-    'G&B 1402',
-    'Gplus G123',
-    'Gplus L2540',
   ],
 };
 
+/**
+ * Maps each standard cartridge model to its exact compatible branch printers/fax.
+ */
+export const CARTRIDGE_COMPATIBLE_PRINTERS: Record<string, readonly string[]> = {
+  'HP 05A (CE505A)': ['HP LaserJet P2035', 'HP LaserJet P2055', 'HP LaserJet P2055d'],
+  'HP 05X (CE505X)': ['HP LaserJet P2055', 'HP LaserJet P2055d'],
+  'HP 26A (CF226A)': ['HP LaserJet Pro M402dn'],
+  'HP 26X (CF226X)': ['HP LaserJet Pro M402dn'],
+  'HP 53A (Q7553A)': ['HP LaserJet P2014', 'HP LaserJet P2015', 'HP LaserJet P2015d'],
+  'HP 53X (Q7553X)': ['HP LaserJet P2015', 'HP LaserJet P2015d'],
+  'HP 80A (CF280A)': ['HP LaserJet Pro 400 (M401dn)'],
+  'HP 80X (CF280X)': ['HP LaserJet Pro 400 (M401dn)'],
+  'HP 87A (CF287A)': ['HP LaserJet Pro M501'],
+  'HP 87X (CF287X)': ['HP LaserJet Pro M501'],
+  'G&B T402': ['G&B 1402DN'],
+  'Gplus G23': ['Gplus G123DN'],
+  'Canon 728': ['Canon MF4870dn'],
+};
+
 export const HARDWARE_PRESETS: Record<string, readonly string[]> = {
-  CPU_TYPE: ['Celeron', 'Pentium', 'Core i3', 'Core i5', 'Core i7', 'Core i9', 'Ryzen 3', 'Ryzen 5', 'Ryzen 7', 'Xeon'],
-  CPU_SERIES: ['Gen 4', 'Gen 6', 'Gen 7', 'Gen 8', 'Gen 9', 'Gen 10', 'Gen 11', 'Gen 12', 'Gen 13', 'Gen 14'],
-  RAM_SIZE: ['4 GB', '8 GB', '16 GB', '32 GB', '64 GB'],
+  // User / Client Systems (based on Yazd branch fleet)
+  CPU_TYPE: [
+    'Intel Celeron J1900',
+    'Intel Celeron J3160',
+    'Intel Pentium G645',
+    'Intel Pentium G2030',
+    'Intel Core i3-3210',
+    'Intel Core i3-5005U',
+    'Intel Core i3-9100',
+    'Intel Core i3-12100',
+    'Intel Core i5-12400',
+    'Intel Core i5-1335U',
+    'Intel Core i5-13400',
+    'Intel Core i5-14400',
+  ],
+  CPU_SERIES: [
+    'J-Series (Thin Client)',
+    'Gen 2',
+    'Gen 3',
+    'Gen 5',
+    'Gen 9',
+    'Gen 12',
+    'Gen 13',
+    'Gen 14',
+  ],
+  RAM_SIZE: ['2 GB', '4 GB', '8 GB', '16 GB', '32 GB'],
   STORAGE: [
+    '60GB SSD',
+    '120GB SSD',
     '128GB SSD',
     '256GB SSD',
     '512GB SSD',
@@ -294,36 +336,63 @@ export const HARDWARE_PRESETS: Record<string, readonly string[]> = {
     '512GB SSD + 1TB HDD',
   ],
   MOTHERBOARD: [
-    'Asus H610M-K',
-    'Asus H510M-K',
-    'Asus H410M-K',
-    'Asus H310M-K',
-    'Asus H110M-C',
-    'Asus H81M-C',
-    'Gigabyte H610M',
-    'Gigabyte H510M',
-    'Gigabyte H310M',
-    'Gigabyte H81M',
-    'MSI PRO H610M',
-    'MSI H510M-A',
-    'ECS H81H3',
-    'Biostar H610MH',
+    'ASUS PRIME H610T2-CSM D4',
+    'ASUS PRIME H610T5-CSM D4',
+    'ASUS PRIME H310T2 R2.0',
+    'ASUS PRIME B760M-K',
+    'ASUS H61-PLUS',
+    'ASUS P8H61/USB3 R2.0',
+    'ASUS J1900I-C',
+    'Gigabyte H610M H V2 DDR4',
+    'JETWAY NLBT-I Series',
+    'ECS BSWI-D',
+    'sharevdi HK-BDW01',
+    'AMI Aptio CRB',
   ],
+
+  // Server Systems (HP ProLiant G5 & HP ProLiant G8)
+  SERVER_CPU_TYPE: [
+    'Intel Xeon E5420',
+    'Intel Xeon E5450',
+    'Intel Xeon X5460',
+    'Intel Xeon E5-2620',
+    'Intel Xeon E5-2620 v2',
+    'Intel Xeon E5-2640 v2',
+    'Intel Xeon E5-2650 v2',
+    'Intel Xeon E5-2670 v2',
+  ],
+  SERVER_CPU_SERIES: [
+    'Xeon 5400 (G5)',
+    'Xeon E5 v1 (G8)',
+    'Xeon E5 v2 (G8)',
+  ],
+  SERVER_RAM_SIZE: [
+    '8 GB ECC',
+    '16 GB ECC',
+    '32 GB ECC',
+    '64 GB ECC',
+    '128 GB ECC',
+  ],
+  SERVER_STORAGE: [
+    '300GB SAS',
+    '600GB SAS',
+    '900GB SAS',
+    '1.2TB SAS',
+    '2TB SAS',
+    '256GB SSD',
+    '512GB SSD',
+    '1TB SSD',
+  ],
+  SERVER_MOTHERBOARD: [
+    'HP ProLiant G5 System Board',
+    'HP ProLiant G8 System Board',
+  ],
+
   CASE_NAME: [
-    'Green Ava',
-    'Green Oraman',
-    'Green Pars Evo',
-    'Green Aria',
-    'Green Wee',
-    'Green Hiwa',
-    'Master Tech T300',
-    'TSCO TC 4480',
-    'Viera',
-    'Next',
-    'Perfect',
-    'Generic ATX',
+    'Green Ava Plus',
+    'Awest',
   ],
-  MONITOR_SIZE: ['19"', '20"', '22"', '24"'],
+  MONITOR_SIZE: ['17"', '19"', '20"', '22"', '24"'],
   UPS_RATING: ['650VA', '1000VA', '1500VA', '2000VA', '3000VA', '6KVA', '10KVA'],
 };
 
@@ -350,6 +419,11 @@ export const COMMON_FAULTS_BY_CATEGORY: Record<string, readonly string[]> = {
     'خط سیاه عمودی روی برگه و خرابی درام/فیوزر',
     'عدم شناسایی در شبکه شعبه',
     'کشیدن چند برگه همزمان و خرابی پیکاپ رولر',
+  ],
+  'فکس': [
+    'گیر کردن کاغذ در فیدر',
+    'کمرنگ چاپ کردن / نیاز به کارتریج Canon 728',
+    'قطعی خط تلفن یا عدم ارسال فکس',
   ],
   'اسکنر': [
     'خرابی فیدر و نکشیدن سند',
@@ -405,6 +479,12 @@ export function resolveBrandItemGroup(category: string, subType?: string): strin
 
 export function resolveModelItemGroup(category: string, brand: string, subType?: string): string {
   const normCat = category === 'یو‌پی‌اس' ? 'UPS' : category;
+  if ((normCat === 'کامپیوتر' || normCat === 'تجهیزات شبکه') && subType === 'سرور') {
+    return `سرور | ${brand}`;
+  }
+  if (normCat === 'کامپیوتر' && subType === 'کیس') {
+    return `کیس | ${brand}`;
+  }
   if (normCat === 'تجهیزات شبکه' && subType) {
     return `${subType} | ${brand}`;
   }

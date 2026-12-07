@@ -6,7 +6,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DesktopModal } from '../components/DesktopModal';
 import { IP_PREFIX_PRESETS } from '../constants/branchPresets';
 import type { Branch } from '../types/taminnet';
-import { formatBranchRanges, normalizeBranchCode, normalizeSubnetPrefix } from '../utils/format';
+import { formatBranchRanges, formatBranchTitle, normalizeBranchCode, normalizeSubnetPrefix } from '../utils/format';
 import { toPersianDigits } from '../utils/jalali';
 
 interface BranchesViewProps {
@@ -80,7 +80,7 @@ export function BranchesView({
     }
     const cleanSecondary = activeForm.isMergedBranch ? normalizeSubnetPrefix(activeForm.secondarySubnetPrefix) : '';
     if (activeForm.isMergedBranch && !cleanSecondary) {
-      onToast('در حالت شعبه ادغامی، وارد کردن رنج IP دوم ویندوز الزامی است.', 'error');
+      onToast('وارد کردن رنج IP شعبه ادغامی الزامی است.', 'error');
       return;
     }
     setSaving(true);
@@ -148,7 +148,7 @@ export function BranchesView({
     }
     const cleanSecondary = modalForm.isMergedBranch ? normalizeSubnetPrefix(modalForm.secondarySubnetPrefix) : '';
     if (modalForm.isMergedBranch && !cleanSecondary) {
-      onToast('در حالت شعبه ادغامی، وارد کردن رنج IP دوم ویندوز الزامی است.', 'error');
+      onToast('وارد کردن رنج IP شعبه ادغامی الزامی است.', 'error');
       return;
     }
     setSaving(true);
@@ -222,12 +222,7 @@ export function BranchesView({
       <div className="surface-panel rounded-xl p-6">
         <div className="flex items-center gap-2.5 border-b border-slate-200 pb-4 dark:border-slate-800">
           <Building2 className="h-5 w-5 text-[var(--tamin-primary)]" />
-          <div>
-            <h3 className="text-[1.14rem] font-semibold">مشخصات شعبه فعال</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              این اطلاعات در سربرگ صورتجلسه‌ها، گزارش‌های اکسل و پیشوند IP شعبه استفاده می‌شود.
-            </p>
-          </div>
+          <h3 className="text-[1.1rem] font-semibold">مشخصات شعبه فعال</h3>
         </div>
 
         <form onSubmit={handleSaveActiveBranch} className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -254,6 +249,7 @@ export function BranchesView({
               type="text"
               value={activeForm.branchName}
               onChange={(e) => setActiveForm({ ...activeForm, branchName: e.target.value })}
+              placeholder="مثلاً: اردکان"
               className="input-field h-[38px] w-full rounded-lg px-3.5 text-sm"
               required
             />
@@ -280,17 +276,6 @@ export function BranchesView({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium">رنج IP اصلی شعبه</label>
-            <ComboInput
-              value={activeForm.subnetPrefix}
-              onChange={(val) => setActiveForm({ ...activeForm, subnetPrefix: val })}
-              options={IP_PREFIX_PRESETS}
-              placeholder="172.31."
-              ltr
-            />
-          </div>
-
-          <div>
             <label className="mb-1.5 block text-xs font-medium">عنوان سازمان</label>
             <input
               type="text"
@@ -300,16 +285,19 @@ export function BranchesView({
             />
           </div>
 
-          <div className="surface-subtle space-y-3 rounded-xl p-4 sm:col-span-2 lg:col-span-3">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                  این شعبه ادغامی است
-                </div>
-                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                  با فعال‌سازی، رنج IP دوم فقط هنگام ثبت تجهیزات ویندوزی روی همان یک نود شبکه نمایش داده می‌شود
-                </p>
-              </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium">رنج IP شعبه اصلی</label>
+            <ComboInput
+              value={activeForm.subnetPrefix}
+              onChange={(val) => setActiveForm({ ...activeForm, subnetPrefix: val })}
+              options={IP_PREFIX_PRESETS}
+              placeholder="172.31.11."
+              ltr
+            />
+          </div>
+
+          <div className="surface-subtle flex flex-wrap items-center justify-between gap-4 rounded-xl px-4 py-3.5 sm:col-span-2 lg:col-span-3">
+            <label className="inline-flex items-center gap-3 text-xs font-semibold text-slate-800 dark:text-slate-100">
               <button
                 type="button"
                 role="switch"
@@ -325,8 +313,8 @@ export function BranchesView({
                     };
                   })
                 }
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
-                  activeForm.isMergedBranch ? 'bg-[#4F46E5]' : 'bg-slate-300 dark:bg-slate-700'
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                  activeForm.isMergedBranch ? 'bg-[var(--tamin-primary)]' : 'bg-slate-300 dark:bg-slate-700'
                 }`}
               >
                 <span
@@ -335,20 +323,23 @@ export function BranchesView({
                   }`}
                 />
               </button>
-            </div>
+              <span>شعبه ادغامی</span>
+            </label>
 
             {activeForm.isMergedBranch && (
-              <div className="sm:max-w-xs">
-                <label className="mb-1.5 block text-xs font-semibold text-[#3730A3] dark:text-indigo-300">
-                  رنج IP دوم ویندوز
+              <div className="flex flex-wrap items-center gap-2.5 sm:min-w-[280px]">
+                <label className="text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                  رنج IP شعبه ادغامی
                 </label>
-                <ComboInput
-                  value={activeForm.secondarySubnetPrefix}
-                  onChange={(val) => setActiveForm({ ...activeForm, secondarySubnetPrefix: val })}
-                  options={IP_PREFIX_PRESETS}
-                  placeholder="172.31.14."
-                  ltr
-                />
+                <div className="w-48">
+                  <ComboInput
+                    value={activeForm.secondarySubnetPrefix}
+                    onChange={(val) => setActiveForm({ ...activeForm, secondarySubnetPrefix: val })}
+                    options={IP_PREFIX_PRESETS}
+                    placeholder="172.31.14."
+                    ltr
+                  />
+                </div>
               </div>
             )}
           </div>
@@ -382,7 +373,7 @@ export function BranchesView({
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-base font-bold">{b.branchName}</span>
+                      <span className="text-base font-bold">{formatBranchTitle(b.branchName)}</span>
                       <span className="font-code text-xs font-semibold text-[var(--tamin-primary)]">
                         {b.branchCode}
                       </span>
@@ -393,11 +384,11 @@ export function BranchesView({
                         b.itOfficerName ? `مسئول IT: ${b.itOfficerName}` : '',
                       ]
                         .filter(Boolean)
-                        .join(' | ')}
+                        .join(' · ')}
                     </div>
                     {(b.subnetPrefix || b.secondarySubnetPrefix) && (
                       <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-                        {formatBranchRanges(b.subnetPrefix, b.secondarySubnetPrefix)}
+                        رنج IP: <span className="font-medium">{formatBranchRanges(b.subnetPrefix, b.secondarySubnetPrefix)}</span>
                       </div>
                     )}
                   </div>
@@ -493,6 +484,7 @@ export function BranchesView({
               type="text"
               value={modalForm.branchName}
               onChange={(e) => setModalForm({ ...modalForm, branchName: e.target.value })}
+              placeholder="مثلاً: اردکان"
               className="input-field h-[38px] w-full rounded-lg px-3 text-sm"
               required
             />
@@ -516,12 +508,12 @@ export function BranchesView({
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium">رنج IP اصلی شعبه</label>
+            <label className="mb-1.5 block text-xs font-medium">رنج IP شعبه اصلی</label>
             <ComboInput
               value={modalForm.subnetPrefix}
               onChange={(val) => setModalForm({ ...modalForm, subnetPrefix: val })}
               options={IP_PREFIX_PRESETS}
-              placeholder="172.31."
+              placeholder="172.31.11."
               ltr
             />
           </div>
@@ -536,44 +528,39 @@ export function BranchesView({
           </div>
           <div className="surface-subtle space-y-3 rounded-xl p-3.5 sm:col-span-2">
             <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                  این شعبه ادغامی است
-                </div>
-                <p className="mt-0.5 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
-                  فعال‌سازی رنج IP دوم برای تجهیزات ویندوزی
-                </p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={modalForm.isMergedBranch}
-                onClick={() =>
-                  setModalForm((prev) => {
-                    const next = !prev.isMergedBranch;
-                    return {
-                      ...prev,
-                      isMergedBranch: next,
-                      secondarySubnetPrefix:
-                        next && !prev.secondarySubnetPrefix.trim() ? '172.31.' : prev.secondarySubnetPrefix,
-                    };
-                  })
-                }
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
-                  modalForm.isMergedBranch ? 'bg-[#4F46E5]' : 'bg-slate-300 dark:bg-slate-700'
-                }`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
-                    modalForm.isMergedBranch ? '-translate-x-6' : '-translate-x-1'
+              <label className="inline-flex items-center gap-3 text-xs font-semibold text-slate-800 dark:text-slate-100">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={modalForm.isMergedBranch}
+                  onClick={() =>
+                    setModalForm((prev) => {
+                      const next = !prev.isMergedBranch;
+                      return {
+                        ...prev,
+                        isMergedBranch: next,
+                        secondarySubnetPrefix:
+                          next && !prev.secondarySubnetPrefix.trim() ? '172.31.' : prev.secondarySubnetPrefix,
+                      };
+                    })
+                  }
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                    modalForm.isMergedBranch ? 'bg-[var(--tamin-primary)]' : 'bg-slate-300 dark:bg-slate-700'
                   }`}
-                />
-              </button>
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
+                      modalForm.isMergedBranch ? '-translate-x-6' : '-translate-x-1'
+                    }`}
+                  />
+                </button>
+                <span>شعبه ادغامی</span>
+              </label>
             </div>
             {modalForm.isMergedBranch && (
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-[#3730A3] dark:text-indigo-300">
-                  رنج IP دوم ویندوز
+                <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-200">
+                  رنج IP شعبه ادغامی
                 </label>
                 <ComboInput
                   value={modalForm.secondarySubnetPrefix}

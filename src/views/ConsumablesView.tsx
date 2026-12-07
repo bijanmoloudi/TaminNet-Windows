@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -11,19 +11,19 @@ import {
   Plus,
   Printer,
   RotateCcw,
-  ScanBarcode,
   Search,
   Send,
   Trash2,
   User,
   Warehouse,
+  X,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DesktopModal } from '../components/DesktopModal';
 import { EmployeePickerModal } from '../components/EmployeePickerModal';
-import { MODELS_BY_GROUP } from '../constants/branchPresets';
+import { CARTRIDGE_COMPATIBLE_PRINTERS, MODELS_BY_GROUP } from '../constants/branchPresets';
 import {
   CONNECTION_TYPES,
   CONSUMABLE_STATUSES,
@@ -105,26 +105,9 @@ export function ConsumablesView({
 
   // Inventory filters
   const [invSearch, setInvSearch] = useState('');
-  const invSearchRef = useRef<HTMLInputElement>(null);
   const [catFilter, setCatFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
-
-  const triggerBarcodeScanFocus = () => {
-    setActiveTab('inventory');
-    setInvSearch('');
-    setTimeout(() => invSearchRef.current?.focus(), 0);
-  };
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'F2') {
-        e.preventDefault();
-        triggerBarcodeScanFocus();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  const hasInvFilters = Boolean(invSearch.trim() || catFilter !== 'ALL' || statusFilter !== 'ALL');
 
   // Timeline filters
   const [timelineSearch, setTimelineSearch] = useState('');
@@ -228,28 +211,33 @@ export function ConsumablesView({
       }
     };
 
-    // Built-in v1.2 printer models from BranchPresets
+    // Built-in v1.6 printer & fax models from BranchPresets
     for (const [groupKey, models] of Object.entries(MODELS_BY_GROUP)) {
       if (groupKey.startsWith('چاپگر | ')) {
         const brand = groupKey.slice('چاپگر | '.length);
         models.forEach((m) => addLabel(brand, m));
+      } else if (groupKey.startsWith('فکس | ')) {
+        const brand = groupKey.slice('فکس | '.length);
+        models.forEach((m) => addLabel(brand, m));
       }
     }
 
-    // Custom/DB config_options printer models
+    // Custom/DB config_options printer & fax models
     configOptions
       .filter((o) => o.category === 'MODEL')
       .forEach((o) => {
         if (o.itemGroup.startsWith('چاپگر | ')) {
           addLabel(o.itemGroup.slice('چاپگر | '.length), o.optionValue);
+        } else if (o.itemGroup.startsWith('فکس | ')) {
+          addLabel(o.itemGroup.slice('فکس | '.length), o.optionValue);
         } else if (printerBrands.has(o.itemGroup)) {
           addLabel(o.itemGroup, o.optionValue);
         }
       });
 
-    // Also include any printer models already present on branch printer assets
+    // Also include any printer/fax models already present on branch assets
     assets
-      .filter((a) => a.category === 'چاپگر' && (a.brand || a.model))
+      .filter((a) => (a.category === 'چاپگر' || a.category === 'فکس') && (a.brand || a.model))
       .forEach((a) => {
         const label = [a.brand, a.model].filter(Boolean).join(' ').trim();
         if (label && !seen.has(label.toLowerCase())) {
@@ -468,16 +456,13 @@ export function ConsumablesView({
     });
   };
 
-  const handleSerialKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      // Prevent premature submit when a Windows USB HID barcode scanner sends CR/Enter
-      e.preventDefault();
-      const cleaned = toEnglishDigits(itemForm.serialNumber).trim();
-      if (cleaned) {
-        setItemForm((prev) => ({ ...prev, serialNumber: cleaned }));
-        onToast(`سریال ${cleaned} ثبت شد.`);
-      }
-    }
+  const handleCartridgeModelChange = (val: string) => {
+    const matched = CARTRIDGE_COMPATIBLE_PRINTERS[val.trim()];
+    setItemForm((prev) => ({
+      ...prev,
+      model: val,
+      compatiblePrinters: matched ? [...matched] : prev.compatiblePrinters,
+    }));
   };
 
   const handleSaveItem = async (e: React.FormEvent) => {
@@ -762,48 +747,28 @@ export function ConsumablesView({
       {activeTab === 'inventory' ? (
         <div className="space-y-4">
           {/* Search & Filters */}
-          <div className="surface-panel rounded-xl p-4 space-y-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="relative min-w-[260px] flex-1">
+          <div className="surface-panel rounded-xl p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative min-w-[240px] flex-1">
                 <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
-                  ref={invSearchRef}
                   type="text"
                   value={invSearch}
                   onChange={(e) => setInvSearch(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      const cleaned = toEnglishDigits(invSearch).trim();
-                      setInvSearch(cleaned);
-                      if (cleaned && filteredConsumables.length === 1) {
-                        openEditItemModal(filteredConsumables[0]);
-                      }
-                    }
-                  }}
-                  placeholder="جستجو با شماره سریال (اسکنر بارکد USB)، نام، برند، مدل چاپگر یا تحویل‌گیرنده..."
-                  className="input-field w-full rounded-lg py-2 pl-4 pr-10 text-sm"
+                  placeholder="جستجو با شماره سریال، نام، برند، مدل چاپگر یا تحویل‌گیرنده..."
+                  className="input-field h-[38px] w-full rounded-lg pl-3 pr-9 text-xs"
                 />
               </div>
 
-              <button
-                type="button"
-                onClick={triggerBarcodeScanFocus}
-                title="آماده‌سازی اسکنر بارکد تفنگی USB (میانبر F2)"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
-              >
-                <ScanBarcode className="h-4 w-4 text-[var(--tamin-primary)]" />
-                اسکن بارکد (F2)
-              </button>
-
-              <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800/80">
+              <div className="filter-segment flex items-center gap-0.5 rounded-lg p-1">
                 {['ALL', ...CONSUMABLE_STATUSES].map((st) => (
                   <button
                     key={st}
                     type="button"
                     onClick={() => setStatusFilter(st)}
-                    className={`rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 ${
+                    className={`rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                       statusFilter === st
-                        ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
+                        ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
                         : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
                     }`}
                   >
@@ -811,18 +776,33 @@ export function ConsumablesView({
                   </button>
                 ))}
               </div>
+
+              {hasInvFilters && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInvSearch('');
+                    setCatFilter('ALL');
+                    setStatusFilter('ALL');
+                  }}
+                  className="btn-secondary inline-flex h-[38px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  پاک‌سازی
+                </button>
+              )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1 border-t border-slate-100 pt-2.5 dark:border-slate-800/80">
               {['ALL', ...categories].map((cat) => (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => setCatFilter(cat)}
-                  className={`rounded-lg border px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                     catFilter === cat
-                      ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)] font-semibold'
-                      : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
+                      ? 'bg-[var(--tamin-primary)] text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/70'
                   }`}
                 >
                   {cat === 'ALL' ? 'همه دسته‌ها' : cat}
@@ -951,7 +931,7 @@ export function ConsumablesView({
                                   <button
                                     type="button"
                                     onClick={() => openIssueModal(item)}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-indigo-300 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300 whitespace-nowrap"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--tamin-primary)]/30 bg-[var(--tamin-primary-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--tamin-primary)] hover:opacity-90 whitespace-nowrap"
                                   >
                                     <ArrowLeftRight className="h-3.5 w-3.5" />
                                     جابجایی
@@ -1006,24 +986,15 @@ export function ConsumablesView({
       ) : (
         /* TAB 2: EXPANDABLE IN-PAGE GRAPHICAL SERIAL TIMELINE */
         <div className="space-y-4">
-          <div className="surface-panel flex flex-wrap items-center gap-3 rounded-xl p-4">
-            <div className="relative min-w-[260px] flex-1">
+          <div className="surface-panel flex flex-wrap items-center gap-2.5 rounded-xl p-3.5">
+            <div className="relative min-w-[240px] flex-1">
               <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={timelineSearch}
                 onChange={(e) => setTimelineSearch(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    const clean = toEnglishDigits(timelineSearch).trim();
-                    setTimelineSearch(clean);
-                    if (clean) {
-                      setExpandedSerials((prev) => ({ ...prev, [`SN:${clean.toLowerCase()}`]: true }));
-                    }
-                  }
-                }}
-                placeholder="جستجو با شماره سریال (اسکنر بارکد)، نام همکار، نوع قطعه یا کد اموال چاپگر..."
-                className="input-field w-full rounded-lg py-2 pl-4 pr-10 text-sm"
+                placeholder="جستجو با شماره سریال، نام همکار، نوع قطعه یا کد اموال..."
+                className="input-field h-[38px] w-full rounded-lg pl-3 pr-9 text-xs"
               />
             </div>
 
@@ -1031,7 +1002,7 @@ export function ConsumablesView({
               <select
                 value={timelineEmpFilter}
                 onChange={(e) => setTimelineEmpFilter(e.target.value)}
-                className="input-field w-full rounded-lg px-3 py-2 text-xs font-medium"
+                className="input-field h-[38px] w-full rounded-lg px-3 text-xs font-medium"
               >
                 <option value="">همه همکاران</option>
                 {issueEmployeeNames.map((name) => (
@@ -1041,6 +1012,20 @@ export function ConsumablesView({
                 ))}
               </select>
             </div>
+
+            {(timelineSearch.trim() || timelineEmpFilter) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTimelineSearch('');
+                  setTimelineEmpFilter('');
+                }}
+                className="btn-secondary inline-flex h-[38px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0"
+              >
+                <X className="h-3.5 w-3.5" />
+                پاک‌سازی
+              </button>
+            )}
           </div>
 
           {timelineGroups.length === 0 ? (
@@ -1279,16 +1264,10 @@ export function ConsumablesView({
             </div>
           </div>
 
-          {/* Mandatory Serial Number (USB Barcode Scanner Ready) */}
+          {/* Mandatory Serial Number */}
           <div>
-            <label className="mb-1.5 flex items-center justify-between text-xs font-medium">
-              <span>
-                شماره سریال <span className="text-red-600">*</span>
-              </span>
-              <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
-                <ScanBarcode className="h-3.5 w-3.5" />
-                پشتیبانی از بارکدخوان USB
-              </span>
+            <label className="mb-1.5 block text-xs font-medium">
+              شماره سریال <span className="text-red-600">*</span>
             </label>
             <input
               ref={serialInputRef}
@@ -1298,8 +1277,7 @@ export function ConsumablesView({
               onChange={(e) =>
                 setItemForm({ ...itemForm, serialNumber: toEnglishDigits(e.target.value) })
               }
-              onKeyDown={handleSerialKeyDown}
-              placeholder="شماره سریال را تایپ یا با بارکدخوان USB اسکن کنید..."
+              placeholder="شماره سریال کالا را وارد کنید..."
               className={`input-field h-[38px] w-full rounded-lg px-3.5 text-sm ${
                 itemForm.serialNumber ? 'font-code text-left font-bold' : 'font-persian text-right'
               }`}
@@ -1365,10 +1343,10 @@ export function ConsumablesView({
                   </label>
                   <ComboInput
                     value={itemForm.model}
-                    onChange={(val) => setItemForm({ ...itemForm, model: val })}
+                    onChange={handleCartridgeModelChange}
                     onCreateOption={(val) => persistConsumableOption('MODEL', 'کارتریج', val, 'مدل‌های کارتریج')}
                     options={cartridgeModels}
-                    placeholder="مثلاً HP 85A یا Canon 725"
+                    placeholder="مثلاً HP 05A (CE505A) یا G&B T402"
                     ltr
                     required
                   />

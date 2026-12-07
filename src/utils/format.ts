@@ -9,6 +9,20 @@ export function normalizeBranchCode(raw: string): string {
   return toEnglishDigits(raw).replace(/[^0-9]/g, '').slice(0, 4);
 }
 
+/**
+ * Ensures branch titles never duplicate the word «شعبه» (e.g. «شعبه شعبه اردکان»).
+ */
+export function formatBranchTitle(name?: string | null): string {
+  const clean = (name || '').trim();
+  if (!clean) return '';
+  return /^شعبه(\s|$)/.test(clean) ? clean : `شعبه ${clean}`;
+}
+
+export function formatSubnetDisplay(prefix?: string | null): string {
+  const clean = normalizeSubnetPrefix(prefix || '');
+  return clean ? clean.replace(/\.$/, '') : '';
+}
+
 export function generateNextUnlabeledAssetCode(
   branchCode: string,
   existingBranchAssetCodes: string[]
@@ -91,11 +105,11 @@ export function formatDualIpPair(ip1?: string | null, ip2?: string | null): stri
 }
 
 export function formatBranchRanges(subnetPrefix?: string | null, secondarySubnetPrefix?: string | null): string {
-  const p1 = normalizeSubnetPrefix(subnetPrefix || '');
-  const p2 = normalizeSubnetPrefix(secondarySubnetPrefix || '');
-  if (p1 && p2) return `رنج ${p1}x و ${p2}x`;
-  if (p1) return `رنج ${p1}x`;
-  if (p2) return `رنج ${p2}x`;
+  const p1 = formatSubnetDisplay(subnetPrefix);
+  const p2 = formatSubnetDisplay(secondarySubnetPrefix);
+  if (p1 && p2) return `\u2066${p1}\u2069 و \u2066${p2}\u2069`;
+  if (p1) return `\u2066${p1}\u2069`;
+  if (p2) return `\u2066${p2}\u2069`;
   return '';
 }
 

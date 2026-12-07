@@ -1,11 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Check,
   DatabaseBackup,
   Download,
   Monitor,
   Moon,
-  Network,
   Palette,
   RotateCcw,
   ShieldAlert,
@@ -16,12 +15,10 @@ import {
   Usb,
 } from 'lucide-react';
 import { api } from '../api/client';
-import { ComboInput } from '../components/ComboInput';
 import { TwoStepConfirmDialog } from '../components/TwoStepConfirmDialog';
-import { IP_PREFIX_PRESETS } from '../constants/branchPresets';
 import { COLOR_THEMES, FONT_SCALES, useTheme } from '../context/ThemeContext';
 import type { Branch, ThemeMode } from '../types/taminnet';
-import { normalizeSubnetPrefix } from '../utils/format';
+import { formatBranchTitle } from '../utils/format';
 import { toPersianDigits } from '../utils/jalali';
 
 interface SettingsViewProps {
@@ -34,11 +31,11 @@ interface SettingsViewProps {
 type DangerAction = 'reset_presets' | 'clear_branch' | 'factory_reset' | null;
 
 /**
- * Application Settings (Spec v3.0):
- * Strictly structured into exactly 3 organized cards:
- * 1. ظاهر و نمایش برنامه (with Live Preview)
+ * Application Settings (v1.6):
+ * Strictly 3 clean cards (Branch IP & Merged Branch live exclusively in BranchesView):
+ * 1. ظاهر و نمایش برنامه
  * 2. پشتیبان‌گیری و بازیابی اطلاعات
- * 3. بازگردانی به پیش‌فرض و پاکسازی (with 2-step confirmation)
+ * 3. بازگردانی به پیش‌فرض و پاکسازی
  */
 export function SettingsView({
   activeBranch,
@@ -47,58 +44,11 @@ export function SettingsView({
   onToast,
 }: SettingsViewProps) {
   const { settings, setThemeMode, setColorTheme, setFontScale } = useTheme();
-  const [primarySubnet, setPrimarySubnet] = useState(activeBranch.subnetPrefix || '172.31.');
-  const [isMergedBranch, setIsMergedBranch] = useState(Boolean((activeBranch.secondarySubnetPrefix || '').trim()));
-  const [secondarySubnet, setSecondarySubnet] = useState(activeBranch.secondarySubnetPrefix || '');
-  const [savingNetwork, setSavingNetwork] = useState(false);
-
   const [restoring, setRestoring] = useState(false);
   const [dangerAction, setDangerAction] = useState<DangerAction>(null);
   const [executingDanger, setExecutingDanger] = useState(false);
 
-  useEffect(() => {
-    setPrimarySubnet(activeBranch.subnetPrefix || '172.31.');
-    const sec = (activeBranch.secondarySubnetPrefix || '').trim();
-    setIsMergedBranch(Boolean(sec));
-    setSecondarySubnet(sec);
-  }, [activeBranch]);
-
-  const handleSaveNetworkRanges = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanPrimary = normalizeSubnetPrefix(primarySubnet);
-    if (!cleanPrimary) {
-      onToast('رنج IP اصلی شعبه نمی‌تواند خالی باشد.', 'error');
-      return;
-    }
-    const cleanSecondary = isMergedBranch ? normalizeSubnetPrefix(secondarySubnet) : '';
-    if (isMergedBranch && !cleanSecondary) {
-      onToast('در حالت شعبه ادغامی، وارد کردن رنج IP دوم ویندوز الزامی است.', 'error');
-      return;
-    }
-    setSavingNetwork(true);
-    try {
-      await api.updateBranch(activeBranch.id, {
-        branchCode: activeBranch.branchCode,
-        branchName: activeBranch.branchName,
-        province: activeBranch.province || 'یزد',
-        city: activeBranch.city,
-        orgTitle: activeBranch.orgTitle,
-        itOfficerName: activeBranch.itOfficerName,
-        subnetPrefix: cleanPrimary,
-        secondarySubnetPrefix: cleanSecondary,
-      });
-      onToast(
-        cleanSecondary
-          ? 'تنظیمات رنج IP شعبه و حالت شعبه ادغامی ذخیره شد.'
-          : 'تنظیمات رنج IP شعبه ذخیره شد (حالت عادی تک‌رنج).'
-      );
-      await onRefreshAll();
-    } catch (err) {
-      onToast(err instanceof Error ? err.message : 'خطا در ذخیره تنظیمات شبکه', 'error');
-    } finally {
-      setSavingNetwork(false);
-    }
-  };
+  const branchTitle = formatBranchTitle(activeBranch.branchName);
 
   const themeModes: Array<{ key: ThemeMode; label: string; icon: React.ReactNode }> = [
     { key: 'LIGHT', label: 'روشن', icon: <Sun className="h-4 w-4" /> },
@@ -144,10 +94,10 @@ export function SettingsView({
         onToast('تمام تعاریف پایه به مقادیر استاندارد پیش‌فرض بازگردانی شد.');
       } else if (dangerAction === 'clear_branch') {
         await api.clearBranchData(activeBranch.id);
-        onToast(`اطلاعات عملیاتی شعبه ${activeBranch.branchName} پاکسازی شد.`);
+        onToast(`اطلاعات عملیاتی ${branchTitle} پاکسازی شد.`);
       } else if (dangerAction === 'factory_reset') {
         await api.factoryReset();
-        onToast('سامانه به وضعیت اولیه تمیز بازگردانی شد.');
+        onToast('سامانه به وضعیت اولیه بازگردانی شد.');
       }
       setDangerAction(null);
       await onRefreshAll();
@@ -171,7 +121,7 @@ export function SettingsView({
     }
     if (dangerAction === 'clear_branch') {
       return {
-        title: `پاکسازی داده‌های شعبه ${activeBranch.branchName}`,
+        title: `پاکسازی داده‌های ${branchTitle}`,
         step1Message:
           'تمام اموال، پرسنل، تاریخچه انتقال‌ها، تیکت‌های تعمیرات و قطعات مصرفی این شعبه حذف و تمام پورت‌های پچ‌پنل آزاد می‌شوند. خود شعبه و واحدها حفظ می‌گردند.',
         step2Prompt: 'پیش از ادامه مطمئن شوید از اطلاعات شعبه فایل پشتیبان JSON تهیه کرده‌اید.',
@@ -195,110 +145,20 @@ export function SettingsView({
         <div>
           <h2 className="text-[1.43rem] font-bold">تنظیمات اپلیکیشن</h2>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            تنظیمات شبکه، ظاهر، پشتیبان‌گیری و پاکسازی
+            تنظیمات ظاهر، پشتیبان‌گیری و پاکسازی
           </p>
         </div>
         <div className="surface-subtle rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">
-          نسخه ۱.۵
+          نسخه ۱.۶
         </div>
       </div>
 
-      {/* Card 1: رنج IP شبکه و حالت شعبه ادغامی */}
-      <section className="surface-panel rounded-xl p-6 space-y-5">
-        <div className="flex items-center gap-2.5 border-b border-slate-200 pb-4 dark:border-slate-800">
-          <Network className="h-5 w-5 text-[var(--tamin-primary)]" />
-          <div>
-            <h3 className="text-[1.14rem] font-semibold">۱. رنج IP شبکه و حالت شعبه ادغامی</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              تنظیم رنج IP شعبه {activeBranch.branchName}
-            </p>
-          </div>
-        </div>
-
-        <form onSubmit={handleSaveNetworkRanges} className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                رنج IP اصلی شعبه
-              </label>
-              <ComboInput
-                value={primarySubnet}
-                onChange={setPrimarySubnet}
-                options={IP_PREFIX_PRESETS}
-                placeholder="172.31.11."
-                ltr
-              />
-            </div>
-
-            {isMergedBranch && (
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-[#3730A3] dark:text-indigo-300">
-                  رنج IP دوم ویندوز
-                </label>
-                <ComboInput
-                  value={secondarySubnet}
-                  onChange={setSecondarySubnet}
-                  options={IP_PREFIX_PRESETS}
-                  placeholder="172.31.14."
-                  ltr
-                />
-              </div>
-            )}
-          </div>
-
-          <div className="surface-subtle flex flex-wrap items-center justify-between gap-4 rounded-xl px-4 py-3.5">
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                این شعبه ادغامی است
-              </div>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                فعال‌سازی رنج IP دوم برای تجهیزات ویندوزی
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isMergedBranch}
-              onClick={() => {
-                setIsMergedBranch((prev) => {
-                  const next = !prev;
-                  if (next && !secondarySubnet.trim()) {
-                    setSecondarySubnet('172.31.');
-                  }
-                  return next;
-                });
-              }}
-              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
-                isMergedBranch ? 'bg-[#4F46E5]' : 'bg-slate-300 dark:bg-slate-700'
-              }`}
-            >
-              <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
-                  isMergedBranch ? '-translate-x-6' : '-translate-x-1'
-                }`}
-              />
-            </button>
-          </div>
-
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={savingNetwork}
-              className="btn-primary inline-flex items-center gap-2 rounded-lg px-5 py-2 text-xs font-semibold whitespace-nowrap"
-            >
-              <Check className="h-4 w-4" />
-              {savingNetwork ? 'در حال ذخیره...' : 'ذخیره تنظیمات رنج IP'}
-            </button>
-          </div>
-        </form>
-      </section>
-
-      {/* Card 2: ظاهر و نمایش برنامه */}
+      {/* Card 1: ظاهر و نمایش برنامه */}
       <section className="surface-panel rounded-xl p-6 space-y-6">
         <div className="flex items-center gap-2.5 border-b border-slate-200 pb-4 dark:border-slate-800">
           <Palette className="h-5 w-5 text-[var(--tamin-primary)]" />
           <div>
-            <h3 className="text-[1.14rem] font-semibold">۲. ظاهر و نمایش برنامه</h3>
+            <h3 className="text-[1.14rem] font-semibold">۱. ظاهر و نمایش برنامه</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               تنظیم حالت نمایش، تم رنگی و اندازه فونت
             </p>
@@ -396,17 +256,17 @@ export function SettingsView({
           <div className="surface-subtle rounded-xl p-4 lg:col-span-5">
             <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">پیش‌نمایش زنده</div>
             <div className="mt-2 text-[1.14rem] font-bold">
-              {activeBranch.branchName} | کد {toPersianDigits(activeBranch.branchCode)}
+              {branchTitle} · کد {toPersianDigits(activeBranch.branchCode)}
             </div>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
               نمونه نمایش متن استاندارد جداول و فرم‌های مدیریت اموال در اندازه فونت انتخابی.
             </p>
             <div className="mt-2.5 flex flex-wrap items-center gap-3 text-xs">
-              <span className="font-code font-semibold text-[var(--tamin-primary)]">
+              <span className="font-code font-semibold text-[var(--tamin-primary)]" dir="ltr">
                 {activeBranch.branchCode}/3533
               </span>
               <span className="text-slate-400">|</span>
-              <span className="font-code text-slate-600 dark:text-slate-300">
+              <span className="font-code text-slate-600 dark:text-slate-300" dir="ltr">
                 {activeBranch.subnetPrefix || '172.31.11.'}45
               </span>
               <span className="text-slate-400">|</span>
@@ -416,12 +276,12 @@ export function SettingsView({
         </div>
       </section>
 
-      {/* Card 3: پشتیبان‌گیری و بازیابی اطلاعات */}
+      {/* Card 2: پشتیبان‌گیری و بازیابی اطلاعات */}
       <section className="surface-panel rounded-xl p-6 space-y-4">
         <div className="flex items-center gap-2.5 border-b border-slate-200 pb-4 dark:border-slate-800">
           <DatabaseBackup className="h-5 w-5 text-[var(--tamin-secondary)]" />
           <div>
-            <h3 className="text-[1.14rem] font-semibold">۳. پشتیبان‌گیری و بازیابی اطلاعات</h3>
+            <h3 className="text-[1.14rem] font-semibold">۲. پشتیبان‌گیری و بازیابی اطلاعات</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               تهیه و بازیابی فایل پشتیبان (JSON)
             </p>
@@ -470,12 +330,12 @@ export function SettingsView({
         </div>
       </section>
 
-      {/* Card 4: بازگردانی به پیش‌فرض و پاکسازی */}
+      {/* Card 3: بازگردانی به پیش‌فرض و پاکسازی */}
       <section className="surface-panel rounded-xl p-6 space-y-4">
         <div className="flex items-center gap-2.5 border-b border-slate-200 pb-4 dark:border-slate-800">
           <ShieldAlert className="h-5 w-5 text-red-600 dark:text-red-400" />
           <div>
-            <h3 className="text-[1.14rem] font-semibold">۴. بازگردانی به پیش‌فرض و پاکسازی</h3>
+            <h3 className="text-[1.14rem] font-semibold">۳. بازگردانی به پیش‌فرض و پاکسازی</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               عملیات این بخش با تأیید دو مرحله‌ای انجام می‌شود.
             </p>
@@ -504,7 +364,7 @@ export function SettingsView({
             <div>
               <div className="text-sm font-semibold">پاکسازی داده‌های شعبه فعال</div>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                حذف اموال، پرسنل، تیکت‌ها و آزادسازی پورت‌های شعبه {activeBranch.branchName}
+                حذف اموال، پرسنل، تیکت‌ها و آزادسازی پورت‌های {branchTitle}
               </p>
             </div>
             <button

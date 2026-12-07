@@ -1,11 +1,20 @@
 import React, { useMemo, useState } from 'react';
-import { Filter, Pencil, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
+import {
+  Cpu,
+  HardDrive,
+  Package,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Search,
+  Trash2,
+  Wrench,
+} from 'lucide-react';
 import { api } from '../api/client';
-import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DesktopModal } from '../components/DesktopModal';
-import { BRANDS_BY_SUBTYPE, MODELS_BY_GROUP } from '../constants/branchPresets';
-import { ASSET_CATEGORIES, type ConfigOption } from '../types/taminnet';
+import { resolveBrandItemGroup, resolveModelItemGroup } from '../constants/branchPresets';
+import type { ConfigOption } from '../types/taminnet';
 import { toPersianDigits } from '../utils/jalali';
 
 interface PresetsViewProps {
@@ -14,139 +23,319 @@ interface PresetsViewProps {
   onToast: (message: string, type?: 'success' | 'error') => void;
 }
 
-const ALL_GROUPS_VALUE = '__ALL__';
+type MainSection = 'equipment' | 'consumables' | 'hardware' | 'operations';
 
-const CONFIG_CATEGORIES: Array<{ key: string; label: string; groups: string[]; ltrValue?: boolean }> = [
+interface EquipmentPresetTab {
+  key: string;
+  label: string;
+  assetCategory: string;
+  subType?: string;
+  brandGroup: string;
+  isCaseTab?: boolean;
+}
+
+const EQUIPMENT_TABS: EquipmentPresetTab[] = [
   {
-    key: 'BRAND',
-    label: 'برند تجهیزات و مصرفی',
-    groups: [...ASSET_CATEGORIES, 'ماوس', 'کیبورد', ...Object.keys(BRANDS_BY_SUBTYPE)],
-    ltrValue: true,
+    key: 'thinclient',
+    label: 'تین‌کلاینت',
+    assetCategory: 'کامپیوتر',
+    subType: 'تین‌کلاینت',
+    brandGroup: resolveBrandItemGroup('کامپیوتر', 'تین‌کلاینت'),
   },
   {
-    key: 'MODEL',
-    label: 'مدل تجهیزات و کارتریج',
-    groups: [...Object.keys(MODELS_BY_GROUP), 'کارتریج'],
-    ltrValue: true,
+    key: 'server',
+    label: 'سرور',
+    assetCategory: 'کامپیوتر',
+    subType: 'سرور',
+    brandGroup: resolveBrandItemGroup('کامپیوتر', 'سرور'),
   },
   {
-    key: 'HARDWARE',
-    label: 'مشخصات سخت‌افزاری',
-    groups: ['CPU_TYPE', 'CPU_SERIES', 'RAM_SIZE', 'STORAGE', 'MOTHERBOARD', 'CASE_NAME', 'MONITOR_SIZE', 'UPS_RATING'],
-    ltrValue: true,
+    key: 'case',
+    label: 'کیس',
+    assetCategory: 'کامپیوتر',
+    subType: 'کیس',
+    brandGroup: resolveBrandItemGroup('کامپیوتر', 'کیس'),
+    isCaseTab: true,
   },
-  { key: 'RACK', label: 'رک‌های شبکه', groups: ['ALL'] },
-  { key: 'REPAIR_TYPE', label: 'انواع تعمیرات', groups: ['ALL'] },
-  { key: 'REPAIR_VENDOR', label: 'مراکز تعمیرات و پیمانکاران', groups: ['ALL'] },
-  { key: 'TRANSFER_REASON', label: 'علل انتقال اموال', groups: ['ALL'] },
-  { key: 'CONSUMABLE_CAT', label: 'دسته‌های قطعات مصرفی', groups: ['ALL'] },
-  { key: 'CONSUMABLE_UNIT', label: 'واحدهای شمارش مصرفی', groups: ['ALL'] },
+  {
+    key: 'monitor',
+    label: 'مانیتور',
+    assetCategory: 'مانیتور',
+    brandGroup: 'مانیتور',
+  },
+  {
+    key: 'printer',
+    label: 'چاپگر',
+    assetCategory: 'چاپگر',
+    brandGroup: 'چاپگر',
+  },
+  {
+    key: 'scanner',
+    label: 'اسکنر',
+    assetCategory: 'اسکنر',
+    brandGroup: 'اسکنر',
+  },
+  {
+    key: 'voip',
+    label: 'تلفن VoIP',
+    assetCategory: 'تلفن VoIP',
+    brandGroup: 'تلفن VoIP',
+  },
+  {
+    key: 'laptop',
+    label: 'تبلت و لپ‌تاپ',
+    assetCategory: 'تبلت و لپ‌تاپ',
+    brandGroup: 'تبلت و لپ‌تاپ',
+  },
+  {
+    key: 'fax',
+    label: 'فکس',
+    assetCategory: 'فکس',
+    brandGroup: 'فکس',
+  },
+  {
+    key: 'ups',
+    label: 'UPS',
+    assetCategory: 'UPS',
+    brandGroup: 'UPS',
+  },
+  {
+    key: 'network',
+    label: 'تجهیزات شبکه',
+    assetCategory: 'تجهیزات شبکه',
+    brandGroup: 'تجهیزات شبکه',
+  },
+  {
+    key: 'other',
+    label: 'سایر',
+    assetCategory: 'سایر',
+    brandGroup: 'سایر',
+  },
 ];
 
-const HARDWARE_GROUP_LABELS: Record<string, string> = {
-  CPU_TYPE: 'نوع پردازنده (CPU_TYPE)',
-  CPU_SERIES: 'نسل پردازنده (CPU_SERIES)',
-  RAM_SIZE: 'ظرفیت رم (RAM_SIZE)',
-  STORAGE: 'حافظه / هارد (STORAGE)',
-  MOTHERBOARD: 'مادربورد (MOTHERBOARD)',
-  CASE_NAME: 'مدل کیس (CASE_NAME)',
-  MONITOR_SIZE: 'سایز نمایشگر (MONITOR_SIZE)',
-  UPS_RATING: 'توان UPS (UPS_RATING)',
-};
+interface SimpleListPreset {
+  key: string;
+  label: string;
+  category: string;
+  itemGroup: string;
+  ltr?: boolean;
+  placeholder: string;
+}
+
+const CONSUMABLE_LISTS: SimpleListPreset[] = [
+  {
+    key: 'cartridge',
+    label: 'مدل کارتریج',
+    category: 'MODEL',
+    itemGroup: 'کارتریج',
+    ltr: true,
+    placeholder: 'مثلاً HP 05A (CE505A)',
+  },
+  {
+    key: 'mouse_brand',
+    label: 'برند ماوس',
+    category: 'BRAND',
+    itemGroup: 'ماوس',
+    ltr: true,
+    placeholder: 'مثلاً Logitech',
+  },
+  {
+    key: 'keyboard_brand',
+    label: 'برند کیبورد',
+    category: 'BRAND',
+    itemGroup: 'کیبورد',
+    ltr: true,
+    placeholder: 'مثلاً Farassoo',
+  },
+  {
+    key: 'consumable_cat',
+    label: 'دسته‌های مصرفی',
+    category: 'CONSUMABLE_CAT',
+    itemGroup: 'ALL',
+    placeholder: 'مثلاً کابل شبکه',
+  },
+  {
+    key: 'consumable_unit',
+    label: 'واحدهای شمارش',
+    category: 'CONSUMABLE_UNIT',
+    itemGroup: 'ALL',
+    placeholder: 'مثلاً عدد',
+  },
+];
+
+const HARDWARE_LISTS: SimpleListPreset[] = [
+  { key: 'cpu', label: 'پردازنده کاربری', category: 'HARDWARE', itemGroup: 'CPU_TYPE', ltr: true, placeholder: 'مثلاً Intel Core i3-12100' },
+  { key: 'cpu_gen', label: 'نسل پردازنده کاربری', category: 'HARDWARE', itemGroup: 'CPU_SERIES', ltr: true, placeholder: 'مثلاً Gen 12' },
+  { key: 'ram', label: 'حافظه RAM کاربری', category: 'HARDWARE', itemGroup: 'RAM_SIZE', ltr: true, placeholder: 'مثلاً 8 GB' },
+  { key: 'storage', label: 'هارد / SSD کاربری', category: 'HARDWARE', itemGroup: 'STORAGE', ltr: true, placeholder: 'مثلاً 60GB SSD' },
+  { key: 'mb', label: 'مادربورد کاربری', category: 'HARDWARE', itemGroup: 'MOTHERBOARD', ltr: true, placeholder: 'مثلاً ASUS PRIME H610T2-CSM D4' },
+  { key: 'server_cpu', label: 'پردازنده سرور', category: 'HARDWARE', itemGroup: 'SERVER_CPU_TYPE', ltr: true, placeholder: 'مثلاً Intel Xeon E5-2640 v2' },
+  { key: 'server_cpu_gen', label: 'نسل پردازنده سرور', category: 'HARDWARE', itemGroup: 'SERVER_CPU_SERIES', ltr: true, placeholder: 'مثلاً Xeon E5 v2 (G8)' },
+  { key: 'server_ram', label: 'رم سرور (ECC)', category: 'HARDWARE', itemGroup: 'SERVER_RAM_SIZE', ltr: true, placeholder: 'مثلاً 32 GB ECC' },
+  { key: 'server_storage', label: 'ذخیره‌ساز سرور', category: 'HARDWARE', itemGroup: 'SERVER_STORAGE', ltr: true, placeholder: 'مثلاً 600GB SAS' },
+  { key: 'server_mb', label: 'مادربورد سرور', category: 'HARDWARE', itemGroup: 'SERVER_MOTHERBOARD', ltr: true, placeholder: 'مثلاً HP ProLiant G8 System Board' },
+  { key: 'screen', label: 'سایز نمایشگر', category: 'HARDWARE', itemGroup: 'MONITOR_SIZE', ltr: true, placeholder: 'مثلاً 22"' },
+  { key: 'ups', label: 'توان UPS', category: 'HARDWARE', itemGroup: 'UPS_RATING', ltr: true, placeholder: 'مثلاً 2000VA' },
+  { key: 'rack', label: 'رک‌های شبکه', category: 'RACK', itemGroup: 'ALL', placeholder: 'مثلاً رک شعبه اصلی' },
+];
+
+const OPERATIONS_LISTS: SimpleListPreset[] = [
+  { key: 'repair_type', label: 'انواع تعمیرات', category: 'REPAIR_TYPE', itemGroup: 'ALL', placeholder: 'مثلاً سخت‌افزاری' },
+  { key: 'repair_vendor', label: 'مراکز تعمیرات', category: 'REPAIR_VENDOR', itemGroup: 'ALL', placeholder: 'مثلاً شرکت پیمانکار' },
+  { key: 'transfer_reason', label: 'علل انتقال اموال', category: 'TRANSFER_REASON', itemGroup: 'ALL', placeholder: 'مثلاً تخصیص به همکار' },
+];
 
 export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsViewProps) {
-  const [activeCat, setActiveCat] = useState<string>('BRAND');
-  const [selectedGroup, setSelectedGroup] = useState<string>('کامپیوتر');
-  const [showAllGroups, setShowAllGroups] = useState<boolean>(false);
-  const [newOptValue, setNewOptValue] = useState('');
+  const [section, setSection] = useState<MainSection>('equipment');
+
+  // Equipment Master-Detail state
+  const [equipKey, setEquipKey] = useState<string>('printer');
+  const [selectedBrandName, setSelectedBrandName] = useState<string>('');
+  const [newBrandValue, setNewBrandValue] = useState('');
+  const [newModelValue, setNewModelValue] = useState('');
+
+  // Simple list tabs state
+  const [consumableKey, setConsumableKey] = useState<string>('cartridge');
+  const [hardwareKey, setHardwareKey] = useState<string>('cpu');
+  const [operationKey, setOperationKey] = useState<string>('repair_type');
+  const [newSimpleValue, setNewSimpleValue] = useState('');
   const [search, setSearch] = useState('');
-  const [deleteOptTarget, setDeleteOptTarget] = useState<ConfigOption | null>(null);
+
+  // Shared modals
   const [editOptTarget, setEditOptTarget] = useState<ConfigOption | null>(null);
   const [editOptValue, setEditOptValue] = useState('');
+  const [editOptLtr, setEditOptLtr] = useState(false);
+  const [deleteOptTarget, setDeleteOptTarget] = useState<ConfigOption | null>(null);
   const [resetConfirmCat, setResetConfirmCat] = useState<string | 'ALL' | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const activeCatMeta = CONFIG_CATEGORIES.find((c) => c.key === activeCat) || CONFIG_CATEGORIES[0];
-  const hasSubGroups = activeCatMeta.groups[0] !== 'ALL';
+  const activeEquipTab = EQUIPMENT_TABS.find((t) => t.key === equipKey) || EQUIPMENT_TABS[0];
 
-  const availableGroups = useMemo(() => {
-    const existing = new Set<string>(activeCatMeta.groups);
-    configOptions
-      .filter((o) => o.category === activeCat)
-      .forEach((o) => {
-        if (o.itemGroup && o.itemGroup !== 'ALL') existing.add(o.itemGroup);
-      });
-    return Array.from(existing);
-  }, [activeCat, activeCatMeta, configOptions]);
-
-  const effectiveGroup = useMemo(() => {
-    if (!hasSubGroups) return 'ALL';
-    if (showAllGroups) return ALL_GROUPS_VALUE;
-    const clean = selectedGroup.trim();
-    return clean || activeCatMeta.groups[0];
-  }, [hasSubGroups, showAllGroups, selectedGroup, activeCatMeta]);
-
-  const totalInCat = useMemo(
-    () => configOptions.filter((o) => o.category === activeCat).length,
-    [configOptions, activeCat]
-  );
-
-  // Filter strictly by active category AND selected subgroup (unless user explicitly clicks "همه زیرگروه‌ها")
-  const optionsInCat = useMemo(() => {
+  const equipBrands = useMemo(() => {
     const q = search.trim().toLowerCase();
     return configOptions.filter((o) => {
-      if (o.category !== activeCat) return false;
-      if (hasSubGroups && !showAllGroups) {
-        const target = selectedGroup.trim();
-        if (target && o.itemGroup.trim().toLowerCase() !== target.toLowerCase()) {
-          return false;
-        }
-      }
+      if (o.category !== 'BRAND') return false;
+      if (o.itemGroup.trim().toLowerCase() !== activeEquipTab.brandGroup.toLowerCase()) return false;
       if (!q) return true;
-      return `${o.optionValue} ${o.itemGroup}`.toLowerCase().includes(q);
+      return o.optionValue.toLowerCase().includes(q);
     });
-  }, [configOptions, activeCat, hasSubGroups, showAllGroups, selectedGroup, search]);
+  }, [configOptions, activeEquipTab, search]);
 
-  const handleSelectCategory = (catKey: string, firstGroup: string) => {
-    setActiveCat(catKey);
-    setSelectedGroup(firstGroup);
-    setShowAllGroups(false);
-    setSearch('');
-  };
+  const effectiveBrand = useMemo(() => {
+    if (selectedBrandName && equipBrands.some((b) => b.optionValue === selectedBrandName)) {
+      return selectedBrandName;
+    }
+    return equipBrands[0]?.optionValue || '';
+  }, [selectedBrandName, equipBrands]);
 
-  const handleGroupChange = (val: string) => {
-    setSelectedGroup(val);
-    if (val.trim()) {
-      setShowAllGroups(false);
+  const activeModelGroup = useMemo(() => {
+    if (activeEquipTab.isCaseTab) return 'CASE_NAME';
+    if (!effectiveBrand) return '';
+    return resolveModelItemGroup(activeEquipTab.assetCategory, effectiveBrand, activeEquipTab.subType);
+  }, [activeEquipTab, effectiveBrand]);
+
+  const equipModels = useMemo(() => {
+    if (activeEquipTab.isCaseTab) {
+      return configOptions.filter((o) => o.category === 'HARDWARE' && o.itemGroup === 'CASE_NAME');
+    }
+    if (!activeModelGroup) return [];
+    return configOptions.filter(
+      (o) => o.category === 'MODEL' && o.itemGroup.trim().toLowerCase() === activeModelGroup.toLowerCase()
+    );
+  }, [configOptions, activeEquipTab.isCaseTab, activeModelGroup]);
+
+  const activeSimpleList = useMemo(() => {
+    if (section === 'consumables') {
+      return CONSUMABLE_LISTS.find((l) => l.key === consumableKey) || CONSUMABLE_LISTS[0];
+    }
+    if (section === 'hardware') {
+      return HARDWARE_LISTS.find((l) => l.key === hardwareKey) || HARDWARE_LISTS[0];
+    }
+    return OPERATIONS_LISTS.find((l) => l.key === operationKey) || OPERATIONS_LISTS[0];
+  }, [section, consumableKey, hardwareKey, operationKey]);
+
+  const simpleItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return configOptions.filter((o) => {
+      if (o.category !== activeSimpleList.category) return false;
+      if (o.itemGroup.trim().toLowerCase() !== activeSimpleList.itemGroup.toLowerCase()) return false;
+      if (!q) return true;
+      return o.optionValue.toLowerCase().includes(q);
+    });
+  }, [configOptions, activeSimpleList, search]);
+
+  const handleAddBrand = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const val = newBrandValue.trim();
+    if (!val) return;
+    setSaving(true);
+    try {
+      await api.createConfigOption({
+        category: 'BRAND',
+        itemGroup: activeEquipTab.brandGroup,
+        optionValue: val,
+      });
+      setNewBrandValue('');
+      setSelectedBrandName(val);
+      onToast(`برند «${val}» اضافه شد.`);
+      await onRefreshAll();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در افزودن برند', 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleAddOption = async (e: React.FormEvent) => {
+  const handleAddModel = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newOptValue.trim()) return;
-    const targetGroup = hasSubGroups
-      ? selectedGroup.trim() || activeCatMeta.groups[0]
-      : 'ALL';
-    if (hasSubGroups && showAllGroups && !selectedGroup.trim()) {
-      onToast('لطفاً ابتدا زیرگروه مورد نظر را انتخاب کنید.', 'error');
+    const val = newModelValue.trim();
+    if (!val) return;
+    if (!activeEquipTab.isCaseTab && !activeModelGroup) {
+      onToast('ابتدا یک برند انتخاب یا اضافه کنید.', 'error');
       return;
     }
     setSaving(true);
     try {
       await api.createConfigOption({
-        category: activeCat,
-        itemGroup: targetGroup,
-        optionValue: newOptValue.trim(),
+        category: activeEquipTab.isCaseTab ? 'HARDWARE' : 'MODEL',
+        itemGroup: activeEquipTab.isCaseTab ? 'CASE_NAME' : activeModelGroup,
+        optionValue: val,
       });
-      setNewOptValue('');
-      if (hasSubGroups) setShowAllGroups(false);
-      onToast(`گزینه جدید در زیرگروه «${targetGroup}» ذخیره شد.`);
+      setNewModelValue('');
+      onToast(`مدل «${val}» اضافه شد.`);
+      await onRefreshAll();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در افزودن مدل', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAddSimpleOption = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const val = newSimpleValue.trim();
+    if (!val) return;
+    setSaving(true);
+    try {
+      await api.createConfigOption({
+        category: activeSimpleList.category,
+        itemGroup: activeSimpleList.itemGroup,
+        optionValue: val,
+      });
+      setNewSimpleValue('');
+      onToast(`«${val}» به فهرست ${activeSimpleList.label} اضافه شد.`);
       await onRefreshAll();
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'خطا در افزودن گزینه', 'error');
     } finally {
       setSaving(false);
     }
+  };
+
+  const openEditModal = (opt: ConfigOption, ltr: boolean) => {
+    setEditOptTarget(opt);
+    setEditOptValue(opt.optionValue);
+    setEditOptLtr(ltr);
   };
 
   const handleUpdateOption = async (e: React.FormEvent) => {
@@ -157,7 +346,7 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
     setSaving(true);
     try {
       await api.updateConfigOption(editOptTarget.id, { optionValue: clean });
-      onToast('گزینه پایه با موفقیت ویرایش شد.');
+      onToast('گزینه با موفقیت ویرایش شد.');
       setEditOptTarget(null);
       setEditOptValue('');
       await onRefreshAll();
@@ -198,222 +387,396 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
     }
   };
 
+  const mainTabs: Array<{ key: MainSection; label: string; icon: React.ReactNode }> = [
+    { key: 'equipment', label: 'برند و مدل تجهیزات', icon: <HardDrive className="h-3.5 w-3.5" /> },
+    { key: 'consumables', label: 'کارتریج و مصرفی', icon: <Package className="h-3.5 w-3.5" /> },
+    { key: 'hardware', label: 'سخت‌افزار و رک‌ها', icon: <Cpu className="h-3.5 w-3.5" /> },
+    { key: 'operations', label: 'تعمیرات و انتقال', icon: <Wrench className="h-3.5 w-3.5" /> },
+  ];
+
+  const currentSimpleGroupTabs =
+    section === 'consumables'
+      ? CONSUMABLE_LISTS
+      : section === 'hardware'
+        ? HARDWARE_LISTS
+        : OPERATIONS_LISTS;
+  const currentSimpleKey =
+    section === 'consumables' ? consumableKey : section === 'hardware' ? hardwareKey : operationKey;
+  const setCurrentSimpleKey =
+    section === 'consumables'
+      ? setConsumableKey
+      : section === 'hardware'
+        ? setHardwareKey
+        : setOperationKey;
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-[1.43rem] font-bold">مدیریت تعاریف و انتخاب‌های سریع</h2>
+          <h2 className="text-[1.43rem] font-bold">تعاریف و انتخاب‌های سریع</h2>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            {`۹ دسته قابل ویرایش · ${toPersianDigits(
-              configOptions.filter((o) => o.category !== 'JOB_ROLE').length
-            )} گزینه ثبت‌شده برای تکمیل خودکار فرم‌ها`}
+            مدیریت برندها، مدل‌ها، کارتریج‌ها و گزینه‌های پیش‌فرض فرم‌ها
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setResetConfirmCat('ALL')}
-          className="inline-flex h-9 items-center gap-2 rounded-lg border border-amber-300 bg-white px-3.5 text-xs font-semibold text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:bg-slate-900 dark:text-amber-400 dark:hover:bg-amber-950/30 whitespace-nowrap shrink-0"
+          className="btn-secondary inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-xs font-semibold text-amber-700 hover:border-amber-300 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/30 whitespace-nowrap shrink-0"
         >
           <RotateCcw className="h-3.5 w-3.5" />
-          بازنشانی کل تعاریف به پیش‌فرض
+          بازنشانی به پیش‌فرض استاندارد
         </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left Category List */}
-        <div className="surface-panel rounded-xl p-3 lg:col-span-4 space-y-1 self-start">
-          <div className="px-3 pb-1.5 pt-1 text-[11px] font-semibold text-slate-400 dark:text-slate-500">
-            دسته‌بندی تعاریف پایه
-          </div>
-          {CONFIG_CATEGORIES.map((c) => {
-            const count = configOptions.filter((o) => o.category === c.key).length;
-            return (
-              <button
-                key={c.key}
-                type="button"
-                onClick={() => handleSelectCategory(c.key, c.groups[0])}
-                className={`flex w-full items-center justify-between rounded-lg px-3.5 py-2.5 text-right text-xs font-semibold transition-colors ${
-                  activeCat === c.key
-                    ? 'bg-[var(--tamin-primary)] text-white shadow-xs'
-                    : 'text-slate-700 hover:bg-slate-100/90 dark:text-slate-200 dark:hover:bg-slate-800'
-                }`}
-              >
-                <span>{c.label}</span>
-                <span className="tabular-nums opacity-85">{toPersianDigits(count)}</span>
-              </button>
-            );
-          })}
+      {/* 4 Clear Top Section Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="filter-segment flex flex-wrap items-center gap-1 rounded-xl p-1">
+          {mainTabs.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => {
+                setSection(t.key);
+                setSearch('');
+              }}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                section === t.key
+                  ? 'bg-white text-[var(--tamin-primary)] shadow-xs dark:bg-slate-900 dark:text-white'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+              }`}
+            >
+              {t.icon}
+              {t.label}
+            </button>
+          ))}
         </div>
 
-        {/* Right Detail & Filtered Options Workspace */}
-        <div className="surface-panel rounded-xl p-5 lg:col-span-8 space-y-4">
-          {/* Header Row */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3.5 dark:border-slate-800">
-            <div>
-              <h3 className="text-[1.1rem] font-bold">{activeCatMeta.label}</h3>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                {hasSubGroups && !showAllGroups
-                  ? `نمایش ${toPersianDigits(optionsInCat.length)} گزینه در زیرگروه «${
-                      HARDWARE_GROUP_LABELS[selectedGroup] || selectedGroup
-                    }» از مجموع ${toPersianDigits(totalInCat)} گزینه`
-                  : `نمایش ${toPersianDigits(optionsInCat.length)} گزینه از مجموع ${toPersianDigits(totalInCat)} گزینه`}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <div className="relative w-52">
-                <Search className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="جستجو در گزینه‌ها..."
-                  className="input-field h-9 w-full rounded-lg pl-3 pr-8 text-xs"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => setResetConfirmCat(activeCat)}
-                className="btn-secondary inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                بازنشانی دسته
-              </button>
-            </div>
-          </div>
-
-          {/* Subgroup Filter & Add Form */}
-          <form
-            onSubmit={handleAddOption}
-            className="surface-subtle rounded-xl p-4 space-y-3"
-          >
-            {hasSubGroups && (
-              <div className="flex flex-wrap items-end gap-3 border-b border-slate-200/80 pb-3.5 dark:border-slate-800">
-                <div className="min-w-[240px] flex-1">
-                  <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
-                    <Filter className="h-3.5 w-3.5 text-[var(--tamin-primary)]" />
-                    انتخاب و فیلتر زیرگروه
-                  </label>
-                  <ComboInput
-                    value={showAllGroups ? '' : selectedGroup}
-                    onChange={handleGroupChange}
-                    options={availableGroups}
-                    placeholder="انتخاب زیرگروه برای فیلتر گزینه‌ها..."
-                    ltr={activeCat === 'HARDWARE'}
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowAllGroups((prev) => !prev)}
-                  className={`h-[38px] rounded-lg border px-3.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                    showAllGroups
-                      ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary)] text-white'
-                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  {showAllGroups ? 'فیلتر روی زیرگروه فعال' : 'نمایش همه زیرگروه‌ها'}
-                </button>
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-end gap-2.5">
-              <div className="min-w-[220px] flex-1">
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  {hasSubGroups && !showAllGroups
-                    ? `افزودن مقدار جدید به زیرگروه «${selectedGroup || activeCatMeta.groups[0]}»`
-                    : 'افزودن مقدار جدید'}{' '}
-                  <span className="text-red-600">*</span>
-                </label>
-                <input
-                  type="text"
-                  dir={activeCatMeta.ltrValue ? 'ltr' : 'rtl'}
-                  value={newOptValue}
-                  onChange={(e) => setNewOptValue(e.target.value)}
-                  placeholder="مقدار گزینه جدید را وارد کنید..."
-                  className={`input-field h-[38px] w-full rounded-lg px-3.5 text-sm ${
-                    activeCatMeta.ltrValue ? 'font-code text-left' : 'text-right'
-                  }`}
-                  required
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={saving}
-                className="btn-primary inline-flex h-[38px] items-center gap-1.5 rounded-lg px-4 text-xs font-semibold whitespace-nowrap shrink-0"
-              >
-                <Plus className="h-4 w-4" />
-                افزودن گزینه
-              </button>
-            </div>
-          </form>
-
-          {/* Filtered Options Grid */}
-          {optionsInCat.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-300 py-12 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
-              {hasSubGroups && !showAllGroups
-                ? `هنوز هیچ گزینه‌ای برای زیرگروه «${effectiveGroup}» ثبت نشده است. می‌توانید از کادر بالا مقدار جدید اضافه کنید.`
-                : 'هیچ گزینه‌ای مطابق جستجوی شما یافت نشد.'}
-            </div>
-          ) : (
-            <div className="grid max-h-[430px] grid-cols-1 gap-2 overflow-y-auto pr-0.5 sm:grid-cols-2">
-              {optionsInCat.map((opt) => (
-                <div
-                  key={opt.id}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-white px-3.5 py-2.5 text-sm transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900/50 dark:hover:border-slate-700"
-                >
-                  <div className="min-w-0">
-                    <div
-                      className={`truncate font-medium ${
-                        activeCatMeta.ltrValue ? 'font-code text-left' : 'text-right'
-                      }`}
-                    >
-                      {opt.optionValue}
-                    </div>
-                    {(showAllGroups || !hasSubGroups) && opt.itemGroup !== 'ALL' && (
-                      <div className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
-                        {opt.itemGroup}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditOptTarget(opt);
-                        setEditOptValue(opt.optionValue);
-                      }}
-                      className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                      aria-label="ویرایش گزینه"
-                      title="ویرایش"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteOptTarget(opt)}
-                      className="rounded-lg p-1.5 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
-                      aria-label="حذف گزینه"
-                      title="حذف"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+        <div className="relative w-60">
+          <Search className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="جستجو..."
+            className="input-field h-[38px] w-full rounded-lg pl-3 pr-9 text-xs"
+          />
         </div>
       </div>
 
+      {section === 'equipment' ? (
+        <div className="space-y-4">
+          {/* Equipment Category Strip */}
+          <div className="surface-panel flex flex-wrap items-center gap-1.5 rounded-xl p-3">
+            {EQUIPMENT_TABS.map((et) => (
+              <button
+                key={et.key}
+                type="button"
+                onClick={() => {
+                  setEquipKey(et.key);
+                  setSelectedBrandName('');
+                }}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  equipKey === et.key
+                    ? 'bg-[var(--tamin-primary)] text-white shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/70'
+                }`}
+              >
+                {et.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Intuitive 2-Column Master-Detail: Brands -> Models */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {/* Brands Column */}
+            <div className="surface-panel rounded-xl p-4 lg:col-span-5 space-y-3.5">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
+                <h3 className="text-sm font-bold">برندهای {activeEquipTab.label}</h3>
+                <span className="text-xs text-slate-500 tabular-nums">
+                  {toPersianDigits(equipBrands.length)} برند
+                </span>
+              </div>
+
+              <form onSubmit={handleAddBrand} className="flex gap-2">
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={newBrandValue}
+                  onChange={(e) => setNewBrandValue(e.target.value)}
+                  placeholder="نام برند جدید..."
+                  className="input-field font-code h-[36px] flex-1 rounded-lg px-3 text-left text-xs"
+                  required
+                />
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="btn-primary inline-flex h-[36px] items-center gap-1 rounded-lg px-3 text-xs font-semibold whitespace-nowrap shrink-0"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  افزودن
+                </button>
+              </form>
+
+              {equipBrands.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500 dark:border-slate-800">
+                  برندی برای {activeEquipTab.label} ثبت نشده است.
+                </div>
+              ) : (
+                <div className="max-h-[380px] space-y-1.5 overflow-y-auto">
+                  {equipBrands.map((b) => {
+                    const selected = b.optionValue === effectiveBrand;
+                    const modelGroupForBrand = resolveModelItemGroup(
+                      activeEquipTab.assetCategory,
+                      b.optionValue,
+                      activeEquipTab.subType
+                    );
+                    const modelCount = activeEquipTab.isCaseTab
+                      ? 0
+                      : configOptions.filter(
+                          (o) =>
+                            o.category === 'MODEL' &&
+                            o.itemGroup.trim().toLowerCase() === modelGroupForBrand.toLowerCase()
+                        ).length;
+                    return (
+                      <div
+                        key={b.id}
+                        className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 transition-colors ${
+                          selected
+                            ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)]'
+                            : 'border-slate-200/80 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/40'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setSelectedBrandName(b.optionValue)}
+                          className="flex min-w-0 flex-1 items-center justify-between gap-2 text-right"
+                        >
+                          <span
+                            className={`font-code truncate text-sm font-semibold ${
+                              selected ? 'text-[var(--tamin-primary)]' : 'text-slate-800 dark:text-slate-100'
+                            }`}
+                            dir="ltr"
+                          >
+                            {b.optionValue}
+                          </span>
+                          {!activeEquipTab.isCaseTab && (
+                            <span className="text-[11px] text-slate-500 tabular-nums shrink-0">
+                              {toPersianDigits(modelCount)} مدل
+                            </span>
+                          )}
+                        </button>
+                        <div className="flex shrink-0 items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(b, true)}
+                            title="ویرایش"
+                            className="rounded-md p-1 text-slate-500 hover:bg-white dark:text-slate-400 dark:hover:bg-slate-800"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteOptTarget(b)}
+                            title="حذف"
+                            className="rounded-md p-1 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Models Column */}
+            <div className="surface-panel rounded-xl p-4 lg:col-span-7 space-y-3.5">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
+                <h3 className="text-sm font-bold">
+                  {activeEquipTab.isCaseTab
+                    ? 'مدل‌های کیس'
+                    : effectiveBrand
+                      ? `مدل‌های ${activeEquipTab.label} (${effectiveBrand})`
+                      : `مدل‌های ${activeEquipTab.label}`}
+                </h3>
+                <span className="text-xs text-slate-500 tabular-nums">
+                  {toPersianDigits(equipModels.length)} مدل
+                </span>
+              </div>
+
+              <form onSubmit={handleAddModel} className="flex gap-2">
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={newModelValue}
+                  onChange={(e) => setNewModelValue(e.target.value)}
+                  disabled={!activeEquipTab.isCaseTab && !effectiveBrand}
+                  placeholder={
+                    activeEquipTab.isCaseTab
+                      ? 'مثلاً Green Ava Plus'
+                      : effectiveBrand
+                        ? `افزودن مدل جدید برای ${effectiveBrand}...`
+                        : 'ابتدا یک برند انتخاب کنید'
+                  }
+                  className="input-field font-code h-[36px] flex-1 rounded-lg px-3 text-left text-xs disabled:opacity-60"
+                  required
+                />
+                <button
+                  type="submit"
+                  disabled={saving || (!activeEquipTab.isCaseTab && !effectiveBrand)}
+                  className="btn-primary inline-flex h-[36px] items-center gap-1 rounded-lg px-3.5 text-xs font-semibold whitespace-nowrap shrink-0"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  افزودن مدل
+                </button>
+              </form>
+
+              {equipModels.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-slate-200 py-10 text-center text-xs text-slate-500 dark:border-slate-800">
+                  {activeEquipTab.isCaseTab
+                    ? 'مدل کیسی ثبت نشده است.'
+                    : effectiveBrand
+                      ? `مدلی برای برند ${effectiveBrand} ثبت نشده است (در صورت نبود مدل، فقط نام برند استفاده می‌شود).`
+                      : 'یک برند را از ستون سمت راست انتخاب کنید.'}
+                </div>
+              ) : (
+                <div className="grid max-h-[380px] grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
+                  {equipModels.map((m) => (
+                    <div
+                      key={m.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900/50"
+                    >
+                      <span className="font-code truncate font-medium text-slate-800 dark:text-slate-100" dir="ltr">
+                        {m.optionValue}
+                      </span>
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(m, true)}
+                          title="ویرایش"
+                          className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteOptTarget(m)}
+                          title="حذف"
+                          className="rounded-md p-1 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : (
+        /* Consumables / Hardware & Racks / Operations — Clean Pill Strip + Direct Grid */
+        <div className="space-y-4">
+          <div className="surface-panel flex flex-wrap items-center gap-1.5 rounded-xl p-3">
+            {currentSimpleGroupTabs.map((item) => {
+              const count = configOptions.filter(
+                (o) =>
+                  o.category === item.category &&
+                  o.itemGroup.trim().toLowerCase() === item.itemGroup.toLowerCase()
+              ).length;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setCurrentSimpleKey(item.key)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    currentSimpleKey === item.key
+                      ? 'bg-[var(--tamin-primary)] text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/70'
+                  }`}
+                >
+                  {item.label} ({toPersianDigits(count)})
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="surface-panel rounded-xl p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
+              <h3 className="text-sm font-bold">{activeSimpleList.label}</h3>
+              <form onSubmit={handleAddSimpleOption} className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  dir={activeSimpleList.ltr ? 'ltr' : 'rtl'}
+                  value={newSimpleValue}
+                  onChange={(e) => setNewSimpleValue(e.target.value)}
+                  placeholder={activeSimpleList.placeholder}
+                  className={`input-field h-[36px] w-60 rounded-lg px-3 text-xs ${
+                    activeSimpleList.ltr ? 'font-code text-left' : 'text-right'
+                  }`}
+                  required
+                />
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="btn-primary inline-flex h-[36px] items-center gap-1 rounded-lg px-3.5 text-xs font-semibold whitespace-nowrap shrink-0"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  افزودن
+                </button>
+              </form>
+            </div>
+
+            {simpleItems.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-slate-200 py-10 text-center text-xs text-slate-500 dark:border-slate-800">
+                موردی در این بخش ثبت نشده است.
+              </div>
+            ) : (
+              <div className="grid max-h-[420px] grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
+                {simpleItems.map((opt) => (
+                  <div
+                    key={opt.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-white px-3 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-900/50"
+                  >
+                    <span
+                      className={`truncate font-medium text-slate-800 dark:text-slate-100 ${
+                        activeSimpleList.ltr ? 'font-code text-left' : 'text-right'
+                      }`}
+                      dir={activeSimpleList.ltr ? 'ltr' : 'rtl'}
+                    >
+                      {opt.optionValue}
+                    </span>
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(opt, Boolean(activeSimpleList.ltr))}
+                        title="ویرایش"
+                        className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteOptTarget(opt)}
+                        title="حذف"
+                        className="rounded-md p-1 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       <DesktopModal
         open={Boolean(editOptTarget)}
-        title="ویرایش گزینه پایه"
-        subtitle={
-          editOptTarget && editOptTarget.itemGroup !== 'ALL'
-            ? `زیرگروه: ${HARDWARE_GROUP_LABELS[editOptTarget.itemGroup] || editOptTarget.itemGroup}`
-            : activeCatMeta.label
-        }
+        title="ویرایش گزینه"
         onClose={() => setEditOptTarget(null)}
         maxWidthClass="max-w-md"
         onSubmit={handleUpdateOption}
@@ -431,7 +794,7 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
               disabled={saving || !editOptValue.trim()}
               className="btn-primary rounded-lg px-5 py-2 text-xs font-semibold"
             >
-              {saving ? 'در حال ذخیره...' : 'ذخیره تغییرات'}
+              {saving ? 'در حال ذخیره...' : 'ذخیره'}
             </button>
           </>
         }
@@ -442,11 +805,11 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
           </label>
           <input
             type="text"
-            dir={activeCatMeta.ltrValue ? 'ltr' : 'rtl'}
+            dir={editOptLtr ? 'ltr' : 'rtl'}
             value={editOptValue}
             onChange={(e) => setEditOptValue(e.target.value)}
             className={`input-field h-[38px] w-full rounded-lg px-3.5 text-sm ${
-              activeCatMeta.ltrValue ? 'font-code text-left' : 'text-right'
+              editOptLtr ? 'font-code text-left' : 'text-right'
             }`}
             required
           />
@@ -455,7 +818,7 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
 
       <ConfirmDialog
         open={Boolean(deleteOptTarget)}
-        title="حذف گزینه پایه"
+        title="حذف گزینه"
         message={deleteOptTarget ? `آیا از حذف «${deleteOptTarget.optionValue}» مطمئن هستید؟` : ''}
         confirmLabel="حذف"
         loading={saving}
@@ -465,12 +828,8 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
 
       <ConfirmDialog
         open={Boolean(resetConfirmCat)}
-        title="بازنشانی به حالت استاندارد"
-        message={
-          resetConfirmCat === 'ALL'
-            ? 'آیا از بازنشانی تمام ۹ دسته تعاریف پایه به مقادیر استاندارد پیش‌فرض مطمئن هستید؟'
-            : 'آیا از بازنشانی این دسته به مقادیر استاندارد پیش‌فرض مطمئن هستید؟'
-        }
+        title="بازنشانی به پیش‌فرض استاندارد"
+        message="آیا از بازنشانی تعاریف پایه به مقادیر استاندارد پیش‌فرض مطمئن هستید؟"
         confirmLabel="تأیید بازنشانی"
         danger={false}
         loading={saving}

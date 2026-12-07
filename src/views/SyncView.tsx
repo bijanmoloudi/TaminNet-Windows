@@ -161,7 +161,7 @@ export function SyncView({ branch, onRefresh, onToast }: SyncViewProps) {
       <div>
         <h2 className="text-[1.43rem] font-bold">همگام‌سازی دوطرفه USB با نسخه اندروید</h2>
         <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-          همگام‌سازی اطلاعات با نسخه موبایل (نسخه ۱.۵)
+          همگام‌سازی اطلاعات با نسخه موبایل (نسخه ۱.۶)
         </p>
       </div>
 

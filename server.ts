@@ -2057,14 +2057,14 @@ app.post('/api/admin/factory-reset', (_req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// 11. USB Sync Protocol v1.5 (Schema v9) — MTP File & Direct ADB Bridge (Port 18475)
+// 11. USB Sync Protocol v1.6 (Schema v9) — MTP File & Direct ADB Bridge (Port 18475)
 // ---------------------------------------------------------------------------
 function getLocalSyncStatus() {
   const branchCount = (db.prepare('SELECT COUNT(*) as c FROM branches').get() as { c: number }).c;
   const assetCount = (db.prepare('SELECT COUNT(*) as c FROM assets').get() as { c: number }).c;
   return {
     app: 'TaminNet',
-    version: '1.5',
+    version: '1.6',
     platform: 'WINDOWS',
     schemaVersion: 9,
     device: os.hostname() || 'Windows-PC',

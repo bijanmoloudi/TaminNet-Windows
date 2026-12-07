@@ -12,6 +12,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import type { Branch, DashboardSummary } from '../types/taminnet';
+import { formatBranchTitle } from '../utils/format';
 import { formatJalali, toPersianDigits } from '../utils/jalali';
 
 interface DashboardViewProps {
@@ -78,7 +79,7 @@ export function DashboardView({
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             {[
               branch.orgTitle,
-              branch.branchName,
+              formatBranchTitle(branch.branchName),
               `کد ${toPersianDigits(branch.branchCode)}`,
               branch.itOfficerName ? `مسئول IT: ${branch.itOfficerName}` : '',
             ]
@@ -117,7 +118,7 @@ export function DashboardView({
 
       {/* Operational Summary Alert Banner */}
       {hasOperationalAlerts && (
-        <div className="surface-panel flex flex-wrap items-center justify-between gap-3 rounded-xl border-r-4 border-r-amber-500 px-4 py-3">
+        <div className="surface-panel flex flex-wrap items-center justify-between gap-3 rounded-xl border-amber-200/80 px-4 py-3 dark:border-amber-900/50">
           <div className="flex flex-wrap items-center gap-3 text-xs">
             <span className="inline-flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
               <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
@@ -188,10 +189,10 @@ export function DashboardView({
 
       {/* Quick Start Card for Fresh Branch */}
       {s.totalAssets === 0 && s.totalEmployees === 0 && (
-        <div className="surface-panel rounded-xl border-r-4 border-r-[var(--tamin-primary)] p-5">
+        <div className="surface-panel rounded-xl p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h3 className="text-base font-bold">شروع سریع راه‌اندازی شعبه {branch.branchName}</h3>
+              <h3 className="text-base font-bold">شروع سریع راه‌اندازی {formatBranchTitle(branch.branchName)}</h3>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 برای شروع، پرسنل یا اولین تجهیز شعبه را ثبت کنید.
               </p>

@@ -39,7 +39,7 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
     }
     const cleanSecondary = isMergedBranch ? normalizeSubnetPrefix(secondarySubnetPrefix) : '';
     if (isMergedBranch && !cleanSecondary) {
-      setError('در حالت شعبه ادغامی، وارد کردن رنج IP دوم ویندوز الزامی است.');
+      setError('وارد کردن رنج IP شعبه ادغامی الزامی است.');
       return;
     }
     setSaving(true);
@@ -143,7 +143,7 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
               type="text"
               value={branchName}
               onChange={(e) => setBranchName(e.target.value)}
-              placeholder="شعبه اردکان"
+              placeholder="مثلاً: اردکان"
               className="input-field w-full rounded-lg px-3.5 py-2.5 text-sm"
               required
             />
@@ -182,65 +182,60 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium">رنج IP اصلی شعبه</label>
+            <label className="mb-1.5 block text-xs font-medium">رنج IP شعبه اصلی</label>
             <ComboInput
               value={subnetPrefix}
               onChange={setSubnetPrefix}
               options={IP_PREFIX_PRESETS}
-              placeholder="172.31."
+              placeholder="172.31.11."
               ltr
             />
           </div>
 
-          <div className="surface-subtle space-y-3 rounded-xl p-4 sm:col-span-2">
-            <div className="flex items-center justify-between gap-4">
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                  این شعبه ادغامی است
-                </div>
-                <p className="mt-0.5 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
-                  فعال‌سازی رنج IP دوم برای تجهیزات ویندوزی
-                </p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={isMergedBranch}
-                onClick={() => {
-                  setIsMergedBranch((prev) => {
-                    const next = !prev;
-                    if (next && !secondarySubnetPrefix.trim()) {
-                      setSecondarySubnetPrefix('172.31.');
-                    }
-                    return next;
-                  });
-                }}
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
-                  isMergedBranch ? 'bg-[#4F46E5]' : 'bg-slate-300 dark:bg-slate-700'
-                }`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
-                    isMergedBranch ? '-translate-x-6' : '-translate-x-1'
+          <div className="surface-subtle rounded-xl p-4 sm:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <label className="inline-flex items-center gap-3 text-xs font-semibold text-slate-800 dark:text-slate-100">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isMergedBranch}
+                  onClick={() => {
+                    setIsMergedBranch((prev) => {
+                      const next = !prev;
+                      if (next && !secondarySubnetPrefix.trim()) {
+                        setSecondarySubnetPrefix('172.31.');
+                      }
+                      return next;
+                    });
+                  }}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                    isMergedBranch ? 'bg-[var(--tamin-primary)]' : 'bg-slate-300 dark:bg-slate-700'
                   }`}
-                />
-              </button>
-            </div>
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
+                      isMergedBranch ? '-translate-x-6' : '-translate-x-1'
+                    }`}
+                  />
+                </button>
+                <span>شعبه ادغامی</span>
+              </label>
 
-            {isMergedBranch && (
-              <div className="sm:w-1/2">
-                <label className="mb-1.5 block text-xs font-semibold text-[#3730A3] dark:text-indigo-300">
-                  رنج IP دوم ویندوز
-                </label>
-                <ComboInput
-                  value={secondarySubnetPrefix}
-                  onChange={setSecondarySubnetPrefix}
-                  options={IP_PREFIX_PRESETS}
-                  placeholder="172.31.14."
-                  ltr
-                />
-              </div>
-            )}
+              {isMergedBranch && (
+                <div className="min-w-[220px] flex-1 sm:max-w-xs">
+                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">
+                    رنج IP شعبه ادغامی
+                  </label>
+                  <ComboInput
+                    value={secondarySubnetPrefix}
+                    onChange={setSecondarySubnetPrefix}
+                    options={IP_PREFIX_PRESETS}
+                    placeholder="172.31.14."
+                    ltr
+                  />
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="surface-subtle flex items-center justify-between gap-4 rounded-xl p-4 sm:col-span-2">
