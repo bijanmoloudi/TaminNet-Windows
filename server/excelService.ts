@@ -256,7 +256,6 @@ export async function generateAssetsReportBuffer(branch: Branch, assets: Asset[]
         { header: 'نود شبکه', key: 'networkNode', width: 11 },
         { header: 'آدرس IP اول', key: 'ipAddress', width: 15 },
         { header: 'آدرس IP دوم', key: 'secondaryIpAddress', width: 15 },
-        { header: 'MAC', key: 'macAddress', width: 17 },
         { header: 'داخلی VoIP', key: 'voipExtension', width: 11 },
         { header: 'وضعیت فعلی', key: 'status', width: 15 },
         { header: 'تاریخ تحویل', key: 'assignedDate', width: 13 },
@@ -276,7 +275,6 @@ export async function generateAssetsReportBuffer(branch: Branch, assets: Asset[]
         { header: 'تحویل‌گیرنده', key: 'currentEmployeeName', width: 18 },
         { header: 'نود شبکه', key: 'networkNode', width: 11 },
         { header: 'آدرس IP', key: 'ipAddress', width: 15 },
-        { header: 'MAC', key: 'macAddress', width: 17 },
         { header: 'داخلی VoIP', key: 'voipExtension', width: 11 },
         { header: 'وضعیت فعلی', key: 'status', width: 15 },
         { header: 'تاریخ تحویل', key: 'assignedDate', width: 13 },
@@ -311,7 +309,6 @@ export async function generateAssetsReportBuffer(branch: Branch, assets: Asset[]
       networkNode: a.networkNode || '—',
       ipAddress: a.ipAddress || '—',
       ...(hasDualIp ? { secondaryIpAddress: secIpDisplay } : {}),
-      macAddress: a.macAddress || '—',
       voipExtension: a.voipExtension || '—',
       status: a.status,
       assignedDate: formatJalali(a.assignedDate, true),
@@ -321,8 +318,8 @@ export async function generateAssetsReportBuffer(branch: Branch, assets: Asset[]
     styleDataRow(
       r,
       idx,
-      hasDualIp ? [2, 8, 12, 13, 14, 15, 16] : [2, 8, 12, 13, 14, 15],
-      hasDualIp ? [3, 17] : [3, 16]
+      hasDualIp ? [2, 8, 12, 13, 14, 15] : [2, 8, 12, 13, 14],
+      hasDualIp ? [3, 16] : [3, 15]
     );
   });
 
@@ -589,33 +586,40 @@ export async function generateMaintenanceReportBuffer(
     { header: 'ردیف', key: 'rowNum', width: 7 },
     { header: 'شماره تیکت', key: 'ticketNumber', width: 17 },
     { header: 'کد اموال', key: 'assetCode', width: 15 },
-    { header: 'عنوان تجهیز', key: 'assetTitle', width: 25 },
-    { header: 'شرح ایراد', key: 'issueDescription', width: 32 },
-    { header: 'نوع تعمیر', key: 'repairType', width: 18 },
-    { header: 'مرکز تعمیر', key: 'vendorOrServiceCenter', width: 22 },
-    { header: 'اولویت', key: 'priority', width: 12 },
-    { header: 'وضعیت', key: 'status', width: 16 },
+    { header: 'عنوان تجهیز', key: 'assetTitle', width: 24 },
+    { header: 'کاربر و واحد', key: 'holderInfo', width: 22 },
+    { header: 'شرح ایراد', key: 'issueDescription', width: 30 },
+    { header: 'نوع تعمیر', key: 'repairType', width: 16 },
+    { header: 'محل تعمیر', key: 'repairLocation', width: 15 },
+    { header: 'مرکز تعمیر', key: 'vendorOrServiceCenter', width: 20 },
+    { header: 'اولویت', key: 'priority', width: 11 },
+    { header: 'وضعیت', key: 'status', width: 15 },
     { header: 'تاریخ ارسال', key: 'sentDate', width: 13 },
     { header: 'تاریخ بازگشت', key: 'returnDate', width: 13 },
-    { header: 'هزینه (تومان)', key: 'costAmount', width: 16 },
+    { header: 'هزینه (تومان)', key: 'costAmount', width: 15 },
+    { header: 'اقدامات انجام‌شده', key: 'solutionNotes', width: 28 },
   ]);
 
   tickets.forEach((t, idx) => {
+    const holderInfo = [t.employeeName, t.locationName].filter(Boolean).join(' - ') || '—';
     const r = ws.addRow({
       rowNum: toPersianDigits(idx + 1),
       ticketNumber: t.ticketNumber,
       assetCode: t.assetCode || '—',
       assetTitle: t.assetTitle || '—',
+      holderInfo,
       issueDescription: t.issueDescription,
       repairType: t.repairType || '—',
+      repairLocation: t.repairLocation || '—',
       vendorOrServiceCenter: t.vendorOrServiceCenter || '—',
       priority: t.priority,
       status: t.status,
       sentDate: formatJalali(t.sentDate, true),
       returnDate: formatJalali(t.returnDate, true),
       costAmount: t.costAmount ? toPersianDigits(Math.round(t.costAmount).toLocaleString('en-US')) : '۰',
+      solutionNotes: t.solutionNotes || '—',
     });
-    styleDataRow(r, idx, [2, 3], [8, 9]);
+    styleDataRow(r, idx, [2, 3], [10, 11]);
   });
 
   const arrayBuffer = await wb.xlsx.writeBuffer();
@@ -688,8 +692,7 @@ export async function generateNetworkReportBuffer(branch: Branch, nodes: Network
 // ---------------------------------------------------------------------------
 export async function generateConsumablesReportBuffer(
   branch: Branch,
-  consumables: Consumable[],
-  _issues: ConsumableIssue[] = []
+  consumables: Consumable[]
 ): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'تأمین نت';
@@ -730,7 +733,7 @@ export async function generateConsumablesReportBuffer(
       updatedAt: formatJalali(c.updatedAt, true),
       notes: c.notes || '—',
     });
-    styleDataRow(r, idx, [2, 5, 6, 8, 12], [9]);
+    styleDataRow(r, idx, [2, 5, 6, 8], [9]);
   });
 
   const arrayBuffer = await wb.xlsx.writeBuffer();
@@ -1075,7 +1078,6 @@ export async function generateBranchReportBuffer(
         { header: 'نود شبکه', key: 'networkNode', width: 11 },
         { header: 'آدرس IP اول', key: 'ipAddress', width: 15 },
         { header: 'آدرس IP دوم', key: 'secondaryIpAddress', width: 15 },
-        { header: 'MAC', key: 'macAddress', width: 17 },
         { header: 'داخلی VoIP', key: 'voipExtension', width: 11 },
         { header: 'وضعیت فعلی', key: 'status', width: 15 },
         { header: 'تاریخ تحویل', key: 'assignedDate', width: 13 },
@@ -1095,7 +1097,6 @@ export async function generateBranchReportBuffer(
         { header: 'تحویل‌گیرنده', key: 'currentEmployeeName', width: 18 },
         { header: 'نود شبکه', key: 'networkNode', width: 11 },
         { header: 'آدرس IP', key: 'ipAddress', width: 15 },
-        { header: 'MAC', key: 'macAddress', width: 17 },
         { header: 'داخلی VoIP', key: 'voipExtension', width: 11 },
         { header: 'وضعیت فعلی', key: 'status', width: 15 },
         { header: 'تاریخ تحویل', key: 'assignedDate', width: 13 },
@@ -1129,7 +1130,6 @@ export async function generateBranchReportBuffer(
       networkNode: a.networkNode || '—',
       ipAddress: a.ipAddress || '—',
       ...(hasDualAssetIp ? { secondaryIpAddress: secIpDisplay } : {}),
-      macAddress: a.macAddress || '—',
       voipExtension: a.voipExtension || '—',
       status: a.status,
       assignedDate: formatJalali(a.assignedDate, true),
@@ -1138,8 +1138,8 @@ export async function generateBranchReportBuffer(
     styleDataRow(
       r,
       idx,
-      hasDualAssetIp ? [2, 8, 12, 13, 14, 15, 16] : [2, 8, 12, 13, 14, 15],
-      hasDualAssetIp ? [3, 17] : [3, 16]
+      hasDualAssetIp ? [2, 8, 12, 13, 14, 15] : [2, 8, 12, 13, 14],
+      hasDualAssetIp ? [3, 16] : [3, 15]
     );
   });
 
@@ -1194,32 +1194,39 @@ export async function generateBranchReportBuffer(
     { header: 'ردیف', key: 'rowNum', width: 7 },
     { header: 'شماره تیکت', key: 'ticketNumber', width: 17 },
     { header: 'کد اموال', key: 'assetCode', width: 15 },
-    { header: 'عنوان تجهیز', key: 'assetTitle', width: 25 },
-    { header: 'شرح ایراد', key: 'issueDescription', width: 32 },
-    { header: 'نوع تعمیر', key: 'repairType', width: 18 },
-    { header: 'مرکز تعمیر', key: 'vendorOrServiceCenter', width: 22 },
-    { header: 'اولویت', key: 'priority', width: 12 },
-    { header: 'وضعیت', key: 'status', width: 16 },
+    { header: 'عنوان تجهیز', key: 'assetTitle', width: 24 },
+    { header: 'کاربر و واحد', key: 'holderInfo', width: 22 },
+    { header: 'شرح ایراد', key: 'issueDescription', width: 30 },
+    { header: 'نوع تعمیر', key: 'repairType', width: 16 },
+    { header: 'محل تعمیر', key: 'repairLocation', width: 15 },
+    { header: 'مرکز تعمیر', key: 'vendorOrServiceCenter', width: 20 },
+    { header: 'اولویت', key: 'priority', width: 11 },
+    { header: 'وضعیت', key: 'status', width: 15 },
     { header: 'تاریخ ارسال', key: 'sentDate', width: 13 },
     { header: 'تاریخ بازگشت', key: 'returnDate', width: 13 },
-    { header: 'هزینه (تومان)', key: 'costAmount', width: 16 },
+    { header: 'هزینه (تومان)', key: 'costAmount', width: 15 },
+    { header: 'اقدامات انجام‌شده', key: 'solutionNotes', width: 28 },
   ]);
   tickets.forEach((t, idx) => {
+    const holderInfo = [t.employeeName, t.locationName].filter(Boolean).join(' - ') || '—';
     const r = wsTickets.addRow({
       rowNum: toPersianDigits(idx + 1),
       ticketNumber: t.ticketNumber,
       assetCode: t.assetCode || '—',
       assetTitle: t.assetTitle || '—',
+      holderInfo,
       issueDescription: t.issueDescription,
       repairType: t.repairType || '—',
+      repairLocation: t.repairLocation || '—',
       vendorOrServiceCenter: t.vendorOrServiceCenter || '—',
       priority: t.priority,
       status: t.status,
       sentDate: formatJalali(t.sentDate, true),
       returnDate: formatJalali(t.returnDate, true),
       costAmount: t.costAmount ? toPersianDigits(Math.round(t.costAmount).toLocaleString('en-US')) : '۰',
+      solutionNotes: t.solutionNotes || '—',
     });
-    styleDataRow(r, idx, [2, 3], [8, 9]);
+    styleDataRow(r, idx, [2, 3], [10, 11]);
   });
 
   const { ws: wsCons } = initOfficialLandscapeSheet(wb, 'انبار قطعات مصرفی', 'گزارش انبار قطعات مصرفی سریال‌دار شعبه', branch, [
@@ -1256,7 +1263,7 @@ export async function generateBranchReportBuffer(
       updatedAt: formatJalali(c.updatedAt, true),
       notes: c.notes || '—',
     });
-    styleDataRow(r, idx, [2, 5, 6, 8, 12], [9]);
+    styleDataRow(r, idx, [2, 5, 6, 8], [9]);
   });
 
   const { ws: wsIssues } = initOfficialLandscapeSheet(
@@ -1377,13 +1384,13 @@ export async function parseEmployeesFromExcel(buffer: Buffer): Promise<ParsedEmp
   const colMap: Record<string, number> = {};
   headerRow.eachCell((cell, colNumber) => {
     const text = String(cell.value ?? '').trim().toLowerCase();
-    if (text.includes('نام') || text.includes('fullname') || text.includes('name')) colMap.fullName = colNumber;
-    else if (text.includes('پرسنلی') || text.includes('personnel')) colMap.personnelNumber = colNumber;
+    if (text.includes('پرسنلی') || text.includes('personnel')) colMap.personnelNumber = colNumber;
     else if (text.includes('ملی') || text.includes('national')) colMap.nationalCode = colNumber;
     else if (text.includes('داخلی') || text.includes('ext')) colMap.extensionNumber = colNumber;
     else if (text.includes('واحد') || text.includes('اتاق') || text.includes('location')) colMap.defaultLocation = colNumber;
     else if (text.includes('سمت') || text.includes('role')) colMap.roleTitle = colNumber;
     else if (text.includes('موبایل') || text.includes('تماس') || text.includes('تلفن') || text.includes('phone')) colMap.phoneNumber = colNumber;
+    else if (text.includes('نام') || text.includes('fullname') || text.includes('name')) colMap.fullName = colNumber;
   });
 
   const idxFullName = colMap.fullName || 1;
@@ -1397,7 +1404,19 @@ export async function parseEmployeesFromExcel(buffer: Buffer): Promise<ParsedEmp
   const cellText = (row: ExcelJS.Row, col: number): string => {
     const val = row.getCell(col).value;
     if (val === null || val === undefined) return '';
-    if (typeof val === 'object' && 'text' in val) return String((val as { text: unknown }).text ?? '').trim();
+    if (typeof val === 'object') {
+      if ('result' in val) {
+        const res = (val as { result?: unknown }).result;
+        return res === null || res === undefined ? '' : String(res).trim();
+      }
+      if ('text' in val) return String((val as { text?: unknown }).text ?? '').trim();
+      if ('richText' in val && Array.isArray((val as { richText?: Array<{ text?: string }> }).richText)) {
+        return (val as { richText: Array<{ text?: string }> }).richText
+          .map((part) => part.text ?? '')
+          .join('')
+          .trim();
+      }
+    }
     return String(val).trim();
   };
 
@@ -1467,13 +1486,13 @@ export function parseEmployeesFromCsv(buffer: Buffer): ParsedEmployeeRow[] {
 
   const colMap: Record<string, number> = {};
   headers.forEach((text, idx) => {
-    if (text.includes('نام') || text.includes('fullname') || text.includes('name')) colMap.fullName = idx;
-    else if (text.includes('پرسنلی') || text.includes('personnel')) colMap.personnelNumber = idx;
+    if (text.includes('پرسنلی') || text.includes('personnel')) colMap.personnelNumber = idx;
     else if (text.includes('ملی') || text.includes('national')) colMap.nationalCode = idx;
     else if (text.includes('داخلی') || text.includes('ext')) colMap.extensionNumber = idx;
     else if (text.includes('واحد') || text.includes('اتاق') || text.includes('location')) colMap.defaultLocation = idx;
     else if (text.includes('سمت') || text.includes('role')) colMap.roleTitle = idx;
     else if (text.includes('موبایل') || text.includes('تماس') || text.includes('تلفن') || text.includes('phone')) colMap.phoneNumber = idx;
+    else if (text.includes('نام') || text.includes('fullname') || text.includes('name')) colMap.fullName = idx;
   });
 
   const idxFullName = colMap.fullName ?? 0;

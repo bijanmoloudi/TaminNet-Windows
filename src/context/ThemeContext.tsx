@@ -9,11 +9,11 @@ export const COLOR_THEMES: Array<{
   primary: string;
   secondary: string;
 }> = [
-  { key: 'TAMIN_BLUE', label: 'آبی تأمین', primary: '#053D70', secondary: '#00838F' },
-  { key: 'EMERALD_GREEN', label: 'سبز زمردی', primary: '#0F5A46', secondary: '#168A6A' },
-  { key: 'ROYAL_INDIGO', label: 'نیلی مدرن', primary: '#2C3E8C', secondary: '#4F5BD5' },
-  { key: 'WARM_AMBER', label: 'کهربایی گرم', primary: '#8A4B08', secondary: '#B86B11' },
-  { key: 'GRAPHITE_SLATE', label: 'خاکستری گرافیتی', primary: '#273445', secondary: '#3B6E8C' },
+  { key: 'TAMIN_BLUE', label: 'آبی تأمین', primary: '#0B4A82', secondary: '#0D8A96' },
+  { key: 'EMERALD_GREEN', label: 'سبز زمردی', primary: '#0F624D', secondary: '#168A6A' },
+  { key: 'ROYAL_INDIGO', label: 'نیلی مدرن', primary: '#314497', secondary: '#4F5BD5' },
+  { key: 'WARM_AMBER', label: 'کهربایی گرم', primary: '#93500B', secondary: '#B86B11' },
+  { key: 'GRAPHITE_SLATE', label: 'خاکستری گرافیتی', primary: '#2B3A4D', secondary: '#3B6E8C' },
 ];
 
 export const FONT_SCALES: Array<{ key: FontScaleKey; label: string; factor: number }> = [

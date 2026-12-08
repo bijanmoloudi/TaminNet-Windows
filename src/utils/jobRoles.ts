@@ -5,38 +5,84 @@ export interface JobRoleUnitGroup {
   roles: ConfigOption[];
 }
 
+/**
+ * Official 13 organizational job role categories (aligned 1:1 with Android mobile v1.6).
+ */
 export const JOB_ROLE_CATEGORIES: readonly string[] = [
-  'مدیریت شعبه',
+  'مدیریت و سرپرستی',
   'فناوری اطلاعات',
-  'اداری',
-  'مالی',
-  'اجرائیات',
+  'مالی و حسابداری',
+  'اداری و پشتیبانی',
+  'امور فنی بیمه‌شدگان',
+  'مستمری ها',
   'وصول حق بیمه',
-  'فنی بیمه‌شدگان',
-  'مستمری‌ها',
-  'نام‌نویسی',
-  'بازرسی',
+  'بازرسی کارگاهی',
+  'نام‌نویسی و حساب‌های انفرادی',
+  'اجرائیات',
+  'حراست و نگهبانی',
+  'دبیرخانه و بایگانی',
   'سایر سمت‌ها',
 ] as const;
 
+export const LEGACY_JOB_ROLE_CATEGORY_MAP: Record<string, string> = {
+  'مدیریت شعبه': 'مدیریت و سرپرستی',
+  'اداری': 'اداری و پشتیبانی',
+  'مالی': 'مالی و حسابداری',
+  'فنی بیمه‌شدگان': 'امور فنی بیمه‌شدگان',
+  'فنی بیمه شدگان': 'امور فنی بیمه‌شدگان',
+  'مستمری‌ها': 'مستمری ها',
+  'امور فنی مستمری‌ها': 'مستمری ها',
+  'درآمد و حق بیمه': 'وصول حق بیمه',
+  'نام‌نویسی': 'نام‌نویسی و حساب‌های انفرادی',
+  'نام نویسی': 'نام‌نویسی و حساب‌های انفرادی',
+  'بازرسی': 'بازرسی کارگاهی',
+};
+
+export function normalizeJobRoleCategory(raw?: string | null): string {
+  const clean = (raw || '').trim();
+  if (!clean) return '';
+  return LEGACY_JOB_ROLE_CATEGORY_MAP[clean] || clean;
+}
+
 const UNIT_ALIAS_MAP: Record<string, { parentUnit: string; subRank: number }> = {
+  'مدیریت شعبه': { parentUnit: 'مدیریت و سرپرستی', subRank: 0 },
+  'ریاست شعبه': { parentUnit: 'مدیریت و سرپرستی', subRank: 0 },
+  'معاونت شعبه': { parentUnit: 'مدیریت و سرپرستی', subRank: 0 },
+  'فناوری اطلاعات': { parentUnit: 'فناوری اطلاعات', subRank: 0 },
+  'حسابداری': { parentUnit: 'مالی و حسابداری', subRank: 0 },
+  'مالی': { parentUnit: 'مالی و حسابداری', subRank: 0 },
+  'مالی و حسابداری': { parentUnit: 'مالی و حسابداری', subRank: 0 },
+  'اداری': { parentUnit: 'اداری و پشتیبانی', subRank: 0 },
+  'اداری و پشتیبانی': { parentUnit: 'اداری و پشتیبانی', subRank: 0 },
+  'پشتیبانی': { parentUnit: 'اداری و پشتیبانی', subRank: 1 },
+  'تعهدات بیمه‌ای': { parentUnit: 'امور فنی بیمه‌شدگان', subRank: 1 },
+  'تعهدات بیمه ای': { parentUnit: 'امور فنی بیمه‌شدگان', subRank: 1 },
+  'فنی بیمه شدگان': { parentUnit: 'امور فنی بیمه‌شدگان', subRank: 0 },
+  'فنی بیمه‌شدگان': { parentUnit: 'امور فنی بیمه‌شدگان', subRank: 0 },
+  'امور فنی بیمه‌شدگان': { parentUnit: 'امور فنی بیمه‌شدگان', subRank: 0 },
+  'مستمری': { parentUnit: 'مستمری ها', subRank: 0 },
+  'مستمری‌ها': { parentUnit: 'مستمری ها', subRank: 0 },
+  'مستمری ها': { parentUnit: 'مستمری ها', subRank: 0 },
   'مطالبات': { parentUnit: 'وصول حق بیمه', subRank: 1 },
   'وصول مطالبات': { parentUnit: 'وصول حق بیمه', subRank: 1 },
   'درآمد': { parentUnit: 'وصول حق بیمه', subRank: 0 },
-  'تعهدات بیمه‌ای': { parentUnit: 'فنی بیمه‌شدگان', subRank: 1 },
-  'تعهدات بیمه ای': { parentUnit: 'فنی بیمه‌شدگان', subRank: 1 },
-  'فنی بیمه شدگان': { parentUnit: 'فنی بیمه‌شدگان', subRank: 0 },
-  'فنی بیمه‌شدگان': { parentUnit: 'فنی بیمه‌شدگان', subRank: 0 },
-  'مستمری': { parentUnit: 'مستمری‌ها', subRank: 0 },
-  'مستمری‌ها': { parentUnit: 'مستمری‌ها', subRank: 0 },
-  'نام نویسی': { parentUnit: 'نام‌نویسی', subRank: 0 },
+  'درآمد و حق بیمه': { parentUnit: 'وصول حق بیمه', subRank: 0 },
+  'وصول حق بیمه': { parentUnit: 'وصول حق بیمه', subRank: 0 },
+  'بازرسی': { parentUnit: 'بازرسی کارگاهی', subRank: 0 },
+  'بازرسی کارگاه‌ها': { parentUnit: 'بازرسی کارگاهی', subRank: 0 },
+  'بازرسی کارگاهی': { parentUnit: 'بازرسی کارگاهی', subRank: 0 },
+  'نام‌نویسی': { parentUnit: 'نام‌نویسی و حساب‌های انفرادی', subRank: 0 },
+  'نام نویسی': { parentUnit: 'نام‌نویسی و حساب‌های انفرادی', subRank: 0 },
+  'نام‌نویسی و حساب‌های انفرادی': { parentUnit: 'نام‌نویسی و حساب‌های انفرادی', subRank: 0 },
   'اجراییات': { parentUnit: 'اجرائیات', subRank: 0 },
-  'حسابداری': { parentUnit: 'مالی', subRank: 0 },
-  'مالی و حسابداری': { parentUnit: 'مالی', subRank: 0 },
-  'اداری و دبیرخانه': { parentUnit: 'اداری', subRank: 0 },
-  'بایگانی': { parentUnit: 'اداری', subRank: 1 },
-  'بایگانی و اسناد': { parentUnit: 'اداری', subRank: 1 },
-  'بازرسی کارگاه‌ها': { parentUnit: 'بازرسی', subRank: 0 },
+  'اجرائیات': { parentUnit: 'اجرائیات', subRank: 0 },
+  'حراست': { parentUnit: 'حراست و نگهبانی', subRank: 0 },
+  'نگهبانی': { parentUnit: 'حراست و نگهبانی', subRank: 1 },
+  'حراست و نگهبانی': { parentUnit: 'حراست و نگهبانی', subRank: 0 },
+  'دبیرخانه': { parentUnit: 'دبیرخانه و بایگانی', subRank: 0 },
+  'بایگانی': { parentUnit: 'دبیرخانه و بایگانی', subRank: 1 },
+  'بایگانی و اسناد': { parentUnit: 'دبیرخانه و بایگانی', subRank: 1 },
+  'دبیرخانه و بایگانی': { parentUnit: 'دبیرخانه و بایگانی', subRank: 0 },
 };
 
 const ROLE_PREFIXES: Array<{ prefix: string; rank: number }> = [
@@ -58,15 +104,17 @@ const ROLE_PREFIXES: Array<{ prefix: string; rank: number }> = [
 
 export function inferJobRoleCategory(title: string): string {
   const clean = title.trim();
-  if (clean === 'رئیس شعبه' || clean === 'معاون شعبه') {
-    return 'مدیریت شعبه';
+  if (clean === 'رئیس شعبه' || clean === 'معاون شعبه' || clean.includes('ریاست') || clean.includes('سرپرست')) {
+    return 'مدیریت و سرپرستی';
   }
+  if (clean.includes('حراست') || clean.includes('نگهبان')) return 'حراست و نگهبانی';
+  if (clean.includes('دبیرخانه') || clean.includes('بایگانی')) return 'دبیرخانه و بایگانی';
   for (const { prefix } of ROLE_PREFIXES) {
     if (clean.startsWith(prefix)) {
       const rawUnit = clean.slice(prefix.length).trim();
       if (!rawUnit) return 'سایر سمت‌ها';
       const alias = UNIT_ALIAS_MAP[rawUnit];
-      return alias ? alias.parentUnit : rawUnit;
+      return alias ? alias.parentUnit : normalizeJobRoleCategory(rawUnit);
     }
   }
   return 'سایر سمت‌ها';
@@ -92,7 +140,7 @@ function classifyJobRole(opt: ConfigOption): { unitName: string; subRank: number
   }
 
   // Prefer explicit itemGroup saved by the user (v1.6+), falling back to auto-classification for legacy 'ALL' rows
-  const explicit = (opt.itemGroup || '').trim();
+  const explicit = normalizeJobRoleCategory(opt.itemGroup);
   const unitName =
     explicit && explicit !== 'ALL' && explicit !== 'GENERAL' && explicit !== 'عمومی'
       ? explicit
@@ -147,16 +195,20 @@ export function groupJobRolesByUnit(options: ConfigOption[]): JobRoleUnitGroup[]
 export function matchLocationToRoleCategory(locationName?: string | null): string | null {
   const loc = (locationName || '').trim();
   if (!loc) return null;
-  if (loc.includes('ریاست') || loc.includes('معاونت')) return 'مدیریت شعبه';
+  if (loc.includes('ریاست') || loc.includes('معاونت') || loc.includes('مدیریت')) return 'مدیریت و سرپرستی';
   if (loc.includes('فناوری') || loc.includes('سرور') || loc.includes('IT')) return 'فناوری اطلاعات';
-  if (loc.includes('اداری') || loc.includes('دبیرخانه') || loc.includes('بایگانی')) return 'اداری';
-  if (loc.includes('مالی') || loc.includes('حسابداری')) return 'مالی';
+  if (loc.includes('مالی') || loc.includes('حسابداری')) return 'مالی و حسابداری';
+  if (loc.includes('دبیرخانه') || loc.includes('بایگانی') || loc.includes('اسناد')) return 'دبیرخانه و بایگانی';
+  if (loc.includes('حراست') || loc.includes('نگهبانی')) return 'حراست و نگهبانی';
+  if (loc.includes('اداری') || loc.includes('پشتیبانی')) return 'اداری و پشتیبانی';
   if (loc.includes('اجرائیات') || loc.includes('اجراییات')) return 'اجرائیات';
   if (loc.includes('وصول') || loc.includes('درآمد') || loc.includes('مطالبات')) return 'وصول حق بیمه';
-  if (loc.includes('فنی') || loc.includes('بیمه‌شدگان') || loc.includes('بیمه شدگان')) return 'فنی بیمه‌شدگان';
-  if (loc.includes('مستمری')) return 'مستمری‌ها';
-  if (loc.includes('نام‌نویسی') || loc.includes('نام نویسی') || loc.includes('انفرادی')) return 'نام‌نویسی';
-  if (loc.includes('بازرسی')) return 'بازرسی';
+  if (loc.includes('فنی') || loc.includes('بیمه‌شدگان') || loc.includes('بیمه شدگان')) return 'امور فنی بیمه‌شدگان';
+  if (loc.includes('مستمری')) return 'مستمری ها';
+  if (loc.includes('نام‌نویسی') || loc.includes('نام نویسی') || loc.includes('انفرادی')) {
+    return 'نام‌نویسی و حساب‌های انفرادی';
+  }
+  if (loc.includes('بازرسی')) return 'بازرسی کارگاهی';
   return null;
 }
 

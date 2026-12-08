@@ -333,7 +333,19 @@ export function AssetsView({
   const handleSaveAsset = async (e: React.FormEvent) => {
     e.preventDefault();
     const code = normalizeAssetCode(form.assetCode || '');
-    const effectiveHasTag = form.hasAssetTag !== false && Boolean(code) && !code.endsWith('/');
+    const effectiveHasTag = form.hasAssetTag !== false;
+    if (effectiveHasTag && (!code || code.endsWith('/'))) {
+      onToast('کد اموال را کامل وارد کنید یا تیک «فاقد برچسب اموال» را بزنید.', 'error');
+      return;
+    }
+    if (
+      form.status === 'فعال - تحویل' &&
+      !form.currentEmployeeId &&
+      !(form.currentEmployeeName || '').trim()
+    ) {
+      onToast('برای وضعیت «فعال - تحویل»، انتخاب همکار تحویل‌گیرنده الزامی است.', 'error');
+      return;
+    }
 
     setSaving(true);
     try {
@@ -949,7 +961,15 @@ export function AssetsView({
                     <button
                       key={st}
                       type="button"
-                      onClick={() => setForm({ ...form, status: st })}
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          status: st,
+                          ...(st === 'موجود در انبار' || st === 'اسقاطی'
+                            ? { currentEmployeeId: null, currentEmployeeName: '' }
+                            : {}),
+                        }))
+                      }
                       className={`h-[38px] rounded-lg border px-2 text-xs font-semibold transition-colors whitespace-nowrap truncate ${
                         form.status === st
                           ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
@@ -1880,7 +1900,13 @@ export function AssetsView({
               currentEmployeeId: emp ? emp.id : null,
               currentEmployeeName: emp ? emp.fullName : '',
               currentLocationName: emp?.defaultLocation || prev.currentLocationName,
-              status: emp ? 'فعال - تحویل' : prev.status === 'فعال - تحویل' ? 'موجود در انبار' : prev.status,
+              status: emp
+                ? prev.status === 'موجود در انبار' || prev.status === 'اسقاطی'
+                  ? 'فعال - تحویل'
+                  : prev.status
+                : prev.status === 'فعال - تحویل'
+                  ? 'موجود در انبار'
+                  : prev.status,
             }));
           } else if (empPickerTarget === 'transfer') {
             setTransferForm((prev) => ({

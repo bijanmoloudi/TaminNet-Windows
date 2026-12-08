@@ -222,9 +222,9 @@ export interface BranchBackupSnapshot {
   schemaVersion: number;
   exportedAt: number;
   branch: Omit<Branch, 'id'> & { id?: number };
-  locations: Array<Omit<LocationItem, 'id' | 'branchId'>>;
+  locations: Array<Omit<LocationItem, 'id' | 'branchId' | 'isStorage' | 'isDefault'> & { isStorage: number | boolean; isDefault: number | boolean }>;
   employees: Array<Omit<Employee, 'id' | 'branchId'>>;
-  assets: Array<Omit<Asset, 'id' | 'branchId' | 'currentEmployeeId'>>;
+  assets: Array<Omit<Asset, 'id' | 'branchId' | 'currentEmployeeId' | 'isNetworkEnabled'> & { isNetworkEnabled: number | boolean }>;
   transfers: Array<Omit<AssetTransfer, 'id' | 'branchId' | 'assetId' | 'fromEmployeeId' | 'toEmployeeId'>>;
   tickets: Array<Omit<MaintenanceTicket, 'id' | 'branchId' | 'assetId'>>;
   maintenanceLogs: Array<Omit<MaintenanceLog, 'id' | 'branchId' | 'assetId' | 'ticketId'>>;
@@ -246,21 +246,24 @@ export interface TaminNetSyncPackage {
 }
 
 export interface SyncMergeReport {
-  branchesMatched: number;
-  branchesCreated: number;
+  branchesMatched?: number;
+  branchesCreated?: number;
+  branchesProcessed?: number;
+  branchesAdded?: number;
   locationsAdded: number;
   employeesAdded: number;
   employeesUpdated: number;
   assetsAdded: number;
   assetsUpdated: number;
   nodesUpdated: number;
+  nodesAdded?: number;
   ticketsAdded: number;
   ticketsUpdated: number;
   consumablesAdded: number;
   consumablesUpdated: number;
-  consumableIssuesAdded: number;
-  transfersAdded: number;
-  maintenanceLogsAdded: number;
+  consumableIssuesAdded?: number;
+  transfersAdded?: number;
+  maintenanceLogsAdded?: number;
   optionsAdded: number;
 }
 

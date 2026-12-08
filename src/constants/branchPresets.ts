@@ -470,6 +470,9 @@ export const COMMON_SOLUTIONS = [
 
 export function resolveBrandItemGroup(category: string, subType?: string): string {
   const normCat = category === 'یو‌پی‌اس' ? 'UPS' : category;
+  if ((normCat === 'کامپیوتر' || normCat === 'تجهیزات شبکه') && subType === 'سرور') {
+    return 'کامپیوتر | سرور';
+  }
   if (subType) {
     const subKey = `${normCat} | ${subType}`;
     if (BRANDS_BY_SUBTYPE[subKey]) return subKey;

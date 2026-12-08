@@ -17,9 +17,14 @@ import type {
   TaminNetSyncPackage,
 } from '../src/types/taminnet';
 import { normalizeAssetCode, normalizeSubnetPrefix, sanitizeAssetByCategory, supportsDualIp } from '../src/utils/format';
+import { toEnglishDigits } from '../src/utils/jalali';
 
 function normalizeStr(s: unknown): string {
   return String(s ?? '').trim();
+}
+
+function stripBranchPrefix(name: string): string {
+  return collapseSpaces(name).replace(/^شعبه\s+/, '').trim();
 }
 
 function normalizeOptionalSubnet(s: unknown): string {
@@ -121,9 +126,15 @@ export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | n
   const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as Branch | undefined;
   if (!branch) return null;
 
-  const locations = db
+  const rawLocations = db
     .prepare('SELECT name, floor, building, roomCode, isStorage, isDefault FROM locations WHERE branchId = ? ORDER BY id')
-    .all(branchId) as BranchBackupSnapshot['locations'];
+    .all(branchId) as Array<Omit<LocationItem, 'id' | 'branchId'>>;
+
+  const locations: BranchBackupSnapshot['locations'] = rawLocations.map((l) => ({
+    ...l,
+    isStorage: Boolean(l.isStorage),
+    isDefault: Boolean(l.isDefault),
+  }));
 
   const employees = db
     .prepare(
@@ -145,6 +156,7 @@ export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | n
 
   const assets: BranchBackupSnapshot['assets'] = rawAssets.map((a) => ({
     ...a,
+    isNetworkEnabled: Boolean(a.isNetworkEnabled),
     hasAssetTag: a.hasAssetTag !== 0 && a.hasAssetTag !== false,
     secondaryIpAddress: supportsDualIp(a.category, a.computerType) ? (a.secondaryIpAddress || '') : '',
   }));
@@ -270,7 +282,7 @@ export function exportFullSyncPackage(branchId?: number): TaminNetSyncPackage {
  * and BranchBackupSnapshot (single-branch).
  */
 export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMART'): SyncMergeReport {
-  const report: SyncMergeReport = {
+  const report: Required<Omit<SyncMergeReport, 'branchesProcessed' | 'branchesAdded' | 'nodesAdded'>> = {
     branchesMatched: 0,
     branchesCreated: 0,
     locationsAdded: 0,
@@ -333,16 +345,25 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
     for (const snap of snapshots) {
       if (!snap || !snap.branch) continue;
       const b = snap.branch;
-      const code = normalizeStr(b.branchCode);
+      const code = toEnglishDigits(normalizeStr(b.branchCode));
       const name = collapseSpaces(b.branchName);
       if (!name && !code) continue;
 
       let existingBranch: Branch | undefined;
       if (code) {
         existingBranch = db.prepare('SELECT * FROM branches WHERE branchCode = ?').get(code) as Branch | undefined;
+        if (!existingBranch) {
+          const allBranches = db.prepare('SELECT * FROM branches').all() as Branch[];
+          existingBranch = allBranches.find((br) => toEnglishDigits(normalizeStr(br.branchCode)) === code);
+        }
       }
       if (!existingBranch && name) {
         existingBranch = db.prepare('SELECT * FROM branches WHERE TRIM(branchName) = ?').get(name) as Branch | undefined;
+        if (!existingBranch) {
+          const strippedInc = stripBranchPrefix(name);
+          const allBranches = db.prepare('SELECT * FROM branches').all() as Branch[];
+          existingBranch = allBranches.find((br) => stripBranchPrefix(br.branchName) === strippedInc);
+        }
       }
 
       let branchId: number;
@@ -482,11 +503,17 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
           report.employeesAdded++;
         } else {
           const preferInc = incomingAlwaysWins;
+          const incRole = normalizeStr(incEmp.roleTitle);
+          const localRole = normalizeStr(existing.roleTitle);
+          const shouldFillDefaultRole =
+            !localAlwaysWins && (!localRole || localRole === 'کارشناس اداری') && Boolean(incRole);
+
+          const prevFullName = existing.fullName;
           const nextFullName = chooseValue(existing.fullName, fullName, preferInc);
           const nextPNum = chooseValue(existing.personnelNumber, pNum, preferInc);
           const nextNCode = chooseValue(existing.nationalCode, nCode, preferInc);
           const nextLoc = chooseValue(existing.defaultLocation, normalizeStr(incEmp.defaultLocation), preferInc);
-          const nextRole = chooseValue(existing.roleTitle, normalizeStr(incEmp.roleTitle), preferInc);
+          const nextRole = shouldFillDefaultRole ? incRole : chooseValue(existing.roleTitle, incRole, preferInc);
           const nextPhone = chooseValue(existing.phoneNumber, normalizeStr(incEmp.phoneNumber), preferInc);
           const nextExt = chooseValue(existing.extensionNumber, normalizeStr(incEmp.extensionNumber), preferInc);
 
@@ -503,6 +530,33 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             db.prepare(
               `UPDATE employees SET fullName=?, personnelNumber=?, nationalCode=?, defaultLocation=?, roleTitle=?, phoneNumber=?, extensionNumber=? WHERE id=?`
             ).run(nextFullName, nextPNum, nextNCode, nextLoc, nextRole, nextPhone, nextExt, existing.id);
+
+            if (prevFullName !== nextFullName) {
+              db.prepare('UPDATE assets SET currentEmployeeName = ? WHERE currentEmployeeId = ?').run(
+                nextFullName,
+                existing.id
+              );
+              db.prepare('UPDATE consumables SET currentEmployeeName = ? WHERE currentEmployeeId = ?').run(
+                nextFullName,
+                existing.id
+              );
+              const linkedNodes = db
+                .prepare(
+                  `SELECT n.id, n.locationOrUser FROM network_nodes n
+                   JOIN assets a ON a.id = n.connectedAssetId
+                   WHERE a.currentEmployeeId = ?`
+                )
+                .all(existing.id) as Array<{ id: number; locationOrUser: string }>;
+              for (const node of linkedNodes) {
+                if (node.locationOrUser && node.locationOrUser.includes(prevFullName)) {
+                  db.prepare('UPDATE network_nodes SET locationOrUser = ? WHERE id = ?').run(
+                    node.locationOrUser.replace(prevFullName, nextFullName),
+                    node.id
+                  );
+                }
+              }
+            }
+
             existing.fullName = nextFullName;
             existing.personnelNumber = nextPNum;
             existing.nationalCode = nextNCode;
@@ -524,7 +578,10 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
       }
 
       for (const rawIncAsset of snap.assets || []) {
-        const incAsset = sanitizeAssetByCategory(rawIncAsset);
+        const incAsset = sanitizeAssetByCategory({
+          ...rawIncAsset,
+          isNetworkEnabled: rawIncAsset.isNetworkEnabled ? 1 : 0,
+        });
         const codeKey = normalizeAssetCode(incAsset.assetCode || '');
         if (!codeKey) continue;
 
@@ -606,11 +663,37 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             Number(incAsset.lastMaintenanceDate || 0)
           );
           const preferInc = incomingAlwaysWins || (!localAlwaysWins && incFresh > localFresh);
+          const incStatusStr = normalizeStr(incAsset.status);
+          const incReturnedOrScrap = incStatusStr.includes('انبار') || incStatusStr.includes('اسقاط');
+          const incEmpStr = normalizeStr(incAsset.currentEmployeeName);
+          const incLocStr = normalizeStr(incAsset.currentLocationName);
+          const incNodeStr = normalizeStr(incAsset.networkNode);
+          const incIpStr = normalizeStr(incAsset.ipAddress);
+          const incNetEnabled = Boolean(incAsset.isNetworkEnabled);
+
           const nextIsNet = preferInc
-            ? (incAsset.isNetworkEnabled ? 1 : existing.isNetworkEnabled)
-            : (existing.isNetworkEnabled || (incAsset.isNetworkEnabled ? 1 : 0));
+            ? (incNetEnabled ? 1 : 0)
+            : (existing.isNetworkEnabled || (incNetEnabled ? 1 : 0));
           const existingHasTag = (existing.hasAssetTag as unknown) !== 0 && existing.hasAssetTag !== false;
           const nextHasTag = preferInc ? parsedHasTag : existingHasTag;
+
+          // When incoming record is preferred (newer in SMART or PREFER_ANDROID), honor explicit clears
+          // such as returning an asset to warehouse, unassigning an employee, or clearing network fields.
+          const resolvedEmpName = preferInc
+            ? (incReturnedOrScrap ? '' : incEmpStr)
+            : chooseValue(existing.currentEmployeeName, incEmpStr, false);
+          const resolvedLocName = preferInc
+            ? (incLocStr || (incReturnedOrScrap ? '' : existing.currentLocationName))
+            : chooseValue(existing.currentLocationName, incLocStr, false);
+          const resolvedNode = preferInc
+            ? (nextIsNet ? incNodeStr : '')
+            : chooseValue(existing.networkNode, incNodeStr, false);
+          const resolvedIp = preferInc
+            ? (nextIsNet ? incIpStr : '')
+            : chooseValue(existing.ipAddress, incIpStr, false);
+          const resolvedSecIp = preferInc
+            ? (nextIsNet ? incSecIp : '')
+            : chooseValue(existing.secondaryIpAddress || '', incSecIp, false);
 
           const merged = sanitizeAssetByCategory({
             category: chooseValue(existing.category, normalizeStr(incAsset.category), preferInc),
@@ -626,22 +709,20 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             caseName: chooseValue(existing.caseName, normalizeStr(incAsset.caseName), preferInc),
             powerRating: chooseValue(existing.powerRating, normalizeStr(incAsset.powerRating), preferInc),
             serialNumber: chooseValue(existing.serialNumber, normalizeStr(incAsset.serialNumber), preferInc),
-            networkNode: chooseValue(existing.networkNode, normalizeStr(incAsset.networkNode), preferInc),
-            ipAddress: chooseValue(existing.ipAddress, normalizeStr(incAsset.ipAddress), preferInc),
-            secondaryIpAddress: chooseValue(
-              existing.secondaryIpAddress || '',
-              incSecIp,
-              preferInc
-            ),
+            networkNode: resolvedNode,
+            ipAddress: resolvedIp,
+            secondaryIpAddress: resolvedSecIp,
             macAddress: chooseValue(existing.macAddress, normalizeStr(incAsset.macAddress), preferInc),
             voipExtension: chooseValue(existing.voipExtension, normalizeStr(incAsset.voipExtension), preferInc),
             isNetworkEnabled: nextIsNet,
-            status: chooseValue(existing.status, normalizeStr(incAsset.status), preferInc),
-            currentEmployeeName: chooseValue(existing.currentEmployeeName, normalizeStr(incAsset.currentEmployeeName), preferInc),
-            currentLocationName: chooseValue(existing.currentLocationName, normalizeStr(incAsset.currentLocationName), preferInc),
+            status: chooseValue(existing.status, incStatusStr, preferInc),
+            currentEmployeeName: resolvedEmpName,
+            currentLocationName: resolvedLocName,
             notes: chooseValue(existing.notes, normalizeStr(incAsset.notes), preferInc),
           });
-          const nextAssigned = preferInc ? (incAsset.assignedDate ?? existing.assignedDate) : (existing.assignedDate ?? incAsset.assignedDate ?? null);
+          const nextAssigned = preferInc
+            ? (incReturnedOrScrap ? null : (incAsset.assignedDate ?? existing.assignedDate))
+            : (existing.assignedDate ?? incAsset.assignedDate ?? null);
           const nextMaint = Math.max(existing.lastMaintenanceDate || 0, incAsset.lastMaintenanceDate || 0) || null;
           const nextEmpId = merged.currentEmployeeName
             ? (empByName.get(collapseSpaces(merged.currentEmployeeName))?.id ?? existing.currentEmployeeId)
@@ -676,6 +757,8 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             merged.status !== existing.status ||
             merged.currentEmployeeName !== existing.currentEmployeeName ||
             merged.currentLocationName !== existing.currentLocationName ||
+            nextAssigned !== existing.assignedDate ||
+            nextMaint !== existing.lastMaintenanceDate ||
             merged.notes !== existing.notes;
 
           if (changed) {
@@ -778,19 +861,27 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
           );
           report.nodesUpdated++;
         } else {
+          const assetDetached =
+            incStatus === 'idle' && existing.connectedAssetId !== null && !assetByNodeCode.has(code);
           const preferInc =
             incomingAlwaysWins ||
-            (!localAlwaysWins && rankNodeStatus(incStatus) > rankNodeStatus(existing.status));
+            (!localAlwaysWins && (rankNodeStatus(incStatus) > rankNodeStatus(existing.status) || assetDetached));
           const nextStatus = preferInc ? incStatus : existing.status;
-          const nextTitle = chooseValue(existing.connectedDeviceTitle, normalizeStr(incNode.connectedDeviceTitle), preferInc);
-          const nextIp = chooseValue(existing.ipAddress, normalizeStr(incNode.ipAddress), preferInc);
-          const nextSecIp = chooseValue(
-            existing.secondaryIpAddress || '',
-            normalizeStr(incNode.secondaryIpAddress),
-            preferInc
-          );
-          const nextLoc = chooseValue(existing.locationOrUser, normalizeStr(incNode.locationOrUser), preferInc);
-          const nextRack = chooseValue(existing.rackLocation, normalizeStr(incNode.rackLocation), preferInc) || 'رک سوئیچ‌ها';
+          const clearIdleFields = preferInc && nextStatus === 'idle';
+          const nextTitle = clearIdleFields
+            ? ''
+            : chooseValue(existing.connectedDeviceTitle, normalizeStr(incNode.connectedDeviceTitle), preferInc);
+          const nextIp = clearIdleFields
+            ? ''
+            : chooseValue(existing.ipAddress, normalizeStr(incNode.ipAddress), preferInc);
+          const nextSecIp = clearIdleFields
+            ? ''
+            : chooseValue(existing.secondaryIpAddress || '', normalizeStr(incNode.secondaryIpAddress), preferInc);
+          const nextLoc = clearIdleFields
+            ? ''
+            : chooseValue(existing.locationOrUser, normalizeStr(incNode.locationOrUser), preferInc);
+          const nextRack =
+            chooseValue(existing.rackLocation, normalizeStr(incNode.rackLocation), preferInc) || 'رک سوئیچ‌ها';
           const nextAssetId =
             nextStatus === 'idle'
               ? null
@@ -1040,21 +1131,21 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
       const issueKeys = new Set(
         existingIssues.map(
           (iss) =>
-            `${normalizeStr(iss.serialNumber).toUpperCase()}|${collapseSpaces(iss.consumableName).toLowerCase()}|${collapseSpaces(iss.employeeName).toLowerCase()}|${iss.issuedAt}|${normalizeSyncConsumableActionType(iss.actionType)}|${iss.quantity}`
+            `${normalizeStr(iss.serialNumber).toUpperCase()}|${collapseSpaces(iss.consumableName).toLowerCase()}|${normalizeSyncWarehouseLabel(iss.employeeName).toLowerCase()}|${iss.issuedAt}|${normalizeSyncConsumableActionType(iss.actionType)}|${iss.quantity}`
         )
       );
 
       for (const incIss of snap.consumableIssues || []) {
         const cName = collapseSpaces(incIss.consumableName);
         const empName = normalizeSyncWarehouseLabel(incIss.employeeName);
-        const issuedAt = Number(incIss.issuedAt) || 0;
+        const effectiveIssuedAt = Number(incIss.issuedAt) || Date.now();
         const qty = Math.max(1, Number(incIss.quantity) || 1);
         const serial = normalizeStr(incIss.serialNumber);
         const actionType = normalizeSyncConsumableActionType(incIss.actionType);
         const fromEmp = normalizeSyncWarehouseLabel(incIss.fromEmployeeName) || 'انبار فناوری اطلاعات';
         if (!cName || !empName) continue;
 
-        const key = `${serial.toUpperCase()}|${cName.toLowerCase()}|${empName.toLowerCase()}|${issuedAt}|${actionType}|${qty}`;
+        const key = `${serial.toUpperCase()}|${cName.toLowerCase()}|${empName.toLowerCase()}|${effectiveIssuedAt}|${actionType}|${qty}`;
         if (issueKeys.has(key)) continue;
 
         const linkedCons = (serial ? consBySerial.get(serial.toUpperCase()) : undefined) || consByName.get(cName.toLowerCase());
@@ -1081,14 +1172,14 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
           linkedAsset?.id ?? null,
           aCode,
           normalizeStr(incIss.assetTitle),
-          issuedAt || Date.now(),
+          effectiveIssuedAt,
           normalizeStr(incIss.notes),
           serial || linkedCons?.serialNumber || '',
           actionType,
           fromEmp
         );
         issueKeys.add(key);
-        report.consumableIssuesAdded++;
+        report.consumableIssuesAdded = (report.consumableIssuesAdded ?? 0) + 1;
       }
 
       // 2g. Asset Transfers (dedup by (assetCode, transferDate, toLocation, transferReason))

@@ -236,28 +236,28 @@ function buildDefaultConfigOptions(): Array<{ category: string; itemGroup: strin
     }
   }
 
-  // JOB_ROLE (20 exact organizational roles with explicit unit categories)
+  // JOB_ROLE (20 exact organizational roles aligned with the 13 standard unit categories)
   const jobRoles: Array<[string, string]> = [
-    ['مدیریت شعبه', 'رئیس شعبه'],
-    ['مدیریت شعبه', 'معاون شعبه'],
+    ['مدیریت و سرپرستی', 'رئیس شعبه'],
+    ['مدیریت و سرپرستی', 'معاون شعبه'],
     ['فناوری اطلاعات', 'مسئول واحد فناوری اطلاعات'],
     ['فناوری اطلاعات', 'کارشناس فناوری اطلاعات'],
-    ['اداری', 'مسئول واحد اداری'],
-    ['اداری', 'کارشناس اداری'],
-    ['مالی', 'مسئول واحد مالی'],
-    ['مالی', 'کارشناس مالی'],
+    ['اداری و پشتیبانی', 'مسئول واحد اداری'],
+    ['اداری و پشتیبانی', 'کارشناس اداری'],
+    ['مالی و حسابداری', 'مسئول واحد مالی'],
+    ['مالی و حسابداری', 'کارشناس مالی'],
     ['اجرائیات', 'مسئول واحد اجرائیات'],
     ['اجرائیات', 'کارشناس اجرائیات'],
     ['وصول حق بیمه', 'مسئول واحد وصول حق بیمه'],
     ['وصول حق بیمه', 'کارشناس وصول حق بیمه'],
     ['وصول حق بیمه', 'مسئول مطالبات'],
-    ['فنی بیمه‌شدگان', 'مسئول واحد فنی بیمه‌شدگان'],
-    ['فنی بیمه‌شدگان', 'کارشناس فنی بیمه‌شدگان'],
-    ['فنی بیمه‌شدگان', 'مسئول تعهدات بیمه‌ای'],
-    ['نام‌نویسی', 'مسئول واحد نام‌نویسی'],
-    ['نام‌نویسی', 'کارشناس نام‌نویسی'],
-    ['بازرسی', 'مسئول واحد بازرسی'],
-    ['بازرسی', 'کارشناس بازرسی'],
+    ['امور فنی بیمه‌شدگان', 'مسئول واحد فنی بیمه‌شدگان'],
+    ['امور فنی بیمه‌شدگان', 'کارشناس فنی بیمه‌شدگان'],
+    ['امور فنی بیمه‌شدگان', 'مسئول تعهدات بیمه‌ای'],
+    ['نام‌نویسی و حساب‌های انفرادی', 'مسئول واحد نام‌نویسی'],
+    ['نام‌نویسی و حساب‌های انفرادی', 'کارشناس نام‌نویسی'],
+    ['بازرسی کارگاهی', 'مسئول واحد بازرسی'],
+    ['بازرسی کارگاهی', 'کارشناس بازرسی'],
   ];
   for (const [grp, title] of jobRoles) add('JOB_ROLE', grp, title);
 
@@ -829,6 +829,44 @@ export async function initDatabase(): Promise<void> {
       db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_hw_applied', '1')").run();
     });
     migrateV16HwTx();
+  }
+
+  // One-time v1.6 JOB_ROLE 13-category alignment migration (syncs desktop 11-category itemGroups with mobile 13-category standard)
+  const v16Roles13Flag = db.prepare("SELECT value FROM app_meta WHERE key = 'presets_v1_6_roles13_applied'").get() as
+    | { value: string }
+    | undefined;
+  if (!v16Roles13Flag) {
+    const legacyRoleGroupMap: Array<[string, string]> = [
+      ['مدیریت شعبه', 'مدیریت و سرپرستی'],
+      ['اداری', 'اداری و پشتیبانی'],
+      ['مالی', 'مالی و حسابداری'],
+      ['فنی بیمه‌شدگان', 'امور فنی بیمه‌شدگان'],
+      ['فنی بیمه شدگان', 'امور فنی بیمه‌شدگان'],
+      ['مستمری‌ها', 'مستمری ها'],
+      ['امور فنی مستمری‌ها', 'مستمری ها'],
+      ['درآمد و حق بیمه', 'وصول حق بیمه'],
+      ['نام‌نویسی', 'نام‌نویسی و حساب‌های انفرادی'],
+      ['نام نویسی', 'نام‌نویسی و حساب‌های انفرادی'],
+      ['بازرسی', 'بازرسی کارگاهی'],
+    ];
+    const migrateRoles13Tx = db.transaction(() => {
+      for (const [oldGrp, newGrp] of legacyRoleGroupMap) {
+        db.prepare(
+          "UPDATE OR IGNORE config_options SET itemGroup = ? WHERE category = 'JOB_ROLE' AND itemGroup = ?"
+        ).run(newGrp, oldGrp);
+        db.prepare("DELETE FROM config_options WHERE category = 'JOB_ROLE' AND itemGroup = ?").run(oldGrp);
+      }
+      const insertOpt = db.prepare(
+        'INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES (?, ?, ?)'
+      );
+      for (const opt of DEFAULT_CONFIG_OPTIONS) {
+        if (opt.category === 'JOB_ROLE') {
+          insertOpt.run(opt.category, opt.itemGroup, opt.optionValue);
+        }
+      }
+      db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_roles13_applied', '1')").run();
+    });
+    migrateRoles13Tx();
   }
 }
 

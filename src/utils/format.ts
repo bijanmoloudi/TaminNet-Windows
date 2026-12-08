@@ -131,14 +131,18 @@ export function buildAssetDisplayTitle(asset: Pick<
     ].filter(Boolean);
     return parts.join(' | ');
   }
+  const isServer =
+    (asset.category === 'کامپیوتر' || asset.category === 'تجهیزات شبکه') && asset.computerType === 'سرور';
   const typeLabel = asset.computerType
     ? asset.category === 'کامپیوتر'
       ? asset.computerType
       : `${asset.category} (${asset.computerType})`
     : asset.category;
+  const brandModel = [asset.brand, asset.model].filter(Boolean).join(' ');
   const parts = [
     typeLabel,
-    [asset.brand, asset.model].filter(Boolean).join(' '),
+    brandModel,
+    isServer && !brandModel && asset.cpuType ? asset.cpuType : '',
     asset.category === 'مانیتور' && asset.screenSize ? asset.screenSize : '',
     (asset.category === 'UPS' || asset.category === 'یو‌پی‌اس') && asset.powerRating ? asset.powerRating : '',
   ].filter(Boolean);
@@ -146,12 +150,14 @@ export function buildAssetDisplayTitle(asset: Pick<
 }
 
 export function buildAssetSpecSummary(asset: Asset): string {
-  const isCase = asset.category === 'کامپیوتر' && asset.computerType === 'کیس';
-  if (asset.category === 'کامپیوتر' || asset.category === 'تبلت و لپ‌تاپ') {
+  const isComputer = asset.category === 'کامپیوتر';
+  const isCase = isComputer && asset.computerType === 'کیس';
+  const isServer = (isComputer || asset.category === 'تجهیزات شبکه') && asset.computerType === 'سرور';
+  if (isComputer || asset.category === 'تبلت و لپ‌تاپ' || isServer) {
     const parts = [
       isCase && asset.caseName ? `کیس ${asset.caseName}` : '',
-      isCase && asset.motherboard ? `مادربورد ${asset.motherboard}` : '',
       !isCase && (asset.brand || asset.model) ? [asset.brand, asset.model].filter(Boolean).join(' ') : '',
+      asset.motherboard ? `مادربورد ${asset.motherboard}` : '',
       asset.cpuType ? [asset.cpuType, asset.cpuSeries].filter(Boolean).join(' ') : '',
       asset.ramSize ? `RAM ${asset.ramSize}` : '',
       asset.storageDetails ? asset.storageDetails : '',
@@ -177,6 +183,7 @@ export function sanitizeAssetByCategory<T extends Partial<Asset>>(input: T): T {
   const category = out.category || '';
   const isComputer = category === 'کامپیوتر';
   const isCase = isComputer && out.computerType === 'کیس';
+  const isServer = (isComputer || category === 'تجهیزات شبکه') && out.computerType === 'سرور';
   const isUps = category === 'UPS' || category === 'یو‌پی‌اس';
 
   if (out.assetCode !== undefined) {
@@ -204,7 +211,7 @@ export function sanitizeAssetByCategory<T extends Partial<Asset>>(input: T): T {
   }
 
   // NOTE: computerType stores universal Equipment SubType (زیرگروه) across all categories!
-  const isComputerFamily = isComputer || category === 'تبلت و لپ‌تاپ';
+  const isComputerFamily = isComputer || category === 'تبلت و لپ‌تاپ' || isServer;
   if (!isComputerFamily) {
     out.cpuType = '';
     out.cpuSeries = '';
@@ -212,9 +219,13 @@ export function sanitizeAssetByCategory<T extends Partial<Asset>>(input: T): T {
     out.storageDetails = '';
     out.motherboard = '';
     out.caseName = '';
-  } else if (!isCase) {
-    out.motherboard = '';
-    out.caseName = '';
+  } else {
+    if (!isCase) {
+      out.caseName = '';
+    }
+    if (!(isComputer || isServer)) {
+      out.motherboard = '';
+    }
   }
   if (isCase) {
     out.brand = '';

@@ -51,8 +51,23 @@ async function downloadFile(url: string, fallbackName: string, options?: Request
     }
     throw new Error(msg);
   }
+  const disposition = resp.headers.get('content-disposition') || '';
+  let resolvedName = fallbackName;
+  const utf8Match = disposition.match(/filename\*\s*=\s*UTF-8''([^;\r\n]+)/i);
+  if (utf8Match && utf8Match[1]) {
+    try {
+      resolvedName = decodeURIComponent(utf8Match[1].trim());
+    } catch {
+      resolvedName = fallbackName;
+    }
+  } else {
+    const asciiMatch = disposition.match(/filename\s*=\s*"?([^";\r\n]+)"?/i);
+    if (asciiMatch && asciiMatch[1]?.trim()) {
+      resolvedName = asciiMatch[1].trim();
+    }
+  }
   const ab = await resp.arrayBuffer();
-  const isExcel = fallbackName.toLowerCase().endsWith('.xlsx');
+  const isExcel = resolvedName.toLowerCase().endsWith('.xlsx');
   if (isExcel) {
     const bytes = new Uint8Array(ab);
     if (bytes.byteLength < 100 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
@@ -66,7 +81,7 @@ async function downloadFile(url: string, fallbackName: string, options?: Request
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = objectUrl;
-  link.download = fallbackName;
+  link.download = resolvedName;
   document.body.appendChild(link);
   link.click();
   link.remove();

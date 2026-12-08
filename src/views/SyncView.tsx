@@ -127,22 +127,22 @@ export function SyncView({ branch, onRefresh, onToast }: SyncViewProps) {
 
   const renderReportGrid = (rep: SyncMergeReport) => {
     const items: Array<[string, number]> = [
-      ['شعبه منطبق‌شده', rep.branchesMatched],
-      ['شعبه ایجادشده', rep.branchesCreated],
-      ['واحد افزوده‌شده', rep.locationsAdded],
-      ['همکار جدید', rep.employeesAdded],
-      ['همکار بروزرسانی‌شده', rep.employeesUpdated],
-      ['تجهیز جدید', rep.assetsAdded],
-      ['تجهیز بروزرسانی‌شده', rep.assetsUpdated],
-      ['پورت شبکه بروزرسانی‌شده', rep.nodesUpdated],
-      ['تیکت جدید', rep.ticketsAdded],
-      ['تیکت بروزرسانی‌شده', rep.ticketsUpdated],
-      ['مصرفی جدید', rep.consumablesAdded],
-      ['مصرفی بروزرسانی‌شده', rep.consumablesUpdated],
+      ['شعبه منطبق‌شده', rep.branchesMatched ?? rep.branchesProcessed ?? 0],
+      ['شعبه ایجادشده', rep.branchesCreated ?? rep.branchesAdded ?? 0],
+      ['واحد افزوده‌شده', rep.locationsAdded ?? 0],
+      ['همکار جدید', rep.employeesAdded ?? 0],
+      ['همکار بروزرسانی‌شده', rep.employeesUpdated ?? 0],
+      ['تجهیز جدید', rep.assetsAdded ?? 0],
+      ['تجهیز بروزرسانی‌شده', rep.assetsUpdated ?? 0],
+      ['پورت شبکه بروزرسانی‌شده', (rep.nodesUpdated ?? 0) + (rep.nodesAdded ?? 0)],
+      ['تیکت جدید', rep.ticketsAdded ?? 0],
+      ['تیکت بروزرسانی‌شده', rep.ticketsUpdated ?? 0],
+      ['مصرفی جدید', rep.consumablesAdded ?? 0],
+      ['مصرفی بروزرسانی‌شده', rep.consumablesUpdated ?? 0],
       ['سابقه تحویل مصرفی جدید', rep.consumableIssuesAdded ?? 0],
-      ['تاریخچه انتقال جدید', rep.transfersAdded],
-      ['لاگ سرویس جدید', rep.maintenanceLogsAdded],
-      ['تعاریف پایه جدید', rep.optionsAdded],
+      ['تاریخچه انتقال جدید', rep.transfersAdded ?? 0],
+      ['لاگ سرویس جدید', rep.maintenanceLogsAdded ?? 0],
+      ['تعاریف پایه جدید', rep.optionsAdded ?? 0],
     ];
     return (
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">

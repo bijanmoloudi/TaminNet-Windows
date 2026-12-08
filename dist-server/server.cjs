@@ -94803,6 +94803,9 @@ var HARDWARE_PRESETS = {
 };
 function resolveBrandItemGroup(category, subType) {
   const normCat = category === "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633" ? "UPS" : category;
+  if ((normCat === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" || normCat === "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647") && subType === "\u0633\u0631\u0648\u0631") {
+    return "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | \u0633\u0631\u0648\u0631";
+  }
   if (subType) {
     const subKey = `${normCat} | ${subType}`;
     if (BRANDS_BY_SUBTYPE[subKey]) return subKey;
@@ -95029,26 +95032,26 @@ function buildDefaultConfigOptions() {
     }
   }
   const jobRoles = [
-    ["\u0645\u062F\u06CC\u0631\u06CC\u062A \u0634\u0639\u0628\u0647", "\u0631\u0626\u06CC\u0633 \u0634\u0639\u0628\u0647"],
-    ["\u0645\u062F\u06CC\u0631\u06CC\u062A \u0634\u0639\u0628\u0647", "\u0645\u0639\u0627\u0648\u0646 \u0634\u0639\u0628\u0647"],
+    ["\u0645\u062F\u06CC\u0631\u06CC\u062A \u0648 \u0633\u0631\u067E\u0631\u0633\u062A\u06CC", "\u0631\u0626\u06CC\u0633 \u0634\u0639\u0628\u0647"],
+    ["\u0645\u062F\u06CC\u0631\u06CC\u062A \u0648 \u0633\u0631\u067E\u0631\u0633\u062A\u06CC", "\u0645\u0639\u0627\u0648\u0646 \u0634\u0639\u0628\u0647"],
     ["\u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A"],
     ["\u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A"],
-    ["\u0627\u062F\u0627\u0631\u06CC", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0627\u062F\u0627\u0631\u06CC"],
-    ["\u0627\u062F\u0627\u0631\u06CC", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0627\u062F\u0627\u0631\u06CC"],
-    ["\u0645\u0627\u0644\u06CC", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0645\u0627\u0644\u06CC"],
-    ["\u0645\u0627\u0644\u06CC", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0645\u0627\u0644\u06CC"],
+    ["\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0627\u062F\u0627\u0631\u06CC"],
+    ["\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0627\u062F\u0627\u0631\u06CC"],
+    ["\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0645\u0627\u0644\u06CC"],
+    ["\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0645\u0627\u0644\u06CC"],
     ["\u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A"],
     ["\u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A"],
     ["\u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647"],
     ["\u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647"],
     ["\u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647", "\u0645\u0633\u0626\u0648\u0644 \u0645\u0637\u0627\u0644\u0628\u0627\u062A"],
-    ["\u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646"],
-    ["\u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646"],
-    ["\u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", "\u0645\u0633\u0626\u0648\u0644 \u062A\u0639\u0647\u062F\u0627\u062A \u0628\u06CC\u0645\u0647\u200C\u0627\u06CC"],
-    ["\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC"],
-    ["\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC"],
-    ["\u0628\u0627\u0632\u0631\u0633\u06CC", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0628\u0627\u0632\u0631\u0633\u06CC"],
-    ["\u0628\u0627\u0632\u0631\u0633\u06CC", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0628\u0627\u0632\u0631\u0633\u06CC"]
+    ["\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646"],
+    ["\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646"],
+    ["\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", "\u0645\u0633\u0626\u0648\u0644 \u062A\u0639\u0647\u062F\u0627\u062A \u0628\u06CC\u0645\u0647\u200C\u0627\u06CC"],
+    ["\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC \u0648 \u062D\u0633\u0627\u0628\u200C\u0647\u0627\u06CC \u0627\u0646\u0641\u0631\u0627\u062F\u06CC", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC"],
+    ["\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC \u0648 \u062D\u0633\u0627\u0628\u200C\u0647\u0627\u06CC \u0627\u0646\u0641\u0631\u0627\u062F\u06CC", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC"],
+    ["\u0628\u0627\u0632\u0631\u0633\u06CC \u06A9\u0627\u0631\u06AF\u0627\u0647\u06CC", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0628\u0627\u0632\u0631\u0633\u06CC"],
+    ["\u0628\u0627\u0632\u0631\u0633\u06CC \u06A9\u0627\u0631\u06AF\u0627\u0647\u06CC", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0628\u0627\u0632\u0631\u0633\u06CC"]
   ];
   for (const [grp, title] of jobRoles) add("JOB_ROLE", grp, title);
   for (const r of DEFAULT_RACK_PRESETS) {
@@ -95551,6 +95554,40 @@ async function initDatabase() {
     });
     migrateV16HwTx();
   }
+  const v16Roles13Flag = db.prepare("SELECT value FROM app_meta WHERE key = 'presets_v1_6_roles13_applied'").get();
+  if (!v16Roles13Flag) {
+    const legacyRoleGroupMap = [
+      ["\u0645\u062F\u06CC\u0631\u06CC\u062A \u0634\u0639\u0628\u0647", "\u0645\u062F\u06CC\u0631\u06CC\u062A \u0648 \u0633\u0631\u067E\u0631\u0633\u062A\u06CC"],
+      ["\u0627\u062F\u0627\u0631\u06CC", "\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC"],
+      ["\u0645\u0627\u0644\u06CC", "\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC"],
+      ["\u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646"],
+      ["\u0641\u0646\u06CC \u0628\u06CC\u0645\u0647 \u0634\u062F\u06AF\u0627\u0646", "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646"],
+      ["\u0645\u0633\u062A\u0645\u0631\u06CC\u200C\u0647\u0627", "\u0645\u0633\u062A\u0645\u0631\u06CC \u0647\u0627"],
+      ["\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0645\u0633\u062A\u0645\u0631\u06CC\u200C\u0647\u0627", "\u0645\u0633\u062A\u0645\u0631\u06CC \u0647\u0627"],
+      ["\u062F\u0631\u0622\u0645\u062F \u0648 \u062D\u0642 \u0628\u06CC\u0645\u0647", "\u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647"],
+      ["\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC", "\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC \u0648 \u062D\u0633\u0627\u0628\u200C\u0647\u0627\u06CC \u0627\u0646\u0641\u0631\u0627\u062F\u06CC"],
+      ["\u0646\u0627\u0645 \u0646\u0648\u06CC\u0633\u06CC", "\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC \u0648 \u062D\u0633\u0627\u0628\u200C\u0647\u0627\u06CC \u0627\u0646\u0641\u0631\u0627\u062F\u06CC"],
+      ["\u0628\u0627\u0632\u0631\u0633\u06CC", "\u0628\u0627\u0632\u0631\u0633\u06CC \u06A9\u0627\u0631\u06AF\u0627\u0647\u06CC"]
+    ];
+    const migrateRoles13Tx = db.transaction(() => {
+      for (const [oldGrp, newGrp] of legacyRoleGroupMap) {
+        db.prepare(
+          "UPDATE OR IGNORE config_options SET itemGroup = ? WHERE category = 'JOB_ROLE' AND itemGroup = ?"
+        ).run(newGrp, oldGrp);
+        db.prepare("DELETE FROM config_options WHERE category = 'JOB_ROLE' AND itemGroup = ?").run(oldGrp);
+      }
+      const insertOpt = db.prepare(
+        "INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES (?, ?, ?)"
+      );
+      for (const opt of DEFAULT_CONFIG_OPTIONS) {
+        if (opt.category === "JOB_ROLE") {
+          insertOpt.run(opt.category, opt.itemGroup, opt.optionValue);
+        }
+      }
+      db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_roles13_applied', '1')").run();
+    });
+    migrateRoles13Tx();
+  }
 }
 function seedDefaultConfigOptions() {
   const insert = db.prepare(
@@ -95766,22 +95803,27 @@ function buildAssetDisplayTitle(asset) {
     ].filter(Boolean);
     return parts2.join(" | ");
   }
+  const isServer = (asset.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" || asset.category === "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647") && asset.computerType === "\u0633\u0631\u0648\u0631";
   const typeLabel = asset.computerType ? asset.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" ? asset.computerType : `${asset.category} (${asset.computerType})` : asset.category;
+  const brandModel = [asset.brand, asset.model].filter(Boolean).join(" ");
   const parts = [
     typeLabel,
-    [asset.brand, asset.model].filter(Boolean).join(" "),
+    brandModel,
+    isServer && !brandModel && asset.cpuType ? asset.cpuType : "",
     asset.category === "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631" && asset.screenSize ? asset.screenSize : "",
     (asset.category === "UPS" || asset.category === "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633") && asset.powerRating ? asset.powerRating : ""
   ].filter(Boolean);
   return parts.join(" | ");
 }
 function buildAssetSpecSummary(asset) {
-  const isCase = asset.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" && asset.computerType === "\u06A9\u06CC\u0633";
-  if (asset.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" || asset.category === "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E") {
+  const isComputer = asset.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631";
+  const isCase = isComputer && asset.computerType === "\u06A9\u06CC\u0633";
+  const isServer = (isComputer || asset.category === "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647") && asset.computerType === "\u0633\u0631\u0648\u0631";
+  if (isComputer || asset.category === "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E" || isServer) {
     const parts = [
       isCase && asset.caseName ? `\u06A9\u06CC\u0633 ${asset.caseName}` : "",
-      isCase && asset.motherboard ? `\u0645\u0627\u062F\u0631\u0628\u0648\u0631\u062F ${asset.motherboard}` : "",
       !isCase && (asset.brand || asset.model) ? [asset.brand, asset.model].filter(Boolean).join(" ") : "",
+      asset.motherboard ? `\u0645\u0627\u062F\u0631\u0628\u0648\u0631\u062F ${asset.motherboard}` : "",
       asset.cpuType ? [asset.cpuType, asset.cpuSeries].filter(Boolean).join(" ") : "",
       asset.ramSize ? `RAM ${asset.ramSize}` : "",
       asset.storageDetails ? asset.storageDetails : ""
@@ -95804,6 +95846,7 @@ function sanitizeAssetByCategory(input) {
   const category = out.category || "";
   const isComputer = category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631";
   const isCase = isComputer && out.computerType === "\u06A9\u06CC\u0633";
+  const isServer = (isComputer || category === "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647") && out.computerType === "\u0633\u0631\u0648\u0631";
   const isUps = category === "UPS" || category === "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633";
   if (out.assetCode !== void 0) {
     out.assetCode = normalizeAssetCode(out.assetCode);
@@ -95826,7 +95869,7 @@ function sanitizeAssetByCategory(input) {
   if (!supportsDualIp(category, out.computerType || "") || out.isNetworkEnabled === 0) {
     out.secondaryIpAddress = "";
   }
-  const isComputerFamily = isComputer || category === "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E";
+  const isComputerFamily = isComputer || category === "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E" || isServer;
   if (!isComputerFamily) {
     out.cpuType = "";
     out.cpuSeries = "";
@@ -95834,9 +95877,13 @@ function sanitizeAssetByCategory(input) {
     out.storageDetails = "";
     out.motherboard = "";
     out.caseName = "";
-  } else if (!isCase) {
-    out.motherboard = "";
-    out.caseName = "";
+  } else {
+    if (!isCase) {
+      out.caseName = "";
+    }
+    if (!(isComputer || isServer)) {
+      out.motherboard = "";
+    }
   }
   if (isCase) {
     out.brand = "";
@@ -95857,6 +95904,9 @@ function sanitizeAssetByCategory(input) {
 // server/syncEngine.ts
 function normalizeStr(s) {
   return String(s ?? "").trim();
+}
+function stripBranchPrefix(name) {
+  return collapseSpaces(name).replace(/^شعبه\s+/, "").trim();
 }
 function normalizeOptionalSubnet(s) {
   const t = normalizeStr(s);
@@ -95938,7 +95988,12 @@ function chooseValue(localVal, incomingVal, preferIncoming) {
 function exportBranchSnapshot(branchId) {
   const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
   if (!branch) return null;
-  const locations = db.prepare("SELECT name, floor, building, roomCode, isStorage, isDefault FROM locations WHERE branchId = ? ORDER BY id").all(branchId);
+  const rawLocations = db.prepare("SELECT name, floor, building, roomCode, isStorage, isDefault FROM locations WHERE branchId = ? ORDER BY id").all(branchId);
+  const locations = rawLocations.map((l2) => ({
+    ...l2,
+    isStorage: Boolean(l2.isStorage),
+    isDefault: Boolean(l2.isDefault)
+  }));
   const employees = db.prepare(
     "SELECT fullName, personnelNumber, nationalCode, defaultLocation, roleTitle, phoneNumber, extensionNumber, createdAt FROM employees WHERE branchId = ? ORDER BY id"
   ).all(branchId);
@@ -95951,6 +96006,7 @@ function exportBranchSnapshot(branchId) {
   ).all(branchId);
   const assets = rawAssets.map((a) => ({
     ...a,
+    isNetworkEnabled: Boolean(a.isNetworkEnabled),
     hasAssetTag: a.hasAssetTag !== 0 && a.hasAssetTag !== false,
     secondaryIpAddress: supportsDualIp(a.category, a.computerType) ? a.secondaryIpAddress || "" : ""
   }));
@@ -96096,15 +96152,24 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
     for (const snap of snapshots) {
       if (!snap || !snap.branch) continue;
       const b = snap.branch;
-      const code = normalizeStr(b.branchCode);
+      const code = toEnglishDigits(normalizeStr(b.branchCode));
       const name = collapseSpaces(b.branchName);
       if (!name && !code) continue;
       let existingBranch;
       if (code) {
         existingBranch = db.prepare("SELECT * FROM branches WHERE branchCode = ?").get(code);
+        if (!existingBranch) {
+          const allBranches = db.prepare("SELECT * FROM branches").all();
+          existingBranch = allBranches.find((br) => toEnglishDigits(normalizeStr(br.branchCode)) === code);
+        }
       }
       if (!existingBranch && name) {
         existingBranch = db.prepare("SELECT * FROM branches WHERE TRIM(branchName) = ?").get(name);
+        if (!existingBranch) {
+          const strippedInc = stripBranchPrefix(name);
+          const allBranches = db.prepare("SELECT * FROM branches").all();
+          existingBranch = allBranches.find((br) => stripBranchPrefix(br.branchName) === strippedInc);
+        }
       }
       let branchId;
       if (!existingBranch) {
@@ -96228,11 +96293,15 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
           report.employeesAdded++;
         } else {
           const preferInc = incomingAlwaysWins;
+          const incRole = normalizeStr(incEmp.roleTitle);
+          const localRole = normalizeStr(existing.roleTitle);
+          const shouldFillDefaultRole = !localAlwaysWins && (!localRole || localRole === "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0627\u062F\u0627\u0631\u06CC") && Boolean(incRole);
+          const prevFullName = existing.fullName;
           const nextFullName = chooseValue(existing.fullName, fullName, preferInc);
           const nextPNum = chooseValue(existing.personnelNumber, pNum, preferInc);
           const nextNCode = chooseValue(existing.nationalCode, nCode, preferInc);
           const nextLoc = chooseValue(existing.defaultLocation, normalizeStr(incEmp.defaultLocation), preferInc);
-          const nextRole = chooseValue(existing.roleTitle, normalizeStr(incEmp.roleTitle), preferInc);
+          const nextRole = shouldFillDefaultRole ? incRole : chooseValue(existing.roleTitle, incRole, preferInc);
           const nextPhone = chooseValue(existing.phoneNumber, normalizeStr(incEmp.phoneNumber), preferInc);
           const nextExt = chooseValue(existing.extensionNumber, normalizeStr(incEmp.extensionNumber), preferInc);
           const changed = nextFullName !== existing.fullName || nextPNum !== existing.personnelNumber || nextNCode !== existing.nationalCode || nextLoc !== existing.defaultLocation || nextRole !== existing.roleTitle || nextPhone !== existing.phoneNumber || nextExt !== existing.extensionNumber;
@@ -96240,6 +96309,29 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
             db.prepare(
               `UPDATE employees SET fullName=?, personnelNumber=?, nationalCode=?, defaultLocation=?, roleTitle=?, phoneNumber=?, extensionNumber=? WHERE id=?`
             ).run(nextFullName, nextPNum, nextNCode, nextLoc, nextRole, nextPhone, nextExt, existing.id);
+            if (prevFullName !== nextFullName) {
+              db.prepare("UPDATE assets SET currentEmployeeName = ? WHERE currentEmployeeId = ?").run(
+                nextFullName,
+                existing.id
+              );
+              db.prepare("UPDATE consumables SET currentEmployeeName = ? WHERE currentEmployeeId = ?").run(
+                nextFullName,
+                existing.id
+              );
+              const linkedNodes = db.prepare(
+                `SELECT n.id, n.locationOrUser FROM network_nodes n
+                   JOIN assets a ON a.id = n.connectedAssetId
+                   WHERE a.currentEmployeeId = ?`
+              ).all(existing.id);
+              for (const node of linkedNodes) {
+                if (node.locationOrUser && node.locationOrUser.includes(prevFullName)) {
+                  db.prepare("UPDATE network_nodes SET locationOrUser = ? WHERE id = ?").run(
+                    node.locationOrUser.replace(prevFullName, nextFullName),
+                    node.id
+                  );
+                }
+              }
+            }
             existing.fullName = nextFullName;
             existing.personnelNumber = nextPNum;
             existing.nationalCode = nextNCode;
@@ -96258,7 +96350,10 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
         assetByCode.set(normalizeAssetCode(a.assetCode), a);
       }
       for (const rawIncAsset of snap.assets || []) {
-        const incAsset = sanitizeAssetByCategory(rawIncAsset);
+        const incAsset = sanitizeAssetByCategory({
+          ...rawIncAsset,
+          isNetworkEnabled: rawIncAsset.isNetworkEnabled ? 1 : 0
+        });
         const codeKey = normalizeAssetCode(incAsset.assetCode || "");
         if (!codeKey) continue;
         const rawTag = rawIncAsset.hasAssetTag;
@@ -96325,9 +96420,21 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
             Number(incAsset.lastMaintenanceDate || 0)
           );
           const preferInc = incomingAlwaysWins || !localAlwaysWins && incFresh > localFresh;
-          const nextIsNet = preferInc ? incAsset.isNetworkEnabled ? 1 : existing.isNetworkEnabled : existing.isNetworkEnabled || (incAsset.isNetworkEnabled ? 1 : 0);
+          const incStatusStr = normalizeStr(incAsset.status);
+          const incReturnedOrScrap = incStatusStr.includes("\u0627\u0646\u0628\u0627\u0631") || incStatusStr.includes("\u0627\u0633\u0642\u0627\u0637");
+          const incEmpStr = normalizeStr(incAsset.currentEmployeeName);
+          const incLocStr = normalizeStr(incAsset.currentLocationName);
+          const incNodeStr = normalizeStr(incAsset.networkNode);
+          const incIpStr = normalizeStr(incAsset.ipAddress);
+          const incNetEnabled = Boolean(incAsset.isNetworkEnabled);
+          const nextIsNet = preferInc ? incNetEnabled ? 1 : 0 : existing.isNetworkEnabled || (incNetEnabled ? 1 : 0);
           const existingHasTag = existing.hasAssetTag !== 0 && existing.hasAssetTag !== false;
           const nextHasTag = preferInc ? parsedHasTag : existingHasTag;
+          const resolvedEmpName = preferInc ? incReturnedOrScrap ? "" : incEmpStr : chooseValue(existing.currentEmployeeName, incEmpStr, false);
+          const resolvedLocName = preferInc ? incLocStr || (incReturnedOrScrap ? "" : existing.currentLocationName) : chooseValue(existing.currentLocationName, incLocStr, false);
+          const resolvedNode = preferInc ? nextIsNet ? incNodeStr : "" : chooseValue(existing.networkNode, incNodeStr, false);
+          const resolvedIp = preferInc ? nextIsNet ? incIpStr : "" : chooseValue(existing.ipAddress, incIpStr, false);
+          const resolvedSecIp = preferInc ? nextIsNet ? incSecIp : "" : chooseValue(existing.secondaryIpAddress || "", incSecIp, false);
           const merged = sanitizeAssetByCategory({
             category: chooseValue(existing.category, normalizeStr(incAsset.category), preferInc),
             computerType: chooseValue(existing.computerType, normalizeStr(incAsset.computerType), preferInc),
@@ -96342,27 +96449,23 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
             caseName: chooseValue(existing.caseName, normalizeStr(incAsset.caseName), preferInc),
             powerRating: chooseValue(existing.powerRating, normalizeStr(incAsset.powerRating), preferInc),
             serialNumber: chooseValue(existing.serialNumber, normalizeStr(incAsset.serialNumber), preferInc),
-            networkNode: chooseValue(existing.networkNode, normalizeStr(incAsset.networkNode), preferInc),
-            ipAddress: chooseValue(existing.ipAddress, normalizeStr(incAsset.ipAddress), preferInc),
-            secondaryIpAddress: chooseValue(
-              existing.secondaryIpAddress || "",
-              incSecIp,
-              preferInc
-            ),
+            networkNode: resolvedNode,
+            ipAddress: resolvedIp,
+            secondaryIpAddress: resolvedSecIp,
             macAddress: chooseValue(existing.macAddress, normalizeStr(incAsset.macAddress), preferInc),
             voipExtension: chooseValue(existing.voipExtension, normalizeStr(incAsset.voipExtension), preferInc),
             isNetworkEnabled: nextIsNet,
-            status: chooseValue(existing.status, normalizeStr(incAsset.status), preferInc),
-            currentEmployeeName: chooseValue(existing.currentEmployeeName, normalizeStr(incAsset.currentEmployeeName), preferInc),
-            currentLocationName: chooseValue(existing.currentLocationName, normalizeStr(incAsset.currentLocationName), preferInc),
+            status: chooseValue(existing.status, incStatusStr, preferInc),
+            currentEmployeeName: resolvedEmpName,
+            currentLocationName: resolvedLocName,
             notes: chooseValue(existing.notes, normalizeStr(incAsset.notes), preferInc)
           });
-          const nextAssigned = preferInc ? incAsset.assignedDate ?? existing.assignedDate : existing.assignedDate ?? incAsset.assignedDate ?? null;
+          const nextAssigned = preferInc ? incReturnedOrScrap ? null : incAsset.assignedDate ?? existing.assignedDate : existing.assignedDate ?? incAsset.assignedDate ?? null;
           const nextMaint = Math.max(existing.lastMaintenanceDate || 0, incAsset.lastMaintenanceDate || 0) || null;
           const nextEmpId = merged.currentEmployeeName ? empByName.get(collapseSpaces(merged.currentEmployeeName))?.id ?? existing.currentEmployeeId : null;
           const nextSecIp = supportsDualIp(merged.category || "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631", merged.computerType || "") ? merged.secondaryIpAddress || "" : "";
           const nextUpdatedAt = Math.max(Number(existing.updatedAt || 0), Number(incAsset.updatedAt || 0)) || Date.now();
-          const changed = merged.category !== existing.category || merged.computerType !== existing.computerType || merged.brand !== existing.brand || merged.model !== existing.model || merged.screenSize !== existing.screenSize || merged.cpuType !== existing.cpuType || merged.cpuSeries !== existing.cpuSeries || merged.ramSize !== existing.ramSize || merged.storageDetails !== existing.storageDetails || merged.caseName !== existing.caseName || merged.motherboard !== existing.motherboard || merged.powerRating !== existing.powerRating || merged.serialNumber !== existing.serialNumber || merged.networkNode !== existing.networkNode || merged.ipAddress !== existing.ipAddress || nextSecIp !== (existing.secondaryIpAddress || "") || merged.macAddress !== existing.macAddress || merged.voipExtension !== existing.voipExtension || nextIsNet !== existing.isNetworkEnabled || nextHasTag !== existingHasTag || merged.status !== existing.status || merged.currentEmployeeName !== existing.currentEmployeeName || merged.currentLocationName !== existing.currentLocationName || merged.notes !== existing.notes;
+          const changed = merged.category !== existing.category || merged.computerType !== existing.computerType || merged.brand !== existing.brand || merged.model !== existing.model || merged.screenSize !== existing.screenSize || merged.cpuType !== existing.cpuType || merged.cpuSeries !== existing.cpuSeries || merged.ramSize !== existing.ramSize || merged.storageDetails !== existing.storageDetails || merged.caseName !== existing.caseName || merged.motherboard !== existing.motherboard || merged.powerRating !== existing.powerRating || merged.serialNumber !== existing.serialNumber || merged.networkNode !== existing.networkNode || merged.ipAddress !== existing.ipAddress || nextSecIp !== (existing.secondaryIpAddress || "") || merged.macAddress !== existing.macAddress || merged.voipExtension !== existing.voipExtension || nextIsNet !== existing.isNetworkEnabled || nextHasTag !== existingHasTag || merged.status !== existing.status || merged.currentEmployeeName !== existing.currentEmployeeName || merged.currentLocationName !== existing.currentLocationName || nextAssigned !== existing.assignedDate || nextMaint !== existing.lastMaintenanceDate || merged.notes !== existing.notes;
           if (changed) {
             db.prepare(
               `UPDATE assets SET
@@ -96449,16 +96552,14 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
           );
           report.nodesUpdated++;
         } else {
-          const preferInc = incomingAlwaysWins || !localAlwaysWins && rankNodeStatus(incStatus) > rankNodeStatus(existing.status);
+          const assetDetached = incStatus === "idle" && existing.connectedAssetId !== null && !assetByNodeCode.has(code2);
+          const preferInc = incomingAlwaysWins || !localAlwaysWins && (rankNodeStatus(incStatus) > rankNodeStatus(existing.status) || assetDetached);
           const nextStatus = preferInc ? incStatus : existing.status;
-          const nextTitle = chooseValue(existing.connectedDeviceTitle, normalizeStr(incNode.connectedDeviceTitle), preferInc);
-          const nextIp = chooseValue(existing.ipAddress, normalizeStr(incNode.ipAddress), preferInc);
-          const nextSecIp = chooseValue(
-            existing.secondaryIpAddress || "",
-            normalizeStr(incNode.secondaryIpAddress),
-            preferInc
-          );
-          const nextLoc = chooseValue(existing.locationOrUser, normalizeStr(incNode.locationOrUser), preferInc);
+          const clearIdleFields = preferInc && nextStatus === "idle";
+          const nextTitle = clearIdleFields ? "" : chooseValue(existing.connectedDeviceTitle, normalizeStr(incNode.connectedDeviceTitle), preferInc);
+          const nextIp = clearIdleFields ? "" : chooseValue(existing.ipAddress, normalizeStr(incNode.ipAddress), preferInc);
+          const nextSecIp = clearIdleFields ? "" : chooseValue(existing.secondaryIpAddress || "", normalizeStr(incNode.secondaryIpAddress), preferInc);
+          const nextLoc = clearIdleFields ? "" : chooseValue(existing.locationOrUser, normalizeStr(incNode.locationOrUser), preferInc);
           const nextRack = chooseValue(existing.rackLocation, normalizeStr(incNode.rackLocation), preferInc) || "\u0631\u06A9 \u0633\u0648\u0626\u06CC\u0686\u200C\u0647\u0627";
           const nextAssetId = nextStatus === "idle" ? null : preferInc ? resolvedAssetId ?? existing.connectedAssetId ?? null : existing.connectedAssetId ?? resolvedAssetId ?? null;
           if (nextStatus !== existing.status || nextAssetId !== existing.connectedAssetId || nextTitle !== existing.connectedDeviceTitle || nextIp !== existing.ipAddress || nextSecIp !== (existing.secondaryIpAddress || "") || nextLoc !== existing.locationOrUser || nextRack !== existing.rackLocation) {
@@ -96654,19 +96755,19 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
       const existingIssues = db.prepare("SELECT serialNumber, consumableName, employeeName, issuedAt, actionType, quantity FROM consumable_issues WHERE branchId = ?").all(branchId);
       const issueKeys = new Set(
         existingIssues.map(
-          (iss) => `${normalizeStr(iss.serialNumber).toUpperCase()}|${collapseSpaces(iss.consumableName).toLowerCase()}|${collapseSpaces(iss.employeeName).toLowerCase()}|${iss.issuedAt}|${normalizeSyncConsumableActionType(iss.actionType)}|${iss.quantity}`
+          (iss) => `${normalizeStr(iss.serialNumber).toUpperCase()}|${collapseSpaces(iss.consumableName).toLowerCase()}|${normalizeSyncWarehouseLabel(iss.employeeName).toLowerCase()}|${iss.issuedAt}|${normalizeSyncConsumableActionType(iss.actionType)}|${iss.quantity}`
         )
       );
       for (const incIss of snap.consumableIssues || []) {
         const cName = collapseSpaces(incIss.consumableName);
         const empName = normalizeSyncWarehouseLabel(incIss.employeeName);
-        const issuedAt = Number(incIss.issuedAt) || 0;
+        const effectiveIssuedAt = Number(incIss.issuedAt) || Date.now();
         const qty = Math.max(1, Number(incIss.quantity) || 1);
         const serial = normalizeStr(incIss.serialNumber);
         const actionType = normalizeSyncConsumableActionType(incIss.actionType);
         const fromEmp = normalizeSyncWarehouseLabel(incIss.fromEmployeeName) || "\u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A";
         if (!cName || !empName) continue;
-        const key = `${serial.toUpperCase()}|${cName.toLowerCase()}|${empName.toLowerCase()}|${issuedAt}|${actionType}|${qty}`;
+        const key = `${serial.toUpperCase()}|${cName.toLowerCase()}|${empName.toLowerCase()}|${effectiveIssuedAt}|${actionType}|${qty}`;
         if (issueKeys.has(key)) continue;
         const linkedCons = (serial ? consBySerial.get(serial.toUpperCase()) : void 0) || consByName.get(cName.toLowerCase());
         const linkedEmp = empByName.get(empName);
@@ -96691,14 +96792,14 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
           linkedAsset?.id ?? null,
           aCode,
           normalizeStr(incIss.assetTitle),
-          issuedAt || Date.now(),
+          effectiveIssuedAt,
           normalizeStr(incIss.notes),
           serial || linkedCons?.serialNumber || "",
           actionType,
           fromEmp
         );
         issueKeys.add(key);
-        report.consumableIssuesAdded++;
+        report.consumableIssuesAdded = (report.consumableIssuesAdded ?? 0) + 1;
       }
       const existingTransfers = db.prepare("SELECT assetCode, transferDate, toLocation, transferReason FROM asset_transfers WHERE branchId = ?").all(branchId);
       const transferKeys = new Set(
@@ -96959,7 +97060,6 @@ async function generateAssetsReportBuffer(branch, assets) {
     { header: "\u0646\u0648\u062F \u0634\u0628\u06A9\u0647", key: "networkNode", width: 11 },
     { header: "\u0622\u062F\u0631\u0633 IP \u0627\u0648\u0644", key: "ipAddress", width: 15 },
     { header: "\u0622\u062F\u0631\u0633 IP \u062F\u0648\u0645", key: "secondaryIpAddress", width: 15 },
-    { header: "MAC", key: "macAddress", width: 17 },
     { header: "\u062F\u0627\u062E\u0644\u06CC VoIP", key: "voipExtension", width: 11 },
     { header: "\u0648\u0636\u0639\u06CC\u062A \u0641\u0639\u0644\u06CC", key: "status", width: 15 },
     { header: "\u062A\u0627\u0631\u06CC\u062E \u062A\u062D\u0648\u06CC\u0644", key: "assignedDate", width: 13 },
@@ -96978,7 +97078,6 @@ async function generateAssetsReportBuffer(branch, assets) {
     { header: "\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647", key: "currentEmployeeName", width: 18 },
     { header: "\u0646\u0648\u062F \u0634\u0628\u06A9\u0647", key: "networkNode", width: 11 },
     { header: "\u0622\u062F\u0631\u0633 IP", key: "ipAddress", width: 15 },
-    { header: "MAC", key: "macAddress", width: 17 },
     { header: "\u062F\u0627\u062E\u0644\u06CC VoIP", key: "voipExtension", width: 11 },
     { header: "\u0648\u0636\u0639\u06CC\u062A \u0641\u0639\u0644\u06CC", key: "status", width: 15 },
     { header: "\u062A\u0627\u0631\u06CC\u062E \u062A\u062D\u0648\u06CC\u0644", key: "assignedDate", width: 13 },
@@ -97011,7 +97110,6 @@ async function generateAssetsReportBuffer(branch, assets) {
       networkNode: a.networkNode || "\u2014",
       ipAddress: a.ipAddress || "\u2014",
       ...hasDualIp ? { secondaryIpAddress: secIpDisplay } : {},
-      macAddress: a.macAddress || "\u2014",
       voipExtension: a.voipExtension || "\u2014",
       status: a.status,
       assignedDate: formatJalali(a.assignedDate, true),
@@ -97021,8 +97119,8 @@ async function generateAssetsReportBuffer(branch, assets) {
     styleDataRow(
       r,
       idx,
-      hasDualIp ? [2, 8, 12, 13, 14, 15, 16] : [2, 8, 12, 13, 14, 15],
-      hasDualIp ? [3, 17] : [3, 16]
+      hasDualIp ? [2, 8, 12, 13, 14, 15] : [2, 8, 12, 13, 14],
+      hasDualIp ? [3, 16] : [3, 15]
     );
   });
   const arrayBuffer = await wb.xlsx.writeBuffer();
@@ -97240,32 +97338,39 @@ async function generateMaintenanceReportBuffer(branch, tickets) {
     { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
     { header: "\u0634\u0645\u0627\u0631\u0647 \u062A\u06CC\u06A9\u062A", key: "ticketNumber", width: 17 },
     { header: "\u06A9\u062F \u0627\u0645\u0648\u0627\u0644", key: "assetCode", width: 15 },
-    { header: "\u0639\u0646\u0648\u0627\u0646 \u062A\u062C\u0647\u06CC\u0632", key: "assetTitle", width: 25 },
-    { header: "\u0634\u0631\u062D \u0627\u06CC\u0631\u0627\u062F", key: "issueDescription", width: 32 },
-    { header: "\u0646\u0648\u0639 \u062A\u0639\u0645\u06CC\u0631", key: "repairType", width: 18 },
-    { header: "\u0645\u0631\u06A9\u0632 \u062A\u0639\u0645\u06CC\u0631", key: "vendorOrServiceCenter", width: 22 },
-    { header: "\u0627\u0648\u0644\u0648\u06CC\u062A", key: "priority", width: 12 },
-    { header: "\u0648\u0636\u0639\u06CC\u062A", key: "status", width: 16 },
+    { header: "\u0639\u0646\u0648\u0627\u0646 \u062A\u062C\u0647\u06CC\u0632", key: "assetTitle", width: 24 },
+    { header: "\u06A9\u0627\u0631\u0628\u0631 \u0648 \u0648\u0627\u062D\u062F", key: "holderInfo", width: 22 },
+    { header: "\u0634\u0631\u062D \u0627\u06CC\u0631\u0627\u062F", key: "issueDescription", width: 30 },
+    { header: "\u0646\u0648\u0639 \u062A\u0639\u0645\u06CC\u0631", key: "repairType", width: 16 },
+    { header: "\u0645\u062D\u0644 \u062A\u0639\u0645\u06CC\u0631", key: "repairLocation", width: 15 },
+    { header: "\u0645\u0631\u06A9\u0632 \u062A\u0639\u0645\u06CC\u0631", key: "vendorOrServiceCenter", width: 20 },
+    { header: "\u0627\u0648\u0644\u0648\u06CC\u062A", key: "priority", width: 11 },
+    { header: "\u0648\u0636\u0639\u06CC\u062A", key: "status", width: 15 },
     { header: "\u062A\u0627\u0631\u06CC\u062E \u0627\u0631\u0633\u0627\u0644", key: "sentDate", width: 13 },
     { header: "\u062A\u0627\u0631\u06CC\u062E \u0628\u0627\u0632\u06AF\u0634\u062A", key: "returnDate", width: 13 },
-    { header: "\u0647\u0632\u06CC\u0646\u0647 (\u062A\u0648\u0645\u0627\u0646)", key: "costAmount", width: 16 }
+    { header: "\u0647\u0632\u06CC\u0646\u0647 (\u062A\u0648\u0645\u0627\u0646)", key: "costAmount", width: 15 },
+    { header: "\u0627\u0642\u062F\u0627\u0645\u0627\u062A \u0627\u0646\u062C\u0627\u0645\u200C\u0634\u062F\u0647", key: "solutionNotes", width: 28 }
   ]);
   tickets.forEach((t, idx) => {
+    const holderInfo = [t.employeeName, t.locationName].filter(Boolean).join(" - ") || "\u2014";
     const r = ws.addRow({
       rowNum: toPersianDigits(idx + 1),
       ticketNumber: t.ticketNumber,
       assetCode: t.assetCode || "\u2014",
       assetTitle: t.assetTitle || "\u2014",
+      holderInfo,
       issueDescription: t.issueDescription,
       repairType: t.repairType || "\u2014",
+      repairLocation: t.repairLocation || "\u2014",
       vendorOrServiceCenter: t.vendorOrServiceCenter || "\u2014",
       priority: t.priority,
       status: t.status,
       sentDate: formatJalali(t.sentDate, true),
       returnDate: formatJalali(t.returnDate, true),
-      costAmount: t.costAmount ? toPersianDigits(Math.round(t.costAmount).toLocaleString("en-US")) : "\u06F0"
+      costAmount: t.costAmount ? toPersianDigits(Math.round(t.costAmount).toLocaleString("en-US")) : "\u06F0",
+      solutionNotes: t.solutionNotes || "\u2014"
     });
-    styleDataRow(r, idx, [2, 3], [8, 9]);
+    styleDataRow(r, idx, [2, 3], [10, 11]);
   });
   const arrayBuffer = await wb.xlsx.writeBuffer();
   return Buffer.from(new Uint8Array(arrayBuffer));
@@ -97317,7 +97422,7 @@ async function generateNetworkReportBuffer(branch, nodes) {
   const arrayBuffer = await wb.xlsx.writeBuffer();
   return Buffer.from(new Uint8Array(arrayBuffer));
 }
-async function generateConsumablesReportBuffer(branch, consumables, _issues = []) {
+async function generateConsumablesReportBuffer(branch, consumables) {
   const wb = new import_exceljs.default.Workbook();
   wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
   wb.created = /* @__PURE__ */ new Date();
@@ -97355,7 +97460,7 @@ async function generateConsumablesReportBuffer(branch, consumables, _issues = []
       updatedAt: formatJalali(c.updatedAt, true),
       notes: c.notes || "\u2014"
     });
-    styleDataRow(r, idx, [2, 5, 6, 8, 12], [9]);
+    styleDataRow(r, idx, [2, 5, 6, 8], [9]);
   });
   const arrayBuffer = await wb.xlsx.writeBuffer();
   return Buffer.from(new Uint8Array(arrayBuffer));
@@ -97636,7 +97741,6 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
     { header: "\u0646\u0648\u062F \u0634\u0628\u06A9\u0647", key: "networkNode", width: 11 },
     { header: "\u0622\u062F\u0631\u0633 IP \u0627\u0648\u0644", key: "ipAddress", width: 15 },
     { header: "\u0622\u062F\u0631\u0633 IP \u062F\u0648\u0645", key: "secondaryIpAddress", width: 15 },
-    { header: "MAC", key: "macAddress", width: 17 },
     { header: "\u062F\u0627\u062E\u0644\u06CC VoIP", key: "voipExtension", width: 11 },
     { header: "\u0648\u0636\u0639\u06CC\u062A \u0641\u0639\u0644\u06CC", key: "status", width: 15 },
     { header: "\u062A\u0627\u0631\u06CC\u062E \u062A\u062D\u0648\u06CC\u0644", key: "assignedDate", width: 13 },
@@ -97655,7 +97759,6 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
     { header: "\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647", key: "currentEmployeeName", width: 18 },
     { header: "\u0646\u0648\u062F \u0634\u0628\u06A9\u0647", key: "networkNode", width: 11 },
     { header: "\u0622\u062F\u0631\u0633 IP", key: "ipAddress", width: 15 },
-    { header: "MAC", key: "macAddress", width: 17 },
     { header: "\u062F\u0627\u062E\u0644\u06CC VoIP", key: "voipExtension", width: 11 },
     { header: "\u0648\u0636\u0639\u06CC\u062A \u0641\u0639\u0644\u06CC", key: "status", width: 15 },
     { header: "\u062A\u0627\u0631\u06CC\u062E \u062A\u062D\u0648\u06CC\u0644", key: "assignedDate", width: 13 },
@@ -97688,7 +97791,6 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
       networkNode: a.networkNode || "\u2014",
       ipAddress: a.ipAddress || "\u2014",
       ...hasDualAssetIp ? { secondaryIpAddress: secIpDisplay } : {},
-      macAddress: a.macAddress || "\u2014",
       voipExtension: a.voipExtension || "\u2014",
       status: a.status,
       assignedDate: formatJalali(a.assignedDate, true),
@@ -97697,8 +97799,8 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
     styleDataRow(
       r,
       idx,
-      hasDualAssetIp ? [2, 8, 12, 13, 14, 15, 16] : [2, 8, 12, 13, 14, 15],
-      hasDualAssetIp ? [3, 17] : [3, 16]
+      hasDualAssetIp ? [2, 8, 12, 13, 14, 15] : [2, 8, 12, 13, 14],
+      hasDualAssetIp ? [3, 16] : [3, 15]
     );
   });
   const hasDualNodeIp = Boolean((branch.secondarySubnetPrefix || "").trim()) || nodes.some((n) => Boolean((n.secondaryIpAddress || "").trim()));
@@ -97745,32 +97847,39 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
     { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
     { header: "\u0634\u0645\u0627\u0631\u0647 \u062A\u06CC\u06A9\u062A", key: "ticketNumber", width: 17 },
     { header: "\u06A9\u062F \u0627\u0645\u0648\u0627\u0644", key: "assetCode", width: 15 },
-    { header: "\u0639\u0646\u0648\u0627\u0646 \u062A\u062C\u0647\u06CC\u0632", key: "assetTitle", width: 25 },
-    { header: "\u0634\u0631\u062D \u0627\u06CC\u0631\u0627\u062F", key: "issueDescription", width: 32 },
-    { header: "\u0646\u0648\u0639 \u062A\u0639\u0645\u06CC\u0631", key: "repairType", width: 18 },
-    { header: "\u0645\u0631\u06A9\u0632 \u062A\u0639\u0645\u06CC\u0631", key: "vendorOrServiceCenter", width: 22 },
-    { header: "\u0627\u0648\u0644\u0648\u06CC\u062A", key: "priority", width: 12 },
-    { header: "\u0648\u0636\u0639\u06CC\u062A", key: "status", width: 16 },
+    { header: "\u0639\u0646\u0648\u0627\u0646 \u062A\u062C\u0647\u06CC\u0632", key: "assetTitle", width: 24 },
+    { header: "\u06A9\u0627\u0631\u0628\u0631 \u0648 \u0648\u0627\u062D\u062F", key: "holderInfo", width: 22 },
+    { header: "\u0634\u0631\u062D \u0627\u06CC\u0631\u0627\u062F", key: "issueDescription", width: 30 },
+    { header: "\u0646\u0648\u0639 \u062A\u0639\u0645\u06CC\u0631", key: "repairType", width: 16 },
+    { header: "\u0645\u062D\u0644 \u062A\u0639\u0645\u06CC\u0631", key: "repairLocation", width: 15 },
+    { header: "\u0645\u0631\u06A9\u0632 \u062A\u0639\u0645\u06CC\u0631", key: "vendorOrServiceCenter", width: 20 },
+    { header: "\u0627\u0648\u0644\u0648\u06CC\u062A", key: "priority", width: 11 },
+    { header: "\u0648\u0636\u0639\u06CC\u062A", key: "status", width: 15 },
     { header: "\u062A\u0627\u0631\u06CC\u062E \u0627\u0631\u0633\u0627\u0644", key: "sentDate", width: 13 },
     { header: "\u062A\u0627\u0631\u06CC\u062E \u0628\u0627\u0632\u06AF\u0634\u062A", key: "returnDate", width: 13 },
-    { header: "\u0647\u0632\u06CC\u0646\u0647 (\u062A\u0648\u0645\u0627\u0646)", key: "costAmount", width: 16 }
+    { header: "\u0647\u0632\u06CC\u0646\u0647 (\u062A\u0648\u0645\u0627\u0646)", key: "costAmount", width: 15 },
+    { header: "\u0627\u0642\u062F\u0627\u0645\u0627\u062A \u0627\u0646\u062C\u0627\u0645\u200C\u0634\u062F\u0647", key: "solutionNotes", width: 28 }
   ]);
   tickets.forEach((t, idx) => {
+    const holderInfo = [t.employeeName, t.locationName].filter(Boolean).join(" - ") || "\u2014";
     const r = wsTickets.addRow({
       rowNum: toPersianDigits(idx + 1),
       ticketNumber: t.ticketNumber,
       assetCode: t.assetCode || "\u2014",
       assetTitle: t.assetTitle || "\u2014",
+      holderInfo,
       issueDescription: t.issueDescription,
       repairType: t.repairType || "\u2014",
+      repairLocation: t.repairLocation || "\u2014",
       vendorOrServiceCenter: t.vendorOrServiceCenter || "\u2014",
       priority: t.priority,
       status: t.status,
       sentDate: formatJalali(t.sentDate, true),
       returnDate: formatJalali(t.returnDate, true),
-      costAmount: t.costAmount ? toPersianDigits(Math.round(t.costAmount).toLocaleString("en-US")) : "\u06F0"
+      costAmount: t.costAmount ? toPersianDigits(Math.round(t.costAmount).toLocaleString("en-US")) : "\u06F0",
+      solutionNotes: t.solutionNotes || "\u2014"
     });
-    styleDataRow(r, idx, [2, 3], [8, 9]);
+    styleDataRow(r, idx, [2, 3], [10, 11]);
   });
   const { ws: wsCons } = initOfficialLandscapeSheet(wb, "\u0627\u0646\u0628\u0627\u0631 \u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC", "\u06AF\u0632\u0627\u0631\u0634 \u0627\u0646\u0628\u0627\u0631 \u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC \u0633\u0631\u06CC\u0627\u0644\u200C\u062F\u0627\u0631 \u0634\u0639\u0628\u0647", branch, [
     { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
@@ -97806,7 +97915,7 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
       updatedAt: formatJalali(c.updatedAt, true),
       notes: c.notes || "\u2014"
     });
-    styleDataRow(r, idx, [2, 5, 6, 8, 12], [9]);
+    styleDataRow(r, idx, [2, 5, 6, 8], [9]);
   });
   const { ws: wsIssues } = initOfficialLandscapeSheet(
     wb,
@@ -97905,13 +98014,13 @@ async function parseEmployeesFromExcel(buffer) {
   const colMap = {};
   headerRow.eachCell((cell, colNumber) => {
     const text = String(cell.value ?? "").trim().toLowerCase();
-    if (text.includes("\u0646\u0627\u0645") || text.includes("fullname") || text.includes("name")) colMap.fullName = colNumber;
-    else if (text.includes("\u067E\u0631\u0633\u0646\u0644\u06CC") || text.includes("personnel")) colMap.personnelNumber = colNumber;
+    if (text.includes("\u067E\u0631\u0633\u0646\u0644\u06CC") || text.includes("personnel")) colMap.personnelNumber = colNumber;
     else if (text.includes("\u0645\u0644\u06CC") || text.includes("national")) colMap.nationalCode = colNumber;
     else if (text.includes("\u062F\u0627\u062E\u0644\u06CC") || text.includes("ext")) colMap.extensionNumber = colNumber;
     else if (text.includes("\u0648\u0627\u062D\u062F") || text.includes("\u0627\u062A\u0627\u0642") || text.includes("location")) colMap.defaultLocation = colNumber;
     else if (text.includes("\u0633\u0645\u062A") || text.includes("role")) colMap.roleTitle = colNumber;
     else if (text.includes("\u0645\u0648\u0628\u0627\u06CC\u0644") || text.includes("\u062A\u0645\u0627\u0633") || text.includes("\u062A\u0644\u0641\u0646") || text.includes("phone")) colMap.phoneNumber = colNumber;
+    else if (text.includes("\u0646\u0627\u0645") || text.includes("fullname") || text.includes("name")) colMap.fullName = colNumber;
   });
   const idxFullName = colMap.fullName || 1;
   const idxPers = colMap.personnelNumber || 2;
@@ -97923,7 +98032,16 @@ async function parseEmployeesFromExcel(buffer) {
   const cellText = (row, col) => {
     const val = row.getCell(col).value;
     if (val === null || val === void 0) return "";
-    if (typeof val === "object" && "text" in val) return String(val.text ?? "").trim();
+    if (typeof val === "object") {
+      if ("result" in val) {
+        const res = val.result;
+        return res === null || res === void 0 ? "" : String(res).trim();
+      }
+      if ("text" in val) return String(val.text ?? "").trim();
+      if ("richText" in val && Array.isArray(val.richText)) {
+        return val.richText.map((part) => part.text ?? "").join("").trim();
+      }
+    }
     return String(val).trim();
   };
   const results = [];
@@ -97980,13 +98098,13 @@ function parseEmployeesFromCsv(buffer) {
   const headers = splitCsvLine(firstLine, delimiter).map((h) => h.toLowerCase());
   const colMap = {};
   headers.forEach((text, idx) => {
-    if (text.includes("\u0646\u0627\u0645") || text.includes("fullname") || text.includes("name")) colMap.fullName = idx;
-    else if (text.includes("\u067E\u0631\u0633\u0646\u0644\u06CC") || text.includes("personnel")) colMap.personnelNumber = idx;
+    if (text.includes("\u067E\u0631\u0633\u0646\u0644\u06CC") || text.includes("personnel")) colMap.personnelNumber = idx;
     else if (text.includes("\u0645\u0644\u06CC") || text.includes("national")) colMap.nationalCode = idx;
     else if (text.includes("\u062F\u0627\u062E\u0644\u06CC") || text.includes("ext")) colMap.extensionNumber = idx;
     else if (text.includes("\u0648\u0627\u062D\u062F") || text.includes("\u0627\u062A\u0627\u0642") || text.includes("location")) colMap.defaultLocation = idx;
     else if (text.includes("\u0633\u0645\u062A") || text.includes("role")) colMap.roleTitle = idx;
     else if (text.includes("\u0645\u0648\u0628\u0627\u06CC\u0644") || text.includes("\u062A\u0645\u0627\u0633") || text.includes("\u062A\u0644\u0641\u0646") || text.includes("phone")) colMap.phoneNumber = idx;
+    else if (text.includes("\u0646\u0627\u0645") || text.includes("fullname") || text.includes("name")) colMap.fullName = idx;
   });
   const idxFullName = colMap.fullName ?? 0;
   const idxPers = colMap.personnelNumber ?? 1;
@@ -98296,9 +98414,28 @@ app.put("/api/employees/:id", (req, res) => {
 app.delete("/api/employees/:id", (req, res) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) return res.status(400).json({ error: "\u0634\u0646\u0627\u0633\u0647 \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A." });
+  const now = Date.now();
   const tx = db.transaction(() => {
-    db.prepare("UPDATE assets SET currentEmployeeId = NULL WHERE currentEmployeeId = ?").run(id);
-    db.prepare("UPDATE consumables SET currentEmployeeId = NULL WHERE currentEmployeeId = ?").run(id);
+    db.prepare(
+      `UPDATE assets
+       SET currentEmployeeId = NULL,
+           currentEmployeeName = '',
+           status = CASE WHEN status = '\u0641\u0639\u0627\u0644 - \u062A\u062D\u0648\u06CC\u0644' THEN '\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631' ELSE status END,
+           updatedAt = ?
+       WHERE currentEmployeeId = ?`
+    ).run(now, id);
+    db.prepare(
+      `UPDATE consumables
+       SET currentEmployeeId = NULL,
+           currentEmployeeName = '',
+           currentLocationName = '',
+           currentAssetCode = '',
+           currentAssetTitle = '',
+           status = CASE WHEN status = '\u062A\u062D\u0648\u06CC\u0644 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631' THEN '\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631' ELSE status END,
+           quantity = CASE WHEN status = '\u062A\u062D\u0648\u06CC\u0644 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631' THEN 1 ELSE quantity END,
+           updatedAt = ?
+       WHERE currentEmployeeId = ?`
+    ).run(now, id);
     db.prepare("DELETE FROM employees WHERE id = ?").run(id);
   });
   tx();
@@ -98415,14 +98552,33 @@ app.put("/api/locations/:id", (req, res) => {
   if (!id) return res.status(400).json({ error: "\u0634\u0646\u0627\u0633\u0647 \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A." });
   const name = String(req.body?.name ?? "").trim();
   if (!name) return res.status(400).json({ error: "\u0646\u0627\u0645 \u0648\u0627\u062D\u062F \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A." });
-  db.prepare("UPDATE locations SET name=?, floor=?, building=?, roomCode=?, isStorage=? WHERE id=?").run(
-    name,
-    String(req.body?.floor ?? "").trim() || "\u0647\u0645\u06A9\u0641",
-    String(req.body?.building ?? "").trim(),
-    String(req.body?.roomCode ?? "").trim(),
-    req.body?.isStorage ? 1 : 0,
-    id
-  );
+  const prev = db.prepare("SELECT branchId, name FROM locations WHERE id = ?").get(id);
+  if (!prev) return res.status(404).json({ error: "\u0648\u0627\u062D\u062F \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+  const now = Date.now();
+  const tx = db.transaction(() => {
+    db.prepare("UPDATE locations SET name=?, floor=?, building=?, roomCode=?, isStorage=? WHERE id=?").run(
+      name,
+      String(req.body?.floor ?? "").trim() || "\u0647\u0645\u06A9\u0641",
+      String(req.body?.building ?? "").trim(),
+      String(req.body?.roomCode ?? "").trim(),
+      req.body?.isStorage ? 1 : 0,
+      id
+    );
+    if (prev.name && prev.name !== name) {
+      db.prepare("UPDATE employees SET defaultLocation = ? WHERE branchId = ? AND defaultLocation = ?").run(
+        name,
+        prev.branchId,
+        prev.name
+      );
+      db.prepare(
+        "UPDATE assets SET currentLocationName = ?, updatedAt = ? WHERE branchId = ? AND currentLocationName = ?"
+      ).run(name, now, prev.branchId, prev.name);
+      db.prepare(
+        "UPDATE consumables SET currentLocationName = ?, updatedAt = ? WHERE branchId = ? AND currentLocationName = ?"
+      ).run(name, now, prev.branchId, prev.name);
+    }
+  });
+  tx();
   res.json(db.prepare("SELECT * FROM locations WHERE id = ?").get(id));
 });
 app.delete("/api/locations/:id", (req, res) => {
@@ -98778,7 +98934,12 @@ app.post("/api/tickets", (req, res) => {
   const isClosedOnCreate = ["\u062A\u06A9\u0645\u06CC\u0644 \u0634\u062F\u0647", "\u062A\u0639\u0645\u06CC\u0631 \u0634\u062F\u0647", "\u062A\u062D\u0648\u06CC\u0644 \u0634\u062F\u0647"].includes(status);
   if (assetId && !isClosedOnCreate) {
     const assetRepairStatus = status === "\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631" ? "\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631" : "\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u0639\u0645\u06CC\u0631";
-    db.prepare("UPDATE assets SET status=?, lastMaintenanceDate=? WHERE id=?").run(assetRepairStatus, sentDate, assetId);
+    db.prepare("UPDATE assets SET status=?, lastMaintenanceDate=?, updatedAt=? WHERE id=?").run(
+      assetRepairStatus,
+      sentDate,
+      Date.now(),
+      assetId
+    );
   }
   db.prepare(
     `INSERT INTO maintenance_logs (branchId, assetId, assetCode, ticketId, ticketNumber, actionTitle, statusSnapshot, technicianName, partsUsed, costAmount, notes, loggedAt)
@@ -98827,14 +98988,16 @@ app.put("/api/tickets/:id", (req, res) => {
     if (isClosed) {
       const targetAsset = db.prepare("SELECT currentEmployeeId, currentEmployeeName FROM assets WHERE id = ?").get(prev.assetId);
       const restoredStatus = targetAsset && (targetAsset.currentEmployeeId || targetAsset.currentEmployeeName) ? "\u0641\u0639\u0627\u0644 - \u062A\u062D\u0648\u06CC\u0644" : "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631";
-      db.prepare("UPDATE assets SET status=?, lastMaintenanceDate=? WHERE id=?").run(
+      const now = Date.now();
+      db.prepare("UPDATE assets SET status=?, lastMaintenanceDate=?, updatedAt=? WHERE id=?").run(
         restoredStatus,
-        Date.now(),
+        now,
+        now,
         prev.assetId
       );
     } else {
       const assetRepairStatus = status === "\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631" ? "\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631" : "\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u0639\u0645\u06CC\u0631";
-      db.prepare("UPDATE assets SET status=? WHERE id=?").run(assetRepairStatus, prev.assetId);
+      db.prepare("UPDATE assets SET status=?, updatedAt=? WHERE id=?").run(assetRepairStatus, Date.now(), prev.assetId);
     }
   }
   if (status !== prev.status) {
@@ -99523,8 +99686,7 @@ app.get("/api/reports/consumables-excel", async (req, res) => {
     const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
     if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
     const consumables = db.prepare("SELECT * FROM consumables WHERE branchId = ? ORDER BY name ASC").all(branchId);
-    const issues = db.prepare("SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC").all(branchId);
-    const buf = await generateConsumablesReportBuffer(branch, consumables, issues);
+    const buf = await generateConsumablesReportBuffer(branch, consumables);
     sendExcelBuffer(res, buf, `TaminNet_Consumables_${branch.branchCode}.xlsx`);
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062A\u0648\u0644\u06CC\u062F \u06AF\u0632\u0627\u0631\u0634 \u0627\u06A9\u0633\u0644 \u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC" });
@@ -99601,9 +99763,13 @@ app.post("/api/admin/factory-reset", (_req, res) => {
     db.prepare("DELETE FROM employees").run();
     db.prepare("DELETE FROM locations").run();
     db.prepare("DELETE FROM branches").run();
+    db.prepare("DELETE FROM app_meta").run();
   });
   tx();
   resetConfigOptionsToDefaults();
+  db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)").run("presets_v1_6_applied", "1");
+  db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)").run("presets_v1_6_hw_applied", "1");
+  db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)").run("presets_v1_6_roles13_applied", "1");
   res.json({ ok: true });
 });
 function getLocalSyncStatus() {
@@ -99777,6 +99943,8 @@ async function fetchWithTimeout(url, options, timeoutMs) {
 }
 async function probeAndroidBridge(pin) {
   const headers = pin ? { "X-Sync-Token": pin, "X-TaminNet-Pin": pin } : {};
+  let sawAuthError = false;
+  let lastAuthStatus = 401;
   for (let attempt = 0; attempt < 2; attempt++) {
     for (const candidate of BRIDGE_PROBE_CANDIDATES) {
       try {
@@ -99785,22 +99953,36 @@ async function probeAndroidBridge(pin) {
           { headers },
           3e3
         );
+        if (resp.status === 401 || resp.status === 403) {
+          if (pin) {
+            return { ok: false, authError: true, status: resp.status };
+          }
+          sawAuthError = true;
+          lastAuthStatus = resp.status;
+          continue;
+        }
         if (!resp.ok) continue;
         const text = await resp.text();
         if (!text.trim().startsWith("{")) continue;
         const data = JSON.parse(text);
         return {
-          port: candidate.port,
-          baseUrl: candidate.baseUrl,
-          style: candidate.style,
-          statusData: data
+          ok: true,
+          bridge: {
+            port: candidate.port,
+            baseUrl: candidate.baseUrl,
+            style: candidate.style,
+            statusData: data
+          }
         };
       } catch {
       }
     }
     if (attempt === 0) await sleepMs(450);
   }
-  return null;
+  if (sawAuthError) {
+    return { ok: false, authError: true, status: lastAuthStatus };
+  }
+  return { ok: false, authError: false };
 }
 function formatAdbDisconnectedMessage(adbReady) {
   if (adbReady.reason === "UNAUTHORIZED") {
@@ -99816,8 +99998,9 @@ function formatAdbDisconnectedMessage(adbReady) {
 }
 app.post("/api/sync/adb/ping", async (_req, res) => {
   const adbReady = await ensureAdbBridgeReady(2e4);
-  const detected = await probeAndroidBridge();
-  if (detected) {
+  const probe = await probeAndroidBridge();
+  if (probe.ok) {
+    const detected = probe.bridge;
     const raw = detected.statusData;
     const normalizedPhone = {
       ...raw,
@@ -99832,6 +100015,20 @@ app.post("/api/sync/adb/ping", async (_req, res) => {
       adbForwardOk: adbReady.ok,
       port: detected.port,
       phone: normalizedPhone
+    });
+  }
+  if (probe.authError) {
+    return res.json({
+      connected: true,
+      adbForwardOk: adbReady.ok,
+      port: ADB_BRIDGE_PORT,
+      phone: {
+        app: "TaminNet",
+        platform: "ANDROID",
+        schemaVersion: 9,
+        device: "\u06AF\u0648\u0634\u06CC \u0627\u0646\u062F\u0631\u0648\u06CC\u062F",
+        pinRequired: true
+      }
     });
   }
   return res.status(503).json({
@@ -99849,12 +100046,18 @@ app.post("/api/sync/adb/full-sync", async (req, res) => {
   const policy = VALID_POLICIES.has(rawPolicy) ? rawPolicy : normalizeSyncPolicy(rawPolicy);
   const androidPolicy = toAndroidSyncPolicy(policy);
   const adbReady = await ensureAdbBridgeReady(22e3);
-  const detected = await probeAndroidBridge(pin);
-  if (!detected) {
+  const probe = await probeAndroidBridge(pin);
+  if (!probe.ok) {
+    if (probe.authError) {
+      return res.status(401).json({
+        error: "\u06A9\u062F \u0627\u0645\u0646\u06CC\u062A\u06CC \u06F4 \u0631\u0642\u0645\u06CC (PIN) \u0646\u0627\u062F\u0631\u0633\u062A \u0627\u0633\u062A. \u06A9\u062F \u0646\u0645\u0627\u06CC\u0634\u200C\u062F\u0627\u062F\u0647\u200C\u0634\u062F\u0647 \u062F\u0631 \u06AF\u0648\u0634\u06CC \u0631\u0627 \u0628\u0631\u0631\u0633\u06CC \u06A9\u0646\u06CC\u062F."
+      });
+    }
     return res.status(503).json({
       error: formatAdbDisconnectedMessage(adbReady)
     });
   }
+  const detected = probe.bridge;
   const pinHeaders = {
     "X-Sync-Token": pin,
     "X-TaminNet-Pin": pin
@@ -99945,6 +100148,9 @@ app.post("/api/sync/adb/full-sync", async (req, res) => {
       error: `\u0627\u0631\u062A\u0628\u0627\u0637 \u0628\u0627 \u06AF\u0648\u0634\u06CC \u0631\u0648\u06CC \u067E\u0648\u0631\u062A ${detected.port} \u062D\u06CC\u0646 \u0627\u0646\u062A\u0642\u0627\u0644 \u062F\u0627\u062F\u0647 \u0642\u0637\u0639 \u0634\u062F. \u0635\u0641\u062D\u0647 \u06AF\u0648\u0634\u06CC \u0631\u0627 \u0631\u0648\u0634\u0646 \u0648 \u0627\u067E\u0644\u06CC\u06A9\u06CC\u0634\u0646 \u062A\u0623\u0645\u06CC\u0646 \u0646\u062A \u0631\u0627 \u0628\u0627\u0632 \u0646\u06AF\u0647 \u062F\u0627\u0631\u06CC\u062F \u0648 \u062F\u0648\u0628\u0627\u0631\u0647 \u062A\u0644\u0627\u0634 \u06A9\u0646\u06CC\u062F.${detail ? ` (${detail})` : ""}`
     });
   }
+});
+app.all("/api/*", (_req, res) => {
+  res.status(404).json({ error: "\u0645\u0633\u06CC\u0631 API \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
 });
 async function startServer(requestedPort) {
   await initDatabase();

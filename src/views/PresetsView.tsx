@@ -13,7 +13,7 @@ import {
 import { api } from '../api/client';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DesktopModal } from '../components/DesktopModal';
-import { resolveBrandItemGroup, resolveModelItemGroup } from '../constants/branchPresets';
+import { getSubTypesForCategory, resolveBrandItemGroup, resolveModelItemGroup } from '../constants/branchPresets';
 import type { ConfigOption } from '../types/taminnet';
 import { toPersianDigits } from '../utils/jalali';
 
@@ -41,6 +41,20 @@ const EQUIPMENT_TABS: EquipmentPresetTab[] = [
     assetCategory: 'کامپیوتر',
     subType: 'تین‌کلاینت',
     brandGroup: resolveBrandItemGroup('کامپیوتر', 'تین‌کلاینت'),
+  },
+  {
+    key: 'minipc',
+    label: 'مینی‌کیس',
+    assetCategory: 'کامپیوتر',
+    subType: 'مینی‌کیس',
+    brandGroup: resolveBrandItemGroup('کامپیوتر', 'مینی‌کیس'),
+  },
+  {
+    key: 'aio',
+    label: 'آل‌این‌وان',
+    assetCategory: 'کامپیوتر',
+    subType: 'آل‌این‌وان',
+    brandGroup: resolveBrandItemGroup('کامپیوتر', 'آل‌این‌وان'),
   },
   {
     key: 'server',
@@ -190,6 +204,7 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
 
   // Equipment Master-Detail state
   const [equipKey, setEquipKey] = useState<string>('printer');
+  const [networkSubType, setNetworkSubType] = useState<string>('سوئیچ');
   const [selectedBrandName, setSelectedBrandName] = useState<string>('');
   const [newBrandValue, setNewBrandValue] = useState('');
   const [newModelValue, setNewModelValue] = useState('');
@@ -210,16 +225,23 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
   const [saving, setSaving] = useState(false);
 
   const activeEquipTab = EQUIPMENT_TABS.find((t) => t.key === equipKey) || EQUIPMENT_TABS[0];
+  const isNetworkTab = activeEquipTab.key === 'network';
+  const networkSubTypes = getSubTypesForCategory('تجهیزات شبکه');
+  const effectiveSubType = isNetworkTab ? networkSubType : activeEquipTab.subType;
+  const effectiveBrandGroup = isNetworkTab
+    ? resolveBrandItemGroup('تجهیزات شبکه', networkSubType)
+    : activeEquipTab.brandGroup;
+  const effectiveEquipLabel = isNetworkTab ? networkSubType : activeEquipTab.label;
 
   const equipBrands = useMemo(() => {
     const q = search.trim().toLowerCase();
     return configOptions.filter((o) => {
       if (o.category !== 'BRAND') return false;
-      if (o.itemGroup.trim().toLowerCase() !== activeEquipTab.brandGroup.toLowerCase()) return false;
+      if (o.itemGroup.trim().toLowerCase() !== effectiveBrandGroup.toLowerCase()) return false;
       if (!q) return true;
       return o.optionValue.toLowerCase().includes(q);
     });
-  }, [configOptions, activeEquipTab, search]);
+  }, [configOptions, effectiveBrandGroup, search]);
 
   const effectiveBrand = useMemo(() => {
     if (selectedBrandName && equipBrands.some((b) => b.optionValue === selectedBrandName)) {
@@ -231,18 +253,24 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
   const activeModelGroup = useMemo(() => {
     if (activeEquipTab.isCaseTab) return 'CASE_NAME';
     if (!effectiveBrand) return '';
-    return resolveModelItemGroup(activeEquipTab.assetCategory, effectiveBrand, activeEquipTab.subType);
-  }, [activeEquipTab, effectiveBrand]);
+    return resolveModelItemGroup(activeEquipTab.assetCategory, effectiveBrand, effectiveSubType);
+  }, [activeEquipTab, effectiveBrand, effectiveSubType]);
 
   const equipModels = useMemo(() => {
     if (activeEquipTab.isCaseTab) {
-      return configOptions.filter((o) => o.category === 'HARDWARE' && o.itemGroup === 'CASE_NAME');
+      const q = search.trim().toLowerCase();
+      return configOptions.filter(
+        (o) =>
+          o.category === 'HARDWARE' &&
+          o.itemGroup === 'CASE_NAME' &&
+          (!q || o.optionValue.toLowerCase().includes(q))
+      );
     }
     if (!activeModelGroup) return [];
     return configOptions.filter(
       (o) => o.category === 'MODEL' && o.itemGroup.trim().toLowerCase() === activeModelGroup.toLowerCase()
     );
-  }, [configOptions, activeEquipTab.isCaseTab, activeModelGroup]);
+  }, [configOptions, activeEquipTab.isCaseTab, activeModelGroup, search]);
 
   const activeSimpleList = useMemo(() => {
     if (section === 'consumables') {
@@ -272,7 +300,7 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
     try {
       await api.createConfigOption({
         category: 'BRAND',
-        itemGroup: activeEquipTab.brandGroup,
+        itemGroup: effectiveBrandGroup,
         optionValue: val,
       });
       setNewBrandValue('');
@@ -487,119 +515,147 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
             ))}
           </div>
 
-          {/* Intuitive 2-Column Master-Detail: Brands -> Models */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            {/* Brands Column */}
-            <div className="surface-panel rounded-xl p-4 lg:col-span-5 space-y-3.5">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
-                <h3 className="text-sm font-bold">برندهای {activeEquipTab.label}</h3>
-                <span className="text-xs text-slate-500 tabular-nums">
-                  {toPersianDigits(equipBrands.length)} برند
-                </span>
-              </div>
-
-              <form onSubmit={handleAddBrand} className="flex gap-2">
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={newBrandValue}
-                  onChange={(e) => setNewBrandValue(e.target.value)}
-                  placeholder="نام برند جدید..."
-                  className="input-field font-code h-[36px] flex-1 rounded-lg px-3 text-left text-xs"
-                  required
-                />
+          {/* Network Equipment SubType Selector */}
+          {isNetworkTab && networkSubTypes.length > 0 && (
+            <div className="surface-subtle flex flex-wrap items-center gap-1.5 rounded-xl px-3 py-2.5">
+              <span className="ml-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                زیرگروه تجهیزات شبکه:
+              </span>
+              {networkSubTypes.map((st) => (
                 <button
-                  type="submit"
-                  disabled={saving}
-                  className="btn-primary inline-flex h-[36px] items-center gap-1 rounded-lg px-3 text-xs font-semibold whitespace-nowrap shrink-0"
+                  key={st}
+                  type="button"
+                  onClick={() => {
+                    setNetworkSubType(st);
+                    setSelectedBrandName('');
+                  }}
+                  className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                    networkSubType === st
+                      ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] font-semibold text-[var(--tamin-primary)]'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:bg-slate-800'
+                  }`}
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                  افزودن
+                  {st}
                 </button>
-              </form>
+              ))}
+            </div>
+          )}
 
-              {equipBrands.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500 dark:border-slate-800">
-                  برندی برای {activeEquipTab.label} ثبت نشده است.
+          {/* Intuitive 2-Column Master-Detail: Brands -> Models (or dedicated Case Models panel for Case tab) */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {/* Brands Column (hidden on Case tab since Case assets use CASE_NAME directly) */}
+            {!activeEquipTab.isCaseTab && (
+              <div className="surface-panel rounded-xl p-4 lg:col-span-5 space-y-3.5">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
+                  <h3 className="text-sm font-bold">برندهای {effectiveEquipLabel}</h3>
+                  <span className="text-xs text-slate-500 tabular-nums">
+                    {toPersianDigits(equipBrands.length)} برند
+                  </span>
                 </div>
-              ) : (
-                <div className="max-h-[380px] space-y-1.5 overflow-y-auto">
-                  {equipBrands.map((b) => {
-                    const selected = b.optionValue === effectiveBrand;
-                    const modelGroupForBrand = resolveModelItemGroup(
-                      activeEquipTab.assetCategory,
-                      b.optionValue,
-                      activeEquipTab.subType
-                    );
-                    const modelCount = activeEquipTab.isCaseTab
-                      ? 0
-                      : configOptions.filter(
-                          (o) =>
-                            o.category === 'MODEL' &&
-                            o.itemGroup.trim().toLowerCase() === modelGroupForBrand.toLowerCase()
-                        ).length;
-                    return (
-                      <div
-                        key={b.id}
-                        className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 transition-colors ${
-                          selected
-                            ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)]'
-                            : 'border-slate-200/80 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/40'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setSelectedBrandName(b.optionValue)}
-                          className="flex min-w-0 flex-1 items-center justify-between gap-2 text-right"
+
+                <form onSubmit={handleAddBrand} className="flex gap-2">
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={newBrandValue}
+                    onChange={(e) => setNewBrandValue(e.target.value)}
+                    placeholder="نام برند جدید..."
+                    className="input-field font-code h-[36px] flex-1 rounded-lg px-3 text-left text-xs"
+                    required
+                  />
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="btn-primary inline-flex h-[36px] items-center gap-1 rounded-lg px-3 text-xs font-semibold whitespace-nowrap shrink-0"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    افزودن
+                  </button>
+                </form>
+
+                {equipBrands.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500 dark:border-slate-800">
+                    برندی برای {effectiveEquipLabel} ثبت نشده است.
+                  </div>
+                ) : (
+                  <div className="max-h-[380px] space-y-1.5 overflow-y-auto">
+                    {equipBrands.map((b) => {
+                      const selected = b.optionValue === effectiveBrand;
+                      const modelGroupForBrand = resolveModelItemGroup(
+                        activeEquipTab.assetCategory,
+                        b.optionValue,
+                        effectiveSubType
+                      );
+                      const modelCount = configOptions.filter(
+                        (o) =>
+                          o.category === 'MODEL' &&
+                          o.itemGroup.trim().toLowerCase() === modelGroupForBrand.toLowerCase()
+                      ).length;
+                      return (
+                        <div
+                          key={b.id}
+                          className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 transition-colors ${
+                            selected
+                              ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)]'
+                              : 'border-slate-200/80 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/40'
+                          }`}
                         >
-                          <span
-                            className={`font-code truncate text-sm font-semibold ${
-                              selected ? 'text-[var(--tamin-primary)]' : 'text-slate-800 dark:text-slate-100'
-                            }`}
-                            dir="ltr"
+                          <button
+                            type="button"
+                            onClick={() => setSelectedBrandName(b.optionValue)}
+                            className="flex min-w-0 flex-1 items-center justify-between gap-2 text-right"
                           >
-                            {b.optionValue}
-                          </span>
-                          {!activeEquipTab.isCaseTab && (
+                            <span
+                              className={`font-code truncate text-sm font-semibold ${
+                                selected ? 'text-[var(--tamin-primary)]' : 'text-slate-800 dark:text-slate-100'
+                              }`}
+                              dir="ltr"
+                            >
+                              {b.optionValue}
+                            </span>
                             <span className="text-[11px] text-slate-500 tabular-nums shrink-0">
                               {toPersianDigits(modelCount)} مدل
                             </span>
-                          )}
-                        </button>
-                        <div className="flex shrink-0 items-center gap-0.5">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(b, true)}
-                            title="ویرایش"
-                            className="rounded-md p-1 text-slate-500 hover:bg-white dark:text-slate-400 dark:hover:bg-slate-800"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteOptTarget(b)}
-                            title="حذف"
-                            className="rounded-md p-1 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          <div className="flex shrink-0 items-center gap-0.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(b, true)}
+                              title="ویرایش"
+                              className="rounded-md p-1 text-slate-500 hover:bg-white dark:text-slate-400 dark:hover:bg-slate-800"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteOptTarget(b)}
+                              title="حذف"
+                              className="rounded-md p-1 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Models Column */}
-            <div className="surface-panel rounded-xl p-4 lg:col-span-7 space-y-3.5">
+            <div
+              className={`surface-panel rounded-xl p-4 space-y-3.5 ${
+                activeEquipTab.isCaseTab ? 'lg:col-span-12' : 'lg:col-span-7'
+              }`}
+            >
               <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
                 <h3 className="text-sm font-bold">
                   {activeEquipTab.isCaseTab
-                    ? 'مدل‌های کیس'
+                    ? 'مدل‌های کیس (نام کیس)'
                     : effectiveBrand
-                      ? `مدل‌های ${activeEquipTab.label} (${effectiveBrand})`
-                      : `مدل‌های ${activeEquipTab.label}`}
+                      ? `مدل‌های ${effectiveEquipLabel} (${effectiveBrand})`
+                      : `مدل‌های ${effectiveEquipLabel}`}
                 </h3>
                 <span className="text-xs text-slate-500 tabular-nums">
                   {toPersianDigits(equipModels.length)} مدل

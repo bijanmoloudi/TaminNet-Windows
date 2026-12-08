@@ -425,9 +425,28 @@ app.put('/api/employees/:id', (req, res) => {
 app.delete('/api/employees/:id', (req, res) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) return res.status(400).json({ error: 'شناسه معتبر نیست.' });
+  const now = Date.now();
   const tx = db.transaction(() => {
-    db.prepare('UPDATE assets SET currentEmployeeId = NULL WHERE currentEmployeeId = ?').run(id);
-    db.prepare('UPDATE consumables SET currentEmployeeId = NULL WHERE currentEmployeeId = ?').run(id);
+    db.prepare(
+      `UPDATE assets
+       SET currentEmployeeId = NULL,
+           currentEmployeeName = '',
+           status = CASE WHEN status = 'فعال - تحویل' THEN 'موجود در انبار' ELSE status END,
+           updatedAt = ?
+       WHERE currentEmployeeId = ?`
+    ).run(now, id);
+    db.prepare(
+      `UPDATE consumables
+       SET currentEmployeeId = NULL,
+           currentEmployeeName = '',
+           currentLocationName = '',
+           currentAssetCode = '',
+           currentAssetTitle = '',
+           status = CASE WHEN status = 'تحویل به همکار' THEN 'موجود در انبار' ELSE status END,
+           quantity = CASE WHEN status = 'تحویل به همکار' THEN 1 ELSE quantity END,
+           updatedAt = ?
+       WHERE currentEmployeeId = ?`
+    ).run(now, id);
     db.prepare('DELETE FROM employees WHERE id = ?').run(id);
   });
   tx();
@@ -564,14 +583,35 @@ app.put('/api/locations/:id', (req, res) => {
   if (!id) return res.status(400).json({ error: 'شناسه معتبر نیست.' });
   const name = String(req.body?.name ?? '').trim();
   if (!name) return res.status(400).json({ error: 'نام واحد الزامی است.' });
-  db.prepare('UPDATE locations SET name=?, floor=?, building=?, roomCode=?, isStorage=? WHERE id=?').run(
-    name,
-    String(req.body?.floor ?? '').trim() || 'همکف',
-    String(req.body?.building ?? '').trim(),
-    String(req.body?.roomCode ?? '').trim(),
-    req.body?.isStorage ? 1 : 0,
-    id
-  );
+  const prev = db.prepare('SELECT branchId, name FROM locations WHERE id = ?').get(id) as
+    | { branchId: number; name: string }
+    | undefined;
+  if (!prev) return res.status(404).json({ error: 'واحد یافت نشد.' });
+  const now = Date.now();
+  const tx = db.transaction(() => {
+    db.prepare('UPDATE locations SET name=?, floor=?, building=?, roomCode=?, isStorage=? WHERE id=?').run(
+      name,
+      String(req.body?.floor ?? '').trim() || 'همکف',
+      String(req.body?.building ?? '').trim(),
+      String(req.body?.roomCode ?? '').trim(),
+      req.body?.isStorage ? 1 : 0,
+      id
+    );
+    if (prev.name && prev.name !== name) {
+      db.prepare('UPDATE employees SET defaultLocation = ? WHERE branchId = ? AND defaultLocation = ?').run(
+        name,
+        prev.branchId,
+        prev.name
+      );
+      db.prepare(
+        'UPDATE assets SET currentLocationName = ?, updatedAt = ? WHERE branchId = ? AND currentLocationName = ?'
+      ).run(name, now, prev.branchId, prev.name);
+      db.prepare(
+        'UPDATE consumables SET currentLocationName = ?, updatedAt = ? WHERE branchId = ? AND currentLocationName = ?'
+      ).run(name, now, prev.branchId, prev.name);
+    }
+  });
+  tx();
   res.json(db.prepare('SELECT * FROM locations WHERE id = ?').get(id));
 });
 
@@ -1007,7 +1047,12 @@ app.post('/api/tickets', (req, res) => {
   const isClosedOnCreate = ['تکمیل شده', 'تعمیر شده', 'تحویل شده'].includes(status);
   if (assetId && !isClosedOnCreate) {
     const assetRepairStatus = status === 'در حال تعمیر' ? 'در حال تعمیر' : 'در انتظار تعمیر';
-    db.prepare('UPDATE assets SET status=?, lastMaintenanceDate=? WHERE id=?').run(assetRepairStatus, sentDate, assetId);
+    db.prepare('UPDATE assets SET status=?, lastMaintenanceDate=?, updatedAt=? WHERE id=?').run(
+      assetRepairStatus,
+      sentDate,
+      Date.now(),
+      assetId
+    );
   }
   db.prepare(
     `INSERT INTO maintenance_logs (branchId, assetId, assetCode, ticketId, ticketNumber, actionTitle, statusSnapshot, technicianName, partsUsed, costAmount, notes, loggedAt)
@@ -1066,14 +1111,16 @@ app.put('/api/tickets/:id', (req, res) => {
         targetAsset && (targetAsset.currentEmployeeId || targetAsset.currentEmployeeName)
           ? 'فعال - تحویل'
           : 'موجود در انبار';
-      db.prepare('UPDATE assets SET status=?, lastMaintenanceDate=? WHERE id=?').run(
+      const now = Date.now();
+      db.prepare('UPDATE assets SET status=?, lastMaintenanceDate=?, updatedAt=? WHERE id=?').run(
         restoredStatus,
-        Date.now(),
+        now,
+        now,
         prev.assetId
       );
     } else {
       const assetRepairStatus = status === 'در حال تعمیر' ? 'در حال تعمیر' : 'در انتظار تعمیر';
-      db.prepare('UPDATE assets SET status=? WHERE id=?').run(assetRepairStatus, prev.assetId);
+      db.prepare('UPDATE assets SET status=?, updatedAt=? WHERE id=?').run(assetRepairStatus, Date.now(), prev.assetId);
     }
   }
 
@@ -1947,10 +1994,7 @@ app.get('/api/reports/consumables-excel', async (req, res) => {
     const consumables = db
       .prepare('SELECT * FROM consumables WHERE branchId = ? ORDER BY name ASC')
       .all(branchId) as Consumable[];
-    const issues = db
-      .prepare('SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC')
-      .all(branchId) as ConsumableIssue[];
-    const buf = await generateConsumablesReportBuffer(branch, consumables, issues);
+    const buf = await generateConsumablesReportBuffer(branch, consumables);
     sendExcelBuffer(res, buf, `TaminNet_Consumables_${branch.branchCode}.xlsx`);
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'خطا در تولید گزارش اکسل قطعات مصرفی' });
@@ -2050,9 +2094,13 @@ app.post('/api/admin/factory-reset', (_req, res) => {
     db.prepare('DELETE FROM employees').run();
     db.prepare('DELETE FROM locations').run();
     db.prepare('DELETE FROM branches').run();
+    db.prepare('DELETE FROM app_meta').run();
   });
   tx();
   resetConfigOptionsToDefaults();
+  db.prepare('INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)').run('presets_v1_6_applied', '1');
+  db.prepare('INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)').run('presets_v1_6_hw_applied', '1');
+  db.prepare('INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)').run('presets_v1_6_roles13_applied', '1');
   res.json({ ok: true });
 });
 
@@ -2279,10 +2327,17 @@ async function fetchWithTimeout(url: string, options: RequestInit, timeoutMs: nu
   }
 }
 
-async function probeAndroidBridge(pin?: string): Promise<DetectedBridge | null> {
+type BridgeProbeResult =
+  | { ok: true; bridge: DetectedBridge }
+  | { ok: false; authError: true; status: number }
+  | { ok: false; authError: false };
+
+async function probeAndroidBridge(pin?: string): Promise<BridgeProbeResult> {
   const headers: Record<string, string> = pin
     ? { 'X-Sync-Token': pin, 'X-TaminNet-Pin': pin }
     : {};
+  let sawAuthError = false;
+  let lastAuthStatus = 401;
 
   for (let attempt = 0; attempt < 2; attempt++) {
     for (const candidate of BRIDGE_PROBE_CANDIDATES) {
@@ -2292,15 +2347,26 @@ async function probeAndroidBridge(pin?: string): Promise<DetectedBridge | null> 
           { headers },
           3000
         );
+        if (resp.status === 401 || resp.status === 403) {
+          if (pin) {
+            return { ok: false, authError: true, status: resp.status };
+          }
+          sawAuthError = true;
+          lastAuthStatus = resp.status;
+          continue;
+        }
         if (!resp.ok) continue;
         const text = await resp.text();
         if (!text.trim().startsWith('{')) continue;
         const data = JSON.parse(text) as Record<string, unknown>;
         return {
-          port: candidate.port,
-          baseUrl: candidate.baseUrl,
-          style: candidate.style,
-          statusData: data,
+          ok: true,
+          bridge: {
+            port: candidate.port,
+            baseUrl: candidate.baseUrl,
+            style: candidate.style,
+            statusData: data,
+          },
         };
       } catch {
         // try next candidate
@@ -2308,7 +2374,10 @@ async function probeAndroidBridge(pin?: string): Promise<DetectedBridge | null> 
     }
     if (attempt === 0) await sleepMs(450);
   }
-  return null;
+  if (sawAuthError) {
+    return { ok: false, authError: true, status: lastAuthStatus };
+  }
+  return { ok: false, authError: false };
 }
 
 function formatAdbDisconnectedMessage(adbReady: AdbReadyResult): string {
@@ -2326,9 +2395,10 @@ function formatAdbDisconnectedMessage(adbReady: AdbReadyResult): string {
 
 app.post('/api/sync/adb/ping', async (_req, res) => {
   const adbReady = await ensureAdbBridgeReady(20000);
-  const detected = await probeAndroidBridge();
+  const probe = await probeAndroidBridge();
 
-  if (detected) {
+  if (probe.ok) {
+    const detected = probe.bridge;
     const raw = detected.statusData;
     const normalizedPhone = {
       ...raw,
@@ -2343,6 +2413,21 @@ app.post('/api/sync/adb/ping', async (_req, res) => {
       adbForwardOk: adbReady.ok,
       port: detected.port,
       phone: normalizedPhone,
+    });
+  }
+
+  if (probe.authError) {
+    return res.json({
+      connected: true,
+      adbForwardOk: adbReady.ok,
+      port: ADB_BRIDGE_PORT,
+      phone: {
+        app: 'TaminNet',
+        platform: 'ANDROID',
+        schemaVersion: 9,
+        device: 'گوشی اندروید',
+        pinRequired: true,
+      },
     });
   }
 
@@ -2363,13 +2448,19 @@ app.post('/api/sync/adb/full-sync', async (req, res) => {
   const androidPolicy = toAndroidSyncPolicy(policy);
 
   const adbReady = await ensureAdbBridgeReady(22000);
-  const detected = await probeAndroidBridge(pin);
+  const probe = await probeAndroidBridge(pin);
 
-  if (!detected) {
+  if (!probe.ok) {
+    if (probe.authError) {
+      return res.status(401).json({
+        error: 'کد امنیتی ۴ رقمی (PIN) نادرست است. کد نمایش‌داده‌شده در گوشی را بررسی کنید.',
+      });
+    }
     return res.status(503).json({
       error: formatAdbDisconnectedMessage(adbReady),
     });
   }
+  const detected = probe.bridge;
 
   const pinHeaders: Record<string, string> = {
     'X-Sync-Token': pin,
@@ -2478,6 +2569,11 @@ app.post('/api/sync/adb/full-sync', async (req, res) => {
       error: `ارتباط با گوشی روی پورت ${detected.port} حین انتقال داده قطع شد. صفحه گوشی را روشن و اپلیکیشن تأمین نت را باز نگه دارید و دوباره تلاش کنید.${detail ? ` (${detail})` : ''}`,
     });
   }
+});
+
+// JSON 404 guard for unknown API routes (prevents SPA HTML fallback on bad /api/* calls)
+app.all('/api/*', (_req, res) => {
+  res.status(404).json({ error: 'مسیر API یافت نشد.' });
 });
 
 // ---------------------------------------------------------------------------
