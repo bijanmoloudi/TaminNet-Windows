@@ -94632,7 +94632,7 @@ var MODELS_BY_GROUP = {
   "\u0686\u0627\u067E\u06AF\u0631 | Gplus": ["G123DN"],
   // Scanners (sorted cleanly)
   "\u0627\u0633\u06A9\u0646\u0631 | Kodak": ["i2600", "i2620"],
-  "\u0627\u0633\u06A9\u0646\u0631 | Avision": ["AD230", "AD240", "AD250", "AD340", "AD345", "AD545", "AD570"],
+  "\u0627\u0633\u06A9\u0646\u0631 | Avision": ["AD230", "AD240", "AD250", "AD340", "AD345", "AD545", "AD570", "AV332U"],
   // VoIP Phones (sorted cleanly)
   "\u062A\u0644\u0641\u0646 VoIP | Yealink": ["T19", "T21E2", "T21P E2", "T30", "T31"],
   "\u062A\u0644\u0641\u0646 VoIP | Fanvil": ["X3SG Lite"],
@@ -94713,6 +94713,7 @@ var HARDWARE_PRESETS = {
     "Intel Pentium G2030",
     "Intel Core i3-3210",
     "Intel Core i3-5005U",
+    "Intel Core i5-7400",
     "Intel Core i3-9100",
     "Intel Core i3-12100",
     "Intel Core i5-12400",
@@ -94725,6 +94726,7 @@ var HARDWARE_PRESETS = {
     "Gen 2",
     "Gen 3",
     "Gen 5",
+    "Gen 7",
     "Gen 9",
     "Gen 12",
     "Gen 13",
@@ -94747,7 +94749,9 @@ var HARDWARE_PRESETS = {
     "ASUS PRIME H610T2-CSM D4",
     "ASUS PRIME H610T5-CSM D4",
     "ASUS PRIME H310T2 R2.0",
+    "ASUS PRIME B760M-A",
     "ASUS PRIME B760M-K",
+    "ASUS PRIME Z270-A",
     "ASUS H61-PLUS",
     "ASUS P8H61/USB3 R2.0",
     "ASUS J1900I-C",
@@ -94757,7 +94761,7 @@ var HARDWARE_PRESETS = {
     "sharevdi HK-BDW01",
     "AMI Aptio CRB"
   ],
-  // Server Systems (HP ProLiant G5 & HP ProLiant G8)
+  // Server Systems (HP ProLiant G5 & HP ProLiant G8 & Virtual Servers)
   SERVER_CPU_TYPE: [
     "Intel Xeon E5420",
     "Intel Xeon E5450",
@@ -94765,6 +94769,7 @@ var HARDWARE_PRESETS = {
     "Intel Xeon E5-2620",
     "Intel Xeon E5-2620 v2",
     "Intel Xeon E5-2640 v2",
+    "Intel Xeon E5-2650",
     "Intel Xeon E5-2650 v2",
     "Intel Xeon E5-2670 v2"
   ],
@@ -94792,7 +94797,8 @@ var HARDWARE_PRESETS = {
   ],
   SERVER_MOTHERBOARD: [
     "HP ProLiant G5 System Board",
-    "HP ProLiant G8 System Board"
+    "HP ProLiant G8 System Board",
+    "Intel 440BX Desktop Reference Platform"
   ],
   CASE_NAME: [
     "Green Ava Plus",
@@ -95495,6 +95501,9 @@ async function initDatabase() {
           "DELETE FROM config_options WHERE category='RACK' AND optionValue=? AND NOT EXISTS (SELECT 1 FROM network_nodes WHERE rackLocation=?)"
         ).run(rack, rack);
       }
+      db.prepare(
+        "DELETE FROM config_options WHERE category='HARDWARE' AND itemGroup='MOTHERBOARD' AND optionValue='Intel 440BX Desktop Reference Platform'"
+      ).run();
       for (const opt of DEFAULT_CONFIG_OPTIONS) {
         insertIgnore.run(opt.category, opt.itemGroup, opt.optionValue);
       }
@@ -97957,8 +97966,16 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
   const arrayBuffer = await wb.xlsx.writeBuffer();
   return Buffer.from(new Uint8Array(arrayBuffer));
 }
-async function generateEmployeeTemplateBuffer() {
+async function generateEmployeeTemplateBuffer(options) {
   const wb = new import_exceljs.default.Workbook();
+  wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
+  wb.created = /* @__PURE__ */ new Date();
+  const uniqueLocations = Array.from(
+    new Set((options?.locations || []).map((v) => String(v || "").trim()).filter(Boolean))
+  );
+  const uniqueRoles = Array.from(
+    new Set((options?.jobRoles || []).map((v) => String(v || "").trim()).filter(Boolean))
+  );
   const ws = wb.addWorksheet("\u0644\u06CC\u0633\u062A \u067E\u0631\u0633\u0646\u0644", {
     views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }],
     pageSetup: {
@@ -97969,13 +97986,14 @@ async function generateEmployeeTemplateBuffer() {
     }
   });
   ws.columns = [
-    { header: "\u0646\u0627\u0645 \u0648 \u0646\u0627\u0645 \u062E\u0627\u0646\u0648\u0627\u062F\u06AF\u06CC", key: "fullName", width: 26 },
-    { header: "\u0634\u0645\u0627\u0631\u0647 \u067E\u0631\u0633\u0646\u0644\u06CC", key: "personnelNumber", width: 16 },
-    { header: "\u06A9\u062F \u0645\u0644\u06CC", key: "nationalCode", width: 16 },
-    { header: "\u0634\u0645\u0627\u0631\u0647 \u0645\u0648\u0628\u0627\u06CC\u0644", key: "phoneNumber", width: 16 },
-    { header: "\u0648\u0627\u062D\u062F \u0633\u0627\u0632\u0645\u0627\u0646\u06CC", key: "defaultLocation", width: 24 },
-    { header: "\u0633\u0645\u062A \u0633\u0627\u0632\u0645\u0627\u0646\u06CC", key: "roleTitle", width: 24 },
-    { header: "\u062F\u0627\u062E\u0644\u06CC \u062A\u0644\u0641\u0646", key: "extensionNumber", width: 14 }
+    { header: "\u0646\u0627\u0645", key: "firstName", width: 18 },
+    { header: "\u0646\u0627\u0645 \u062E\u0627\u0646\u0648\u0627\u062F\u06AF\u06CC", key: "lastName", width: 22 },
+    { header: "\u0634\u0645\u0627\u0631\u0647 \u067E\u0631\u0633\u0646\u0644\u06CC", key: "personnelNumber", width: 16, style: { numFmt: "@" } },
+    { header: "\u06A9\u062F \u0645\u0644\u06CC", key: "nationalCode", width: 16, style: { numFmt: "@" } },
+    { header: "\u0634\u0645\u0627\u0631\u0647 \u0645\u0648\u0628\u0627\u06CC\u0644", key: "phoneNumber", width: 16, style: { numFmt: "@" } },
+    { header: "\u0648\u0627\u062D\u062F \u0633\u0627\u0632\u0645\u0627\u0646\u06CC", key: "defaultLocation", width: 26 },
+    { header: "\u0633\u0645\u062A \u0633\u0627\u0632\u0645\u0627\u0646\u06CC", key: "roleTitle", width: 28 },
+    { header: "\u062F\u0627\u062E\u0644\u06CC \u062A\u0644\u0641\u0646", key: "extensionNumber", width: 14, style: { numFmt: "@" } }
   ];
   const header = ws.getRow(1);
   header.height = 26;
@@ -97985,25 +98003,116 @@ async function generateEmployeeTemplateBuffer() {
     cell.alignment = { horizontal: "center", vertical: "middle" };
     cell.border = BORDER_HEADER;
   });
+  const sampleLocation = uniqueLocations.includes("\u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A") ? "\u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A" : uniqueLocations[0] || "\u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A";
+  const sampleRole = uniqueRoles.includes("\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A") ? "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A" : uniqueRoles[0] || "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A";
   const sampleRow = ws.addRow({
-    fullName: "\u0639\u0644\u06CC \u0631\u0636\u0627\u06CC\u06CC",
+    firstName: "\u0639\u0644\u06CC",
+    lastName: "\u0631\u0636\u0627\u06CC\u06CC",
     personnelNumber: "123456",
     nationalCode: "4431234567",
     phoneNumber: "09131234567",
-    defaultLocation: "\u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A",
-    roleTitle: "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A",
+    defaultLocation: sampleLocation,
+    roleTitle: sampleRole,
     extensionNumber: "101"
   });
   sampleRow.height = 23;
   sampleRow.eachCell((cell, colNumber) => {
-    const isCode = colNumber === 2 || colNumber === 3 || colNumber === 4 || colNumber === 7;
-    cell.font = { name: isCode ? "Tahoma" : "B Nazanin", size: isCode ? 10 : 11, italic: true, color: { argb: "FF475569" } };
+    const isCode = colNumber === 3 || colNumber === 4 || colNumber === 5 || colNumber === 8;
+    cell.font = {
+      name: isCode ? "Tahoma" : "B Nazanin",
+      size: isCode ? 10 : 11,
+      italic: true,
+      color: { argb: "FF475569" }
+    };
     cell.fill = ZEBRA_FILL;
     cell.alignment = { horizontal: isCode ? "center" : "right", vertical: "middle" };
     cell.border = BORDER_THIN;
   });
+  if (uniqueLocations.length > 0 || uniqueRoles.length > 0) {
+    const listsWs = wb.addWorksheet("Lists", {
+      state: "hidden",
+      views: [{ rightToLeft: true }]
+    });
+    listsWs.getCell("A1").value = "\u0648\u0627\u062D\u062F \u0633\u0627\u0632\u0645\u0627\u0646\u06CC";
+    listsWs.getCell("B1").value = "\u0633\u0645\u062A \u0633\u0627\u0632\u0645\u0627\u0646\u06CC";
+    uniqueLocations.forEach((loc, i) => {
+      listsWs.getCell(`A${i + 2}`).value = loc;
+    });
+    uniqueRoles.forEach((role, i) => {
+      listsWs.getCell(`B${i + 2}`).value = role;
+    });
+    const maxValidationRow = 500;
+    const locFormula = uniqueLocations.length > 0 ? `Lists!$A$2:$A$${uniqueLocations.length + 1}` : null;
+    const roleFormula = uniqueRoles.length > 0 ? `Lists!$B$2:$B$${uniqueRoles.length + 1}` : null;
+    for (let r = 2; r <= maxValidationRow; r++) {
+      if (locFormula) {
+        ws.getCell(`F${r}`).dataValidation = {
+          type: "list",
+          allowBlank: true,
+          formulae: [locFormula],
+          showInputMessage: true,
+          promptTitle: "\u0648\u0627\u062D\u062F \u0633\u0627\u0632\u0645\u0627\u0646\u06CC",
+          prompt: "\u0648\u0627\u062D\u062F \u0631\u0627 \u0627\u0632 \u0641\u0647\u0631\u0633\u062A \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F \u06CC\u0627 \u0646\u0627\u0645 \u0648\u0627\u062D\u062F \u0631\u0627 \u062A\u0627\u06CC\u067E \u0646\u0645\u0627\u06CC\u06CC\u062F.",
+          showErrorMessage: false
+        };
+      }
+      if (roleFormula) {
+        ws.getCell(`G${r}`).dataValidation = {
+          type: "list",
+          allowBlank: true,
+          formulae: [roleFormula],
+          showInputMessage: true,
+          promptTitle: "\u0633\u0645\u062A \u0633\u0627\u0632\u0645\u0627\u0646\u06CC",
+          prompt: "\u0633\u0645\u062A \u0631\u0627 \u0627\u0632 \u0641\u0647\u0631\u0633\u062A \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F \u06CC\u0627 \u0639\u0646\u0648\u0627\u0646 \u0633\u0645\u062A \u0631\u0627 \u062A\u0627\u06CC\u067E \u0646\u0645\u0627\u06CC\u06CC\u062F.",
+          showErrorMessage: false
+        };
+      }
+    }
+  }
   const arrayBuffer = await wb.xlsx.writeBuffer();
   return Buffer.from(new Uint8Array(arrayBuffer));
+}
+function normalizeEmployeeHeader(raw) {
+  return raw.replace(/ي/g, "\u06CC").replace(/ك/g, "\u06A9").replace(/\u200c/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+}
+function assignEmployeeHeaderColumn(colMap, rawHeader, colIndex) {
+  const text = normalizeEmployeeHeader(rawHeader);
+  if (!text) return;
+  if (text.includes("\u067E\u0631\u0633\u0646\u0644\u06CC") || text.includes("personnel")) {
+    colMap.personnelNumber = colIndex;
+  } else if (text.includes("\u0645\u0644\u06CC") || text.includes("national")) {
+    colMap.nationalCode = colIndex;
+  } else if (text.includes("\u062F\u0627\u062E\u0644\u06CC") || text.includes("ext")) {
+    colMap.extensionNumber = colIndex;
+  } else if (text.includes("\u0648\u0627\u062D\u062F") || text.includes("\u0627\u062A\u0627\u0642") || text.includes("location")) {
+    colMap.defaultLocation = colIndex;
+  } else if (text.includes("\u0633\u0645\u062A") || text.includes("role")) {
+    colMap.roleTitle = colIndex;
+  } else if (text.includes("\u0645\u0648\u0628\u0627\u06CC\u0644") || text.includes("\u062A\u0645\u0627\u0633") || text.includes("\u062A\u0644\u0641\u0646") || text.includes("phone")) {
+    colMap.phoneNumber = colIndex;
+  } else if (text.includes("\u0646\u0627\u0645") && (text.includes("\u062E\u0627\u0646\u0648\u0627\u062F\u06AF\u06CC") || text.includes("\u0641\u0627\u0645\u06CC\u0644")) && (text.includes(" \u0648 ") || text.includes("\u06A9\u0627\u0645\u0644")) || text.includes("fullname") || text.includes("full name")) {
+    colMap.fullName = colIndex;
+  } else if (text.includes("\u062E\u0627\u0646\u0648\u0627\u062F\u06AF\u06CC") || text.includes("\u0641\u0627\u0645\u06CC\u0644") || text.includes("lastname") || text.includes("last name") || text.includes("surname")) {
+    colMap.lastName = colIndex;
+  } else if (text === "\u0646\u0627\u0645" || text.includes("\u0646\u0627\u0645 \u06A9\u0648\u0686\u06A9") || text.includes("firstname") || text.includes("first name") || text.includes("\u0646\u0627\u0645") || text.includes("name")) {
+    if (colMap.firstName === void 0) {
+      colMap.firstName = colIndex;
+    }
+  }
+}
+function extractExcelCellText(val) {
+  if (val === null || val === void 0) return "";
+  if (typeof val === "object") {
+    if ("result" in val) {
+      const res = val.result;
+      return res === null || res === void 0 ? "" : String(res).trim();
+    }
+    if ("text" in val) return String(val.text ?? "").trim();
+    if ("richText" in val && Array.isArray(val.richText)) {
+      return val.richText.map((part) => part.text ?? "").join("").trim();
+    }
+  }
+  return String(val).trim();
 }
 async function parseEmployeesFromExcel(buffer) {
   const wb = new import_exceljs.default.Workbook();
@@ -98013,41 +98122,34 @@ async function parseEmployeesFromExcel(buffer) {
   const headerRow = ws.getRow(1);
   const colMap = {};
   headerRow.eachCell((cell, colNumber) => {
-    const text = String(cell.value ?? "").trim().toLowerCase();
-    if (text.includes("\u067E\u0631\u0633\u0646\u0644\u06CC") || text.includes("personnel")) colMap.personnelNumber = colNumber;
-    else if (text.includes("\u0645\u0644\u06CC") || text.includes("national")) colMap.nationalCode = colNumber;
-    else if (text.includes("\u062F\u0627\u062E\u0644\u06CC") || text.includes("ext")) colMap.extensionNumber = colNumber;
-    else if (text.includes("\u0648\u0627\u062D\u062F") || text.includes("\u0627\u062A\u0627\u0642") || text.includes("location")) colMap.defaultLocation = colNumber;
-    else if (text.includes("\u0633\u0645\u062A") || text.includes("role")) colMap.roleTitle = colNumber;
-    else if (text.includes("\u0645\u0648\u0628\u0627\u06CC\u0644") || text.includes("\u062A\u0645\u0627\u0633") || text.includes("\u062A\u0644\u0641\u0646") || text.includes("phone")) colMap.phoneNumber = colNumber;
-    else if (text.includes("\u0646\u0627\u0645") || text.includes("fullname") || text.includes("name")) colMap.fullName = colNumber;
+    assignEmployeeHeaderColumn(colMap, extractExcelCellText(cell.value), colNumber);
   });
-  const idxFullName = colMap.fullName || 1;
-  const idxPers = colMap.personnelNumber || 2;
-  const idxNat = colMap.nationalCode || 3;
-  const idxPhone = colMap.phoneNumber || 4;
-  const idxLoc = colMap.defaultLocation || 5;
-  const idxRole = colMap.roleTitle || 6;
-  const idxExt = colMap.extensionNumber || 7;
-  const cellText = (row, col) => {
-    const val = row.getCell(col).value;
-    if (val === null || val === void 0) return "";
-    if (typeof val === "object") {
-      if ("result" in val) {
-        const res = val.result;
-        return res === null || res === void 0 ? "" : String(res).trim();
-      }
-      if ("text" in val) return String(val.text ?? "").trim();
-      if ("richText" in val && Array.isArray(val.richText)) {
-        return val.richText.map((part) => part.text ?? "").join("").trim();
-      }
-    }
-    return String(val).trim();
-  };
+  const hasSplitName = colMap.lastName !== void 0;
+  const idxFirstName = colMap.firstName ?? (hasSplitName ? 1 : void 0);
+  const idxLastName = colMap.lastName;
+  const idxFullName = colMap.fullName ?? (!hasSplitName ? colMap.firstName ?? 1 : void 0);
+  const shift = hasSplitName ? 1 : 0;
+  const idxPers = colMap.personnelNumber || 2 + shift;
+  const idxNat = colMap.nationalCode || 3 + shift;
+  const idxPhone = colMap.phoneNumber || 4 + shift;
+  const idxLoc = colMap.defaultLocation || 5 + shift;
+  const idxRole = colMap.roleTitle || 6 + shift;
+  const idxExt = colMap.extensionNumber || 7 + shift;
+  const cellText = (row, col) => extractExcelCellText(row.getCell(col).value);
   const results = [];
   ws.eachRow((row, rowNumber) => {
     if (rowNumber === 1) return;
-    const fullName = cellText(row, idxFullName);
+    let fullName = "";
+    if (hasSplitName) {
+      const first = idxFirstName ? cellText(row, idxFirstName) : "";
+      const last = idxLastName ? cellText(row, idxLastName) : "";
+      fullName = [first, last].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+      if (!fullName && idxFullName) {
+        fullName = cellText(row, idxFullName).replace(/\s+/g, " ").trim();
+      }
+    } else if (idxFullName) {
+      fullName = cellText(row, idxFullName).replace(/\s+/g, " ").trim();
+    }
     if (!fullName) return;
     results.push({
       fullName,
@@ -98062,8 +98164,8 @@ async function parseEmployeesFromExcel(buffer) {
   return results;
 }
 function generateEmployeeCsvTemplateBuffer() {
-  const header = "\u0646\u0627\u0645 \u0648 \u0646\u0627\u0645 \u062E\u0627\u0646\u0648\u0627\u062F\u06AF\u06CC,\u0634\u0645\u0627\u0631\u0647 \u067E\u0631\u0633\u0646\u0644\u06CC,\u06A9\u062F \u0645\u0644\u06CC,\u0634\u0645\u0627\u0631\u0647 \u0645\u0648\u0628\u0627\u06CC\u0644,\u0648\u0627\u062D\u062F \u0633\u0627\u0632\u0645\u0627\u0646\u06CC,\u0633\u0645\u062A \u0633\u0627\u0632\u0645\u0627\u0646\u06CC,\u062F\u0627\u062E\u0644\u06CC \u062A\u0644\u0641\u0646\r\n";
-  const sample = "\u0639\u0644\u06CC \u0631\u0636\u0627\u06CC\u06CC,123456,4431234567,09131234567,\u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A,\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A,101\r\n";
+  const header = "\u0646\u0627\u0645,\u0646\u0627\u0645 \u062E\u0627\u0646\u0648\u0627\u062F\u06AF\u06CC,\u0634\u0645\u0627\u0631\u0647 \u067E\u0631\u0633\u0646\u0644\u06CC,\u06A9\u062F \u0645\u0644\u06CC,\u0634\u0645\u0627\u0631\u0647 \u0645\u0648\u0628\u0627\u06CC\u0644,\u0648\u0627\u062D\u062F \u0633\u0627\u0632\u0645\u0627\u0646\u06CC,\u0633\u0645\u062A \u0633\u0627\u0632\u0645\u0627\u0646\u06CC,\u062F\u0627\u062E\u0644\u06CC \u062A\u0644\u0641\u0646\r\n";
+  const sample = "\u0639\u0644\u06CC,\u0631\u0636\u0627\u06CC\u06CC,123456,4431234567,09131234567,\u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A,\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A,101\r\n";
   return Buffer.from("\uFEFF" + header + sample, "utf8");
 }
 function splitCsvLine(line, delimiter) {
@@ -98095,28 +98197,36 @@ function parseEmployeesFromCsv(buffer) {
   if (lines.length < 2) return [];
   const firstLine = lines[0];
   const delimiter = (firstLine.match(/;/g)?.length || 0) > (firstLine.match(/,/g)?.length || 0) ? ";" : ",";
-  const headers = splitCsvLine(firstLine, delimiter).map((h) => h.toLowerCase());
+  const headers = splitCsvLine(firstLine, delimiter);
   const colMap = {};
   headers.forEach((text, idx) => {
-    if (text.includes("\u067E\u0631\u0633\u0646\u0644\u06CC") || text.includes("personnel")) colMap.personnelNumber = idx;
-    else if (text.includes("\u0645\u0644\u06CC") || text.includes("national")) colMap.nationalCode = idx;
-    else if (text.includes("\u062F\u0627\u062E\u0644\u06CC") || text.includes("ext")) colMap.extensionNumber = idx;
-    else if (text.includes("\u0648\u0627\u062D\u062F") || text.includes("\u0627\u062A\u0627\u0642") || text.includes("location")) colMap.defaultLocation = idx;
-    else if (text.includes("\u0633\u0645\u062A") || text.includes("role")) colMap.roleTitle = idx;
-    else if (text.includes("\u0645\u0648\u0628\u0627\u06CC\u0644") || text.includes("\u062A\u0645\u0627\u0633") || text.includes("\u062A\u0644\u0641\u0646") || text.includes("phone")) colMap.phoneNumber = idx;
-    else if (text.includes("\u0646\u0627\u0645") || text.includes("fullname") || text.includes("name")) colMap.fullName = idx;
+    assignEmployeeHeaderColumn(colMap, text, idx);
   });
-  const idxFullName = colMap.fullName ?? 0;
-  const idxPers = colMap.personnelNumber ?? 1;
-  const idxNat = colMap.nationalCode ?? 2;
-  const idxPhone = colMap.phoneNumber ?? 3;
-  const idxLoc = colMap.defaultLocation ?? 4;
-  const idxRole = colMap.roleTitle ?? 5;
-  const idxExt = colMap.extensionNumber ?? 6;
+  const hasSplitName = colMap.lastName !== void 0;
+  const idxFirstName = colMap.firstName ?? (hasSplitName ? 0 : void 0);
+  const idxLastName = colMap.lastName;
+  const idxFullName = colMap.fullName ?? (!hasSplitName ? colMap.firstName ?? 0 : void 0);
+  const shift = hasSplitName ? 1 : 0;
+  const idxPers = colMap.personnelNumber ?? 1 + shift;
+  const idxNat = colMap.nationalCode ?? 2 + shift;
+  const idxPhone = colMap.phoneNumber ?? 3 + shift;
+  const idxLoc = colMap.defaultLocation ?? 4 + shift;
+  const idxRole = colMap.roleTitle ?? 5 + shift;
+  const idxExt = colMap.extensionNumber ?? 6 + shift;
   const results = [];
   for (let i = 1; i < lines.length; i++) {
     const cols = splitCsvLine(lines[i], delimiter);
-    const fullName = (cols[idxFullName] || "").trim();
+    let fullName = "";
+    if (hasSplitName) {
+      const first = idxFirstName !== void 0 ? (cols[idxFirstName] || "").trim() : "";
+      const last = idxLastName !== void 0 ? (cols[idxLastName] || "").trim() : "";
+      fullName = [first, last].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+      if (!fullName && idxFullName !== void 0) {
+        fullName = (cols[idxFullName] || "").replace(/\s+/g, " ").trim();
+      }
+    } else if (idxFullName !== void 0) {
+      fullName = (cols[idxFullName] || "").replace(/\s+/g, " ").trim();
+    }
     if (!fullName) continue;
     results.push({
       fullName,
@@ -98129,6 +98239,163 @@ function parseEmployeesFromCsv(buffer) {
     });
   }
   return results;
+}
+
+// src/utils/jobRoles.ts
+var JOB_ROLE_CATEGORIES = [
+  "\u0645\u062F\u06CC\u0631\u06CC\u062A \u0648 \u0633\u0631\u067E\u0631\u0633\u062A\u06CC",
+  "\u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A",
+  "\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC",
+  "\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC",
+  "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646",
+  "\u0645\u0633\u062A\u0645\u0631\u06CC \u0647\u0627",
+  "\u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647",
+  "\u0628\u0627\u0632\u0631\u0633\u06CC \u06A9\u0627\u0631\u06AF\u0627\u0647\u06CC",
+  "\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC \u0648 \u062D\u0633\u0627\u0628\u200C\u0647\u0627\u06CC \u0627\u0646\u0641\u0631\u0627\u062F\u06CC",
+  "\u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A",
+  "\u062D\u0631\u0627\u0633\u062A \u0648 \u0646\u06AF\u0647\u0628\u0627\u0646\u06CC",
+  "\u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647 \u0648 \u0628\u0627\u06CC\u06AF\u0627\u0646\u06CC",
+  "\u0633\u0627\u06CC\u0631 \u0633\u0645\u062A\u200C\u0647\u0627"
+];
+var LEGACY_JOB_ROLE_CATEGORY_MAP = {
+  "\u0645\u062F\u06CC\u0631\u06CC\u062A \u0634\u0639\u0628\u0647": "\u0645\u062F\u06CC\u0631\u06CC\u062A \u0648 \u0633\u0631\u067E\u0631\u0633\u062A\u06CC",
+  "\u0627\u062F\u0627\u0631\u06CC": "\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC",
+  "\u0645\u0627\u0644\u06CC": "\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC",
+  "\u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646": "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646",
+  "\u0641\u0646\u06CC \u0628\u06CC\u0645\u0647 \u0634\u062F\u06AF\u0627\u0646": "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646",
+  "\u0645\u0633\u062A\u0645\u0631\u06CC\u200C\u0647\u0627": "\u0645\u0633\u062A\u0645\u0631\u06CC \u0647\u0627",
+  "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0645\u0633\u062A\u0645\u0631\u06CC\u200C\u0647\u0627": "\u0645\u0633\u062A\u0645\u0631\u06CC \u0647\u0627",
+  "\u062F\u0631\u0622\u0645\u062F \u0648 \u062D\u0642 \u0628\u06CC\u0645\u0647": "\u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647",
+  "\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC": "\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC \u0648 \u062D\u0633\u0627\u0628\u200C\u0647\u0627\u06CC \u0627\u0646\u0641\u0631\u0627\u062F\u06CC",
+  "\u0646\u0627\u0645 \u0646\u0648\u06CC\u0633\u06CC": "\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC \u0648 \u062D\u0633\u0627\u0628\u200C\u0647\u0627\u06CC \u0627\u0646\u0641\u0631\u0627\u062F\u06CC",
+  "\u0628\u0627\u0632\u0631\u0633\u06CC": "\u0628\u0627\u0632\u0631\u0633\u06CC \u06A9\u0627\u0631\u06AF\u0627\u0647\u06CC"
+};
+function normalizeJobRoleCategory(raw) {
+  const clean = (raw || "").trim();
+  if (!clean) return "";
+  return LEGACY_JOB_ROLE_CATEGORY_MAP[clean] || clean;
+}
+var UNIT_ALIAS_MAP = {
+  "\u0645\u062F\u06CC\u0631\u06CC\u062A \u0634\u0639\u0628\u0647": { parentUnit: "\u0645\u062F\u06CC\u0631\u06CC\u062A \u0648 \u0633\u0631\u067E\u0631\u0633\u062A\u06CC", subRank: 0 },
+  "\u0631\u06CC\u0627\u0633\u062A \u0634\u0639\u0628\u0647": { parentUnit: "\u0645\u062F\u06CC\u0631\u06CC\u062A \u0648 \u0633\u0631\u067E\u0631\u0633\u062A\u06CC", subRank: 0 },
+  "\u0645\u0639\u0627\u0648\u0646\u062A \u0634\u0639\u0628\u0647": { parentUnit: "\u0645\u062F\u06CC\u0631\u06CC\u062A \u0648 \u0633\u0631\u067E\u0631\u0633\u062A\u06CC", subRank: 0 },
+  "\u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A": { parentUnit: "\u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A", subRank: 0 },
+  "\u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC": { parentUnit: "\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC", subRank: 0 },
+  "\u0645\u0627\u0644\u06CC": { parentUnit: "\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC", subRank: 0 },
+  "\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC": { parentUnit: "\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC", subRank: 0 },
+  "\u0627\u062F\u0627\u0631\u06CC": { parentUnit: "\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC", subRank: 0 },
+  "\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC": { parentUnit: "\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC", subRank: 0 },
+  "\u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC": { parentUnit: "\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC", subRank: 1 },
+  "\u062A\u0639\u0647\u062F\u0627\u062A \u0628\u06CC\u0645\u0647\u200C\u0627\u06CC": { parentUnit: "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", subRank: 1 },
+  "\u062A\u0639\u0647\u062F\u0627\u062A \u0628\u06CC\u0645\u0647 \u0627\u06CC": { parentUnit: "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", subRank: 1 },
+  "\u0641\u0646\u06CC \u0628\u06CC\u0645\u0647 \u0634\u062F\u06AF\u0627\u0646": { parentUnit: "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", subRank: 0 },
+  "\u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646": { parentUnit: "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", subRank: 0 },
+  "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646": { parentUnit: "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", subRank: 0 },
+  "\u0645\u0633\u062A\u0645\u0631\u06CC": { parentUnit: "\u0645\u0633\u062A\u0645\u0631\u06CC \u0647\u0627", subRank: 0 },
+  "\u0645\u0633\u062A\u0645\u0631\u06CC\u200C\u0647\u0627": { parentUnit: "\u0645\u0633\u062A\u0645\u0631\u06CC \u0647\u0627", subRank: 0 },
+  "\u0645\u0633\u062A\u0645\u0631\u06CC \u0647\u0627": { parentUnit: "\u0645\u0633\u062A\u0645\u0631\u06CC \u0647\u0627", subRank: 0 },
+  "\u0645\u0637\u0627\u0644\u0628\u0627\u062A": { parentUnit: "\u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647", subRank: 1 },
+  "\u0648\u0635\u0648\u0644 \u0645\u0637\u0627\u0644\u0628\u0627\u062A": { parentUnit: "\u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647", subRank: 1 },
+  "\u062F\u0631\u0622\u0645\u062F": { parentUnit: "\u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647", subRank: 0 },
+  "\u062F\u0631\u0622\u0645\u062F \u0648 \u062D\u0642 \u0628\u06CC\u0645\u0647": { parentUnit: "\u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647", subRank: 0 },
+  "\u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647": { parentUnit: "\u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647", subRank: 0 },
+  "\u0628\u0627\u0632\u0631\u0633\u06CC": { parentUnit: "\u0628\u0627\u0632\u0631\u0633\u06CC \u06A9\u0627\u0631\u06AF\u0627\u0647\u06CC", subRank: 0 },
+  "\u0628\u0627\u0632\u0631\u0633\u06CC \u06A9\u0627\u0631\u06AF\u0627\u0647\u200C\u0647\u0627": { parentUnit: "\u0628\u0627\u0632\u0631\u0633\u06CC \u06A9\u0627\u0631\u06AF\u0627\u0647\u06CC", subRank: 0 },
+  "\u0628\u0627\u0632\u0631\u0633\u06CC \u06A9\u0627\u0631\u06AF\u0627\u0647\u06CC": { parentUnit: "\u0628\u0627\u0632\u0631\u0633\u06CC \u06A9\u0627\u0631\u06AF\u0627\u0647\u06CC", subRank: 0 },
+  "\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC": { parentUnit: "\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC \u0648 \u062D\u0633\u0627\u0628\u200C\u0647\u0627\u06CC \u0627\u0646\u0641\u0631\u0627\u062F\u06CC", subRank: 0 },
+  "\u0646\u0627\u0645 \u0646\u0648\u06CC\u0633\u06CC": { parentUnit: "\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC \u0648 \u062D\u0633\u0627\u0628\u200C\u0647\u0627\u06CC \u0627\u0646\u0641\u0631\u0627\u062F\u06CC", subRank: 0 },
+  "\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC \u0648 \u062D\u0633\u0627\u0628\u200C\u0647\u0627\u06CC \u0627\u0646\u0641\u0631\u0627\u062F\u06CC": { parentUnit: "\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC \u0648 \u062D\u0633\u0627\u0628\u200C\u0647\u0627\u06CC \u0627\u0646\u0641\u0631\u0627\u062F\u06CC", subRank: 0 },
+  "\u0627\u062C\u0631\u0627\u06CC\u06CC\u0627\u062A": { parentUnit: "\u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A", subRank: 0 },
+  "\u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A": { parentUnit: "\u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A", subRank: 0 },
+  "\u062D\u0631\u0627\u0633\u062A": { parentUnit: "\u062D\u0631\u0627\u0633\u062A \u0648 \u0646\u06AF\u0647\u0628\u0627\u0646\u06CC", subRank: 0 },
+  "\u0646\u06AF\u0647\u0628\u0627\u0646\u06CC": { parentUnit: "\u062D\u0631\u0627\u0633\u062A \u0648 \u0646\u06AF\u0647\u0628\u0627\u0646\u06CC", subRank: 1 },
+  "\u062D\u0631\u0627\u0633\u062A \u0648 \u0646\u06AF\u0647\u0628\u0627\u0646\u06CC": { parentUnit: "\u062D\u0631\u0627\u0633\u062A \u0648 \u0646\u06AF\u0647\u0628\u0627\u0646\u06CC", subRank: 0 },
+  "\u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647": { parentUnit: "\u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647 \u0648 \u0628\u0627\u06CC\u06AF\u0627\u0646\u06CC", subRank: 0 },
+  "\u0628\u0627\u06CC\u06AF\u0627\u0646\u06CC": { parentUnit: "\u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647 \u0648 \u0628\u0627\u06CC\u06AF\u0627\u0646\u06CC", subRank: 1 },
+  "\u0628\u0627\u06CC\u06AF\u0627\u0646\u06CC \u0648 \u0627\u0633\u0646\u0627\u062F": { parentUnit: "\u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647 \u0648 \u0628\u0627\u06CC\u06AF\u0627\u0646\u06CC", subRank: 1 },
+  "\u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647 \u0648 \u0628\u0627\u06CC\u06AF\u0627\u0646\u06CC": { parentUnit: "\u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647 \u0648 \u0628\u0627\u06CC\u06AF\u0627\u0646\u06CC", subRank: 0 }
+};
+var ROLE_PREFIXES = [
+  { prefix: "\u0631\u0626\u06CC\u0633 \u0648\u0627\u062D\u062F ", rank: 1 },
+  { prefix: "\u0631\u0626\u06CC\u0633 ", rank: 1 },
+  { prefix: "\u0645\u0639\u0627\u0648\u0646 ", rank: 2 },
+  { prefix: "\u0633\u0631\u067E\u0631\u0633\u062A \u0648\u0627\u062D\u062F ", rank: 3 },
+  { prefix: "\u0633\u0631\u067E\u0631\u0633\u062A ", rank: 3 },
+  { prefix: "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F ", rank: 4 },
+  { prefix: "\u0645\u0633\u0648\u0648\u0644 \u0648\u0627\u062D\u062F ", rank: 4 },
+  { prefix: "\u0645\u0633\u0626\u0648\u0644 ", rank: 4 },
+  { prefix: "\u0645\u0633\u0648\u0648\u0644 ", rank: 4 },
+  { prefix: "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0627\u0631\u0634\u062F ", rank: 5 },
+  { prefix: "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0648\u0627\u062D\u062F ", rank: 6 },
+  { prefix: "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 ", rank: 6 },
+  { prefix: "\u0645\u062A\u0635\u062F\u06CC ", rank: 7 },
+  { prefix: "\u0627\u067E\u0631\u0627\u062A\u0648\u0631 ", rank: 8 }
+];
+function inferJobRoleCategory(title) {
+  const clean = title.trim();
+  if (clean === "\u0631\u0626\u06CC\u0633 \u0634\u0639\u0628\u0647" || clean === "\u0645\u0639\u0627\u0648\u0646 \u0634\u0639\u0628\u0647" || clean.includes("\u0631\u06CC\u0627\u0633\u062A") || clean.includes("\u0633\u0631\u067E\u0631\u0633\u062A")) {
+    return "\u0645\u062F\u06CC\u0631\u06CC\u062A \u0648 \u0633\u0631\u067E\u0631\u0633\u062A\u06CC";
+  }
+  if (clean.includes("\u062D\u0631\u0627\u0633\u062A") || clean.includes("\u0646\u06AF\u0647\u0628\u0627\u0646")) return "\u062D\u0631\u0627\u0633\u062A \u0648 \u0646\u06AF\u0647\u0628\u0627\u0646\u06CC";
+  if (clean.includes("\u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647") || clean.includes("\u0628\u0627\u06CC\u06AF\u0627\u0646\u06CC")) return "\u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647 \u0648 \u0628\u0627\u06CC\u06AF\u0627\u0646\u06CC";
+  for (const { prefix } of ROLE_PREFIXES) {
+    if (clean.startsWith(prefix)) {
+      const rawUnit = clean.slice(prefix.length).trim();
+      if (!rawUnit) return "\u0633\u0627\u06CC\u0631 \u0633\u0645\u062A\u200C\u0647\u0627";
+      const alias = UNIT_ALIAS_MAP[rawUnit];
+      return alias ? alias.parentUnit : normalizeJobRoleCategory(rawUnit);
+    }
+  }
+  return "\u0633\u0627\u06CC\u0631 \u0633\u0645\u062A\u200C\u0647\u0627";
+}
+function classifyJobRole(opt) {
+  const clean = opt.optionValue.trim();
+  let rank = 99;
+  let subRank = 0;
+  if (clean === "\u0631\u0626\u06CC\u0633 \u0634\u0639\u0628\u0647") rank = 1;
+  else if (clean === "\u0645\u0639\u0627\u0648\u0646 \u0634\u0639\u0628\u0647") rank = 2;
+  else {
+    for (const p of ROLE_PREFIXES) {
+      if (clean.startsWith(p.prefix)) {
+        rank = p.rank;
+        const rawUnit = clean.slice(p.prefix.length).trim();
+        const alias = UNIT_ALIAS_MAP[rawUnit];
+        if (alias) subRank = alias.subRank;
+        break;
+      }
+    }
+  }
+  const explicit = normalizeJobRoleCategory(opt.itemGroup);
+  const unitName = explicit && explicit !== "ALL" && explicit !== "GENERAL" && explicit !== "\u0639\u0645\u0648\u0645\u06CC" ? explicit : inferJobRoleCategory(clean);
+  const idx = JOB_ROLE_CATEGORIES.indexOf(unitName);
+  const unitOrder = idx >= 0 ? idx : JOB_ROLE_CATEGORIES.length + 1;
+  return { unitName, subRank, rank, unitOrder };
+}
+function groupJobRolesByUnit(options) {
+  const buckets = /* @__PURE__ */ new Map();
+  for (const opt of options) {
+    const { unitName, subRank, rank, unitOrder } = classifyJobRole(opt);
+    const existing = buckets.get(unitName);
+    if (existing) {
+      existing.items.push({ opt, subRank, rank });
+    } else {
+      buckets.set(unitName, { unitOrder, items: [{ opt, subRank, rank }] });
+    }
+  }
+  return Array.from(buckets.entries()).sort((a, b) => {
+    if (a[1].unitOrder !== b[1].unitOrder) return a[1].unitOrder - b[1].unitOrder;
+    return a[0].localeCompare(b[0], "fa");
+  }).map(([unitName, bucket]) => ({
+    unitName,
+    roles: bucket.items.sort((a, b) => {
+      if (a.subRank !== b.subRank) return a.subRank - b.subRank;
+      if (a.rank !== b.rank) return a.rank - b.rank;
+      return a.opt.optionValue.localeCompare(b.opt.optionValue, "fa");
+    }).map((x) => x.opt)
+  }));
+}
+function sortJobRoleNamesByUnit(options) {
+  return groupJobRolesByUnit(options).flatMap((g) => g.roles.map((r) => r.optionValue));
 }
 
 // server.ts
@@ -98441,9 +98708,18 @@ app.delete("/api/employees/:id", (req, res) => {
   tx();
   res.json({ ok: true });
 });
-app.get("/api/employees/template", async (_req, res) => {
+app.get("/api/employees/template", async (req, res) => {
   try {
-    const buf = await generateEmployeeTemplateBuffer();
+    let branchId = parsePositiveInt(req.query.branchId);
+    if (!branchId) {
+      const firstBranch = db.prepare("SELECT id FROM branches ORDER BY id ASC LIMIT 1").get();
+      branchId = firstBranch?.id ?? null;
+    }
+    const locRows = branchId ? db.prepare("SELECT name FROM locations WHERE branchId = ? ORDER BY isStorage ASC, id ASC").all(branchId) : [];
+    const locations = locRows.length > 0 ? locRows.map((l2) => l2.name) : STANDARD_LOCATIONS.map((l2) => l2.name);
+    const roleRows = db.prepare("SELECT * FROM config_options WHERE category = 'JOB_ROLE' ORDER BY id ASC").all();
+    const jobRoles = sortJobRoleNamesByUnit(roleRows);
+    const buf = await generateEmployeeTemplateBuffer({ locations, jobRoles });
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     res.setHeader("Content-Disposition", 'attachment; filename="TaminNet-Employees-Template.xlsx"');
     res.setHeader("Content-Length", String(buf.length));

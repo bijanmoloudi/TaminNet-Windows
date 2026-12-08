@@ -108,8 +108,11 @@ export const api = {
   updateEmployee: (id: number, payload: Partial<Employee>) =>
     request<Employee>(`/api/employees/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteEmployee: (id: number) => request<{ ok: boolean }>(`/api/employees/${id}`, { method: 'DELETE' }),
-  downloadEmployeeTemplate: () =>
-    downloadFile('/api/employees/template', 'TaminNet-Employees-Template.xlsx'),
+  downloadEmployeeTemplate: (branchId?: number) =>
+    downloadFile(
+      `/api/employees/template${branchId ? `?branchId=${branchId}` : ''}`,
+      'TaminNet-Employees-Template.xlsx'
+    ),
   downloadEmployeeCsvTemplate: () =>
     downloadFile('/api/employees/template-csv', 'TaminNet-Employees-Template.csv'),
   importEmployeesExcel: async (branchId: number, file: File) => {

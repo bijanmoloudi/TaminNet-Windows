@@ -127,7 +127,7 @@ fun formatBranchTitle(branchName: String?): String {
 ### و) اسکنر (`BRAND / اسکنر` و `MODEL / اسکنر | <Brand>`)
 - **برندها:** `Kodak`, `Avision`
 - **Kodak:** `i2600`, `i2620`
-- **Avision:** `AD230`, `AD240`, `AD250`, `AD340`, `AD345`, `AD545`, `AD570`
+- **Avision:** `AD230`, `AD240`, `AD250`, `AD340`, `AD345`, `AD545`, `AD570`, `AV332U`
 
 ### ز) تلفن VoIP (`BRAND / تلفن VoIP` و `MODEL / تلفن VoIP | <Brand>`)
 - **برندها:** `Yealink`, `Fanvil`
@@ -146,6 +146,7 @@ fun formatBranchTitle(branchName: String?): String {
   - `Intel Pentium G2030`
   - `Intel Core i3-3210`
   - `Intel Core i3-5005U`
+  - `Intel Core i5-7400`
   - `Intel Core i3-9100`
   - `Intel Core i3-12100`
   - `Intel Core i5-12400`
@@ -153,7 +154,7 @@ fun formatBranchTitle(branchName: String?): String {
   - `Intel Core i5-13400`
   - `Intel Core i5-14400`
 - **نسل پردازنده کاربری (`CPU_SERIES`):**
-  - `J-Series (Thin Client)`, `Gen 2`, `Gen 3`, `Gen 5`, `Gen 9`, `Gen 12`, `Gen 13`, `Gen 14`
+  - `J-Series (Thin Client)`, `Gen 2`, `Gen 3`, `Gen 5`, `Gen 7`, `Gen 9`, `Gen 12`, `Gen 13`, `Gen 14`
 - **حافظه RAM کاربری (`RAM_SIZE`):**
   - `2 GB`, `4 GB`, `8 GB`, `16 GB`, `32 GB`
 - **هارد / SSD کاربری (`STORAGE`):**
@@ -162,7 +163,9 @@ fun formatBranchTitle(branchName: String?): String {
   - `ASUS PRIME H610T2-CSM D4`
   - `ASUS PRIME H610T5-CSM D4`
   - `ASUS PRIME H310T2 R2.0`
+  - `ASUS PRIME B760M-A`
   - `ASUS PRIME B760M-K`
+  - `ASUS PRIME Z270-A`
   - `ASUS H61-PLUS`
   - `ASUS P8H61/USB3 R2.0`
   - `ASUS J1900I-C`
@@ -172,7 +175,7 @@ fun formatBranchTitle(branchName: String?): String {
   - `sharevdi HK-BDW01`
   - `AMI Aptio CRB`
 
-### ی) سخت‌افزار سرور (`HARDWARE` — ویژه سرورهای HP ProLiant G5 و G8)
+### ی) سخت‌افزار سرور (`HARDWARE` — ویژه سرورهای HP ProLiant G5، G8 و سرورهای مجازی)
 - **پردازنده سرور (`SERVER_CPU_TYPE`):**
   - `Intel Xeon E5420`
   - `Intel Xeon E5450`
@@ -180,6 +183,7 @@ fun formatBranchTitle(branchName: String?): String {
   - `Intel Xeon E5-2620`
   - `Intel Xeon E5-2620 v2`
   - `Intel Xeon E5-2640 v2`
+  - `Intel Xeon E5-2650`
   - `Intel Xeon E5-2650 v2`
   - `Intel Xeon E5-2670 v2`
 - **نسل پردازنده سرور (`SERVER_CPU_SERIES`):**
@@ -189,7 +193,7 @@ fun formatBranchTitle(branchName: String?): String {
 - **ذخیره‌ساز سرور (`SERVER_STORAGE`):**
   - `300GB SAS`, `600GB SAS`, `900GB SAS`, `1.2TB SAS`, `2TB SAS`, `256GB SSD`, `512GB SSD`, `1TB SSD`
 - **مادربورد سرور (`SERVER_MOTHERBOARD`):**
-  - `HP ProLiant G5 System Board`, `HP ProLiant G8 System Board`
+  - `HP ProLiant G5 System Board`, `HP ProLiant G8 System Board`, `Intel 440BX Desktop Reference Platform`
 
 ### ک) رک‌های شبکه (`RACK / ALL` — دقیقاً ۴ رک استاندارد)
 رک «رک سرور» حذف شده و دقیقاً ۴ رک زیر نگه‌داری شوند:
@@ -251,3 +255,26 @@ fun formatBranchTitle(branchName: String?): String {
 ## ۹. همگام‌سازی USB (سازگاری Schema v9)
 - ساختار JSON همگام‌سازی (`schemaVersion: 9`) بدون هیچ تغییر ناسازگار باقی می‌ماند.
 - ستون‌های `macAddress`, `secondaryIpAddress`, `hasAssetTag` و مقادیر `configOptions.itemGroup` (از جمله گروه‌های `SERVER_*` و دسته‌های `JOB_ROLE`) در هر دو پلتفرم یکسان خوانده و نوشته می‌شوند و به `ALL` بازنویسی نمی‌گردند.
+
+---
+
+## ۱۰. به‌روزرسانی فایل نمونه اکسل و ایمپورت گروهی پرسنل
+- فایل نمونه اکسل (`TaminNet-Employees-Template.xlsx`) و CSV با **۸ ستون** تولید شود (جداسازی «نام» و «نام خانوادگی»):
+  1. `نام`
+  2. `نام خانوادگی`
+  3. `شماره پرسنلی`
+  4. `کد ملی`
+  5. `شماره موبایل`
+  6. `واحد سازمانی` *(دارای منوی کشویی انتخابی از واحدهای ثبت‌شده در همان شعبه)*
+  7. `سمت سازمانی` *(دارای منوی کشویی انتخابی از سمت‌های ثبت‌شده در `config_options`)*
+  8. `داخلی تلفن`
+- در فایل اکسل نمونه، فهرست واحدها و سمت‌ها در یک شیت مخفی (`Lists`) نوشته شده و با `DataValidation` نوع `LIST` (بدون محدودیت ۲۵۵ کاراکتر و بدون خطای اجباری جهت امکان تایپ آزاد) به ستون‌های `F` و `G` در ردیف‌های ۲ تا ۵۰۰ متصل شود.
+- هنگام **ورود گروهی پرسنل (Excel / CSV)**:
+  - اگر ستون‌های `نام` و `نام خانوادگی` جدا باشند، هر دو به‌صورت خودکار با یک فاصله ترکیب شده و در فیلد واحد `fullName` ذخیره شوند (`"$firstName $lastName".trim()`).
+  - فایل‌های قدیمی با یک ستون `نام و نام خانوادگی` همچنان بدون مشکل پشتیبانی و خوانده شوند.
+  - ترتیب بررسی هدرها ابتدا ستون‌های مشخص (`پرسنلی`, `ملی`, `داخلی`, `واحد`, `سمت`, `موبایل`) و سپس `نام و نام خانوادگی` / `نام خانوادگی` / `نام` باشد تا هدرهایی مانند «نام واحد» با نام همکار اشتباه نشوند.
+
+---
+
+## ۱۱. فونت فارسی کاملاً آفلاین
+- در نسخه دسکتاپ تمام لینک‌های Google Fonts حذف شده و فونت فارسی **Vazirmatn** (به همراه JetBrains Mono) به‌صورت کاملاً محلی و آفلاین در باندل برنامه قرار گرفته است. در نسخه اندروید نیز اطمینان حاصل کنید تمام فایل‌های فونت فارسی به‌صورت محلی در `res/font` قرار داشته و هیچ وابستگی اینترنتی وجود ندارد.

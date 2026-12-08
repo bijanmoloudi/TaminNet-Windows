@@ -751,6 +751,9 @@ export async function initDatabase(): Promise<void> {
           "DELETE FROM config_options WHERE category='RACK' AND optionValue=? AND NOT EXISTS (SELECT 1 FROM network_nodes WHERE rackLocation=?)"
         ).run(rack, rack);
       }
+      db.prepare(
+        "DELETE FROM config_options WHERE category='HARDWARE' AND itemGroup='MOTHERBOARD' AND optionValue='Intel 440BX Desktop Reference Platform'"
+      ).run();
       for (const opt of DEFAULT_CONFIG_OPTIONS) {
         insertIgnore.run(opt.category, opt.itemGroup, opt.optionValue);
       }

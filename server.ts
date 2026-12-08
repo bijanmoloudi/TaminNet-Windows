@@ -12,6 +12,7 @@ import {
   resetConfigOptionsToDefaults,
   seedBranchDefaults,
   seedStandardLocationsForBranch,
+  STANDARD_LOCATIONS,
 } from './server/database';
 import { resolveBrandItemGroup, resolveModelItemGroup } from './src/constants/branchPresets';
 import { exportFullSyncPackage, mergeSyncPayload } from './server/syncEngine';
@@ -31,6 +32,7 @@ import {
 import type {
   Asset,
   Branch,
+  ConfigOption,
   Consumable,
   ConsumableIssue,
   Employee,
@@ -47,6 +49,7 @@ import {
   supportsDualIp,
 } from './src/utils/format';
 import { toEnglishDigits } from './src/utils/jalali';
+import { sortJobRoleNamesByUnit } from './src/utils/jobRoles';
 
 const CURRENT_DIR =
   typeof __dirname !== 'undefined'
@@ -453,9 +456,29 @@ app.delete('/api/employees/:id', (req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/api/employees/template', async (_req, res) => {
+app.get('/api/employees/template', async (req, res) => {
   try {
-    const buf = await generateEmployeeTemplateBuffer();
+    let branchId = parsePositiveInt(req.query.branchId);
+    if (!branchId) {
+      const firstBranch = db.prepare('SELECT id FROM branches ORDER BY id ASC LIMIT 1').get() as
+        | { id: number }
+        | undefined;
+      branchId = firstBranch?.id ?? null;
+    }
+    const locRows = branchId
+      ? (db
+          .prepare('SELECT name FROM locations WHERE branchId = ? ORDER BY isStorage ASC, id ASC')
+          .all(branchId) as Array<{ name: string }>)
+      : [];
+    const locations =
+      locRows.length > 0 ? locRows.map((l) => l.name) : STANDARD_LOCATIONS.map((l) => l.name);
+
+    const roleRows = db
+      .prepare("SELECT * FROM config_options WHERE category = 'JOB_ROLE' ORDER BY id ASC")
+      .all() as ConfigOption[];
+    const jobRoles = sortJobRoleNamesByUnit(roleRows);
+
+    const buf = await generateEmployeeTemplateBuffer({ locations, jobRoles });
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', 'attachment; filename="TaminNet-Employees-Template.xlsx"');
     res.setHeader('Content-Length', String(buf.length));

@@ -192,7 +192,7 @@ export const MODELS_BY_GROUP: Record<string, readonly string[]> = {
 
   // Scanners (sorted cleanly)
   'اسکنر | Kodak': ['i2600', 'i2620'],
-  'اسکنر | Avision': ['AD230', 'AD240', 'AD250', 'AD340', 'AD345', 'AD545', 'AD570'],
+  'اسکنر | Avision': ['AD230', 'AD240', 'AD250', 'AD340', 'AD345', 'AD545', 'AD570', 'AV332U'],
 
   // VoIP Phones (sorted cleanly)
   'تلفن VoIP | Yealink': ['T19', 'T21E2', 'T21P E2', 'T30', 'T31'],
@@ -305,6 +305,7 @@ export const HARDWARE_PRESETS: Record<string, readonly string[]> = {
     'Intel Pentium G2030',
     'Intel Core i3-3210',
     'Intel Core i3-5005U',
+    'Intel Core i5-7400',
     'Intel Core i3-9100',
     'Intel Core i3-12100',
     'Intel Core i5-12400',
@@ -317,6 +318,7 @@ export const HARDWARE_PRESETS: Record<string, readonly string[]> = {
     'Gen 2',
     'Gen 3',
     'Gen 5',
+    'Gen 7',
     'Gen 9',
     'Gen 12',
     'Gen 13',
@@ -339,7 +341,9 @@ export const HARDWARE_PRESETS: Record<string, readonly string[]> = {
     'ASUS PRIME H610T2-CSM D4',
     'ASUS PRIME H610T5-CSM D4',
     'ASUS PRIME H310T2 R2.0',
+    'ASUS PRIME B760M-A',
     'ASUS PRIME B760M-K',
+    'ASUS PRIME Z270-A',
     'ASUS H61-PLUS',
     'ASUS P8H61/USB3 R2.0',
     'ASUS J1900I-C',
@@ -350,7 +354,7 @@ export const HARDWARE_PRESETS: Record<string, readonly string[]> = {
     'AMI Aptio CRB',
   ],
 
-  // Server Systems (HP ProLiant G5 & HP ProLiant G8)
+  // Server Systems (HP ProLiant G5 & HP ProLiant G8 & Virtual Servers)
   SERVER_CPU_TYPE: [
     'Intel Xeon E5420',
     'Intel Xeon E5450',
@@ -358,6 +362,7 @@ export const HARDWARE_PRESETS: Record<string, readonly string[]> = {
     'Intel Xeon E5-2620',
     'Intel Xeon E5-2620 v2',
     'Intel Xeon E5-2640 v2',
+    'Intel Xeon E5-2650',
     'Intel Xeon E5-2650 v2',
     'Intel Xeon E5-2670 v2',
   ],
@@ -386,6 +391,7 @@ export const HARDWARE_PRESETS: Record<string, readonly string[]> = {
   SERVER_MOTHERBOARD: [
     'HP ProLiant G5 System Board',
     'HP ProLiant G8 System Board',
+    'Intel 440BX Desktop Reference Platform',
   ],
 
   CASE_NAME: [

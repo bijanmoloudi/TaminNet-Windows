@@ -1310,9 +1310,28 @@ export async function generateBranchReportBuffer(
 
 /**
  * Sample RTL Excel template for batch importing branch employees.
+ * - Separate First Name (نام) & Last Name (نام خانوادگی) columns (merged into fullName on import)
+ * - Dynamic Excel Data Validation dropdowns for branch units (واحد سازمانی) and job roles (سمت سازمانی)
  */
-export async function generateEmployeeTemplateBuffer(): Promise<Buffer> {
+export interface EmployeeTemplateOptions {
+  locations?: string[];
+  jobRoles?: string[];
+}
+
+export async function generateEmployeeTemplateBuffer(
+  options?: EmployeeTemplateOptions
+): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
+  wb.creator = 'تأمین نت';
+  wb.created = new Date();
+
+  const uniqueLocations = Array.from(
+    new Set((options?.locations || []).map((v) => String(v || '').trim()).filter(Boolean))
+  );
+  const uniqueRoles = Array.from(
+    new Set((options?.jobRoles || []).map((v) => String(v || '').trim()).filter(Boolean))
+  );
+
   const ws = wb.addWorksheet('لیست پرسنل', {
     views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }],
     pageSetup: {
@@ -1322,16 +1341,18 @@ export async function generateEmployeeTemplateBuffer(): Promise<Buffer> {
       verticalDpi: 300,
     },
   });
-  // Aligned with Android mobile app column order
+
   ws.columns = [
-    { header: 'نام و نام خانوادگی', key: 'fullName', width: 26 },
-    { header: 'شماره پرسنلی', key: 'personnelNumber', width: 16 },
-    { header: 'کد ملی', key: 'nationalCode', width: 16 },
-    { header: 'شماره موبایل', key: 'phoneNumber', width: 16 },
-    { header: 'واحد سازمانی', key: 'defaultLocation', width: 24 },
-    { header: 'سمت سازمانی', key: 'roleTitle', width: 24 },
-    { header: 'داخلی تلفن', key: 'extensionNumber', width: 14 },
+    { header: 'نام', key: 'firstName', width: 18 },
+    { header: 'نام خانوادگی', key: 'lastName', width: 22 },
+    { header: 'شماره پرسنلی', key: 'personnelNumber', width: 16, style: { numFmt: '@' } },
+    { header: 'کد ملی', key: 'nationalCode', width: 16, style: { numFmt: '@' } },
+    { header: 'شماره موبایل', key: 'phoneNumber', width: 16, style: { numFmt: '@' } },
+    { header: 'واحد سازمانی', key: 'defaultLocation', width: 26 },
+    { header: 'سمت سازمانی', key: 'roleTitle', width: 28 },
+    { header: 'داخلی تلفن', key: 'extensionNumber', width: 14, style: { numFmt: '@' } },
   ];
+
   const header = ws.getRow(1);
   header.height = 26;
   header.eachCell((cell) => {
@@ -1341,24 +1362,82 @@ export async function generateEmployeeTemplateBuffer(): Promise<Buffer> {
     cell.border = BORDER_HEADER;
   });
 
-  // 1 sample guidance row matching Android template
+  const sampleLocation = uniqueLocations.includes('واحد فناوری اطلاعات')
+    ? 'واحد فناوری اطلاعات'
+    : uniqueLocations[0] || 'واحد فناوری اطلاعات';
+  const sampleRole = uniqueRoles.includes('مسئول واحد فناوری اطلاعات')
+    ? 'مسئول واحد فناوری اطلاعات'
+    : uniqueRoles[0] || 'مسئول واحد فناوری اطلاعات';
+
+  // 1 sample guidance row
   const sampleRow = ws.addRow({
-    fullName: 'علی رضایی',
+    firstName: 'علی',
+    lastName: 'رضایی',
     personnelNumber: '123456',
     nationalCode: '4431234567',
     phoneNumber: '09131234567',
-    defaultLocation: 'واحد فناوری اطلاعات',
-    roleTitle: 'مسئول واحد فناوری اطلاعات',
+    defaultLocation: sampleLocation,
+    roleTitle: sampleRole,
     extensionNumber: '101',
   });
   sampleRow.height = 23;
   sampleRow.eachCell((cell, colNumber) => {
-    const isCode = colNumber === 2 || colNumber === 3 || colNumber === 4 || colNumber === 7;
-    cell.font = { name: isCode ? 'Tahoma' : 'B Nazanin', size: isCode ? 10 : 11, italic: true, color: { argb: 'FF475569' } };
+    const isCode = colNumber === 3 || colNumber === 4 || colNumber === 5 || colNumber === 8;
+    cell.font = {
+      name: isCode ? 'Tahoma' : 'B Nazanin',
+      size: isCode ? 10 : 11,
+      italic: true,
+      color: { argb: 'FF475569' },
+    };
     cell.fill = ZEBRA_FILL;
     cell.alignment = { horizontal: isCode ? 'center' : 'right', vertical: 'middle' };
     cell.border = BORDER_THIN;
   });
+
+  // Hidden helper worksheet storing live branch units & job roles for Excel list validation
+  if (uniqueLocations.length > 0 || uniqueRoles.length > 0) {
+    const listsWs = wb.addWorksheet('Lists', {
+      state: 'hidden',
+      views: [{ rightToLeft: true }],
+    });
+    listsWs.getCell('A1').value = 'واحد سازمانی';
+    listsWs.getCell('B1').value = 'سمت سازمانی';
+    uniqueLocations.forEach((loc, i) => {
+      listsWs.getCell(`A${i + 2}`).value = loc;
+    });
+    uniqueRoles.forEach((role, i) => {
+      listsWs.getCell(`B${i + 2}`).value = role;
+    });
+
+    const maxValidationRow = 500;
+    const locFormula = uniqueLocations.length > 0 ? `Lists!$A$2:$A$${uniqueLocations.length + 1}` : null;
+    const roleFormula = uniqueRoles.length > 0 ? `Lists!$B$2:$B$${uniqueRoles.length + 1}` : null;
+
+    for (let r = 2; r <= maxValidationRow; r++) {
+      if (locFormula) {
+        ws.getCell(`F${r}`).dataValidation = {
+          type: 'list',
+          allowBlank: true,
+          formulae: [locFormula],
+          showInputMessage: true,
+          promptTitle: 'واحد سازمانی',
+          prompt: 'واحد را از فهرست انتخاب کنید یا نام واحد را تایپ نمایید.',
+          showErrorMessage: false,
+        };
+      }
+      if (roleFormula) {
+        ws.getCell(`G${r}`).dataValidation = {
+          type: 'list',
+          allowBlank: true,
+          formulae: [roleFormula],
+          showInputMessage: true,
+          promptTitle: 'سمت سازمانی',
+          prompt: 'سمت را از فهرست انتخاب کنید یا عنوان سمت را تایپ نمایید.',
+          showErrorMessage: false,
+        };
+      }
+    }
+  }
 
   const arrayBuffer = await wb.xlsx.writeBuffer();
   return Buffer.from(new Uint8Array(arrayBuffer));
@@ -1374,6 +1453,88 @@ export interface ParsedEmployeeRow {
   extensionNumber: string;
 }
 
+function normalizeEmployeeHeader(raw: string): string {
+  return raw
+    .replace(/ي/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/\u200c/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function assignEmployeeHeaderColumn(
+  colMap: Record<string, number>,
+  rawHeader: string,
+  colIndex: number
+): void {
+  const text = normalizeEmployeeHeader(rawHeader);
+  if (!text) return;
+  if (text.includes('پرسنلی') || text.includes('personnel')) {
+    colMap.personnelNumber = colIndex;
+  } else if (text.includes('ملی') || text.includes('national')) {
+    colMap.nationalCode = colIndex;
+  } else if (text.includes('داخلی') || text.includes('ext')) {
+    colMap.extensionNumber = colIndex;
+  } else if (text.includes('واحد') || text.includes('اتاق') || text.includes('location')) {
+    colMap.defaultLocation = colIndex;
+  } else if (text.includes('سمت') || text.includes('role')) {
+    colMap.roleTitle = colIndex;
+  } else if (
+    text.includes('موبایل') ||
+    text.includes('تماس') ||
+    text.includes('تلفن') ||
+    text.includes('phone')
+  ) {
+    colMap.phoneNumber = colIndex;
+  } else if (
+    (text.includes('نام') &&
+      (text.includes('خانوادگی') || text.includes('فامیل')) &&
+      (text.includes(' و ') || text.includes('کامل'))) ||
+    text.includes('fullname') ||
+    text.includes('full name')
+  ) {
+    colMap.fullName = colIndex;
+  } else if (
+    text.includes('خانوادگی') ||
+    text.includes('فامیل') ||
+    text.includes('lastname') ||
+    text.includes('last name') ||
+    text.includes('surname')
+  ) {
+    colMap.lastName = colIndex;
+  } else if (
+    text === 'نام' ||
+    text.includes('نام کوچک') ||
+    text.includes('firstname') ||
+    text.includes('first name') ||
+    text.includes('نام') ||
+    text.includes('name')
+  ) {
+    if (colMap.firstName === undefined) {
+      colMap.firstName = colIndex;
+    }
+  }
+}
+
+function extractExcelCellText(val: ExcelJS.CellValue): string {
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'object') {
+    if ('result' in val) {
+      const res = (val as { result?: unknown }).result;
+      return res === null || res === undefined ? '' : String(res).trim();
+    }
+    if ('text' in val) return String((val as { text?: unknown }).text ?? '').trim();
+    if ('richText' in val && Array.isArray((val as { richText?: Array<{ text?: string }> }).richText)) {
+      return (val as { richText: Array<{ text?: string }> }).richText
+        .map((part) => part.text ?? '')
+        .join('')
+        .trim();
+    }
+  }
+  return String(val).trim();
+}
+
 export async function parseEmployeesFromExcel(buffer: Buffer): Promise<ParsedEmployeeRow[]> {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buffer as unknown as ArrayBuffer);
@@ -1383,47 +1544,38 @@ export async function parseEmployeesFromExcel(buffer: Buffer): Promise<ParsedEmp
   const headerRow = ws.getRow(1);
   const colMap: Record<string, number> = {};
   headerRow.eachCell((cell, colNumber) => {
-    const text = String(cell.value ?? '').trim().toLowerCase();
-    if (text.includes('پرسنلی') || text.includes('personnel')) colMap.personnelNumber = colNumber;
-    else if (text.includes('ملی') || text.includes('national')) colMap.nationalCode = colNumber;
-    else if (text.includes('داخلی') || text.includes('ext')) colMap.extensionNumber = colNumber;
-    else if (text.includes('واحد') || text.includes('اتاق') || text.includes('location')) colMap.defaultLocation = colNumber;
-    else if (text.includes('سمت') || text.includes('role')) colMap.roleTitle = colNumber;
-    else if (text.includes('موبایل') || text.includes('تماس') || text.includes('تلفن') || text.includes('phone')) colMap.phoneNumber = colNumber;
-    else if (text.includes('نام') || text.includes('fullname') || text.includes('name')) colMap.fullName = colNumber;
+    assignEmployeeHeaderColumn(colMap, extractExcelCellText(cell.value), colNumber);
   });
 
-  const idxFullName = colMap.fullName || 1;
-  const idxPers = colMap.personnelNumber || 2;
-  const idxNat = colMap.nationalCode || 3;
-  const idxPhone = colMap.phoneNumber || 4;
-  const idxLoc = colMap.defaultLocation || 5;
-  const idxRole = colMap.roleTitle || 6;
-  const idxExt = colMap.extensionNumber || 7;
+  const hasSplitName = colMap.lastName !== undefined;
+  const idxFirstName = colMap.firstName ?? (hasSplitName ? 1 : undefined);
+  const idxLastName = colMap.lastName;
+  const idxFullName = colMap.fullName ?? (!hasSplitName ? colMap.firstName ?? 1 : undefined);
 
-  const cellText = (row: ExcelJS.Row, col: number): string => {
-    const val = row.getCell(col).value;
-    if (val === null || val === undefined) return '';
-    if (typeof val === 'object') {
-      if ('result' in val) {
-        const res = (val as { result?: unknown }).result;
-        return res === null || res === undefined ? '' : String(res).trim();
-      }
-      if ('text' in val) return String((val as { text?: unknown }).text ?? '').trim();
-      if ('richText' in val && Array.isArray((val as { richText?: Array<{ text?: string }> }).richText)) {
-        return (val as { richText: Array<{ text?: string }> }).richText
-          .map((part) => part.text ?? '')
-          .join('')
-          .trim();
-      }
-    }
-    return String(val).trim();
-  };
+  const shift = hasSplitName ? 1 : 0;
+  const idxPers = colMap.personnelNumber || 2 + shift;
+  const idxNat = colMap.nationalCode || 3 + shift;
+  const idxPhone = colMap.phoneNumber || 4 + shift;
+  const idxLoc = colMap.defaultLocation || 5 + shift;
+  const idxRole = colMap.roleTitle || 6 + shift;
+  const idxExt = colMap.extensionNumber || 7 + shift;
+
+  const cellText = (row: ExcelJS.Row, col: number): string => extractExcelCellText(row.getCell(col).value);
 
   const results: ParsedEmployeeRow[] = [];
   ws.eachRow((row, rowNumber) => {
     if (rowNumber === 1) return;
-    const fullName = cellText(row, idxFullName);
+    let fullName = '';
+    if (hasSplitName) {
+      const first = idxFirstName ? cellText(row, idxFirstName) : '';
+      const last = idxLastName ? cellText(row, idxLastName) : '';
+      fullName = [first, last].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+      if (!fullName && idxFullName) {
+        fullName = cellText(row, idxFullName).replace(/\s+/g, ' ').trim();
+      }
+    } else if (idxFullName) {
+      fullName = cellText(row, idxFullName).replace(/\s+/g, ' ').trim();
+    }
     if (!fullName) return;
     results.push({
       fullName,
@@ -1440,11 +1592,11 @@ export async function parseEmployeesFromExcel(buffer: Buffer): Promise<ParsedEmp
 }
 
 /**
- * Sample UTF-8 BOM CSV template for importing branch employees (mobile & automation compatible).
+ * Sample UTF-8 BOM CSV template for importing branch employees (with separate First & Last name columns).
  */
 export function generateEmployeeCsvTemplateBuffer(): Buffer {
-  const header = 'نام و نام خانوادگی,شماره پرسنلی,کد ملی,شماره موبایل,واحد سازمانی,سمت سازمانی,داخلی تلفن\r\n';
-  const sample = 'علی رضایی,123456,4431234567,09131234567,واحد فناوری اطلاعات,مسئول واحد فناوری اطلاعات,101\r\n';
+  const header = 'نام,نام خانوادگی,شماره پرسنلی,کد ملی,شماره موبایل,واحد سازمانی,سمت سازمانی,داخلی تلفن\r\n';
+  const sample = 'علی,رضایی,123456,4431234567,09131234567,واحد فناوری اطلاعات,مسئول واحد فناوری اطلاعات,101\r\n';
   return Buffer.from('\uFEFF' + header + sample, 'utf8');
 }
 
@@ -1482,31 +1634,40 @@ export function parseEmployeesFromCsv(buffer: Buffer): ParsedEmployeeRow[] {
 
   const firstLine = lines[0];
   const delimiter = (firstLine.match(/;/g)?.length || 0) > (firstLine.match(/,/g)?.length || 0) ? ';' : ',';
-  const headers = splitCsvLine(firstLine, delimiter).map((h) => h.toLowerCase());
+  const headers = splitCsvLine(firstLine, delimiter);
 
   const colMap: Record<string, number> = {};
   headers.forEach((text, idx) => {
-    if (text.includes('پرسنلی') || text.includes('personnel')) colMap.personnelNumber = idx;
-    else if (text.includes('ملی') || text.includes('national')) colMap.nationalCode = idx;
-    else if (text.includes('داخلی') || text.includes('ext')) colMap.extensionNumber = idx;
-    else if (text.includes('واحد') || text.includes('اتاق') || text.includes('location')) colMap.defaultLocation = idx;
-    else if (text.includes('سمت') || text.includes('role')) colMap.roleTitle = idx;
-    else if (text.includes('موبایل') || text.includes('تماس') || text.includes('تلفن') || text.includes('phone')) colMap.phoneNumber = idx;
-    else if (text.includes('نام') || text.includes('fullname') || text.includes('name')) colMap.fullName = idx;
+    assignEmployeeHeaderColumn(colMap, text, idx);
   });
 
-  const idxFullName = colMap.fullName ?? 0;
-  const idxPers = colMap.personnelNumber ?? 1;
-  const idxNat = colMap.nationalCode ?? 2;
-  const idxPhone = colMap.phoneNumber ?? 3;
-  const idxLoc = colMap.defaultLocation ?? 4;
-  const idxRole = colMap.roleTitle ?? 5;
-  const idxExt = colMap.extensionNumber ?? 6;
+  const hasSplitName = colMap.lastName !== undefined;
+  const idxFirstName = colMap.firstName ?? (hasSplitName ? 0 : undefined);
+  const idxLastName = colMap.lastName;
+  const idxFullName = colMap.fullName ?? (!hasSplitName ? colMap.firstName ?? 0 : undefined);
+
+  const shift = hasSplitName ? 1 : 0;
+  const idxPers = colMap.personnelNumber ?? 1 + shift;
+  const idxNat = colMap.nationalCode ?? 2 + shift;
+  const idxPhone = colMap.phoneNumber ?? 3 + shift;
+  const idxLoc = colMap.defaultLocation ?? 4 + shift;
+  const idxRole = colMap.roleTitle ?? 5 + shift;
+  const idxExt = colMap.extensionNumber ?? 6 + shift;
 
   const results: ParsedEmployeeRow[] = [];
   for (let i = 1; i < lines.length; i++) {
     const cols = splitCsvLine(lines[i], delimiter);
-    const fullName = (cols[idxFullName] || '').trim();
+    let fullName = '';
+    if (hasSplitName) {
+      const first = idxFirstName !== undefined ? (cols[idxFirstName] || '').trim() : '';
+      const last = idxLastName !== undefined ? (cols[idxLastName] || '').trim() : '';
+      fullName = [first, last].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+      if (!fullName && idxFullName !== undefined) {
+        fullName = (cols[idxFullName] || '').replace(/\s+/g, ' ').trim();
+      }
+    } else if (idxFullName !== undefined) {
+      fullName = (cols[idxFullName] || '').replace(/\s+/g, ' ').trim();
+    }
     if (!fullName) continue;
     results.push({
       fullName,
