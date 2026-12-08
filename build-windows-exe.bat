@@ -19,11 +19,13 @@ if exist "node_modules\better-sqlite3" (
 )
 
 echo [1/4] Checking project dependencies...
-if not exist "node_modules\vite" (
+node -e "const fs=require('fs'),p=require('./package.json');const deps=Object.keys({...p.dependencies,...p.devDependencies});process.exit(deps.every(d=>fs.existsSync('node_modules/'+d))?0:1)"
+if %errorlevel% neq 0 (
+    echo     Installing missing or updated project dependencies...
     call npm install --prefer-offline --legacy-peer-deps
     if %errorlevel% neq 0 goto :fail
 ) else (
-    echo     Dependencies already installed, skipping download.
+    echo     All dependencies already installed, skipping download.
 )
 
 echo [2/4] Checking Electron and Electron Builder...

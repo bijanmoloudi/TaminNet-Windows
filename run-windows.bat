@@ -14,9 +14,10 @@ if %errorlevel% neq 0 (
     exit /b 1
 )
 
-if not exist "node_modules" (
-    echo Installing packages for first run...
-    call npm install --legacy-peer-deps
+node -e "const fs=require('fs'),p=require('./package.json');const deps=Object.keys({...p.dependencies,...p.devDependencies});process.exit(deps.every(d=>fs.existsSync('node_modules/'+d))?0:1)"
+if %errorlevel% neq 0 (
+    echo Installing missing or updated packages...
+    call npm install --prefer-offline --legacy-peer-deps
     if %errorlevel% neq 0 (
         echo [ERROR] npm install failed.
         pause
