@@ -94610,7 +94610,6 @@ var BRANDS_BY_SUBTYPE = {
   "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | \u0633\u0631\u0648\u0631": ["HP"],
   "\u0627\u0633\u06A9\u0646\u0631 | \u0641\u06CC\u062F\u0631\u062F\u0627\u0631 \u067E\u0631\u0633\u0631\u0639\u062A": ["Kodak", "Avision"],
   "\u0627\u0633\u06A9\u0646\u0631 | \u062A\u062E\u062A": ["Kodak", "Avision", "HP", "Canon", "Epson"],
-  "\u0627\u0633\u06A9\u0646\u0631 | \u067E\u0627\u0633\u067E\u0648\u0631\u062A \u0648 \u06A9\u0627\u0631\u062A": ["Kodak", "Avision", "Epson"],
   "\u0627\u0633\u06A9\u0646\u0631 | \u0627\u0633\u06A9\u0646\u0631 \u0627\u062B\u0631 \u0627\u0646\u06AF\u0634\u062A": ["Suprema", "Futronic", "ZKTeco", "DigitalPersona", "SecuGen"],
   "\u062A\u0644\u0641\u0646 | VoIP": ["Yealink", "Fanvil"],
   "\u062A\u0644\u0641\u0646 | \u0622\u0646\u0627\u0644\u0648\u06AF \u0628\u0627\u0633\u06CC\u0645": ["Panasonic", "Gigaset", "Alcatel", "Siemens"],
@@ -95892,6 +95891,27 @@ async function initDatabase() {
       ).run();
     });
     migrateNetServerTx();
+  }
+  const v16MonitorScannerFlag = db.prepare("SELECT value FROM app_meta WHERE key = 'presets_v1_6_monitor_scanner_v1'").get();
+  if (!v16MonitorScannerFlag) {
+    const migrateMonitorScannerTx = db.transaction(() => {
+      db.prepare(
+        "DELETE FROM config_options WHERE category = 'ASSET_SUBTYPE' AND itemGroup = '\u0627\u0633\u06A9\u0646\u0631' AND optionValue = '\u067E\u0627\u0633\u067E\u0648\u0631\u062A \u0648 \u06A9\u0627\u0631\u062A'"
+      ).run();
+      db.prepare(
+        "DELETE FROM config_options WHERE category = 'BRAND' AND itemGroup = '\u0627\u0633\u06A9\u0646\u0631 | \u067E\u0627\u0633\u067E\u0648\u0631\u062A \u0648 \u06A9\u0627\u0631\u062A'"
+      ).run();
+      const insertCore = db.prepare(
+        "INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES ('CONSUMABLE_CAT', 'ALL', ?)"
+      );
+      insertCore.run("\u06A9\u0627\u0631\u062A\u0631\u06CC\u062C");
+      insertCore.run("\u0645\u0627\u0648\u0633");
+      insertCore.run("\u06A9\u06CC\u0628\u0648\u0631\u062F");
+      db.prepare(
+        "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_monitor_scanner_v1', '1')"
+      ).run();
+    });
+    migrateMonitorScannerTx();
   }
 }
 function seedDefaultConfigOptions() {
@@ -100970,6 +100990,7 @@ app.post("/api/config-options", (req, res) => {
   const info = db.prepare("INSERT INTO config_options (category, itemGroup, optionValue) VALUES (?, ?, ?)").run(category, itemGroup, optionValue);
   res.status(201).json(db.prepare("SELECT * FROM config_options WHERE id = ?").get(Number(info.lastInsertRowid)));
 });
+var PROTECTED_CONSUMABLE_CATS = /* @__PURE__ */ new Set(["\u06A9\u0627\u0631\u062A\u0631\u06CC\u062C", "\u0645\u0627\u0648\u0633", "\u06A9\u06CC\u0628\u0648\u0631\u062F"]);
 app.put("/api/config-options/:id", (req, res) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) return res.status(400).json({ error: "\u0634\u0646\u0627\u0633\u0647 \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A." });
@@ -100979,6 +101000,11 @@ app.put("/api/config-options/:id", (req, res) => {
   }
   const existing = db.prepare("SELECT * FROM config_options WHERE id = ?").get(id);
   if (!existing) return res.status(404).json({ error: "\u06AF\u0632\u06CC\u0646\u0647 \u0645\u0648\u0631\u062F \u0646\u0638\u0631 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+  if (existing.category === "CONSUMABLE_CAT" && PROTECTED_CONSUMABLE_CATS.has(existing.optionValue.trim())) {
+    return res.status(403).json({
+      error: `\u062F\u0633\u062A\u0647 \u067E\u06CC\u0634\u200C\u0641\u0631\u0636 \xAB${existing.optionValue}\xBB \u0642\u0627\u0628\u0644 \u0648\u06CC\u0631\u0627\u06CC\u0634 \u06CC\u0627 \u062A\u063A\u06CC\u06CC\u0631 \u0646\u0627\u0645 \u0646\u06CC\u0633\u062A.`
+    });
+  }
   const duplicate = db.prepare(
     "SELECT id FROM config_options WHERE category=? AND itemGroup=? AND LOWER(optionValue)=LOWER(?) AND id != ?"
   ).get(existing.category, existing.itemGroup, optionValue, id);
@@ -100989,11 +101015,24 @@ app.put("/api/config-options/:id", (req, res) => {
   if (existing.category === "JOB_ROLE" && existing.optionValue !== optionValue) {
     db.prepare("UPDATE employees SET roleTitle = ? WHERE roleTitle = ?").run(optionValue, existing.optionValue);
   }
+  if (existing.category === "CONSUMABLE_CAT" && existing.optionValue !== optionValue) {
+    db.prepare("UPDATE OR IGNORE config_options SET itemGroup = ? WHERE category = 'BRAND' AND itemGroup = ?").run(
+      optionValue,
+      existing.optionValue
+    );
+    db.prepare("UPDATE consumables SET category = ? WHERE category = ?").run(optionValue, existing.optionValue);
+  }
   res.json(db.prepare("SELECT * FROM config_options WHERE id = ?").get(id));
 });
 app.delete("/api/config-options/:id", (req, res) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) return res.status(400).json({ error: "\u0634\u0646\u0627\u0633\u0647 \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A." });
+  const existing = db.prepare("SELECT * FROM config_options WHERE id = ?").get(id);
+  if (existing && existing.category === "CONSUMABLE_CAT" && PROTECTED_CONSUMABLE_CATS.has(existing.optionValue.trim())) {
+    return res.status(403).json({
+      error: `\u062F\u0633\u062A\u0647 \u067E\u06CC\u0634\u200C\u0641\u0631\u0636 \xAB${existing.optionValue}\xBB \u0642\u0627\u0628\u0644 \u062D\u0630\u0641 \u0646\u06CC\u0633\u062A.`
+    });
+  }
   db.prepare("DELETE FROM config_options WHERE id = ?").run(id);
   res.json({ ok: true });
 });

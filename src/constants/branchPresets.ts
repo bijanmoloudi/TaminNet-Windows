@@ -41,10 +41,14 @@ export const DEFAULT_RACK_PRESETS = [
   'رک دوربین نظارتی',
 ] as const;
 
+export const PROTECTED_CONSUMABLE_CATEGORIES = ['کارتریج', 'ماوس', 'کیبورد'] as const;
+
 export const SUBTYPES_BY_CATEGORY: Record<string, readonly string[]> = {
   'کامپیوتر': ['کیس', 'مینی‌کیس', 'آل‌این‌وان', 'تین‌کلاینت', 'لپ‌تاپ', 'سرور'],
+  'مانیتور': ['تخت', 'خمیده'],
   'چاپگر': ['لیزری تک‌کاره', 'چندکاره', 'سوزنی', 'لیبل و فیش‌پرینتر'],
-  'اسکنر': ['فیدردار پرسرعت', 'تخت', 'پاسپورت و کارت', 'اسکنر اثر انگشت'],
+  'اسکنر': ['فیدردار پرسرعت', 'تخت', 'اسکنر اثر انگشت'],
+  'فکس': ['لیزری', 'حرارتی', 'جوهرافشان'],
   'تلفن': ['VoIP', 'آنالوگ باسیم', 'آنالوگ بی‌سیم'],
   'موبایل و تبلت': ['تبلت', 'گوشی موبایل'],
   'ذخیره‌ساز': ['هارد اکسترنال', 'فلش مموری', 'دی‌وی‌دی رایتر اکسترنال', 'NAS'],
@@ -168,7 +172,6 @@ export const BRANDS_BY_SUBTYPE: Record<string, readonly string[]> = {
   'کامپیوتر | سرور': ['HP'],
   'اسکنر | فیدردار پرسرعت': ['Kodak', 'Avision'],
   'اسکنر | تخت': ['Kodak', 'Avision', 'HP', 'Canon', 'Epson'],
-  'اسکنر | پاسپورت و کارت': ['Kodak', 'Avision', 'Epson'],
   'اسکنر | اسکنر اثر انگشت': ['Suprema', 'Futronic', 'ZKTeco', 'DigitalPersona', 'SecuGen'],
   'تلفن | VoIP': ['Yealink', 'Fanvil'],
   'تلفن | آنالوگ باسیم': ['Panasonic', 'Gigaset', 'Alcatel', 'Siemens'],

@@ -15,7 +15,12 @@ import {
 import { api } from '../api/client';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DesktopModal } from '../components/DesktopModal';
-import { getSubTypesForCategory, resolveBrandItemGroup, resolveModelItemGroup } from '../constants/branchPresets';
+import {
+  getSubTypesForCategory,
+  PROTECTED_CONSUMABLE_CATEGORIES,
+  resolveBrandItemGroup,
+  resolveModelItemGroup,
+} from '../constants/branchPresets';
 import { ASSET_CATEGORIES, type ConfigOption } from '../types/taminnet';
 import { toPersianDigits } from '../utils/jalali';
 
@@ -158,40 +163,6 @@ interface SimpleListPreset {
   placeholder: string;
 }
 
-const BASE_CONSUMABLE_LISTS: SimpleListPreset[] = [
-  {
-    key: 'consumable_cat',
-    label: 'انواع کالاهای مصرفی',
-    category: 'CONSUMABLE_CAT',
-    itemGroup: 'ALL',
-    placeholder: 'مثلاً کابل شبکه یا هدست',
-  },
-  {
-    key: 'cartridge',
-    label: 'مدل کارتریج',
-    category: 'MODEL',
-    itemGroup: 'کارتریج',
-    ltr: true,
-    placeholder: 'HP 05A (CE505A)',
-  },
-  {
-    key: 'mouse_brand',
-    label: 'برند ماوس',
-    category: 'BRAND',
-    itemGroup: 'ماوس',
-    ltr: true,
-    placeholder: 'Logitech',
-  },
-  {
-    key: 'keyboard_brand',
-    label: 'برند کیبورد',
-    category: 'BRAND',
-    itemGroup: 'کیبورد',
-    ltr: true,
-    placeholder: 'Farassoo',
-  },
-];
-
 const UNITS_LISTS: SimpleListPreset[] = [
   {
     key: 'consumable_unit',
@@ -243,8 +214,12 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
   const [newCategoryValue, setNewCategoryValue] = useState('');
   const [newSubTypeValue, setNewSubTypeValue] = useState('');
 
+  // Consumables Master-Detail state (Right: consumable types, Left: models/brands)
+  const [selectedConsumableCat, setSelectedConsumableCat] = useState<string>('کارتریج');
+  const [newConsumableCatValue, setNewConsumableCatValue] = useState('');
+  const [newConsumableChildValue, setNewConsumableChildValue] = useState('');
+
   // Simple list tabs state
-  const [consumableKey, setConsumableKey] = useState<string>('consumable_cat');
   const [hardwareKey, setHardwareKey] = useState<string>('cpu');
   const [operationKey, setOperationKey] = useState<string>('repair_type');
   const [newSimpleValue, setNewSimpleValue] = useState('');
@@ -338,28 +313,54 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
     );
   }, [configOptions, activeEquipTab.isCaseTab, activeModelGroup, search]);
 
-  const consumableLists = useMemo<SimpleListPreset[]>(() => {
-    const builtInConsumables = new Set(['ماوس', 'کیبورد', 'کارتریج']);
-    const customBrandTabs: SimpleListPreset[] = configOptions
-      .filter((o) => o.category === 'CONSUMABLE_CAT' && !builtInConsumables.has(o.optionValue.trim()))
-      .map((o) => ({
-        key: `custom_cons_brand_${o.id}`,
-        label: `برند ${o.optionValue}`,
-        category: 'BRAND',
-        itemGroup: o.optionValue,
-        ltr: true,
-        placeholder: 'Brand Name',
-      }));
-    return [
-      ...BASE_CONSUMABLE_LISTS,
-      ...customBrandTabs,
-    ];
-  }, [configOptions]);
+  const protectedConsumableSet = useMemo(() => new Set<string>(PROTECTED_CONSUMABLE_CATEGORIES), []);
+
+  const consumableCategoryItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const dbRows = configOptions.filter((o) => o.category === 'CONSUMABLE_CAT');
+    const byName = new Map<string, ConfigOption>();
+    for (const row of dbRows) {
+      byName.set(row.optionValue.trim(), row);
+    }
+    const ordered: Array<{ name: string; option: ConfigOption | null; isProtected: boolean }> = [];
+    for (const coreName of PROTECTED_CONSUMABLE_CATEGORIES) {
+      ordered.push({
+        name: coreName,
+        option: byName.get(coreName) || null,
+        isProtected: true,
+      });
+    }
+    for (const row of dbRows) {
+      const name = row.optionValue.trim();
+      if (!protectedConsumableSet.has(name)) {
+        ordered.push({ name, option: row, isProtected: false });
+      }
+    }
+    if (!q) return ordered;
+    return ordered.filter((item) => item.name.toLowerCase().includes(q));
+  }, [configOptions, protectedConsumableSet, search]);
+
+  const effectiveConsumableCat = useMemo(() => {
+    if (consumableCategoryItems.some((c) => c.name === selectedConsumableCat)) {
+      return selectedConsumableCat;
+    }
+    return consumableCategoryItems[0]?.name || 'کارتریج';
+  }, [consumableCategoryItems, selectedConsumableCat]);
+
+  const isSelectedConsumableCartridge = effectiveConsumableCat === 'کارتریج';
+  const selectedConsumableChildCategory = isSelectedConsumableCartridge ? 'MODEL' : 'BRAND';
+
+  const selectedConsumableChildren = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return configOptions.filter((o) => {
+      if (o.category !== selectedConsumableChildCategory) return false;
+      if (o.itemGroup.trim().toLowerCase() !== effectiveConsumableCat.toLowerCase()) return false;
+      if (!q) return true;
+      return o.optionValue.toLowerCase().includes(q);
+    });
+  }, [configOptions, selectedConsumableChildCategory, effectiveConsumableCat, search]);
 
   const activeSimpleList = useMemo(() => {
-    if (section === 'consumables') {
-      return consumableLists.find((l) => l.key === consumableKey) || consumableLists[0];
-    }
     if (section === 'hardware') {
       return HARDWARE_LISTS.find((l) => l.key === hardwareKey) || HARDWARE_LISTS[0];
     }
@@ -367,7 +368,7 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
       return UNITS_LISTS[0];
     }
     return OPERATIONS_LISTS.find((l) => l.key === operationKey) || OPERATIONS_LISTS[0];
-  }, [section, consumableKey, consumableLists, hardwareKey, operationKey]);
+  }, [section, hardwareKey, operationKey]);
 
   const simpleItems = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -421,6 +422,57 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
       await onRefreshAll();
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'خطا در افزودن مدل', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAddConsumableCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const val = newConsumableCatValue.trim();
+    if (!val) return;
+    if (protectedConsumableSet.has(val)) {
+      onToast(`دسته «${val}» جزو دسته‌های پیش‌فرض سامانه است.`, 'error');
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.createConfigOption({
+        category: 'CONSUMABLE_CAT',
+        itemGroup: 'ALL',
+        optionValue: val,
+      });
+      setNewConsumableCatValue('');
+      setSelectedConsumableCat(val);
+      onToast(`نوع کالای مصرفی «${val}» اضافه شد.`);
+      await onRefreshAll();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در افزودن نوع کالای مصرفی', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAddConsumableChild = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const val = newConsumableChildValue.trim();
+    if (!val || !effectiveConsumableCat) return;
+    setSaving(true);
+    try {
+      await api.createConfigOption({
+        category: selectedConsumableChildCategory,
+        itemGroup: effectiveConsumableCat,
+        optionValue: val,
+      });
+      setNewConsumableChildValue('');
+      onToast(
+        isSelectedConsumableCartridge
+          ? `مدل کارتریج «${val}» اضافه شد.`
+          : `«${val}» به فهرست برندهای ${effectiveConsumableCat} اضافه شد.`
+      );
+      await onRefreshAll();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در افزودن گزینه', 'error');
     } finally {
       setSaving(false);
     }
@@ -551,29 +603,11 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
   ];
 
   const currentSimpleGroupTabs =
-    section === 'consumables'
-      ? consumableLists
-      : section === 'hardware'
-        ? HARDWARE_LISTS
-        : section === 'units'
-          ? UNITS_LISTS
-          : OPERATIONS_LISTS;
+    section === 'hardware' ? HARDWARE_LISTS : section === 'units' ? UNITS_LISTS : OPERATIONS_LISTS;
   const currentSimpleKey =
-    section === 'consumables'
-      ? consumableKey
-      : section === 'hardware'
-        ? hardwareKey
-        : section === 'units'
-          ? UNITS_LISTS[0].key
-          : operationKey;
+    section === 'hardware' ? hardwareKey : section === 'units' ? UNITS_LISTS[0].key : operationKey;
   const setCurrentSimpleKey =
-    section === 'consumables'
-      ? setConsumableKey
-      : section === 'hardware'
-        ? setHardwareKey
-        : section === 'units'
-          ? () => {}
-          : setOperationKey;
+    section === 'hardware' ? setHardwareKey : section === 'units' ? () => {} : setOperationKey;
 
   return (
     <div className="space-y-5">
@@ -1057,8 +1091,185 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
             })()}
           </div>
         </div>
+      ) : section === 'consumables' ? (
+        /* Consumables 2-Column Master-Detail: Types (Right) -> Models/Brands (Left) */
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          {/* Right Column: Consumable Categories (کارتریج, ماوس, کیبورد locked as standard) */}
+          <div className="surface-panel rounded-xl p-4 lg:col-span-5 space-y-3.5">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
+              <h3 className="text-sm font-bold">انواع کالاهای مصرفی</h3>
+              <span className="text-xs text-slate-500 tabular-nums">
+                {toPersianDigits(consumableCategoryItems.length)} دسته
+              </span>
+            </div>
+
+            <form onSubmit={handleAddConsumableCategory} className="flex gap-2">
+              <input
+                type="text"
+                value={newConsumableCatValue}
+                onChange={(e) => setNewConsumableCatValue(e.target.value)}
+                placeholder="افزودن دسته جدید (مثلاً کابل شبکه یا هدست)..."
+                className="input-field h-[36px] flex-1 rounded-lg px-3 text-xs"
+                required
+              />
+              <button
+                type="submit"
+                disabled={saving}
+                className="btn-primary inline-flex h-[36px] items-center gap-1 rounded-lg px-3 text-xs font-semibold whitespace-nowrap shrink-0"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                افزودن
+              </button>
+            </form>
+
+            <div className="max-h-[400px] space-y-1.5 overflow-y-auto">
+              {consumableCategoryItems.map((catItem) => {
+                const selected = catItem.name === effectiveConsumableCat;
+                const isCart = catItem.name === 'کارتریج';
+                const childCat = isCart ? 'MODEL' : 'BRAND';
+                const childCount = configOptions.filter(
+                  (o) => o.category === childCat && o.itemGroup.trim().toLowerCase() === catItem.name.toLowerCase()
+                ).length;
+
+                return (
+                  <div
+                    key={catItem.name}
+                    className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 transition-colors ${
+                      selected
+                        ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)]'
+                        : 'border-slate-200/80 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/40'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSelectedConsumableCat(catItem.name)}
+                      className="flex min-w-0 flex-1 items-center justify-between gap-2 text-right"
+                    >
+                      <span
+                        className={`truncate text-xs font-semibold ${
+                          selected ? 'text-[var(--tamin-primary)]' : 'text-slate-800 dark:text-slate-100'
+                        }`}
+                      >
+                        {catItem.name}
+                      </span>
+                      <span className="text-[11px] text-slate-500 tabular-nums shrink-0">
+                        {toPersianDigits(childCount)} {isCart ? 'مدل' : 'برند'}
+                      </span>
+                    </button>
+
+                    {catItem.isProtected ? (
+                      <span className="shrink-0 rounded bg-slate-200/75 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                        استاندارد
+                      </span>
+                    ) : (
+                      catItem.option && (
+                        <div className="flex shrink-0 items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(catItem.option!, false)}
+                            title="ویرایش نام دسته"
+                            className="rounded-md p-1 text-slate-500 hover:bg-white dark:text-slate-400 dark:hover:bg-slate-800"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteOptTarget(catItem.option!)}
+                            title="حذف دسته"
+                            className="rounded-md p-1 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Left Column: Models / Brands for the Selected Consumable Category */}
+          <div className="surface-panel rounded-xl p-4 lg:col-span-7 space-y-3.5">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
+              <h3 className="text-sm font-bold">
+                {isSelectedConsumableCartridge ? 'مدل‌های کارتریج' : `برندهای ${effectiveConsumableCat}`}
+              </h3>
+              <span className="text-xs text-slate-500 tabular-nums">
+                {toPersianDigits(selectedConsumableChildren.length)} {isSelectedConsumableCartridge ? 'مدل' : 'برند'}
+              </span>
+            </div>
+
+            <form onSubmit={handleAddConsumableChild} className="flex gap-2">
+              <input
+                type="text"
+                dir="ltr"
+                value={newConsumableChildValue}
+                onChange={(e) => setNewConsumableChildValue(e.target.value)}
+                placeholder={
+                  isSelectedConsumableCartridge
+                    ? 'HP 05A (CE505A)'
+                    : effectiveConsumableCat === 'ماوس'
+                      ? 'Logitech'
+                      : effectiveConsumableCat === 'کیبورد'
+                        ? 'Farassoo'
+                        : 'Brand / Model...'
+                }
+                className="input-field font-code h-[36px] flex-1 rounded-lg px-3 text-left text-xs"
+                required
+              />
+              <button
+                type="submit"
+                disabled={saving}
+                className="btn-primary inline-flex h-[36px] items-center gap-1 rounded-lg px-3.5 text-xs font-semibold whitespace-nowrap shrink-0"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {isSelectedConsumableCartridge ? 'افزودن مدل' : 'افزودن برند'}
+              </button>
+            </form>
+
+            {selectedConsumableChildren.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-slate-200 py-10 text-center text-xs text-slate-500 dark:border-slate-800">
+                {isSelectedConsumableCartridge
+                  ? 'هنوز مدلی برای کارتریج ثبت نشده است.'
+                  : `هنوز برندی برای «${effectiveConsumableCat}» ثبت نشده است.`}
+              </div>
+            ) : (
+              <div className="grid max-h-[400px] grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
+                {selectedConsumableChildren.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900/50"
+                  >
+                    <span className="font-code truncate font-medium text-slate-800 dark:text-slate-100" dir="ltr">
+                      {item.optionValue}
+                    </span>
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(item, true)}
+                        title="ویرایش"
+                        className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteOptTarget(item)}
+                        title="حذف"
+                        className="rounded-md p-1 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       ) : (
-        /* Consumables / Hardware & Racks / Operations / Units — Clean Pill Strip + Direct Grid */
+        /* Hardware & Racks / Operations / Units — Clean Pill Strip + Direct Grid */
         <div className="space-y-4">
           {currentSimpleGroupTabs.length > 1 && (
             <div className="surface-panel flex flex-wrap items-center gap-1.5 rounded-xl p-3">

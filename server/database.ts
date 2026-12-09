@@ -1083,6 +1083,31 @@ export async function initDatabase(): Promise<void> {
     });
     migrateNetServerTx();
   }
+
+  // One-time v1.6 cleanup: remove 'پاسپورت و کارت' from scanner presets & ensure 3 core consumable categories exist
+  const v16MonitorScannerFlag = db
+    .prepare("SELECT value FROM app_meta WHERE key = 'presets_v1_6_monitor_scanner_v1'")
+    .get() as { value: string } | undefined;
+  if (!v16MonitorScannerFlag) {
+    const migrateMonitorScannerTx = db.transaction(() => {
+      db.prepare(
+        "DELETE FROM config_options WHERE category = 'ASSET_SUBTYPE' AND itemGroup = 'اسکنر' AND optionValue = 'پاسپورت و کارت'"
+      ).run();
+      db.prepare(
+        "DELETE FROM config_options WHERE category = 'BRAND' AND itemGroup = 'اسکنر | پاسپورت و کارت'"
+      ).run();
+      const insertCore = db.prepare(
+        "INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES ('CONSUMABLE_CAT', 'ALL', ?)"
+      );
+      insertCore.run('کارتریج');
+      insertCore.run('ماوس');
+      insertCore.run('کیبورد');
+      db.prepare(
+        "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_monitor_scanner_v1', '1')"
+      ).run();
+    });
+    migrateMonitorScannerTx();
+  }
 }
 
 export function seedDefaultConfigOptions(): void {

@@ -88,6 +88,8 @@ export function DashboardView({
 
   const portUsagePct = s.totalPorts > 0 ? Math.round((s.activePorts / s.totalPorts) * 100) : 0;
 
+  const isFreshBranch = s.totalAssets === 0 && s.totalEmployees === 0;
+
   return (
     <div className="space-y-6">
       {/* Header Strip */}
@@ -107,14 +109,16 @@ export function DashboardView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => onNavigate('assets')}
-            className="btn-primary inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0"
-          >
-            <Plus className="h-4 w-4" />
-            ثبت تجهیز جدید
-          </button>
+          {!isFreshBranch && (
+            <button
+              type="button"
+              onClick={() => onNavigate('assets')}
+              className="btn-primary inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0"
+            >
+              <Plus className="h-4 w-4" />
+              ثبت تجهیز جدید
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onNavigate('sync')}
@@ -198,7 +202,7 @@ export function DashboardView({
       )}
 
       {/* Quick Start Card for Fresh Branch */}
-      {s.totalAssets === 0 && s.totalEmployees === 0 && (
+      {isFreshBranch && (
         <div className="surface-panel rounded-xl p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>

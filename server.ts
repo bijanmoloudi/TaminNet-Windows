@@ -2286,6 +2286,8 @@ app.post('/api/config-options', (req, res) => {
   res.status(201).json(db.prepare('SELECT * FROM config_options WHERE id = ?').get(Number(info.lastInsertRowid)));
 });
 
+const PROTECTED_CONSUMABLE_CATS = new Set(['کارتریج', 'ماوس', 'کیبورد']);
+
 app.put('/api/config-options/:id', (req, res) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) return res.status(400).json({ error: 'شناسه معتبر نیست.' });
@@ -2297,6 +2299,12 @@ app.put('/api/config-options/:id', (req, res) => {
     | { id: number; category: string; itemGroup: string; optionValue: string }
     | undefined;
   if (!existing) return res.status(404).json({ error: 'گزینه مورد نظر یافت نشد.' });
+
+  if (existing.category === 'CONSUMABLE_CAT' && PROTECTED_CONSUMABLE_CATS.has(existing.optionValue.trim())) {
+    return res.status(403).json({
+      error: `دسته پیش‌فرض «${existing.optionValue}» قابل ویرایش یا تغییر نام نیست.`,
+    });
+  }
 
   const duplicate = db
     .prepare(
@@ -2311,12 +2319,27 @@ app.put('/api/config-options/:id', (req, res) => {
   if (existing.category === 'JOB_ROLE' && existing.optionValue !== optionValue) {
     db.prepare('UPDATE employees SET roleTitle = ? WHERE roleTitle = ?').run(optionValue, existing.optionValue);
   }
+  if (existing.category === 'CONSUMABLE_CAT' && existing.optionValue !== optionValue) {
+    db.prepare("UPDATE OR IGNORE config_options SET itemGroup = ? WHERE category = 'BRAND' AND itemGroup = ?").run(
+      optionValue,
+      existing.optionValue
+    );
+    db.prepare('UPDATE consumables SET category = ? WHERE category = ?').run(optionValue, existing.optionValue);
+  }
   res.json(db.prepare('SELECT * FROM config_options WHERE id = ?').get(id));
 });
 
 app.delete('/api/config-options/:id', (req, res) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) return res.status(400).json({ error: 'شناسه معتبر نیست.' });
+  const existing = db.prepare('SELECT * FROM config_options WHERE id = ?').get(id) as
+    | { id: number; category: string; itemGroup: string; optionValue: string }
+    | undefined;
+  if (existing && existing.category === 'CONSUMABLE_CAT' && PROTECTED_CONSUMABLE_CATS.has(existing.optionValue.trim())) {
+    return res.status(403).json({
+      error: `دسته پیش‌فرض «${existing.optionValue}» قابل حذف نیست.`,
+    });
+  }
   db.prepare('DELETE FROM config_options WHERE id = ?').run(id);
   res.json({ ok: true });
 });
