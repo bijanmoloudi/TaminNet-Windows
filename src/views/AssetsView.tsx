@@ -1,11 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
   ClipboardList,
   Copy,
+  Eye,
   FileSpreadsheet,
   History,
   Pencil,
+  Phone,
   Plus,
   RotateCcw,
   Search,
@@ -16,10 +18,12 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { AssetIcon } from '../components/AssetIcon';
 import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DesktopModal } from '../components/DesktopModal';
 import { EmployeePickerModal } from '../components/EmployeePickerModal';
+import { RowActionMenu } from '../components/RowActionMenu';
 import {
   BRANDS_BY_CATEGORY,
   BRANDS_BY_SUBTYPE,
@@ -45,15 +49,25 @@ import {
 import {
   buildAssetDisplayTitle,
   buildAssetSpecSummary,
+  composeDhcpIp,
   composeIpAddress,
+  defaultIpModeForAsset,
+  extractDhcpOptionalIp,
   extractLastOctet,
   formatBranchTitle,
+  formatIpDisplay,
+  isDhcpIp,
   isNetworkDefaultCategory,
   isUnlabeledAsset,
+  isVoipPhoneCategory,
   normalizeAssetCode,
+  normalizeHostName,
   normalizeLastOctet,
   normalizeSubnetPrefix,
+  resolveBranchItOfficer,
   supportsDualIp,
+  supportsHostName,
+  supportsVoipPassThrough,
 } from '../utils/format';
 import { formatJalali, toEnglishDigits, toPersianDigits } from '../utils/jalali';
 
@@ -67,6 +81,7 @@ interface AssetsViewProps {
   configOptions: ConfigOption[];
   onRefresh: () => Promise<void>;
   onToast: (message: string, type?: 'success' | 'error') => void;
+  initialSearch?: { query: string; token: number } | null;
 }
 
 const emptyAssetForm = (branchCode: string): Partial<Asset> => ({
@@ -85,6 +100,7 @@ const emptyAssetForm = (branchCode: string): Partial<Asset> => ({
   powerRating: '',
   serialNumber: '',
   networkNode: '',
+  hostName: '',
   ipAddress: '',
   secondaryIpAddress: '',
   macAddress: '',
@@ -125,6 +141,7 @@ export function AssetsView({
   configOptions,
   onRefresh,
   onToast,
+  initialSearch,
 }: AssetsViewProps) {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
@@ -152,11 +169,16 @@ export function AssetsView({
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<Partial<Asset>>(() => emptyAssetForm(branch.branchCode));
+  const [ipMode, setIpMode] = useState<'DHCP' | 'STATIC'>('STATIC');
   const [lastOctet, setLastOctet] = useState('');
   const [fullIpMode, setFullIpMode] = useState(false);
   const [secondaryLastOctet, setSecondaryLastOctet] = useState('');
   const [fullSecondaryIpMode, setFullSecondaryIpMode] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [addingCustomCategory, setAddingCustomCategory] = useState(false);
+  const [customCategoryInput, setCustomCategoryInput] = useState('');
+  const [addingCustomSubType, setAddingCustomSubType] = useState(false);
+  const [customSubTypeInput, setCustomSubTypeInput] = useState('');
 
   const [empPickerTarget, setEmpPickerTarget] = useState<'form' | 'transfer' | null>(null);
 
@@ -173,13 +195,25 @@ export function AssetsView({
   const [historyAsset, setHistoryAsset] = useState<Asset | null>(null);
   const [assetTransfers, setAssetTransfers] = useState<AssetTransfer[]>([]);
   const [assetMaintLogs, setAssetMaintLogs] = useState<MaintenanceLog[]>([]);
+  const defaultItOfficer = useMemo(
+    () => resolveBranchItOfficer(branch.itOfficerName, employees),
+    [branch.itOfficerName, employees]
+  );
+
   const [quickLogOpen, setQuickLogOpen] = useState(false);
   const [quickLogForm, setQuickLogForm] = useState({
     actionTitle: '',
-    technicianName: branch.itOfficerName || '',
+    technicianName: resolveBranchItOfficer(branch.itOfficerName, employees),
     notes: '',
   });
+  const [viewingAsset, setViewingAsset] = useState<Asset | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Asset | null>(null);
+
+  const employeeById = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
+  const resolveAssetVoipExt = (asset: Pick<Asset, 'currentEmployeeId' | 'voipExtension'>) => {
+    const empExt = asset.currentEmployeeId ? employeeById.get(asset.currentEmployeeId)?.extensionNumber?.trim() : '';
+    return empExt || (asset.voipExtension || '').trim();
+  };
 
   const subnetPrefix = normalizeSubnetPrefix(branch.subnetPrefix || '172.31.');
   const secondarySubnetPrefix = normalizeSubnetPrefix(branch.secondarySubnetPrefix || '');
@@ -236,6 +270,7 @@ export function AssetsView({
         a.cpuType,
         a.serialNumber,
         a.networkNode,
+        a.hostName || '',
         a.ipAddress,
         a.secondaryIpAddress || '',
         a.voipExtension || '',
@@ -261,9 +296,20 @@ export function AssetsView({
     return sorted;
   }, [assets, search, categoryFilter, statusFilter, tagFilter, locationFilter, sortBy]);
 
+  useEffect(() => {
+    if (!initialSearch?.query) return;
+    setCategoryFilter('ALL');
+    setStatusFilter('ALL');
+    setTagFilter('ALL');
+    setLocationFilter('ALL');
+    setSearch(initialSearch.query);
+  }, [initialSearch?.token, initialSearch?.query]);
+
   const openNewForm = () => {
     setEditingId(null);
-    setForm(emptyAssetForm(branch.branchCode));
+    const draft = emptyAssetForm(branch.branchCode);
+    setForm(draft);
+    setIpMode(defaultIpModeForAsset(draft.category || 'کامپیوتر', Boolean(secondarySubnetPrefix), draft.computerType || ''));
     setLastOctet('');
     setFullIpMode(false);
     setSecondaryLastOctet('');
@@ -273,12 +319,19 @@ export function AssetsView({
 
   const openEditForm = (asset: Asset) => {
     setEditingId(asset.id);
-    setForm({ ...asset, hasAssetTag: !isUnlabeledAsset(asset) });
-    const hasCustomPrefix = Boolean(asset.ipAddress) && !asset.ipAddress.startsWith(subnetPrefix);
-    setFullIpMode(hasCustomPrefix);
-    setLastOctet(extractLastOctet(asset.ipAddress, subnetPrefix));
-
+    const rawIp1 = (asset.ipAddress || '').trim();
     const secIp = (asset.secondaryIpAddress || '').trim();
+    const assetIsDhcp =
+      isDhcpIp(rawIp1) || (!rawIp1 && !secIp && isVoipPhoneCategory(asset.category, asset.computerType));
+    const baseIp1 = extractDhcpOptionalIp(rawIp1);
+
+    setForm({ ...asset, ipAddress: baseIp1, hasAssetTag: !isUnlabeledAsset(asset) });
+    setIpMode(assetIsDhcp ? 'DHCP' : 'STATIC');
+
+    const hasCustomPrefix = Boolean(baseIp1) && !baseIp1.startsWith(subnetPrefix);
+    setFullIpMode(hasCustomPrefix);
+    setLastOctet(extractLastOctet(baseIp1, subnetPrefix));
+
     const hasCustomSecPrefix =
       Boolean(secIp) && (!secondarySubnetPrefix || !secIp.startsWith(secondarySubnetPrefix));
     setFullSecondaryIpMode(hasCustomSecPrefix);
@@ -308,16 +361,18 @@ export function AssetsView({
       assetCode: sourceUnlabeled ? '' : branch.branchCode ? `${branch.branchCode}/` : '',
       serialNumber: '',
       networkNode: '',
+      hostName: '',
       ipAddress: '',
       secondaryIpAddress: '',
       macAddress: '',
       voipExtension: '',
-      isNetworkEnabled: isNetworkDefaultCategory(asset.category) ? 1 : 0,
+      isNetworkEnabled: isNetworkDefaultCategory(asset.category, asset.computerType) ? 1 : 0,
       status: 'موجود در انبار',
       currentEmployeeId: null,
       currentEmployeeName: '',
       currentLocationName: '',
     });
+    setIpMode(defaultIpModeForAsset(asset.category, Boolean(secondarySubnetPrefix), asset.computerType || ''));
     setLastOctet('');
     setFullIpMode(false);
     setSecondaryLastOctet('');
@@ -346,27 +401,44 @@ export function AssetsView({
       onToast('برای وضعیت «فعال - تحویل»، انتخاب همکار تحویل‌گیرنده الزامی است.', 'error');
       return;
     }
+    const targetNodeCode = form.isNetworkEnabled ? (form.networkNode || '').trim().toUpperCase() : '';
+    if (targetNodeCode) {
+      if (!form.currentEmployeeId && !(form.currentEmployeeName || '').trim()) {
+        onToast('تجهیزی که به نود شبکه متصل است حتماً باید دارای همکار تحویل‌گیرنده باشد.', 'error');
+        return;
+      }
+      if (form.status === 'موجود در انبار' || form.status === 'اسقاطی') {
+        onToast('تجهیز موجود در انبار یا اسقاطی نمی‌تواند به نود شبکه متصل باشد.', 'error');
+        return;
+      }
+    }
 
     setSaving(true);
     try {
       const cat = form.category || 'کامپیوتر';
       const sub = form.computerType || '';
-      const ipAddress = form.isNetworkEnabled
-        ? fullIpMode
-          ? toEnglishDigits(form.ipAddress || '').trim()
-          : composeIpAddress(subnetPrefix, lastOctet)
-        : '';
-      const canHaveDualIp = Boolean(form.isNetworkEnabled) && supportsDualIp(cat, sub);
+      const isDhcp = Boolean(form.isNetworkEnabled) && ipMode === 'DHCP';
+      const enteredIp = fullIpMode
+        ? extractDhcpOptionalIp(form.ipAddress || '')
+        : composeIpAddress(subnetPrefix, lastOctet);
+      const ipAddress = !form.isNetworkEnabled
+        ? ''
+        : isDhcp
+        ? composeDhcpIp(enteredIp)
+        : enteredIp;
+      const canHaveDualIp = Boolean(form.isNetworkEnabled) && !isDhcp && supportsDualIp(cat, sub);
       const secondaryIpAddress = canHaveDualIp
         ? fullSecondaryIpMode || !secondarySubnetPrefix
           ? toEnglishDigits(form.secondaryIpAddress || '').trim()
           : composeIpAddress(secondarySubnetPrefix, secondaryLastOctet)
         : '';
+      const hostName = supportsHostName(cat, sub) ? normalizeHostName(form.hostName) : '';
 
       const payload: Partial<Asset> = {
         ...form,
         hasAssetTag: effectiveHasTag,
         assetCode: effectiveHasTag ? code : editingId && code.toUpperCase().startsWith('NT-') ? code : '',
+        hostName,
         ipAddress,
         secondaryIpAddress,
         networkNode: form.isNetworkEnabled ? (form.networkNode || '').trim().toUpperCase() : '',
@@ -461,7 +533,7 @@ export function AssetsView({
       });
       onToast('لاگ سرویس دوره‌ای در تایم‌لاین تجهیز ثبت شد.');
       setQuickLogOpen(false);
-      setQuickLogForm({ actionTitle: '', technicianName: branch.itOfficerName || '', notes: '' });
+      setQuickLogForm({ actionTitle: '', technicianName: defaultItOfficer, notes: '' });
       await openHistoryModal(historyAsset);
       await onRefresh();
     } catch (err) {
@@ -500,23 +572,81 @@ export function AssetsView({
   };
 
   const handleExportAssetsExcel = async () => {
+    if (filteredAssets.length === 0) {
+      onToast('تجهیزی برای خروجی اکسل وجود ندارد.', 'error');
+      return;
+    }
     try {
-      await api.downloadAssetsReport(branch.id, branch.branchCode);
-      onToast('گزارش اکسل اموال و تجهیزات شعبه دانلود شد.');
+      const filterParts: string[] = [];
+      if (categoryFilter !== 'ALL') filterParts.push(`دسته: ${categoryFilter}`);
+      if (statusFilter !== 'ALL') filterParts.push(`وضعیت: ${statusFilter}`);
+      if (locationFilter !== 'ALL') filterParts.push(`واحد: ${locationFilter}`);
+      if (tagFilter === 'TAGGED') filterParts.push('دارای برچسب اموال');
+      if (tagFilter === 'UNTAGGED') filterParts.push('فاقد برچسب اموال');
+      if (search.trim()) filterParts.push(`جستجو: «${search.trim()}»`);
+
+      await api.downloadAssetsReport(
+        branch.id,
+        branch.branchCode,
+        hasActiveFilters
+          ? {
+              ids: filteredAssets.map((a) => a.id),
+              filterNote: filterParts.join(' | '),
+            }
+          : undefined
+      );
+      onToast(
+        hasActiveFilters
+          ? `گزارش اکسل ${toPersianDigits(filteredAssets.length)} تجهیز فیلترشده دانلود شد.`
+          : 'گزارش اکسل اموال و تجهیزات شعبه دانلود شد.'
+      );
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'خطا در تولید گزارش اکسل', 'error');
     }
   };
 
+  const customCategories = getOptions('ASSET_CATEGORY', 'ALL');
+  const allFormCategories = useMemo(
+    () => mergeUniqueCaseInsensitive(ASSET_CATEGORIES, customCategories, form.category ? [form.category] : []),
+    [customCategories, form.category]
+  );
+  const allFilterCategories = useMemo(
+    () =>
+      mergeUniqueCaseInsensitive(
+        ASSET_CATEGORIES,
+        customCategories,
+        assets.map((a) => a.category).filter(Boolean)
+      ),
+    [customCategories, assets]
+  );
+
   const currentCategory = form.category || 'کامپیوتر';
-  const subTypesForCategory = getSubTypesForCategory(currentCategory);
+  const subTypesForCategory = useMemo(
+    () =>
+      mergeUniqueCaseInsensitive(
+        getSubTypesForCategory(currentCategory),
+        getOptions('ASSET_SUBTYPE', currentCategory),
+        form.computerType ? [form.computerType] : []
+      ),
+    [currentCategory, configOptions, form.computerType]
+  );
   const isComputer = currentCategory === 'کامپیوتر';
   const isLaptopTablet = currentCategory === 'تبلت و لپ‌تاپ';
   const isCase = isComputer && form.computerType === 'کیس';
   const isServer = (isComputer || currentCategory === 'تجهیزات شبکه') && form.computerType === 'سرور';
   const isMonitor = currentCategory === 'مانیتور';
-  const isUps = currentCategory === 'UPS' || currentCategory === 'یو‌پی‌اس';
-  const isVoip = currentCategory === 'تلفن VoIP';
+  const isTv =
+    (currentCategory === 'نظارتی' || currentCategory === 'صوتی، تصویری و نظارتی') &&
+    form.computerType === 'تلویزیون';
+  const isExternalStorage =
+    ((currentCategory === 'ذخیره‌ساز' || currentCategory === 'ذخیره‌سازی و درایو اکسترنال') &&
+      (form.computerType === 'هارد اکسترنال' ||
+        form.computerType === 'فلش مموری' ||
+        form.computerType === 'NAS' ||
+        !form.computerType)) ||
+    ((currentCategory === 'نظارتی' || currentCategory === 'صوتی، تصویری و نظارتی') && form.computerType === 'NVR');
+  const isUps = currentCategory === 'یو‌پی‌اس' || currentCategory === 'UPS';
+  const isVoip = isVoipPhoneCategory(currentCategory, form.computerType);
   const showSecondaryIp =
     Boolean(form.isNetworkEnabled) &&
     supportsDualIp(currentCategory, form.computerType || '') &&
@@ -526,7 +656,7 @@ export function AssetsView({
   const hasSubtypeSpecificBrands = Boolean(BRANDS_BY_SUBTYPE[brandItemGroup]);
   const brandsForCategory = mergeUniqueCaseInsensitive(
     BRANDS_BY_SUBTYPE[brandItemGroup] ||
-      BRANDS_BY_CATEGORY[currentCategory === 'یو‌پی‌اس' ? 'UPS' : currentCategory] ||
+      BRANDS_BY_CATEGORY[currentCategory === 'UPS' ? 'یو‌پی‌اس' : currentCategory] ||
       [],
     getOptions('BRAND', brandItemGroup),
     brandItemGroup !== currentCategory && !hasSubtypeSpecificBrands ? getOptions('BRAND', currentCategory) : []
@@ -534,7 +664,16 @@ export function AssetsView({
 
   const modelItemGroup = form.brand ? resolveModelItemGroup(currentCategory, form.brand, form.computerType) : '';
   const isIsolatedSubtypeModel =
-    currentCategory === 'کامپیوتر' && (form.computerType === 'سرور' || form.computerType === 'کیس');
+    (currentCategory === 'کامپیوتر' &&
+      (form.computerType === 'سرور' || form.computerType === 'کیس' || form.computerType === 'لپ‌تاپ')) ||
+    (currentCategory === 'اسکنر' && form.computerType === 'اسکنر اثر انگشت') ||
+    currentCategory === 'تلفن' ||
+    currentCategory === 'تجهیزات شبکه' ||
+    currentCategory === 'موبایل و تبلت' ||
+    currentCategory === 'ذخیره‌ساز' ||
+    currentCategory === 'ذخیره‌سازی و درایو اکسترنال' ||
+    currentCategory === 'نظارتی' ||
+    currentCategory === 'صوتی، تصویری و نظارتی';
   const modelsForBrand = form.brand
     ? mergeUniqueCaseInsensitive(
         MODELS_BY_GROUP[modelItemGroup] ||
@@ -567,14 +706,20 @@ export function AssetsView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5" data-tour="assets-actions">
           <button
             type="button"
             onClick={handleExportAssetsExcel}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+            className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+              hasActiveFilters
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+            }`}
           >
             <FileSpreadsheet className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
-            گزارش اکسل تجهیزات
+            {hasActiveFilters
+              ? `اکسل فیلترشده (${toPersianDigits(filteredAssets.length)})`
+              : 'گزارش اکسل تجهیزات'}
           </button>
           <button
             type="button"
@@ -588,9 +733,9 @@ export function AssetsView({
       </div>
 
       {/* Filter Toolbar */}
-      <div className="surface-panel rounded-xl p-3.5 space-y-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative min-w-[230px] flex-1">
+      <div className="surface-panel rounded-xl p-3.5 space-y-3" data-tour="assets-filters">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[260px] flex-1">
             <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
@@ -639,52 +784,25 @@ export function AssetsView({
             <option value="status">وضعیت</option>
           </select>
 
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={clearAllFilters}
-              className="btn-secondary inline-flex h-[38px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0"
-            >
-              <X className="h-3.5 w-3.5" />
-              پاک‌سازی
-            </button>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-2.5 dark:border-slate-800/80">
-          <div className="flex flex-wrap items-center gap-1">
-            {['ALL', ...ASSET_CATEGORIES].map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategoryFilter(cat)}
-                className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  categoryFilter === cat
-                    ? 'bg-[var(--tamin-primary)] text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/70'
-                }`}
-              >
-                {cat === 'ALL' ? 'همه دسته‌ها' : cat}
-              </button>
-            ))}
-          </div>
-
-          <div className="filter-segment flex items-center gap-0.5 rounded-lg p-1">
+          <div
+            className="filter-segment inline-flex h-[38px] items-center gap-0.5 rounded-lg p-1 shrink-0"
+            title="فیلتر برچسب اموال"
+          >
             <button
               type="button"
               onClick={() => setTagFilter('ALL')}
-              className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+              className={`inline-flex h-full items-center rounded-md px-2.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
                 tagFilter === 'ALL'
                   ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
                   : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
-              همه
+              همه برچسب‌ها
             </button>
             <button
               type="button"
               onClick={() => setTagFilter('TAGGED')}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+              className={`inline-flex h-full items-center gap-1 rounded-md px-2.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
                 tagFilter === 'TAGGED'
                   ? 'bg-white text-emerald-700 shadow-xs dark:bg-slate-900 dark:text-emerald-400'
                   : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
@@ -696,7 +814,7 @@ export function AssetsView({
             <button
               type="button"
               onClick={() => setTagFilter('UNTAGGED')}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+              className={`inline-flex h-full items-center gap-1 rounded-md px-2.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
                 tagFilter === 'UNTAGGED'
                   ? 'bg-white text-amber-700 shadow-xs dark:bg-slate-900 dark:text-amber-400'
                   : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
@@ -705,11 +823,42 @@ export function AssetsView({
               {`فاقد برچسب (${toPersianDigits(untaggedCount)})`}
             </button>
           </div>
+
+          <button
+            type="button"
+            disabled={!hasActiveFilters}
+            onClick={clearAllFilters}
+            className={`mr-auto inline-flex h-[38px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              hasActiveFilters
+                ? 'border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300 dark:hover:bg-rose-900/50'
+                : 'border-slate-200 bg-slate-50/70 text-slate-400 opacity-55 cursor-not-allowed dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-600'
+            }`}
+          >
+            <X className="h-3.5 w-3.5" />
+            پاک‌سازی
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1 border-t border-slate-100 pt-2.5 dark:border-slate-800/80">
+          {['ALL', ...allFilterCategories].map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setCategoryFilter(cat)}
+              className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                categoryFilter === cat
+                  ? 'bg-[var(--tamin-primary)] text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/70'
+              }`}
+            >
+              {cat === 'ALL' ? 'همه دسته‌ها' : cat}
+            </button>
+          ))}
         </div>
       </div>
 
       {/* Assets Data Table */}
-      <div className="surface-panel overflow-hidden rounded-xl">
+      <div className="surface-panel overflow-hidden rounded-xl" data-tour="assets-table">
         {filteredAssets.length === 0 ? (
           <div className="py-16 text-center">
             <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -746,39 +895,118 @@ export function AssetsView({
                   const unlabeled = isUnlabeledAsset(asset);
                   const showAssetSecIp =
                     Boolean(asset.secondaryIpAddress) && supportsDualIp(asset.category, asset.computerType);
+                  const displayTitle = buildAssetDisplayTitle(asset);
+                  const specSummary = buildAssetSpecSummary(asset);
+                  const showSubInCol1 =
+                    Boolean(asset.computerType) &&
+                    !displayTitle.toLowerCase().includes((asset.computerType || '').toLowerCase());
                   return (
                   <tr
                     key={asset.id}
                     className="transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
                   >
-                    <td className="px-4 py-3 align-top">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-code text-sm font-semibold text-[var(--tamin-primary)]">
-                          {asset.assetCode}
-                        </span>
-                        {unlabeled && (
-                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 whitespace-nowrap">
-                            فاقد برچسب
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                        {asset.computerType
-                          ? `${asset.category} | ${asset.computerType}`
-                          : asset.category}
+                    <td className="px-4 py-3 align-middle">
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-50 dark:border-slate-700/80 dark:bg-slate-800/70">
+                          <AssetIcon category={asset.category} computerType={asset.computerType} className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setViewingAsset(asset)}
+                              className="font-code text-sm font-semibold text-[var(--tamin-primary)] hover:underline"
+                            >
+                              {asset.assetCode}
+                            </button>
+                            {unlabeled && (
+                              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 whitespace-nowrap">
+                                فاقد برچسب
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                            {showSubInCol1 ? `${asset.category} | ${asset.computerType}` : asset.category}
+                          </div>
+                        </div>
                       </div>
                     </td>
-                    <td className="max-w-xs px-4 py-3 align-top">
-                      <div className="truncate font-medium">{buildAssetDisplayTitle(asset)}</div>
-                      <div className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                        {buildAssetSpecSummary(asset)}
-                      </div>
+                    <td className="max-w-xs px-4 py-3 align-middle">
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setViewingAsset(asset)}
+                          className="block max-w-full truncate text-right font-medium hover:text-[var(--tamin-primary)]"
+                        >
+                          {displayTitle}
+                        </button>
+                        {specSummary && (
+                              <div className="mt-0.5 truncate pr-5 text-xs text-slate-500 dark:text-slate-400">
+                                {specSummary}
+                              </div>
+                            )}
+                      </>
                     </td>
                     <td className="px-4 py-3 align-top text-xs">
-                      {asset.ipAddress || showAssetSecIp || asset.networkNode ? (
+                      {asset.hostName || asset.ipAddress || showAssetSecIp || asset.networkNode ? (
                         <div className="font-code space-y-0.5">
-                          <div dir="ltr" className="text-right">{asset.ipAddress || '—'}</div>
-                          {showAssetSecIp && (
+                          {asset.hostName && (
+                            <div className="flex items-center justify-end gap-1" dir="ltr">
+                              <span className="font-semibold text-slate-800 dark:text-slate-100">
+                                {asset.hostName}
+                              </span>
+                              <button
+                                type="button"
+                                title={`کپی نام سیستم (${asset.hostName})`}
+                                onClick={() => {
+                                  navigator.clipboard?.writeText(asset.hostName || '');
+                                  onToast(`نام سیستم ${asset.hostName} کپی شد.`);
+                                }}
+                                className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-[var(--tamin-primary)] dark:hover:bg-slate-800"
+                              >
+                                <Copy className="h-3 w-3" />
+                              </button>
+                            </div>
+                          )}
+                          {isDhcpIp(asset.ipAddress) ? (
+                            (() => {
+                              const optIp = extractDhcpOptionalIp(asset.ipAddress);
+                              return (
+                                <div className="flex items-center justify-end gap-1 font-semibold text-teal-700 dark:text-teal-400" dir="ltr">
+                                  <span>{formatIpDisplay(asset.ipAddress)}</span>
+                                  {optIp && (
+                                    <button
+                                      type="button"
+                                      title={`کپی آدرس IP (${optIp})`}
+                                      onClick={() => {
+                                        navigator.clipboard?.writeText(optIp);
+                                        onToast(`آدرس ${optIp} کپی شد.`);
+                                      }}
+                                      className="rounded p-0.5 text-teal-600/70 hover:bg-teal-50 hover:text-teal-800 dark:hover:bg-teal-950/40"
+                                    >
+                                      <Copy className="h-3 w-3" />
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })()
+                          ) : asset.ipAddress ? (
+                            <div className="flex items-center justify-end gap-1" dir="ltr">
+                              <span>{asset.ipAddress}</span>
+                              <button
+                                type="button"
+                                title={`کپی آدرس IP (${asset.ipAddress})`}
+                                onClick={() => {
+                                  navigator.clipboard?.writeText(asset.ipAddress);
+                                  onToast(`آدرس ${asset.ipAddress} کپی شد.`);
+                                }}
+                                className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-[var(--tamin-primary)] dark:hover:bg-slate-800"
+                              >
+                                <Copy className="h-3 w-3" />
+                              </button>
+                            </div>
+                          ) : null}
+                          {!isDhcpIp(asset.ipAddress) && showAssetSecIp && (
                             <div dir="ltr" className="text-right font-semibold text-[var(--tamin-primary)]">
                               {asset.secondaryIpAddress}
                             </div>
@@ -804,57 +1032,57 @@ export function AssetsView({
                         {asset.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 align-top">
-                      <div className="flex items-center justify-end gap-1">
-                        <button
-                          type="button"
-                          onClick={() => openTransferModal(asset)}
-                          title="تحویل یا جابجایی"
-                          className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                        >
-                          <ArrowLeftRight className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleExportReceipt(asset)}
-                          title="صدور صورتجلسه اکسل"
-                          className="rounded-lg p-1.5 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
-                        >
-                          <FileSpreadsheet className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openDuplicateForm(asset)}
-                          title="تکثیر سریع تجهیز"
-                          className="rounded-lg p-1.5 text-[var(--tamin-primary)] hover:bg-[var(--tamin-primary-soft)]"
-                        >
-                          <Copy className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openHistoryModal(asset)}
-                          title="تایم‌لاین یکپارچه (تحویل، تعمیرات و سرویس)"
-                          className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                        >
-                          <History className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openEditForm(asset)}
-                          title="ویرایش"
-                          className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(asset)}
-                          title="حذف"
-                          className="rounded-lg p-1.5 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
+                    <td className="px-4 py-3 align-top text-left">
+                      <RowActionMenu
+                        items={[
+                          {
+                            key: 'view',
+                            label: 'مشاهده جزئیات',
+                            icon: <Eye className="h-3.5 w-3.5" />,
+                            tone: 'primary',
+                            onClick: () => setViewingAsset(asset),
+                          },
+                          {
+                            key: 'edit',
+                            label: 'ویرایش مشخصات',
+                            icon: <Pencil className="h-3.5 w-3.5" />,
+                            onClick: () => openEditForm(asset),
+                          },
+                          {
+                            key: 'transfer',
+                            label: 'تحویل و جابجایی',
+                            icon: <ArrowLeftRight className="h-3.5 w-3.5" />,
+                            onClick: () => openTransferModal(asset),
+                          },
+                          {
+                            key: 'history',
+                            label: 'سابقه و سرویس دوره‌ای',
+                            icon: <History className="h-3.5 w-3.5" />,
+                            onClick: () => openHistoryModal(asset),
+                          },
+                          {
+                            key: 'duplicate',
+                            label: 'تکثیر سریع تجهیز',
+                            icon: <Copy className="h-3.5 w-3.5" />,
+                            onClick: () => openDuplicateForm(asset),
+                          },
+                          {
+                            key: 'receipt',
+                            label: 'صدور صورتجلسه اکسل',
+                            icon: <FileSpreadsheet className="h-3.5 w-3.5" />,
+                            tone: 'success',
+                            onClick: () => handleExportReceipt(asset),
+                          },
+                          {
+                            key: 'delete',
+                            label: 'حذف تجهیز',
+                            icon: <Trash2 className="h-3.5 w-3.5" />,
+                            tone: 'danger',
+                            dividerBefore: true,
+                            onClick: () => setDeleteTarget(asset),
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                   );
@@ -897,104 +1125,189 @@ export function AssetsView({
           <div className="space-y-4">
             <div className="form-section-title">۱. شناسایی و دسته‌بندی تجهیز</div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
-              <div className="sm:col-span-4">
-                <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                    کد برچسب اموال
-                  </label>
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                    <input
-                      type="checkbox"
-                      checked={form.hasAssetTag === false}
-                      onChange={(e) => {
-                        const isUnlabeled = e.target.checked;
-                        setForm((prev) => {
-                          const prevCode = (prev.assetCode || '').trim();
-                          const nextCode = isUnlabeled
-                            ? prevCode
-                            : prevCode.toUpperCase().startsWith('NT-') || !prevCode
-                              ? branch.branchCode
-                                ? `${branch.branchCode}/`
-                                : ''
-                              : prevCode;
-                          return { ...prev, hasAssetTag: !isUnlabeled, assetCode: nextCode };
-                        });
-                      }}
-                      className="h-3.5 w-3.5 rounded accent-amber-600"
-                    />
-                    <span>فاقد برچسب اموال</span>
-                  </label>
-                </div>
+            {/* Dedicated Prominent Row for Asset Tag & Unlabeled Toggle */}
+            <div
+              className={`rounded-xl border p-3.5 transition-colors ${
+                form.hasAssetTag === false
+                  ? 'border-amber-200 bg-amber-50/55 dark:border-amber-900/60 dark:bg-amber-950/25'
+                  : 'border-slate-200/90 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/40'
+              }`}
+            >
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
+                  <Tag className="h-3.5 w-3.5 text-[var(--tamin-primary)]" />
+                  <span>کد برچسب اموال</span>
+                  {form.hasAssetTag !== false && <span className="text-red-600">*</span>}
+                </label>
 
-                {form.hasAssetTag === false ? (
-                  <div className="flex h-[38px] items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/75 px-3 text-xs font-medium text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-200">
-                    {editingId && (form.assetCode || '').toUpperCase().startsWith('NT-') ? (
-                      <>
-                        <span className="truncate">شناسه داخلی</span>
-                        <span className="font-code shrink-0 font-bold" dir="ltr">
-                          {form.assetCode}
-                        </span>
-                      </>
-                    ) : (
-                      <span className="truncate">شناسه داخلی خودکار صادر می‌شود</span>
-                    )}
-                  </div>
-                ) : (
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-amber-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
                   <input
-                    type="text"
-                    dir="ltr"
-                    value={form.assetCode || ''}
-                    onChange={(e) => setForm({ ...form, assetCode: normalizeAssetCode(e.target.value) })}
-                    placeholder={`${branch.branchCode}/1234`}
-                    className="input-field font-code h-[38px] w-full rounded-lg px-3.5 text-left text-sm font-bold"
+                    type="checkbox"
+                    checked={form.hasAssetTag === false}
+                    onChange={(e) => {
+                      const isUnlabeled = e.target.checked;
+                      setForm((prev) => {
+                        const prevCode = (prev.assetCode || '').trim();
+                        const nextCode = isUnlabeled
+                          ? prevCode
+                          : prevCode.toUpperCase().startsWith('NT-') || !prevCode
+                            ? branch.branchCode
+                              ? `${branch.branchCode}/`
+                              : ''
+                            : prevCode;
+                        return { ...prev, hasAssetTag: !isUnlabeled, assetCode: nextCode };
+                      });
+                    }}
+                    className="h-4 w-4 rounded accent-amber-600"
                   />
-                )}
+                  <span>فاقد برچسب اموال</span>
+                </label>
               </div>
 
-              <div className="sm:col-span-8">
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  وضعیت تجهیز <span className="text-red-600">*</span>
-                </label>
-                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
-                  {ASSET_STATUSES.map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() =>
-                        setForm((prev) => ({
-                          ...prev,
-                          status: st,
-                          ...(st === 'موجود در انبار' || st === 'اسقاطی'
-                            ? { currentEmployeeId: null, currentEmployeeName: '' }
-                            : {}),
-                        }))
-                      }
-                      className={`h-[38px] rounded-lg border px-2 text-xs font-semibold transition-colors whitespace-nowrap truncate ${
-                        form.status === st
-                          ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
-                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-300 dark:hover:bg-slate-800'
-                      }`}
-                    >
-                      {st}
-                    </button>
-                  ))}
+              {form.hasAssetTag === false ? (
+                <div className="flex h-[40px] items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/85 px-3.5 text-xs font-medium text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/45 dark:text-amber-200">
+                  {editingId && (form.assetCode || '').toUpperCase().startsWith('NT-') ? (
+                    <>
+                      <span className="truncate">شناسه داخلی (موقت بدون پلاک)</span>
+                      <span className="font-code shrink-0 font-bold" dir="ltr">
+                        {form.assetCode}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="truncate">شناسه داخلی خودکار (با پیشوند NT-) صادر می‌شود</span>
+                  )}
                 </div>
+              ) : (
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={form.assetCode || ''}
+                  onChange={(e) => setForm({ ...form, assetCode: normalizeAssetCode(e.target.value) })}
+                  placeholder={`${branch.branchCode}/1234`}
+                  className="input-field font-code h-[40px] w-full rounded-lg bg-white px-3.5 text-left text-sm font-bold dark:bg-slate-950"
+                />
+              )}
+            </div>
+
+            {/* Dedicated Row for Asset Status */}
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                وضعیت تجهیز <span className="text-red-600">*</span>
+              </label>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                {ASSET_STATUSES.map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() =>
+                      setForm((prev) => ({
+                        ...prev,
+                        status: st,
+                        ...(st === 'موجود در انبار' || st === 'اسقاطی'
+                          ? { currentEmployeeId: null, currentEmployeeName: '' }
+                          : {}),
+                      }))
+                    }
+                    className={`h-[38px] rounded-lg border px-2 text-xs font-semibold transition-colors whitespace-nowrap truncate ${
+                      form.status === st
+                        ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-300 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
               </div>
             </div>
 
-            {/* Category selector */}
+            {/* Category selector with inline custom category creation */}
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                دسته‌بندی <span className="text-red-600">*</span>
-              </label>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  دسته‌بندی <span className="text-red-600">*</span>
+                </label>
+                {!addingCustomCategory ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddingCustomCategory(true);
+                      setCustomCategoryInput('');
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--tamin-primary)] hover:underline"
+                  >
+                    <Plus className="h-3 w-3" />
+                    افزودن دسته جدید
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={customCategoryInput}
+                      onChange={(e) => setCustomCategoryInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          const clean = customCategoryInput.trim();
+                          if (!clean) return;
+                          persistCustomOption('ASSET_CATEGORY', 'ALL', clean, 'دسته‌بندی تجهیزات');
+                          setForm((prev) => ({
+                            ...prev,
+                            category: clean,
+                            computerType: '',
+                            brand: '',
+                            model: '',
+                          }));
+                          setAddingCustomCategory(false);
+                          setCustomCategoryInput('');
+                        }
+                      }}
+                      placeholder="نام دسته جدید..."
+                      className="input-field h-7 w-40 rounded-md px-2 text-xs"
+                      autoFocus
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const clean = customCategoryInput.trim();
+                        if (!clean) return;
+                        persistCustomOption('ASSET_CATEGORY', 'ALL', clean, 'دسته‌بندی تجهیزات');
+                        setForm((prev) => ({
+                          ...prev,
+                          category: clean,
+                          computerType: '',
+                          brand: '',
+                          model: '',
+                        }));
+                        setAddingCustomCategory(false);
+                        setCustomCategoryInput('');
+                      }}
+                      className="btn-primary h-7 rounded-md px-2.5 text-[11px] font-semibold"
+                    >
+                      افزودن
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddingCustomCategory(false);
+                        setCustomCategoryInput('');
+                      }}
+                      className="btn-secondary h-7 rounded-md px-2 text-[11px]"
+                    >
+                      لغو
+                    </button>
+                  </div>
+                )}
+              </div>
               <div className="flex flex-wrap gap-1.5">
-                {ASSET_CATEGORIES.map((cat) => (
+                {allFormCategories.map((cat) => (
                   <button
                     key={cat}
                     type="button"
                     onClick={() => {
-                      const nextSubs = getSubTypesForCategory(cat);
+                      const nextSubs = mergeUniqueCaseInsensitive(
+                        getSubTypesForCategory(cat),
+                        getOptions('ASSET_SUBTYPE', cat)
+                      );
                       const nextSub =
                         cat === form.category
                           ? form.computerType || ''
@@ -1006,6 +1319,9 @@ export function AssetsView({
                         setSecondaryLastOctet('');
                         setFullSecondaryIpMode(false);
                       }
+                      if (editingId === null && cat !== form.category) {
+                        setIpMode(defaultIpModeForAsset(cat, Boolean(secondarySubnetPrefix), nextSub));
+                      }
                       setForm({
                         ...form,
                         category: cat,
@@ -1015,7 +1331,7 @@ export function AssetsView({
                         secondaryIpAddress: nextSupportsDual ? form.secondaryIpAddress : '',
                         isNetworkEnabled:
                           editingId === null && cat !== form.category
-                            ? isNetworkDefaultCategory(cat)
+                            ? isNetworkDefaultCategory(cat, nextSub)
                               ? 1
                               : 0
                             : form.isNetworkEnabled,
@@ -1033,41 +1349,128 @@ export function AssetsView({
               </div>
             </div>
 
-            {/* Universal Equipment SubType */}
-            {subTypesForCategory.length > 0 && (
+            {/* Universal Equipment SubType with inline custom subtype creation */}
+            {(subTypesForCategory.length > 0 || addingCustomSubType) && (
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  زیرگروه تجهیز <span className="text-red-600">*</span>
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {subTypesForCategory.map((sub) => (
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    زیرگروه تجهیز {subTypesForCategory.length > 0 && <span className="text-red-600">*</span>}
+                  </label>
+                  {!addingCustomSubType ? (
                     <button
-                      key={sub}
                       type="button"
                       onClick={() => {
-                        const nextSupportsDual = supportsDualIp(currentCategory, sub);
-                        if (!nextSupportsDual) {
-                          setSecondaryLastOctet('');
-                          setFullSecondaryIpMode(false);
-                        }
-                        setForm({
-                          ...form,
-                          computerType: sub,
-                          brand: sub === form.computerType ? form.brand : '',
-                          model: sub === form.computerType ? form.model : '',
-                          secondaryIpAddress: nextSupportsDual ? form.secondaryIpAddress : '',
-                        });
+                        setAddingCustomSubType(true);
+                        setCustomSubTypeInput('');
                       }}
-                      className={`h-8 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap ${
-                        form.computerType === sub
-                          ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] font-semibold text-[var(--tamin-primary)]'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-200 dark:hover:bg-slate-800'
-                      }`}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--tamin-primary)] hover:underline"
                     >
-                      {sub}
+                      <Plus className="h-3 w-3" />
+                      زیرگروه جدید
                     </button>
-                  ))}
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={customSubTypeInput}
+                        onChange={(e) => setCustomSubTypeInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            const clean = customSubTypeInput.trim();
+                            if (!clean) return;
+                            persistCustomOption('ASSET_SUBTYPE', currentCategory, clean, `زیرگروه‌های ${currentCategory}`);
+                            setForm((prev) => ({ ...prev, computerType: clean }));
+                            setAddingCustomSubType(false);
+                            setCustomSubTypeInput('');
+                          }
+                        }}
+                        placeholder="نام زیرگروه جدید..."
+                        className="input-field h-7 w-40 rounded-md px-2 text-xs"
+                        autoFocus
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const clean = customSubTypeInput.trim();
+                          if (!clean) return;
+                          persistCustomOption('ASSET_SUBTYPE', currentCategory, clean, `زیرگروه‌های ${currentCategory}`);
+                          setForm((prev) => ({ ...prev, computerType: clean }));
+                          setAddingCustomSubType(false);
+                          setCustomSubTypeInput('');
+                        }}
+                        className="btn-primary h-7 rounded-md px-2.5 text-[11px] font-semibold"
+                      >
+                        افزودن
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAddingCustomSubType(false);
+                          setCustomSubTypeInput('');
+                        }}
+                        className="btn-secondary h-7 rounded-md px-2 text-[11px]"
+                      >
+                        لغو
+                      </button>
+                    </div>
+                  )}
                 </div>
+                {subTypesForCategory.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {subTypesForCategory.map((sub) => (
+                      <button
+                        key={sub}
+                        type="button"
+                        onClick={() => {
+                          const nextSupportsDual = supportsDualIp(currentCategory, sub);
+                          if (!nextSupportsDual) {
+                            setSecondaryLastOctet('');
+                            setFullSecondaryIpMode(false);
+                          }
+                          if (editingId === null && sub !== form.computerType) {
+                            setIpMode(defaultIpModeForAsset(currentCategory, Boolean(secondarySubnetPrefix), sub));
+                          }
+                          setForm({
+                            ...form,
+                            computerType: sub,
+                            brand: sub === form.computerType ? form.brand : '',
+                            model: sub === form.computerType ? form.model : '',
+                            secondaryIpAddress: nextSupportsDual ? form.secondaryIpAddress : '',
+                            isNetworkEnabled:
+                              editingId === null && sub !== form.computerType
+                                ? isNetworkDefaultCategory(currentCategory, sub)
+                                  ? 1
+                                  : 0
+                                : form.isNetworkEnabled,
+                          });
+                        }}
+                        className={`h-8 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap ${
+                          form.computerType === sub
+                            ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] font-semibold text-[var(--tamin-primary)]'
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-200 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        {sub}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            {subTypesForCategory.length === 0 && !addingCustomSubType && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddingCustomSubType(true);
+                    setCustomSubTypeInput('');
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-[var(--tamin-primary)] dark:text-slate-400"
+                >
+                  <Plus className="h-3 w-3" />
+                  تعریف زیرگروه برای «{currentCategory}»
+                </button>
               </div>
             )}
           </div>
@@ -1115,13 +1518,13 @@ export function AssetsView({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 {isCase && (
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">نام کیس</label>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">برند کیس</label>
                     <ComboInput
                       value={form.caseName || ''}
                       onChange={(val) => setForm({ ...form, caseName: val })}
-                      onCreateOption={(val) => persistCustomOption('HARDWARE', 'CASE_NAME', val, 'مدل‌های کیس')}
+                      onCreateOption={(val) => persistCustomOption('HARDWARE', 'CASE_NAME', val, 'برندهای کیس')}
                       options={mergeUniqueCaseInsensitive(HARDWARE_PRESETS.CASE_NAME, getOptions('HARDWARE', 'CASE_NAME'))}
-                      placeholder="Green Ava Plus"
+                      placeholder="Green / Awest / TSCO"
                       ltr
                     />
                   </div>
@@ -1134,24 +1537,12 @@ export function AssetsView({
                       value={form.motherboard || ''}
                       onChange={(val) => setForm({ ...form, motherboard: val })}
                       onCreateOption={(val) =>
-                        persistCustomOption(
-                          'HARDWARE',
-                          isServer ? 'SERVER_MOTHERBOARD' : 'MOTHERBOARD',
-                          val,
-                          isServer ? 'مادربورد سرور' : 'مادربوردها'
-                        )
+                        persistCustomOption('HARDWARE', 'MOTHERBOARD', val, 'مادربوردها')
                       }
-                      options={
-                        isServer
-                          ? mergeUniqueCaseInsensitive(
-                              HARDWARE_PRESETS.SERVER_MOTHERBOARD,
-                              getOptions('HARDWARE', 'SERVER_MOTHERBOARD')
-                            )
-                          : mergeUniqueCaseInsensitive(
-                              HARDWARE_PRESETS.MOTHERBOARD,
-                              getOptions('HARDWARE', 'MOTHERBOARD')
-                            )
-                      }
+                      options={mergeUniqueCaseInsensitive(
+                        HARDWARE_PRESETS.MOTHERBOARD,
+                        getOptions('HARDWARE', 'MOTHERBOARD')
+                      )}
                       placeholder={isServer ? 'HP ProLiant G8 System Board' : 'ASUS PRIME H610T2-CSM D4'}
                       ltr
                     />
@@ -1164,21 +1555,9 @@ export function AssetsView({
                     value={form.cpuType || ''}
                     onChange={(val) => setForm({ ...form, cpuType: val })}
                     onCreateOption={(val) =>
-                      persistCustomOption(
-                        'HARDWARE',
-                        isServer ? 'SERVER_CPU_TYPE' : 'CPU_TYPE',
-                        val,
-                        isServer ? 'پردازنده سرور' : 'پردازنده‌ها'
-                      )
+                      persistCustomOption('HARDWARE', 'CPU_TYPE', val, 'پردازنده‌ها')
                     }
-                    options={
-                      isServer
-                        ? mergeUniqueCaseInsensitive(
-                            HARDWARE_PRESETS.SERVER_CPU_TYPE,
-                            getOptions('HARDWARE', 'SERVER_CPU_TYPE')
-                          )
-                        : mergeUniqueCaseInsensitive(HARDWARE_PRESETS.CPU_TYPE, getOptions('HARDWARE', 'CPU_TYPE'))
-                    }
+                    options={mergeUniqueCaseInsensitive(HARDWARE_PRESETS.CPU_TYPE, getOptions('HARDWARE', 'CPU_TYPE'))}
                     placeholder={isServer ? 'Intel Xeon E5-2640 v2' : 'Intel Core i3-12100'}
                     ltr
                   />
@@ -1190,76 +1569,40 @@ export function AssetsView({
                     value={form.cpuSeries || ''}
                     onChange={(val) => setForm({ ...form, cpuSeries: val })}
                     onCreateOption={(val) =>
-                      persistCustomOption(
-                        'HARDWARE',
-                        isServer ? 'SERVER_CPU_SERIES' : 'CPU_SERIES',
-                        val,
-                        isServer ? 'نسل پردازنده سرور' : 'نسل پردازنده'
-                      )
+                      persistCustomOption('HARDWARE', 'CPU_SERIES', val, 'نسل پردازنده')
                     }
-                    options={
-                      isServer
-                        ? mergeUniqueCaseInsensitive(
-                            HARDWARE_PRESETS.SERVER_CPU_SERIES,
-                            getOptions('HARDWARE', 'SERVER_CPU_SERIES')
-                          )
-                        : mergeUniqueCaseInsensitive(
-                            HARDWARE_PRESETS.CPU_SERIES,
-                            getOptions('HARDWARE', 'CPU_SERIES')
-                          )
-                    }
+                    options={mergeUniqueCaseInsensitive(
+                      HARDWARE_PRESETS.CPU_SERIES,
+                      getOptions('HARDWARE', 'CPU_SERIES')
+                    )}
                     placeholder={isServer ? 'Xeon E5 v2 (G8)' : 'Gen 12'}
                     ltr
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">حافظه RAM</label>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">حافظه رم</label>
                   <ComboInput
                     value={form.ramSize || ''}
                     onChange={(val) => setForm({ ...form, ramSize: val })}
                     onCreateOption={(val) =>
-                      persistCustomOption(
-                        'HARDWARE',
-                        isServer ? 'SERVER_RAM_SIZE' : 'RAM_SIZE',
-                        val,
-                        isServer ? 'رم سرور (ECC)' : 'ظرفیت رم'
-                      )
+                      persistCustomOption('HARDWARE', 'RAM_SIZE', val, 'حافظه رم')
                     }
-                    options={
-                      isServer
-                        ? mergeUniqueCaseInsensitive(
-                            HARDWARE_PRESETS.SERVER_RAM_SIZE,
-                            getOptions('HARDWARE', 'SERVER_RAM_SIZE')
-                          )
-                        : mergeUniqueCaseInsensitive(HARDWARE_PRESETS.RAM_SIZE, getOptions('HARDWARE', 'RAM_SIZE'))
-                    }
+                    options={mergeUniqueCaseInsensitive(HARDWARE_PRESETS.RAM_SIZE, getOptions('HARDWARE', 'RAM_SIZE'))}
                     placeholder={isServer ? '32 GB ECC' : '8 GB'}
                     ltr
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">هارد / SSD</label>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">حافظه ذخیره‌سازی</label>
                   <ComboInput
                     value={form.storageDetails || ''}
                     onChange={(val) => setForm({ ...form, storageDetails: val })}
                     onCreateOption={(val) =>
-                      persistCustomOption(
-                        'HARDWARE',
-                        isServer ? 'SERVER_STORAGE' : 'STORAGE',
-                        val,
-                        isServer ? 'ذخیره‌ساز سرور' : 'حافظه ذخیره‌سازی'
-                      )
+                      persistCustomOption('HARDWARE', 'STORAGE', val, 'حافظه ذخیره‌سازی')
                     }
-                    options={
-                      isServer
-                        ? mergeUniqueCaseInsensitive(
-                            HARDWARE_PRESETS.SERVER_STORAGE,
-                            getOptions('HARDWARE', 'SERVER_STORAGE')
-                          )
-                        : mergeUniqueCaseInsensitive(HARDWARE_PRESETS.STORAGE, getOptions('HARDWARE', 'STORAGE'))
-                    }
+                    options={mergeUniqueCaseInsensitive(HARDWARE_PRESETS.STORAGE, getOptions('HARDWARE', 'STORAGE'))}
                     placeholder={isServer ? '600GB SAS' : '256GB SSD'}
                     ltr
                   />
@@ -1267,15 +1610,49 @@ export function AssetsView({
               </div>
             )}
 
-            {isMonitor && (
+            {(isMonitor || isTv) && (
               <div className="sm:w-1/2">
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">سایز نمایشگر</label>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  {isTv ? 'سایز تلویزیون (اینچ)' : 'سایز نمایشگر'}
+                </label>
                 <ComboInput
                   value={form.screenSize || ''}
                   onChange={(val) => setForm({ ...form, screenSize: val })}
-                  onCreateOption={(val) => persistCustomOption('HARDWARE', 'MONITOR_SIZE', val, 'سایز نمایشگر')}
-                  options={mergeUniqueCaseInsensitive(HARDWARE_PRESETS.MONITOR_SIZE, getOptions('HARDWARE', 'MONITOR_SIZE'))}
-                  placeholder='22"'
+                  onCreateOption={(val) =>
+                    persistCustomOption(
+                      'HARDWARE',
+                      isTv ? 'TV_SIZE' : 'MONITOR_SIZE',
+                      val,
+                      isTv ? 'سایز تلویزیون' : 'سایز نمایشگر'
+                    )
+                  }
+                  options={
+                    isTv
+                      ? mergeUniqueCaseInsensitive(HARDWARE_PRESETS.TV_SIZE, getOptions('HARDWARE', 'TV_SIZE'))
+                      : mergeUniqueCaseInsensitive(HARDWARE_PRESETS.MONITOR_SIZE, getOptions('HARDWARE', 'MONITOR_SIZE'))
+                  }
+                  placeholder={isTv ? '43"' : '22"'}
+                  ltr
+                />
+              </div>
+            )}
+
+            {isExternalStorage && (
+              <div className="sm:w-1/2">
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  ظرفیت حافظه
+                </label>
+                <ComboInput
+                  value={form.storageDetails || ''}
+                  onChange={(val) => setForm({ ...form, storageDetails: val })}
+                  onCreateOption={(val) =>
+                    persistCustomOption('HARDWARE', 'EXTERNAL_CAPACITY', val, 'ظرفیت ذخیره‌ساز')
+                  }
+                  options={mergeUniqueCaseInsensitive(
+                    HARDWARE_PRESETS.EXTERNAL_CAPACITY,
+                    getOptions('HARDWARE', 'EXTERNAL_CAPACITY')
+                  )}
+                  placeholder="1 TB"
                   ltr
                 />
               </div>
@@ -1283,11 +1660,11 @@ export function AssetsView({
 
             {isUps && (
               <div className="sm:w-1/2">
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">توان خروجی</label>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">توان یو‌پی‌اس</label>
                 <ComboInput
                   value={form.powerRating || ''}
                   onChange={(val) => setForm({ ...form, powerRating: val })}
-                  onCreateOption={(val) => persistCustomOption('HARDWARE', 'UPS_RATING', val, 'توان UPS')}
+                  onCreateOption={(val) => persistCustomOption('HARDWARE', 'UPS_RATING', val, 'توان یو‌پی‌اس')}
                   options={mergeUniqueCaseInsensitive(HARDWARE_PRESETS.UPS_RATING, getOptions('HARDWARE', 'UPS_RATING'))}
                   placeholder="1500VA"
                   ltr
@@ -1295,19 +1672,48 @@ export function AssetsView({
               </div>
             )}
 
-            {isVoip && (
-              <div className="sm:w-1/2">
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">شماره داخلی VoIP</label>
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={form.voipExtension || ''}
-                  onChange={(e) => setForm({ ...form, voipExtension: toEnglishDigits(e.target.value) })}
-                  placeholder="104"
-                  className="input-field font-code h-[38px] w-full rounded-lg px-3.5 text-left text-sm"
-                />
-              </div>
-            )}
+            {isVoip && (() => {
+              const assignedEmpExt = form.currentEmployeeId
+                ? employeeById.get(form.currentEmployeeId)?.extensionNumber?.trim()
+                : '';
+              return (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200/80 bg-teal-50/60 px-3.5 py-2.5 text-xs text-slate-700 dark:border-teal-900/50 dark:bg-teal-950/25 dark:text-slate-200">
+                  {assignedEmpExt ? (
+                    <>
+                      <div className="flex items-center gap-2 font-persian">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-teal-100 text-teal-700 dark:bg-teal-900/60 dark:text-teal-300">
+                          <Phone className="h-3.5 w-3.5" />
+                        </span>
+                        <span>شماره داخلی به‌صورت خودکار از پروفایل همکار تحویل‌گیرنده خوانده می‌شود</span>
+                      </div>
+                      <span className="font-persian inline-flex items-center gap-1 rounded-lg border border-teal-300/80 bg-white px-2.5 py-1 text-xs font-bold text-teal-700 shadow-2xs dark:border-teal-800 dark:bg-slate-900 dark:text-teal-300">
+                        <span>داخلی</span>
+                        <span className="tabular-nums">{toPersianDigits(assignedEmpExt)}</span>
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-2 font-persian">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-teal-100 text-teal-700 dark:bg-teal-900/60 dark:text-teal-300">
+                          <Phone className="h-3.5 w-3.5" />
+                        </span>
+                        <span>
+                          شماره داخلی به پروفایل همکار وابسته است (برای تلفن عمومی می‌توانید اختیاری وارد کنید):
+                        </span>
+                      </div>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={form.voipExtension || ''}
+                        onChange={(e) => setForm({ ...form, voipExtension: toEnglishDigits(e.target.value) })}
+                        placeholder="210"
+                        className="input-field font-code h-[34px] w-32 rounded-lg px-2.5 text-center text-xs"
+                      />
+                    </>
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
           {/* Section 3: Serial & Network */}
@@ -1339,142 +1745,391 @@ export function AssetsView({
               </div>
             </div>
 
-            {Boolean(form.isNetworkEnabled) && (
-              <div className={`grid grid-cols-1 items-end gap-4 ${showSecondaryIp ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
-                <div>
-                  <div className="mb-1.5 flex h-5 items-center justify-between gap-2">
-                    <label className="text-xs font-semibold leading-none text-slate-700 dark:text-slate-200">
-                      {showSecondaryIp ? 'آدرس IP شعبه اصلی' : 'آدرس IP'}
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFullIpMode((prev) => {
-                          const next = !prev;
-                          if (next && !form.ipAddress && lastOctet) {
-                            setForm((f) => ({ ...f, ipAddress: composeIpAddress(subnetPrefix, lastOctet) }));
-                          }
-                          return next;
-                        });
-                      }}
-                      className="text-[11px] font-semibold leading-none text-[var(--tamin-primary)] hover:underline whitespace-nowrap"
-                    >
-                      {fullIpMode ? 'پیشوند خودکار' : 'تغییر کل IP'}
-                    </button>
-                  </div>
-                  {fullIpMode ? (
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={form.ipAddress || ''}
-                      onChange={(e) => setForm({ ...form, ipAddress: toEnglishDigits(e.target.value) })}
-                      placeholder="172.31.11.45"
-                      className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm font-semibold"
-                    />
-                  ) : (
-                    <div className="flex h-[38px] items-stretch" dir="ltr">
-                      <span className="font-code flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-100 px-2.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                        {subnetPrefix}
-                      </span>
-                      <input
-                        type="text"
-                        dir="ltr"
-                        maxLength={3}
-                        value={lastOctet}
-                        onChange={(e) => setLastOctet(normalizeLastOctet(e.target.value))}
-                        placeholder="1..254"
-                        className="input-field font-code min-w-0 flex-1 rounded-r-lg px-2.5 text-center text-sm font-bold"
-                      />
-                    </div>
-                  )}
-                </div>
+            {Boolean(form.isNetworkEnabled) && (() => {
+              const currentCat = form.category || 'کامپیوتر';
+              const isCurrentVoip = isVoipPhoneCategory(currentCat, form.computerType);
+              const isCurrentPassThrough = supportsVoipPassThrough(currentCat);
+              const assetByIdMap = new Map(assets.map((a) => [a.id, a]));
+              const selectedNodeObj = form.networkNode
+                ? nodes.find((n) => n.nodeCode.toUpperCase() === (form.networkNode || '').trim().toUpperCase())
+                : undefined;
+              const sharedCompanionNote = (() => {
+                if (!selectedNodeObj || selectedNodeObj.status !== 'active') return '';
+                if (isCurrentPassThrough && selectedNodeObj.voipAssetId && selectedNodeObj.voipAssetId !== editingId) {
+                  return `اتصال عبوری (Pass-Through): این نود به صورت مشترک با تلفن VoIP${
+                    selectedNodeObj.voipExtension ? ` (داخلی ${selectedNodeObj.voipExtension})` : ''
+                  } تنظیم می‌شود.`;
+                }
+                if (
+                  isCurrentVoip &&
+                  selectedNodeObj.connectedAssetId &&
+                  selectedNodeObj.connectedAssetId !== editingId
+                ) {
+                  const linked = assetByIdMap.get(selectedNodeObj.connectedAssetId);
+                  if (linked && supportsVoipPassThrough(linked.category)) {
+                    return `اتصال عبوری (Pass-Through): این تلفن به صورت مشترک روی نود ${selectedNodeObj.nodeCode} همراه با «${selectedNodeObj.connectedDeviceTitle || linked.assetCode}» تنظیم می‌شود.`;
+                  }
+                }
+                return '';
+              })();
 
-                {showSecondaryIp && (
-                  <div>
-                    <div className="mb-1.5 flex h-5 items-center justify-between gap-2">
-                      <label className="text-xs font-semibold leading-none text-slate-700 dark:text-slate-200">
-                        آدرس IP شعبه ادغامی
-                      </label>
-                      {secondarySubnetPrefix && (
+              const canHaveHostName = supportsHostName(currentCat, form.computerType || '');
+
+              return (
+                <div className="space-y-3.5">
+                  {/* Compact 2-column Row: IP Assignment Mode + Optional Hostname */}
+                  <div className={`grid grid-cols-1 items-end gap-4 ${canHaveHostName ? 'sm:grid-cols-2' : ''}`}>
+                    <div>
+                      <div className="mb-1.5 flex h-5 items-center justify-between gap-2">
+                        <label className="text-xs font-semibold leading-none text-slate-700 dark:text-slate-200">
+                          نحوه دریافت آدرس IP
+                        </label>
+                      </div>
+                      <div className="grid h-[38px] grid-cols-2 rounded-lg border border-slate-200 bg-slate-50/80 p-0.5 dark:border-slate-700 dark:bg-slate-900">
                         <button
                           type="button"
-                          onClick={() => {
-                            setFullSecondaryIpMode((prev) => {
-                              const next = !prev;
-                              if (next && !form.secondaryIpAddress && secondaryLastOctet) {
-                                setForm((f) => ({
-                                  ...f,
-                                  secondaryIpAddress: composeIpAddress(secondarySubnetPrefix, secondaryLastOctet),
-                                }));
-                              }
-                              return next;
-                            });
-                          }}
-                          className="text-[11px] font-semibold leading-none text-[var(--tamin-primary)] hover:underline whitespace-nowrap"
+                          onClick={() => setIpMode('DHCP')}
+                          className={`rounded-md text-xs font-semibold transition-colors ${
+                            ipMode === 'DHCP'
+                              ? 'bg-teal-600 text-white shadow-xs'
+                              : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
+                          }`}
                         >
-                          {fullSecondaryIpMode ? 'پیشوند خودکار' : 'تغییر کل IP'}
+                          خودکار (DHCP)
                         </button>
-                      )}
+                        <button
+                          type="button"
+                          onClick={() => setIpMode('STATIC')}
+                          className={`rounded-md text-xs font-semibold transition-colors ${
+                            ipMode === 'STATIC'
+                              ? 'bg-[var(--tamin-primary)] text-white shadow-xs'
+                              : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
+                          }`}
+                        >
+                          دستی (Static)
+                        </button>
+                      </div>
                     </div>
-                    {fullSecondaryIpMode || !secondarySubnetPrefix ? (
-                      <input
-                        type="text"
-                        dir="ltr"
-                        value={form.secondaryIpAddress || ''}
-                        onChange={(e) =>
-                          setForm({ ...form, secondaryIpAddress: toEnglishDigits(e.target.value) })
-                        }
-                        placeholder="172.31.14.88"
-                        className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm font-semibold"
-                      />
-                    ) : (
-                      <div className="flex h-[38px] items-stretch" dir="ltr">
-                        <span className="font-code flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-100 px-2.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                          {secondarySubnetPrefix}
-                        </span>
+
+                    {canHaveHostName && (
+                      <div>
+                        <div className="mb-1.5 flex h-5 items-center justify-between gap-2">
+                          <label className="text-xs font-semibold leading-none text-slate-700 dark:text-slate-200">
+                            نام سیستم در شبکه / دامنه (Hostname — اختیاری)
+                          </label>
+                          {form.hostName && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const cleanHost = normalizeHostName(form.hostName);
+                                navigator.clipboard?.writeText(cleanHost);
+                                onToast(`نام سیستم ${cleanHost} کپی شد.`);
+                              }}
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold leading-none text-[var(--tamin-primary)] hover:underline whitespace-nowrap"
+                            >
+                              <Copy className="h-3 w-3" />
+                              کپی
+                            </button>
+                          )}
+                        </div>
                         <input
                           type="text"
                           dir="ltr"
-                          maxLength={3}
-                          value={secondaryLastOctet}
-                          onChange={(e) => setSecondaryLastOctet(normalizeLastOctet(e.target.value))}
-                          placeholder="1..254"
-                          className="input-field font-code min-w-0 flex-1 rounded-r-lg px-2.5 text-center text-sm font-bold"
+                          value={form.hostName || ''}
+                          onChange={(e) => setForm({ ...form, hostName: toEnglishDigits(e.target.value).toUpperCase() })}
+                          placeholder="WS-کدملی"
+                          className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm font-semibold"
                         />
                       </div>
                     )}
                   </div>
-                )}
 
-                <div>
-                  <div className="mb-1.5 flex h-5 items-center justify-between gap-2">
-                    <label className="text-xs font-semibold leading-none text-slate-700 dark:text-slate-200">
-                      نود پچ‌پنل
-                    </label>
-                  </div>
-                  <select
-                    value={form.networkNode || ''}
-                    onChange={(e) => setForm({ ...form, networkNode: e.target.value })}
-                    className="input-field font-persian h-[38px] w-full rounded-lg px-3 text-sm"
-                  >
-                    <option value="">— انتخاب نود —</option>
-                    {nodes.map((n) => (
-                      <option key={n.id} value={n.nodeCode}>
-                        {n.nodeCode} (
-                        {n.status === 'idle'
-                          ? 'آزاد'
-                          : n.status === 'active'
-                          ? 'فعال'
-                          : n.status === 'faulty'
-                          ? 'معیوب'
-                          : 'رزرو'}
-                        )
-                      </option>
-                    ))}
-                  </select>
+                  {ipMode === 'DHCP' ? (
+                    <div className="space-y-1.5">
+                      <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2">
+                        <div>
+                          <div className="mb-1.5 flex h-5 items-center justify-between gap-2">
+                            <label className="text-xs font-semibold leading-none text-slate-700 dark:text-slate-200">
+                              آخرین IP فعلی / رزرو DHCP (اختیاری)
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFullIpMode((prev) => {
+                                  const next = !prev;
+                                  if (next && !extractDhcpOptionalIp(form.ipAddress) && lastOctet) {
+                                    setForm((f) => ({ ...f, ipAddress: composeIpAddress(subnetPrefix, lastOctet) }));
+                                  }
+                                  return next;
+                                });
+                              }}
+                              className="text-[11px] font-semibold leading-none text-[var(--tamin-primary)] hover:underline whitespace-nowrap"
+                            >
+                              {fullIpMode ? 'پیشوند خودکار' : 'تغییر کل IP'}
+                            </button>
+                          </div>
+                          {fullIpMode ? (
+                            <input
+                              type="text"
+                              dir="ltr"
+                              value={extractDhcpOptionalIp(form.ipAddress)}
+                              onChange={(e) => setForm({ ...form, ipAddress: toEnglishDigits(e.target.value) })}
+                              placeholder="172.31.11.45"
+                              className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm font-semibold"
+                            />
+                          ) : (
+                            <div className="flex h-[38px] items-stretch" dir="ltr">
+                              <span className="font-code flex items-center rounded-l-lg border border-r-0 border-teal-300 bg-teal-50 px-2.5 text-xs font-semibold text-teal-800 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300">
+                                {subnetPrefix}
+                              </span>
+                              <input
+                                type="text"
+                                dir="ltr"
+                                maxLength={3}
+                                value={lastOctet}
+                                onChange={(e) => setLastOctet(normalizeLastOctet(e.target.value))}
+                                placeholder="اختیاری"
+                                className="input-field font-code min-w-0 flex-1 rounded-r-lg px-2.5 text-center text-sm font-bold"
+                              />
+                            </div>
+                          )}
+                        </div>
+
+                        <div>
+                          <div className="mb-1.5 flex h-5 items-center justify-between gap-2">
+                            <label className="text-xs font-semibold leading-none text-slate-700 dark:text-slate-200">
+                              نود پچ‌پنل
+                            </label>
+                          </div>
+                          <select
+                            value={form.networkNode || ''}
+                            onChange={(e) => {
+                              const nextNode = e.target.value;
+                              setForm((prev) => ({
+                                ...prev,
+                                networkNode: nextNode,
+                                status:
+                                  nextNode && (prev.status === 'موجود در انبار' || prev.status === 'اسقاطی')
+                                    ? 'فعال - تحویل'
+                                    : prev.status,
+                              }));
+                            }}
+                            className="input-field font-persian h-[38px] w-full rounded-lg px-3 text-sm"
+                          >
+                            <option value="">— انتخاب نود —</option>
+                            {nodes.map((n) => {
+                              const linked = n.connectedAssetId ? assetByIdMap.get(n.connectedAssetId) : undefined;
+                              const isVoipOnly = Boolean(n.voipAssetId && n.connectedAssetId === n.voipAssetId);
+                              const isPcOnly = Boolean(
+                                linked && supportsVoipPassThrough(linked.category) && !n.voipAssetId
+                              );
+                              const hasBoth = Boolean(n.voipAssetId && n.connectedAssetId && n.voipAssetId !== n.connectedAssetId);
+                              let labelStatus =
+                                n.status === 'idle'
+                                  ? 'آزاد'
+                                  : n.status === 'faulty'
+                                  ? 'معیوب'
+                                  : n.status === 'reserved'
+                                  ? 'رزرو'
+                                  : 'فعال';
+                              if (n.status === 'active') {
+                                if (isCurrentPassThrough && isVoipOnly) {
+                                  labelStatus = `تلفن VoIP${n.voipExtension ? ` ${n.voipExtension}` : ''} · قابل اتصال عبوری`;
+                                } else if (isCurrentVoip && isPcOnly) {
+                                  labelStatus = `${n.connectedDeviceTitle || 'کامپیوتر'} · قابل اتصال عبوری`;
+                                } else if (hasBoth) {
+                                  labelStatus = `فعال · ${n.connectedDeviceTitle} + تلفن ${n.voipExtension || 'VoIP'}`;
+                                } else if (n.connectedDeviceTitle) {
+                                  labelStatus = `فعال · ${n.connectedDeviceTitle}`;
+                                }
+                              }
+                              return (
+                                <option key={n.id} value={n.nodeCode}>
+                                  {n.nodeCode} ({labelStatus})
+                                </option>
+                              );
+                            })}
+                          </select>
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        اختیاری — در صورت تمایل برای دسترسی از راه دور، آخرین IP فعلی یا رزروشده را ثبت کنید.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className={`grid grid-cols-1 items-end gap-4 ${showSecondaryIp ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+                      <div>
+                        <div className="mb-1.5 flex h-5 items-center justify-between gap-2">
+                          <label className="text-xs font-semibold leading-none text-slate-700 dark:text-slate-200">
+                            {showSecondaryIp ? 'آدرس IP شعبه اصلی' : 'آدرس IP'}
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFullIpMode((prev) => {
+                                const next = !prev;
+                                if (next && !extractDhcpOptionalIp(form.ipAddress) && lastOctet) {
+                                  setForm((f) => ({ ...f, ipAddress: composeIpAddress(subnetPrefix, lastOctet) }));
+                                }
+                                return next;
+                              });
+                            }}
+                            className="text-[11px] font-semibold leading-none text-[var(--tamin-primary)] hover:underline whitespace-nowrap"
+                          >
+                            {fullIpMode ? 'پیشوند خودکار' : 'تغییر کل IP'}
+                          </button>
+                        </div>
+                        {fullIpMode ? (
+                          <input
+                            type="text"
+                            dir="ltr"
+                            value={extractDhcpOptionalIp(form.ipAddress)}
+                            onChange={(e) => setForm({ ...form, ipAddress: toEnglishDigits(e.target.value) })}
+                            placeholder="172.31.11.45"
+                            className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm font-semibold"
+                          />
+                        ) : (
+                          <div className="flex h-[38px] items-stretch" dir="ltr">
+                            <span className="font-code flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-100 px-2.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                              {subnetPrefix}
+                            </span>
+                            <input
+                              type="text"
+                              dir="ltr"
+                              maxLength={3}
+                              value={lastOctet}
+                              onChange={(e) => setLastOctet(normalizeLastOctet(e.target.value))}
+                              placeholder="1..254"
+                              className="input-field font-code min-w-0 flex-1 rounded-r-lg px-2.5 text-center text-sm font-bold"
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      {showSecondaryIp && (
+                        <div>
+                          <div className="mb-1.5 flex h-5 items-center justify-between gap-2">
+                            <label className="text-xs font-semibold leading-none text-slate-700 dark:text-slate-200">
+                              آدرس IP شعبه ادغامی
+                            </label>
+                            {secondarySubnetPrefix && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setFullSecondaryIpMode((prev) => {
+                                    const next = !prev;
+                                    if (next && !form.secondaryIpAddress && secondaryLastOctet) {
+                                      setForm((f) => ({
+                                        ...f,
+                                        secondaryIpAddress: composeIpAddress(secondarySubnetPrefix, secondaryLastOctet),
+                                      }));
+                                    }
+                                    return next;
+                                  });
+                                }}
+                                className="text-[11px] font-semibold leading-none text-[var(--tamin-primary)] hover:underline whitespace-nowrap"
+                              >
+                                {fullSecondaryIpMode ? 'پیشوند خودکار' : 'تغییر کل IP'}
+                              </button>
+                            )}
+                          </div>
+                          {fullSecondaryIpMode || !secondarySubnetPrefix ? (
+                            <input
+                              type="text"
+                              dir="ltr"
+                              value={form.secondaryIpAddress || ''}
+                              onChange={(e) =>
+                                setForm({ ...form, secondaryIpAddress: toEnglishDigits(e.target.value) })
+                              }
+                              placeholder="172.31.14.88"
+                              className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm font-semibold"
+                            />
+                          ) : (
+                            <div className="flex h-[38px] items-stretch" dir="ltr">
+                              <span className="font-code flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-100 px-2.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                {secondarySubnetPrefix}
+                              </span>
+                              <input
+                                type="text"
+                                dir="ltr"
+                                maxLength={3}
+                                value={secondaryLastOctet}
+                                onChange={(e) => setSecondaryLastOctet(normalizeLastOctet(e.target.value))}
+                                placeholder="1..254"
+                                className="input-field font-code min-w-0 flex-1 rounded-r-lg px-2.5 text-center text-sm font-bold"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <div>
+                        <div className="mb-1.5 flex h-5 items-center justify-between gap-2">
+                          <label className="text-xs font-semibold leading-none text-slate-700 dark:text-slate-200">
+                            نود پچ‌پنل
+                          </label>
+                        </div>
+                        <select
+                          value={form.networkNode || ''}
+                          onChange={(e) => {
+                            const nextNode = e.target.value;
+                            setForm((prev) => ({
+                              ...prev,
+                              networkNode: nextNode,
+                              status:
+                                nextNode && (prev.status === 'موجود در انبار' || prev.status === 'اسقاطی')
+                                  ? 'فعال - تحویل'
+                                  : prev.status,
+                            }));
+                          }}
+                          className="input-field font-persian h-[38px] w-full rounded-lg px-3 text-sm"
+                        >
+                          <option value="">— انتخاب نود —</option>
+                          {nodes.map((n) => {
+                            const linked = n.connectedAssetId ? assetByIdMap.get(n.connectedAssetId) : undefined;
+                            const isVoipOnly = Boolean(n.voipAssetId && n.connectedAssetId === n.voipAssetId);
+                            const isPcOnly = Boolean(
+                              linked && supportsVoipPassThrough(linked.category) && !n.voipAssetId
+                            );
+                            const hasBoth = Boolean(n.voipAssetId && n.connectedAssetId && n.voipAssetId !== n.connectedAssetId);
+                            let labelStatus =
+                              n.status === 'idle'
+                                ? 'آزاد'
+                                : n.status === 'faulty'
+                                ? 'معیوب'
+                                : n.status === 'reserved'
+                                ? 'رزرو'
+                                : 'فعال';
+                            if (n.status === 'active') {
+                              if (isCurrentPassThrough && isVoipOnly) {
+                                labelStatus = `تلفن VoIP${n.voipExtension ? ` ${n.voipExtension}` : ''} · قابل اتصال عبوری`;
+                              } else if (isCurrentVoip && isPcOnly) {
+                                labelStatus = `${n.connectedDeviceTitle || 'کامپیوتر'} · قابل اتصال عبوری`;
+                              } else if (hasBoth) {
+                                labelStatus = `فعال · ${n.connectedDeviceTitle} + تلفن ${n.voipExtension || 'VoIP'}`;
+                              } else if (n.connectedDeviceTitle) {
+                                labelStatus = `فعال · ${n.connectedDeviceTitle}`;
+                              }
+                            }
+                            return (
+                              <option key={n.id} value={n.nodeCode}>
+                                {n.nodeCode} ({labelStatus})
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
+                  {sharedCompanionNote && (
+                    <div className="rounded-lg border border-sky-200/80 bg-sky-50/70 px-3 py-2 text-xs text-sky-900 dark:border-sky-800/60 dark:bg-sky-950/30 dark:text-sky-200">
+                      {sharedCompanionNote}
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
 
           {/* Section 4: Assignment & Notes */}
@@ -1483,17 +2138,37 @@ export function AssetsView({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">همکار تحویل‌گیرنده</label>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  همکار تحویل‌گیرنده
+                  {(form.status === 'فعال - تحویل' || (Boolean(form.isNetworkEnabled) && Boolean((form.networkNode || '').trim()))) && (
+                    <span className="mr-1 text-red-600">*</span>
+                  )}
+                </label>
                 <button
                   type="button"
                   onClick={() => setEmpPickerTarget('form')}
-                  className="input-field flex h-[38px] w-full items-center justify-between rounded-lg px-3.5 text-right text-sm"
+                  className={`input-field flex h-[38px] w-full items-center justify-between rounded-lg px-3.5 text-right text-sm ${
+                    Boolean(form.isNetworkEnabled) &&
+                    Boolean((form.networkNode || '').trim()) &&
+                    !form.currentEmployeeId &&
+                    !(form.currentEmployeeName || '').trim()
+                      ? 'border-amber-400 ring-1 ring-amber-300/60'
+                      : ''
+                  }`}
                 >
                   <span className={form.currentEmployeeName ? 'font-medium' : 'text-slate-400'}>
                     {form.currentEmployeeName || 'انتخاب همکار با جستجو...'}
                   </span>
                   <UserSearch className="h-4 w-4 text-slate-400" />
                 </button>
+                {Boolean(form.isNetworkEnabled) &&
+                  Boolean((form.networkNode || '').trim()) &&
+                  !form.currentEmployeeId &&
+                  !(form.currentEmployeeName || '').trim() && (
+                    <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
+                      تجهیز متصل به نود شبکه حتماً باید دارای همکار تحویل‌گیرنده باشد.
+                    </p>
+                  )}
               </div>
 
               <div>
@@ -1920,6 +2595,241 @@ export function AssetsView({
         }}
         onClose={() => setEmpPickerTarget(null)}
       />
+
+      {/* Read-Only Asset Details Modal */}
+      <DesktopModal
+        open={Boolean(viewingAsset)}
+        title={
+          viewingAsset ? (
+            <span className="inline-flex items-center gap-2">
+              <span>جزئیات تجهیز</span>
+              <span className="font-code text-sm text-[var(--tamin-primary)]">{viewingAsset.assetCode}</span>
+            </span>
+          ) : (
+            'جزئیات تجهیز'
+          )
+        }
+        subtitle={viewingAsset ? buildAssetDisplayTitle(viewingAsset) : undefined}
+        onClose={() => setViewingAsset(null)}
+        maxWidthClass="max-w-2xl"
+        footer={
+          viewingAsset && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = viewingAsset;
+                  setViewingAsset(null);
+                  openHistoryModal(target);
+                }}
+                className="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium"
+              >
+                <History className="h-3.5 w-3.5" />
+                سابقه و سرویس
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = viewingAsset;
+                  setViewingAsset(null);
+                  openTransferModal(target);
+                }}
+                className="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium"
+              >
+                <ArrowLeftRight className="h-3.5 w-3.5" />
+                تحویل و جابجایی
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = viewingAsset;
+                  setViewingAsset(null);
+                  openEditForm(target);
+                }}
+                className="btn-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                ویرایش مشخصات
+              </button>
+            </>
+          )
+        }
+      >
+        {viewingAsset && (() => {
+          const isCaseView = viewingAsset.category === 'کامپیوتر' && viewingAsset.computerType === 'کیس';
+          const linkedNode = viewingAsset.networkNode
+            ? nodes.find((n) => n.nodeCode.toUpperCase() === viewingAsset.networkNode.trim().toUpperCase())
+            : undefined;
+          const sharedVoip =
+            linkedNode && linkedNode.voipAssetId && linkedNode.voipAssetId !== viewingAsset.id
+              ? assets.find((a) => a.id === linkedNode.voipAssetId)
+              : undefined;
+          const sharedPc =
+            linkedNode && isVoipPhoneCategory(viewingAsset.category, viewingAsset.computerType) && linkedNode.connectedAssetId && linkedNode.connectedAssetId !== viewingAsset.id
+              ? assets.find((a) => a.id === linkedNode.connectedAssetId)
+              : undefined;
+          const effectiveExt = resolveAssetVoipExt(viewingAsset);
+          const optIp = extractDhcpOptionalIp(viewingAsset.ipAddress);
+
+          const specItems: Array<{ label: string; value: string; mono?: boolean }> = [
+            { label: 'دسته‌بندی', value: viewingAsset.computerType ? `${viewingAsset.category} | ${viewingAsset.computerType}` : viewingAsset.category },
+            { label: 'وضعیت', value: viewingAsset.status },
+            ...(isCaseView
+              ? [
+                  { label: 'برند کیس', value: viewingAsset.caseName || '—', mono: true },
+                  { label: 'مادربورد', value: viewingAsset.motherboard || '—', mono: true },
+                ]
+              : [
+                  { label: 'برند', value: viewingAsset.brand || '—', mono: true },
+                  { label: 'مدل', value: viewingAsset.model || '—', mono: true },
+                ]),
+            ...(viewingAsset.cpuType
+              ? [{ label: 'پردازنده', value: [viewingAsset.cpuType, viewingAsset.cpuSeries].filter(Boolean).join(' '), mono: true }]
+              : []),
+            ...(viewingAsset.ramSize ? [{ label: 'حافظه رم', value: viewingAsset.ramSize, mono: true }] : []),
+            ...(viewingAsset.storageDetails ? [{ label: 'حافظه ذخیره‌سازی', value: viewingAsset.storageDetails, mono: true }] : []),
+            ...(viewingAsset.screenSize ? [{ label: 'سایز نمایشگر', value: viewingAsset.screenSize, mono: true }] : []),
+            ...(viewingAsset.powerRating ? [{ label: 'توان یو‌پی‌اس', value: viewingAsset.powerRating, mono: true }] : []),
+            ...(viewingAsset.serialNumber ? [{ label: 'شماره سریال', value: viewingAsset.serialNumber, mono: true }] : []),
+            ...(isVoipPhoneCategory(viewingAsset.category, viewingAsset.computerType) && effectiveExt
+              ? [{ label: 'شماره داخلی فعال', value: toPersianDigits(effectiveExt), mono: true }]
+              : []),
+          ];
+
+          return (
+            <div className="space-y-4">
+              {/* Custody & Status */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="surface-subtle rounded-xl px-3.5 py-2.5">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">همکار تحویل‌گیرنده</div>
+                  <div className="mt-0.5 text-sm font-semibold">{viewingAsset.currentEmployeeName || 'بدون تحویل‌گیرنده'}</div>
+                  <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    {viewingAsset.currentLocationName || '—'}
+                    {viewingAsset.assignedDate ? ` · تحویل ${formatJalali(viewingAsset.assignedDate)}` : ''}
+                  </div>
+                </div>
+                <div className="surface-subtle rounded-xl px-3.5 py-2.5">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">وضعیت فعلی و برچسب اموال</div>
+                  <div className={`mt-0.5 text-sm font-bold ${statusColorClass(viewingAsset.status)}`}>
+                    {viewingAsset.status}
+                  </div>
+                  <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    {isUnlabeledAsset(viewingAsset) ? 'فاقد برچسب اموال (شناسه داخلی)' : 'دارای برچسب اموال رسمی'}
+                  </div>
+                </div>
+              </div>
+
+              {/* Network Block */}
+              {(viewingAsset.isNetworkEnabled || viewingAsset.networkNode || viewingAsset.ipAddress || viewingAsset.hostName) && (
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-900/40 space-y-2">
+                  <div className="text-xs font-bold text-[var(--tamin-primary)]">اطلاعات شبکه و اتصال</div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs">
+                    {viewingAsset.networkNode && (
+                      <div className="flex items-center justify-between rounded-lg bg-white px-3 py-2 dark:bg-slate-900">
+                        <span className="text-slate-500">نود پچ‌پنل</span>
+                        <span className="font-code font-bold text-[var(--tamin-primary)]">{viewingAsset.networkNode}</span>
+                      </div>
+                    )}
+                    {viewingAsset.hostName && (
+                      <div className="flex items-center justify-between rounded-lg bg-white px-3 py-2 dark:bg-slate-900">
+                        <span className="text-slate-500">نام سیستم (Hostname)</span>
+                        <div className="flex items-center gap-1.5" dir="ltr">
+                          <span className="font-code font-bold">{viewingAsset.hostName}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(viewingAsset.hostName || '');
+                              onToast(`نام سیستم ${viewingAsset.hostName} کپی شد.`);
+                            }}
+                            className="rounded p-0.5 text-slate-400 hover:text-[var(--tamin-primary)]"
+                            title="کپی"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    {viewingAsset.ipAddress && (
+                      <div className="flex items-center justify-between rounded-lg bg-white px-3 py-2 dark:bg-slate-900">
+                        <span className="text-slate-500">آدرس IP</span>
+                        <div className="flex items-center gap-1.5" dir="ltr">
+                          <span className={`font-code font-bold ${isDhcpIp(viewingAsset.ipAddress) ? 'text-teal-700 dark:text-teal-400' : ''}`}>
+                            {formatIpDisplay(viewingAsset.ipAddress)}
+                          </span>
+                          {optIp && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(optIp);
+                                onToast(`آدرس ${optIp} کپی شد.`);
+                              }}
+                              className="rounded p-0.5 text-slate-400 hover:text-[var(--tamin-primary)]"
+                              title="کپی IP"
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    {viewingAsset.secondaryIpAddress && !isDhcpIp(viewingAsset.ipAddress) && (
+                      <div className="flex items-center justify-between rounded-lg bg-white px-3 py-2 dark:bg-slate-900">
+                        <span className="text-slate-500">IP شعبه ادغامی</span>
+                        <span className="font-code font-bold text-[var(--tamin-primary)]" dir="ltr">
+                          {viewingAsset.secondaryIpAddress}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  {sharedVoip && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-teal-200/80 bg-teal-50/70 px-3 py-2 text-xs text-teal-900 dark:border-teal-900/60 dark:bg-teal-950/30 dark:text-teal-200">
+                      <span className="inline-flex items-center gap-1.5 font-semibold">
+                        <Phone className="h-3.5 w-3.5" />
+                        تلفن VoIP هم‌نود (Pass-Through): {buildAssetDisplayTitle(sharedVoip)}
+                      </span>
+                      <span className="font-code font-bold" dir="ltr">
+                        {formatIpDisplay(sharedVoip.ipAddress || 'DHCP')}
+                      </span>
+                    </div>
+                  )}
+                  {sharedPc && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200/80 bg-sky-50/70 px-3 py-2 text-xs text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-200">
+                      <span className="font-semibold">
+                        تجهیز دیتای متصل به پورت PC این تلفن: {buildAssetDisplayTitle(sharedPc)}
+                      </span>
+                      <span className="font-code font-bold" dir="ltr">
+                        {sharedPc.hostName || formatIpDisplay(sharedPc.ipAddress)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Technical Specs Grid */}
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {specItems.map((item) => (
+                  <div
+                    key={item.label}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-2 text-xs dark:border-slate-800"
+                  >
+                    <span className="text-slate-500 dark:text-slate-400">{item.label}</span>
+                    <span className={item.mono ? 'font-code font-semibold' : 'font-semibold'} dir={item.mono ? 'ltr' : 'rtl'}>
+                      {item.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {viewingAsset.notes && (
+                <div className="rounded-xl border border-slate-100 bg-slate-50/60 px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-900/40">
+                  <div className="mb-1 font-semibold text-slate-500 dark:text-slate-400">توضیحات</div>
+                  <p className="whitespace-pre-wrap leading-6 text-slate-700 dark:text-slate-200">{viewingAsset.notes}</p>
+                </div>
+              )}
+            </div>
+          );
+        })()}
+      </DesktopModal>
 
       {/* Delete Confirmation */}
       <ConfirmDialog

@@ -16,27 +16,54 @@ import type {
   TaminNetSyncPackage,
 } from '../types/taminnet';
 
-async function request<T>(url: string, options?: RequestInit): Promise<T> {
+async function request<T>(url: string, options?: RequestInit, attempt = 0): Promise<T> {
   const resp = await fetch(url, {
+    credentials: 'same-origin',
+    cache: 'no-store',
     ...options,
     headers: {
+      Accept: 'application/json',
       ...(options?.body && !(options.body instanceof ArrayBuffer) && !(options.body instanceof Uint8Array)
         ? { 'Content-Type': 'application/json' }
         : {}),
       ...(options?.headers || {}),
     },
   });
-  if (!resp.ok) {
-    let msg = `خطای سرور (${resp.status})`;
-    try {
-      const data = await resp.json();
-      if (data?.error) msg = data.error;
-    } catch {
-      // ignore
+
+  const contentType = (resp.headers.get('content-type') || '').toLowerCase();
+  const rawText = await resp.text();
+  const looksLikeHtml =
+    contentType.includes('text/html') ||
+    /^\s*<!doctype\s+html/i.test(rawText) ||
+    /^\s*<html/i.test(rawText);
+
+  if (looksLikeHtml) {
+    // Transient proxy/dev-server/session HTML response — retry once cleanly before surfacing an error
+    if (attempt === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      return request<T>(url, options, 1);
     }
-    throw new Error(msg);
+    throw new Error('پاسخ نامعتبر (صفحه وب به‌جای داده) از سرور دریافت شد. لطفاً صفحه را یک‌بار تازه‌سازی (F5) کنید.');
   }
-  return resp.json() as Promise<T>;
+
+  let parsed: unknown = null;
+  if (rawText.trim().length > 0) {
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      if (!resp.ok) {
+        throw new Error(`خطای سرور (${resp.status})`);
+      }
+      throw new Error('پاسخ دریافتی از سرور ساختار معتبر JSON ندارد. لطفاً مجدداً تلاش کنید.');
+    }
+  }
+
+  if (!resp.ok) {
+    const errObj = parsed as { error?: string } | null;
+    throw new Error(errObj?.error || `خطای سرور (${resp.status})`);
+  }
+
+  return parsed as T;
 }
 
 async function downloadFile(url: string, fallbackName: string, options?: RequestInit): Promise<void> {
@@ -110,11 +137,11 @@ export const api = {
   deleteEmployee: (id: number) => request<{ ok: boolean }>(`/api/employees/${id}`, { method: 'DELETE' }),
   downloadEmployeeTemplate: (branchId?: number) =>
     downloadFile(
-      `/api/employees/template${branchId ? `?branchId=${branchId}` : ''}`,
+      `/api/employees/template?${branchId ? `branchId=${branchId}&` : ''}_t=${Date.now()}`,
       'TaminNet-Employees-Template.xlsx'
     ),
   downloadEmployeeCsvTemplate: () =>
-    downloadFile('/api/employees/template-csv', 'TaminNet-Employees-Template.csv'),
+    downloadFile(`/api/employees/template-csv?_t=${Date.now()}`, 'TaminNet-Employees-Template.csv'),
   importEmployeesExcel: async (branchId: number, file: File) => {
     const buffer = await file.arrayBuffer();
     return request<{ totalParsed: number; added: number; updated: number }>(
@@ -166,8 +193,15 @@ export const api = {
   getTickets: (branchId: number) => request<MaintenanceTicket[]>(`/api/tickets?branchId=${branchId}`),
   createTicket: (branchId: number, payload: Partial<MaintenanceTicket>) =>
     request<MaintenanceTicket>('/api/tickets', { method: 'POST', body: JSON.stringify({ ...payload, branchId }) }),
-  updateTicket: (id: number, payload: Partial<MaintenanceTicket> & { partsUsed?: string }) =>
-    request<MaintenanceTicket>(`/api/tickets/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  updateTicket: (
+    id: number,
+    payload: Partial<MaintenanceTicket> & {
+      partsUsed?: string;
+      technicianName?: string;
+      assetStatusAfterRepair?: string;
+      actionNote?: string;
+    }
+  ) => request<MaintenanceTicket>(`/api/tickets/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteTicket: (id: number) => request<{ ok: boolean }>(`/api/tickets/${id}`, { method: 'DELETE' }),
   getMaintenanceLogs: (branchId: number, ticketId?: number) =>
     request<MaintenanceLog[]>(`/api/maintenance-logs?branchId=${branchId}${ticketId ? `&ticketId=${ticketId}` : ''}`),
@@ -259,25 +293,93 @@ export const api = {
       body: JSON.stringify({ category }),
     }),
 
-  // Reports (All 6 Official RTL A4 .xlsx Reports)
+  // Reports (Official RTL A4 .xlsx Reports — all support optional filtered export)
   downloadHandoverReceipt: (branchId: number, employeeId: number, assetIds?: number[], documentNumber?: string) =>
     downloadFile('/api/reports/handover-receipt', `TaminNet_Handover_${employeeId}.xlsx`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ branchId, employeeId, assetIds, documentNumber }),
     }),
-  downloadAssetsReport: (branchId: number, branchCode: string) =>
-    downloadFile(`/api/reports/assets-excel?branchId=${branchId}`, `TaminNet_Assets_${branchCode}.xlsx`),
-  downloadNetworkReport: (branchId: number, branchCode: string) =>
-    downloadFile(`/api/reports/network-excel?branchId=${branchId}`, `TaminNet_Network_${branchCode}.xlsx`),
-  downloadMaintenanceReport: (branchId: number, branchCode: string) =>
-    downloadFile(`/api/reports/maintenance-excel?branchId=${branchId}`, `TaminNet_Maintenance_${branchCode}.xlsx`),
-  downloadConsumablesReport: (branchId: number, branchCode: string) =>
-    downloadFile(`/api/reports/consumables-excel?branchId=${branchId}`, `TaminNet_Consumables_${branchCode}.xlsx`),
-  downloadConsumableIssuesReport: (branchId: number, branchCode: string, employeeName?: string) => {
+  downloadAssetsReport: (branchId: number, branchCode: string, filter?: { ids?: number[]; filterNote?: string }) =>
+    filter?.ids
+      ? downloadFile('/api/reports/assets-excel', `TaminNet_Assets_${branchCode}_Filtered.xlsx`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ branchId, ids: filter.ids, filterNote: filter.filterNote }),
+        })
+      : downloadFile(`/api/reports/assets-excel?branchId=${branchId}`, `TaminNet_Assets_${branchCode}.xlsx`),
+  downloadEmployeesReport: (branchId: number, branchCode: string, filter?: { ids?: number[]; filterNote?: string }) =>
+    filter?.ids
+      ? downloadFile('/api/reports/employees-excel', `TaminNet_Employees_${branchCode}_Filtered.xlsx`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ branchId, ids: filter.ids, filterNote: filter.filterNote }),
+        })
+      : downloadFile(`/api/reports/employees-excel?branchId=${branchId}`, `TaminNet_Employees_${branchCode}.xlsx`),
+  downloadNetworkReport: (branchId: number, branchCode: string, filter?: { ids?: number[]; filterNote?: string }) =>
+    filter?.ids
+      ? downloadFile('/api/reports/network-excel', `TaminNet_Network_${branchCode}_Filtered.xlsx`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ branchId, ids: filter.ids, filterNote: filter.filterNote }),
+        })
+      : downloadFile(`/api/reports/network-excel?branchId=${branchId}`, `TaminNet_Network_${branchCode}.xlsx`),
+  downloadMaintenanceReport: (branchId: number, branchCode: string, filter?: { ids?: number[]; filterNote?: string }) =>
+    filter?.ids
+      ? downloadFile('/api/reports/maintenance-excel', `TaminNet_Maintenance_${branchCode}_Filtered.xlsx`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ branchId, ids: filter.ids, filterNote: filter.filterNote }),
+        })
+      : downloadFile(`/api/reports/maintenance-excel?branchId=${branchId}`, `TaminNet_Maintenance_${branchCode}.xlsx`),
+  downloadMaintenanceLogsReport: (
+    branchId: number,
+    branchCode: string,
+    filter?: { ids?: number[]; filterNote?: string }
+  ) =>
+    filter?.ids
+      ? downloadFile('/api/reports/maintenance-logs-excel', `TaminNet_MaintenanceLogs_${branchCode}_Filtered.xlsx`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ branchId, ids: filter.ids, filterNote: filter.filterNote }),
+        })
+      : downloadFile(
+          `/api/reports/maintenance-logs-excel?branchId=${branchId}`,
+          `TaminNet_MaintenanceLogs_${branchCode}.xlsx`
+        ),
+  downloadConsumablesReport: (branchId: number, branchCode: string, filter?: { ids?: number[]; filterNote?: string }) =>
+    filter?.ids
+      ? downloadFile('/api/reports/consumables-excel', `TaminNet_Consumables_${branchCode}_Filtered.xlsx`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ branchId, ids: filter.ids, filterNote: filter.filterNote }),
+        })
+      : downloadFile(`/api/reports/consumables-excel?branchId=${branchId}`, `TaminNet_Consumables_${branchCode}.xlsx`),
+  downloadConsumableIssuesReport: (
+    branchId: number,
+    branchCode: string,
+    employeeName?: string,
+    filter?: { ids?: number[]; filterNote?: string }
+  ) => {
     const cleanEmp = employeeName?.trim() || '';
-    const qs = cleanEmp ? `&employeeName=${encodeURIComponent(cleanEmp)}` : '';
     const fileTag = cleanEmp ? `${branchCode}_${cleanEmp.replace(/\s+/g, '_')}` : branchCode;
+    if (filter?.ids) {
+      return downloadFile(
+        '/api/reports/consumable-issues-excel',
+        `TaminNet_ConsumableIssues_${fileTag}_Filtered.xlsx`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            branchId,
+            employeeName: cleanEmp || undefined,
+            ids: filter.ids,
+            filterNote: filter.filterNote,
+          }),
+        }
+      );
+    }
+    const qs = cleanEmp ? `&employeeName=${encodeURIComponent(cleanEmp)}` : '';
     return downloadFile(
       `/api/reports/consumable-issues-excel?branchId=${branchId}${qs}`,
       `TaminNet_ConsumableIssues_${fileTag}.xlsx`

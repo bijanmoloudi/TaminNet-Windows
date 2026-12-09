@@ -16,7 +16,6 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
   const [branchName, setBranchName] = useState('');
   const [city, setCity] = useState('');
   const [orgTitle, setOrgTitle] = useState('سازمان تأمین اجتماعی');
-  const [itOfficerName, setItOfficerName] = useState('');
   const [subnetPrefix, setSubnetPrefix] = useState('172.31.');
   const [isMergedBranch, setIsMergedBranch] = useState(false);
   const [secondarySubnetPrefix, setSecondarySubnetPrefix] = useState('');
@@ -50,7 +49,7 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
         province: 'یزد',
         city: city.trim(),
         orgTitle: orgTitle.trim() || 'سازمان تأمین اجتماعی',
-        itOfficerName: itOfficerName.trim(),
+        itOfficerName: '',
         subnetPrefix: normalizeSubnetPrefix(subnetPrefix),
         secondarySubnetPrefix: cleanSecondary,
         seedStandardLocations,
@@ -161,17 +160,6 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium">مسئول فناوری اطلاعات شعبه</label>
-            <input
-              type="text"
-              value={itOfficerName}
-              onChange={(e) => setItOfficerName(e.target.value)}
-              placeholder="نام و نام خانوادگی"
-              className="input-field w-full rounded-lg px-3.5 py-2.5 text-sm"
-            />
-          </div>
-
-          <div>
             <label className="mb-1.5 block text-xs font-medium">عنوان سازمان</label>
             <input
               type="text"
@@ -181,7 +169,7 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
             />
           </div>
 
-          <div>
+          <div className="sm:col-span-2">
             <label className="mb-1.5 block text-xs font-medium">رنج IP شعبه اصلی</label>
             <ComboInput
               value={subnetPrefix}

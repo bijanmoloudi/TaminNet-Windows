@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   FileSpreadsheet,
   HardDrive,
+  HelpCircle,
   LayoutDashboard,
   ListChecks,
   Network,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 import { api } from './api/client';
 import { DesktopModal } from './components/DesktopModal';
+import { DesktopTour } from './components/DesktopTour';
 import { InitialSetupView } from './components/InitialSetupView';
 import { ThemeProvider } from './context/ThemeContext';
 import type {
@@ -75,7 +77,7 @@ const NAV_ITEMS: Array<{
   { key: 'network', label: 'پچ‌پنل و شبکه', icon: Network, section: 'ops' },
   { key: 'maintenance', label: 'تعمیرات و سرویس', icon: Wrench, section: 'ops' },
   { key: 'sync', label: 'همگام‌سازی USB', icon: Usb, section: 'ops' },
-  { key: 'presets', label: 'تعاریف و انتخاب‌های سریع', icon: ListChecks, section: 'admin' },
+  { key: 'presets', label: 'تعاریف پایه', icon: ListChecks, section: 'admin' },
   { key: 'people', label: 'پرسنل، واحدها و سمت‌ها', icon: Users, section: 'admin' },
   { key: 'branches', label: 'مدیریت شعبات', icon: Building2, section: 'admin' },
   { key: 'settings', label: 'تنظیمات اپلیکیشن', icon: Settings, section: 'admin' },
@@ -116,6 +118,19 @@ function TaminNetShell() {
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
   const [quickSearchQuery, setQuickSearchQuery] = useState('');
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [pendingNavigationSearch, setPendingNavigationSearch] = useState<{
+    tab: NavKey;
+    query: string;
+    token: number;
+  } | null>(null);
+
+  const navigateWithSearch = useCallback((tab: NavKey, query: string) => {
+    setActiveTab(tab);
+    setPendingNavigationSearch({ tab, query: query.trim(), token: Date.now() });
+    setQuickSearchOpen(false);
+    setQuickSearchQuery('');
+  }, []);
 
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
@@ -236,6 +251,7 @@ function TaminNetShell() {
           a.motherboard,
           a.serialNumber,
           a.networkNode,
+          a.hostName,
           a.ipAddress,
           a.secondaryIpAddress,
           a.currentEmployeeName,
@@ -381,6 +397,7 @@ function TaminNetShell() {
     <div className="flex min-h-screen">
       {/* Desktop Collapsible Sidebar Navigation */}
       <aside
+        data-tour="app-sidebar"
         className={`surface-panel sticky top-0 flex h-screen shrink-0 flex-col rounded-none border-y-0 border-r-0 transition-[width] duration-200 ease-out ${
           sidebarCollapsed ? 'w-[72px]' : 'w-[256px]'
         }`}
@@ -529,25 +546,30 @@ function TaminNetShell() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
+              data-tour="header-search"
               onClick={() => setQuickSearchOpen(true)}
-              className="btn-secondary inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0"
-              title="جستجوی سریع (Ctrl+K)"
+              className="btn-secondary inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 dark:text-slate-300 shrink-0"
+              title="جستجوی سریع سراسری (Ctrl+K)"
+              aria-label="جستجوی سریع سراسری"
             >
-              <Search className="h-3.5 w-3.5 text-slate-400" />
-              <span>جستجو</span>
-              <span className="font-code hidden rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] text-slate-400 xl:inline dark:border-slate-700 dark:bg-slate-800">
-                Ctrl+K
-              </span>
+              <Search className="h-4 w-4 animate-search-attention" />
             </button>
 
             <button
               type="button"
+              data-tour="header-alerts"
               onClick={() => setAlertsOpen(true)}
               className="btn-secondary relative inline-flex h-9 w-9 items-center justify-center rounded-lg shrink-0"
               title="مرکز هشدارها"
               aria-label="مرکز هشدارها"
             >
-              <Bell className="h-4 w-4 text-slate-600 dark:text-slate-300" />
+              <Bell
+                className={`h-4 w-4 ${
+                  alertsData.badgeCount > 0
+                    ? 'animate-bell-ring text-amber-600 dark:text-amber-400'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              />
               {alertsData.badgeCount > 0 && (
                 <span className="absolute -top-1 -left-1 flex min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-4 text-white shadow-xs">
                   {toPersianDigits(alertsData.badgeCount > 99 ? 99 : alertsData.badgeCount)}
@@ -555,8 +577,21 @@ function TaminNetShell() {
               )}
             </button>
 
+            <button
+              type="button"
+              data-tour="header-tour-btn"
+              onClick={() => setTourOpen(true)}
+              className="btn-secondary inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0"
+              title="راهنمای تعاملی این صفحه"
+              aria-label="راهنمای صفحه"
+            >
+              <HelpCircle className="h-4 w-4 text-[var(--tamin-primary)]" />
+              <span className="hidden lg:inline">راهنمای صفحه</span>
+            </button>
+
             <select
               id="header-branch-switcher"
+              data-tour="header-branch"
               aria-label="شعبه فعال"
               value={activeBranch.id}
               onChange={(e) => handleSwitchBranch(Number(e.target.value))}
@@ -571,12 +606,13 @@ function TaminNetShell() {
 
             <button
               type="button"
+              data-tour="header-excel"
               onClick={handleDownloadBranchExcel}
               className="btn-secondary inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold whitespace-nowrap shrink-0"
-              title="خروجی اکسل جامع شعبه"
+              title="گزارش جامع اکسل شعبه"
             >
               <FileSpreadsheet className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
-              <span className="hidden sm:inline">خروجی اکسل</span>
+              <span className="hidden sm:inline">گزارش جامع اکسل</span>
             </button>
           </div>
         </header>
@@ -585,10 +621,11 @@ function TaminNetShell() {
           {activeTab === 'dashboard' && (
             <DashboardView
               branch={activeBranch}
+              assets={assets}
+              employees={employees}
               summary={summary}
               loading={loadingBranchData}
               onNavigate={(t) => setActiveTab(t as NavKey)}
-              onDownloadReport={handleDownloadBranchExcel}
             />
           )}
 
@@ -603,6 +640,7 @@ function TaminNetShell() {
               configOptions={configOptions}
               onRefresh={refreshActiveBranch}
               onToast={showToast}
+              initialSearch={pendingNavigationSearch?.tab === 'assets' ? pendingNavigationSearch : null}
             />
           )}
 
@@ -615,6 +653,7 @@ function TaminNetShell() {
               configOptions={configOptions}
               onRefresh={refreshActiveBranch}
               onToast={showToast}
+              initialSearch={pendingNavigationSearch?.tab === 'network' ? pendingNavigationSearch : null}
             />
           )}
 
@@ -622,11 +661,13 @@ function TaminNetShell() {
             <MaintenanceView
               branch={activeBranch}
               assets={assets}
+              employees={employees}
               tickets={tickets}
               logs={logs}
               configOptions={configOptions}
               onRefresh={refreshActiveBranch}
               onToast={showToast}
+              initialSearch={pendingNavigationSearch?.tab === 'maintenance' ? pendingNavigationSearch : null}
             />
           )}
 
@@ -641,6 +682,7 @@ function TaminNetShell() {
               configOptions={configOptions}
               onRefresh={refreshActiveBranch}
               onToast={showToast}
+              initialSearch={pendingNavigationSearch?.tab === 'consumables' ? pendingNavigationSearch : null}
             />
           )}
 
@@ -655,6 +697,7 @@ function TaminNetShell() {
               configOptions={configOptions}
               onRefresh={refreshActiveBranch}
               onToast={showToast}
+              initialSearch={pendingNavigationSearch?.tab === 'people' ? pendingNavigationSearch : null}
             />
           )}
 
@@ -670,6 +713,7 @@ function TaminNetShell() {
             <BranchesView
               branches={branches}
               activeBranch={activeBranch}
+              employees={employees}
               onSwitchBranch={handleSwitchBranch}
               onRefreshAll={refreshActiveBranch}
               onToast={showToast}
@@ -740,11 +784,7 @@ function TaminNetShell() {
                       <button
                         key={a.id}
                         type="button"
-                        onClick={() => {
-                          setActiveTab('assets');
-                          setQuickSearchOpen(false);
-                          setQuickSearchQuery('');
-                        }}
+                        onClick={() => navigateWithSearch('assets', a.assetCode || a.brand || a.model || quickSearchQuery)}
                         className="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-white px-3.5 py-2 text-right text-xs transition-colors hover:border-[var(--tamin-primary)] dark:border-slate-800 dark:bg-slate-900/60"
                       >
                         <div className="min-w-0">
@@ -779,11 +819,7 @@ function TaminNetShell() {
                       <button
                         key={emp.id}
                         type="button"
-                        onClick={() => {
-                          setActiveTab('people');
-                          setQuickSearchOpen(false);
-                          setQuickSearchQuery('');
-                        }}
+                        onClick={() => navigateWithSearch('people', emp.personnelNumber || emp.fullName)}
                         className="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-white px-3.5 py-2 text-right text-xs transition-colors hover:border-[var(--tamin-primary)] dark:border-slate-800 dark:bg-slate-900/60"
                       >
                         <div className="min-w-0">
@@ -812,11 +848,7 @@ function TaminNetShell() {
                       <button
                         key={n.id}
                         type="button"
-                        onClick={() => {
-                          setActiveTab('network');
-                          setQuickSearchOpen(false);
-                          setQuickSearchQuery('');
-                        }}
+                        onClick={() => navigateWithSearch('network', n.nodeCode)}
                         className="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-white px-3.5 py-2 text-right text-xs transition-colors hover:border-[var(--tamin-primary)] dark:border-slate-800 dark:bg-slate-900/60"
                       >
                         <div className="min-w-0">
@@ -846,11 +878,7 @@ function TaminNetShell() {
                       <button
                         key={t.id}
                         type="button"
-                        onClick={() => {
-                          setActiveTab('maintenance');
-                          setQuickSearchOpen(false);
-                          setQuickSearchQuery('');
-                        }}
+                        onClick={() => navigateWithSearch('maintenance', t.ticketNumber || t.assetCode || t.issueDescription)}
                         className="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-white px-3.5 py-2 text-right text-xs transition-colors hover:border-[var(--tamin-primary)] dark:border-slate-800 dark:bg-slate-900/60"
                       >
                         <div className="min-w-0 truncate">
@@ -878,11 +906,7 @@ function TaminNetShell() {
                       <button
                         key={c.id}
                         type="button"
-                        onClick={() => {
-                          setActiveTab('consumables');
-                          setQuickSearchOpen(false);
-                          setQuickSearchQuery('');
-                        }}
+                        onClick={() => navigateWithSearch('consumables', c.serialNumber || c.name)}
                         className="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-white px-3.5 py-2 text-right text-xs transition-colors hover:border-[var(--tamin-primary)] dark:border-slate-800 dark:bg-slate-900/60"
                       >
                         <div className="min-w-0">
@@ -1035,6 +1059,14 @@ function TaminNetShell() {
           )}
         </div>
       </DesktopModal>
+
+      {/* Desktop Interactive Page Tour */}
+      <DesktopTour
+        open={tourOpen}
+        tabKey={activeTab}
+        tabLabel={NAV_ITEMS.find((n) => n.key === activeTab)?.label || 'سامانه'}
+        onClose={() => setTourOpen(false)}
+      />
 
       {/* Toast Banner */}
       {toast && (

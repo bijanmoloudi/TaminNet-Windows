@@ -1,11 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Briefcase,
   Building,
   Check,
+  ChevronDown,
   Download,
   Eye,
   FileSpreadsheet,
+  History,
   Package,
   Pencil,
   Plus,
@@ -17,12 +19,14 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { AssetIcon, ConsumableIcon } from '../components/AssetIcon';
 import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DesktopModal } from '../components/DesktopModal';
+import { RowActionMenu } from '../components/RowActionMenu';
 import { BUILDING_PRESETS, FLOOR_PRESETS } from '../constants/branchPresets';
-import type { Asset, Branch, ConfigOption, Consumable, ConsumableIssue, Employee, LocationItem } from '../types/taminnet';
-import { buildAssetDisplayTitle, formatBranchTitle, formatDualIpPair } from '../utils/format';
+import type { Asset, Branch, ConfigOption, Consumable, ConsumableIssue, Employee, LocationItem, LocationType } from '../types/taminnet';
+import { buildAssetDisplayTitle, formatBranchTitle, formatDualIpPair, isNonPersonnelLocation, resolveLocationType } from '../utils/format';
 import { formatJalali, toEnglishDigits, toPersianDigits } from '../utils/jalali';
 import {
   getSuggestedRolesForLocation,
@@ -43,6 +47,7 @@ interface PeopleUnitsViewProps {
   configOptions: ConfigOption[];
   onRefresh: () => Promise<void>;
   onToast: (message: string, type?: 'success' | 'error') => void;
+  initialSearch?: { query: string; token: number } | null;
 }
 
 export function PeopleUnitsView({
@@ -55,10 +60,18 @@ export function PeopleUnitsView({
   configOptions,
   onRefresh,
   onToast,
+  initialSearch,
 }: PeopleUnitsViewProps) {
   const [tab, setTab] = useState<'employees' | 'locations' | 'roles'>('employees');
   const [search, setSearch] = useState('');
   const [locationFilter, setLocationFilter] = useState<string>('ALL');
+
+  useEffect(() => {
+    if (!initialSearch?.query) return;
+    setTab('employees');
+    setLocationFilter('ALL');
+    setSearch(initialSearch.query);
+  }, [initialSearch?.token, initialSearch?.query]);
 
   // Employee Modal
   const [empModalOpen, setEmpModalOpen] = useState(false);
@@ -74,6 +87,7 @@ export function PeopleUnitsView({
   });
   const [deleteEmpTarget, setDeleteEmpTarget] = useState<Employee | null>(null);
   const [profileEmp, setProfileEmp] = useState<Employee | null>(null);
+  const [showConsumableHistory, setShowConsumableHistory] = useState(false);
 
   // Location Modal
   const [locModalOpen, setLocModalOpen] = useState(false);
@@ -84,6 +98,7 @@ export function PeopleUnitsView({
     building: '',
     roomCode: '',
     isStorage: 0,
+    locationType: 'PERSONNEL' as LocationType,
   });
   const [deleteLocTarget, setDeleteLocTarget] = useState<LocationItem | null>(null);
 
@@ -135,7 +150,13 @@ export function PeopleUnitsView({
     });
   }, [employees, search, locationFilter]);
 
-  const locationNames = useMemo(() => locations.map((l) => l.name), [locations]);
+  const personnelLocations = useMemo(() => {
+    const assignedSet = new Set(employees.map((e) => e.defaultLocation).filter(Boolean));
+    const filtered = locations.filter((l) => !isNonPersonnelLocation(l) || assignedSet.has(l.name));
+    return filtered.length > 0 ? filtered : locations;
+  }, [locations, employees]);
+
+  const locationNames = useMemo(() => personnelLocations.map((l) => l.name), [personnelLocations]);
   const suggestedRolesForSelectedUnit = useMemo(
     () => getSuggestedRolesForLocation(jobRoleOptions, empForm.defaultLocation),
     [jobRoleOptions, empForm.defaultLocation]
@@ -147,7 +168,7 @@ export function PeopleUnitsView({
       fullName: '',
       personnelNumber: '',
       nationalCode: '',
-      defaultLocation: locations[0]?.name || '',
+      defaultLocation: personnelLocations[0]?.name || '',
       roleTitle: '',
       phoneNumber: '',
       extensionNumber: '',
@@ -242,7 +263,14 @@ export function PeopleUnitsView({
 
   const openNewLoc = () => {
     setEditingLoc(null);
-    setLocForm({ name: '', floor: 'همکف', building: 'ساختمان مرکزی', roomCode: '', isStorage: 0 });
+    setLocForm({
+      name: '',
+      floor: 'همکف',
+      building: 'ساختمان مرکزی',
+      roomCode: '',
+      isStorage: 0,
+      locationType: 'PERSONNEL',
+    });
     setLocModalOpen(true);
   };
 
@@ -286,6 +314,7 @@ export function PeopleUnitsView({
         building: 'ساختمان مرکزی',
         roomCode: '',
         isStorage: 0,
+        locationType: 'PERSONNEL',
       });
       onToast(`واحد «${trimmed}» ایجاد شد.`);
       await onRefresh();
@@ -295,13 +324,15 @@ export function PeopleUnitsView({
   };
 
   const openEditLoc = (loc: LocationItem) => {
+    const resolvedType = resolveLocationType(loc);
     setEditingLoc(loc);
     setLocForm({
       name: loc.name,
       floor: loc.floor || 'همکف',
       building: loc.building,
       roomCode: loc.roomCode,
-      isStorage: loc.isStorage,
+      isStorage: resolvedType === 'STORAGE' ? 1 : 0,
+      locationType: resolvedType,
     });
     setLocModalOpen(true);
   };
@@ -417,7 +448,7 @@ export function PeopleUnitsView({
     setSaving(true);
     try {
       await api.resetConfigOptions('JOB_ROLE');
-      onToast('۲۰ سمت سازمانی استاندارد تأمین اجتماعی بازنشانی شد.');
+      onToast('۲۲ سمت سازمانی استاندارد تأمین اجتماعی بازنشانی شد.');
       setResetRolesOpen(false);
       await onRefresh();
     } catch (err) {
@@ -436,6 +467,37 @@ export function PeopleUnitsView({
     }
   };
 
+  const hasEmployeeFilters = Boolean(search.trim() || locationFilter !== 'ALL');
+
+  const handleDownloadEmployeesExcel = async () => {
+    if (filteredEmployees.length === 0) {
+      onToast('همکاری برای خروجی اکسل وجود ندارد.', 'error');
+      return;
+    }
+    try {
+      const filterParts: string[] = [];
+      if (locationFilter !== 'ALL') filterParts.push(`واحد: ${locationFilter}`);
+      if (search.trim()) filterParts.push(`جستجو: «${search.trim()}»`);
+      await api.downloadEmployeesReport(
+        branch.id,
+        branch.branchCode,
+        hasEmployeeFilters
+          ? {
+              ids: filteredEmployees.map((e) => e.id),
+              filterNote: filterParts.join(' | '),
+            }
+          : undefined
+      );
+      onToast(
+        hasEmployeeFilters
+          ? `گزارش اکسل ${toPersianDigits(filteredEmployees.length)} همکار فیلترشده دانلود شد.`
+          : 'گزارش اکسل پرسنل شعبه دانلود شد.'
+      );
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در تهیه گزارش اکسل پرسنل', 'error');
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -446,9 +508,23 @@ export function PeopleUnitsView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2" data-tour="people-actions">
           {tab === 'employees' && (
             <>
+              <button
+                type="button"
+                onClick={handleDownloadEmployeesExcel}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                  hasEmployeeFilters
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+                }`}
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+                {hasEmployeeFilters
+                  ? `اکسل فیلترشده (${toPersianDigits(filteredEmployees.length)})`
+                  : 'گزارش اکسل پرسنل'}
+              </button>
               <button
                 type="button"
                 onClick={() => api.downloadEmployeeTemplate(branch.id)}
@@ -514,7 +590,7 @@ export function PeopleUnitsView({
               className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 px-3.5 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-400 dark:hover:bg-amber-950/30 whitespace-nowrap shrink-0"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              بازنشانی ۲۰ سمت استاندارد
+              بازنشانی ۲۲ سمت استاندارد
             </button>
           )}
         </div>
@@ -522,7 +598,7 @@ export function PeopleUnitsView({
 
       {/* Sub-Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800/80">
+        <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800/80" data-tour="people-tabs">
           <button
             type="button"
             onClick={() => setTab('employees')}
@@ -578,26 +654,34 @@ export function PeopleUnitsView({
               onChange={(e) => setLocationFilter(e.target.value)}
               className="input-field h-[38px] rounded-lg px-3 text-xs font-medium"
             >
-              <option value="ALL">همه واحدها</option>
-              {locations.map((loc) => (
+              <option value="ALL">همه واحدهای پرسنلی</option>
+              {personnelLocations.map((loc) => (
                 <option key={loc.id} value={loc.name}>
                   {loc.name}
                 </option>
               ))}
             </select>
-            {(search.trim() || locationFilter !== 'ALL') && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearch('');
-                  setLocationFilter('ALL');
-                }}
-                className="btn-secondary inline-flex h-[38px] items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
-              >
-                <X className="h-3.5 w-3.5" />
-                پاک‌سازی
-              </button>
-            )}
+            {(() => {
+              const hasEmpFilters = Boolean(search.trim() || locationFilter !== 'ALL');
+              return (
+                <button
+                  type="button"
+                  disabled={!hasEmpFilters}
+                  onClick={() => {
+                    setSearch('');
+                    setLocationFilter('ALL');
+                  }}
+                  className={`inline-flex h-[38px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    hasEmpFilters
+                      ? 'border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300 dark:hover:bg-rose-900/50'
+                      : 'border-slate-200 bg-slate-50/70 text-slate-400 opacity-55 cursor-not-allowed dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-600'
+                  }`}
+                >
+                  <X className="h-3.5 w-3.5" />
+                  پاک‌سازی
+                </button>
+              );
+            })()}
           </div>
         )}
         {tab === 'roles' && (
@@ -628,7 +712,7 @@ export function PeopleUnitsView({
                     <th className="px-4 py-3 whitespace-nowrap">نام و نام خانوادگی</th>
                     <th className="px-4 py-3 whitespace-nowrap">کد پرسنلی | کد ملی</th>
                     <th className="px-4 py-3 whitespace-nowrap">واحد و سمت</th>
-                    <th className="px-4 py-3 whitespace-nowrap">تلفن | داخلی</th>
+                    <th className="px-4 py-3 whitespace-nowrap">موبایل | داخلی</th>
                     <th className="px-4 py-3 whitespace-nowrap">اموال تحویلی</th>
                     <th className="px-4 py-3 text-left whitespace-nowrap">عملیات</th>
                   </tr>
@@ -648,72 +732,130 @@ export function PeopleUnitsView({
                             {emp.fullName}
                           </button>
                         </td>
-                        <td className="px-4 py-3 font-code text-xs text-slate-600 dark:text-slate-300">
-                          {[emp.personnelNumber, emp.nationalCode].filter(Boolean).join(' | ') || '—'}
+                        <td className="px-4 py-3 text-right text-xs text-slate-600 dark:text-slate-300">
+                          {emp.personnelNumber || emp.nationalCode ? (
+                            <span className="inline-flex items-center gap-1.5" dir="rtl">
+                              {emp.personnelNumber && (
+                                <span className="font-code font-medium" dir="ltr">
+                                  {emp.personnelNumber}
+                                </span>
+                              )}
+                              {emp.personnelNumber && emp.nationalCode && (
+                                <span className="text-slate-300 dark:text-slate-600">|</span>
+                              )}
+                              {emp.nationalCode && (
+                                <span className="font-code" dir="ltr">
+                                  {emp.nationalCode}
+                                </span>
+                              )}
+                            </span>
+                          ) : (
+                            '—'
+                          )}
                         </td>
                         <td className="px-4 py-3 text-xs">
                           <div className="font-medium">{emp.defaultLocation || '—'}</div>
                           {emp.roleTitle && <div className="mt-0.5 text-slate-500 dark:text-slate-400">{emp.roleTitle}</div>}
                         </td>
-                        <td className="px-4 py-3 font-code text-xs text-slate-600 dark:text-slate-300">
-                          {[emp.phoneNumber, emp.extensionNumber].filter(Boolean).join(' | ') || '—'}
+                        <td className="px-4 py-3 text-right text-xs text-slate-600 dark:text-slate-300">
+                          {emp.phoneNumber || emp.extensionNumber ? (
+                            <span className="inline-flex items-center gap-1.5" dir="rtl">
+                              {emp.phoneNumber && (
+                                <span className="font-code" dir="ltr">
+                                  {emp.phoneNumber}
+                                </span>
+                              )}
+                              {emp.phoneNumber && emp.extensionNumber && (
+                                <span className="text-slate-300 dark:text-slate-600">|</span>
+                              )}
+                              {emp.extensionNumber && (
+                                <span className="font-code font-medium" dir="ltr">
+                                  {emp.extensionNumber}
+                                </span>
+                              )}
+                            </span>
+                          ) : (
+                            '—'
+                          )}
                         </td>
                         <td className="px-4 py-3 text-xs">
-                          <div className="font-semibold tabular-nums">{toPersianDigits(count)} قلم</div>
-                          {empAssets.length > 0 && (
-                            <div className="mt-1 space-y-0.5 font-code text-[11px] text-slate-600 dark:text-slate-300">
-                              {empAssets.slice(0, 3).map((a) => {
-                                const ipPair = formatDualIpPair(a.ipAddress, a.secondaryIpAddress);
-                                return (
-                                  <div key={a.id} className="truncate" dir="ltr">
-                                    {a.assetCode}
-                                    {ipPair ? ` (${ipPair})` : ''}
-                                  </div>
-                                );
-                              })}
-                              {empAssets.length > 3 && (
-                                <div className="font-persian text-[10px] text-slate-400">
-                                  +{toPersianDigits(empAssets.length - 3)} مورد دیگر
-                                </div>
-                              )}
+                          {count === 0 ? (
+                            <span className="text-slate-400">۰ قلم</span>
+                          ) : (
+                            <div className="space-y-1">
+                              <button
+                                type="button"
+                                onClick={() => setProfileEmp(emp)}
+                                className="font-semibold text-slate-800 hover:text-[var(--tamin-primary)] dark:text-slate-100 tabular-nums"
+                              >
+                                {toPersianDigits(count)} قلم
+                              </button>
+                              <div className="flex flex-wrap items-center gap-1">
+                                {empAssets.slice(0, 2).map((a) => {
+                                  const shortKind =
+                                    a.category === 'کامپیوتر' && a.computerType
+                                      ? a.computerType
+                                      : a.category;
+                                  return (
+                                    <span
+                                      key={a.id}
+                                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] text-slate-700 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 whitespace-nowrap"
+                                    >
+                                      <AssetIcon category={a.category} computerType={a.computerType} className="h-3 w-3" />
+                                      <span>{shortKind}</span>
+                                      <span className="text-slate-300 dark:text-slate-600">·</span>
+                                      <span className="font-code text-[10px] font-semibold text-[var(--tamin-primary)]" dir="ltr">
+                                        {a.assetCode}
+                                      </span>
+                                    </span>
+                                  );
+                                })}
+                                {empAssets.length > 2 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setProfileEmp(emp)}
+                                    className="rounded-md bg-[var(--tamin-primary-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--tamin-primary)] hover:underline whitespace-nowrap"
+                                  >
+                                    +{toPersianDigits(empAssets.length - 2)} مورد دیگر
+                                  </button>
+                                )}
+                              </div>
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center justify-end gap-1">
-                            <button
-                              type="button"
-                              onClick={() => setProfileEmp(emp)}
-                              title="پروفایل همکار (اموال و اقلام مصرفی)"
-                              className="rounded-lg p-1.5 text-[var(--tamin-primary)] hover:bg-sky-50 dark:hover:bg-sky-950/40"
-                            >
-                              <Eye className="h-4 w-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleEmployeeHandover(emp)}
-                              title="صدور صورتجلسه رسمی اکسل"
-                              className="rounded-lg p-1.5 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
-                            >
-                              <FileSpreadsheet className="h-4 w-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => openEditEmp(emp)}
-                              title="ویرایش"
-                              className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteEmpTarget(emp)}
-                              title="حذف"
-                              className="rounded-lg p-1.5 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </div>
+                        <td className="px-4 py-3 text-left">
+                          <RowActionMenu
+                            items={[
+                              {
+                                key: 'profile',
+                                label: 'مشاهده پروفایل و اموال',
+                                icon: <Eye className="h-3.5 w-3.5" />,
+                                tone: 'primary',
+                                onClick: () => setProfileEmp(emp),
+                              },
+                              {
+                                key: 'handover',
+                                label: 'صدور صورتجلسه اکسل',
+                                icon: <FileSpreadsheet className="h-3.5 w-3.5" />,
+                                tone: 'success',
+                                onClick: () => handleEmployeeHandover(emp),
+                              },
+                              {
+                                key: 'edit',
+                                label: 'ویرایش مشخصات',
+                                icon: <Pencil className="h-3.5 w-3.5" />,
+                                onClick: () => openEditEmp(emp),
+                              },
+                              {
+                                key: 'delete',
+                                label: 'حذف همکار',
+                                icon: <Trash2 className="h-3.5 w-3.5" />,
+                                tone: 'danger',
+                                dividerBefore: true,
+                                onClick: () => setDeleteEmpTarget(emp),
+                              },
+                            ]}
+                          />
                         </td>
                       </tr>
                     );
@@ -725,16 +867,30 @@ export function PeopleUnitsView({
         </div>
       ) : tab === 'locations' ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {locations.map((loc) => (
+          {locations.map((loc) => {
+            const locType = resolveLocationType(loc);
+            return (
             <div key={loc.id} className="surface-panel flex flex-col justify-between rounded-xl p-4">
               <div>
-                <div className="font-semibold">{loc.name}</div>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="font-semibold">{loc.name}</div>
+                  <span
+                    className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                      locType === 'STORAGE'
+                        ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+                        : locType === 'TECHNICAL'
+                        ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                        : 'bg-sky-50 text-[var(--tamin-primary)] dark:bg-sky-950/40'
+                    }`}
+                  >
+                    {locType === 'STORAGE' ? 'انبار' : locType === 'TECHNICAL' ? 'اتاق فنی' : 'واحد پرسنلی'}
+                  </span>
+                </div>
                 <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   {[
                     loc.building || '',
                     `طبقه ${loc.floor || 'همکف'}`,
                     loc.roomCode ? `اتاق ${loc.roomCode}` : '',
-                    loc.isStorage ? 'انبار' : 'واحد اداری',
                   ]
                     .filter(Boolean)
                     .join(' | ')}
@@ -757,7 +913,8 @@ export function PeopleUnitsView({
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <div className="space-y-4">
@@ -947,7 +1104,7 @@ export function PeopleUnitsView({
                 dir="ltr"
                 value={empForm.personnelNumber}
                 onChange={(e) => setEmpForm({ ...empForm, personnelNumber: toEnglishDigits(e.target.value) })}
-                placeholder="مثلاً 10452"
+                placeholder="365123"
                 className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm"
               />
             </div>
@@ -1014,7 +1171,7 @@ export function PeopleUnitsView({
           )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">شماره تماس</label>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">شماره موبایل</label>
               <input
                 type="text"
                 dir="ltr"
@@ -1031,7 +1188,7 @@ export function PeopleUnitsView({
                 dir="ltr"
                 value={empForm.extensionNumber}
                 onChange={(e) => setEmpForm({ ...empForm, extensionNumber: toEnglishDigits(e.target.value) })}
-                placeholder="مثلاً 104"
+                placeholder="104"
                 className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm"
               />
             </div>
@@ -1110,15 +1267,43 @@ export function PeopleUnitsView({
               className="input-field h-[38px] w-full rounded-lg px-3.5 text-sm"
             />
           </div>
-          <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm font-medium">
-            <input
-              type="checkbox"
-              checked={Boolean(locForm.isStorage)}
-              onChange={(e) => setLocForm({ ...locForm, isStorage: e.target.checked ? 1 : 0 })}
-              className="h-4 w-4 accent-[var(--tamin-primary)]"
-            />
-            انبار تجهیزات یا اسقاط
-          </label>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+              نوع فضا / کاربری
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { value: 'PERSONNEL' as LocationType, label: 'واحد پرسنلی', desc: 'استقرار همکاران' },
+                  { value: 'TECHNICAL' as LocationType, label: 'اتاق فنی', desc: 'سرور، برق و رک' },
+                  { value: 'STORAGE' as LocationType, label: 'انبار', desc: 'تجهیزات و اسقاط' },
+                ] as const
+              ).map((opt) => {
+                const active = locForm.locationType === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() =>
+                      setLocForm((prev) => ({
+                        ...prev,
+                        locationType: opt.value,
+                        isStorage: opt.value === 'STORAGE' ? 1 : 0,
+                      }))
+                    }
+                    className={`rounded-lg border px-2.5 py-2 text-right transition-colors ${
+                      active
+                        ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-200 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <div className="text-xs font-bold">{opt.label}</div>
+                    <div className="mt-0.5 text-[10px] opacity-75">{opt.desc}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </DesktopModal>
 
@@ -1167,7 +1352,10 @@ export function PeopleUnitsView({
                 .join(' · ')
             : undefined
         }
-        onClose={() => setProfileEmp(null)}
+        onClose={() => {
+          setProfileEmp(null);
+          setShowConsumableHistory(false);
+        }}
         maxWidthClass="max-w-3xl"
         footer={
           profileEmp ? (
@@ -1192,7 +1380,10 @@ export function PeopleUnitsView({
               </div>
               <button
                 type="button"
-                onClick={() => setProfileEmp(null)}
+                onClick={() => {
+                  setProfileEmp(null);
+                  setShowConsumableHistory(false);
+                }}
                 className="btn-secondary h-9 rounded-lg px-4 text-xs font-semibold"
               >
                 بستن
@@ -1219,22 +1410,54 @@ export function PeopleUnitsView({
             return (
               <div className="space-y-5">
                 {/* Identity Summary */}
-                <div className="surface-subtle grid grid-cols-2 gap-3 rounded-xl p-3.5 text-xs sm:grid-cols-4">
-                  <div>
+                <div className="surface-subtle grid grid-cols-2 gap-3 rounded-xl p-3.5 text-right text-xs sm:grid-cols-4">
+                  <div className="text-right">
                     <div className="text-slate-500 dark:text-slate-400">کد پرسنلی</div>
-                    <div className="font-code mt-0.5 font-semibold">{profileEmp.personnelNumber || '—'}</div>
+                    <div className="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
+                      {profileEmp.personnelNumber ? (
+                        <span className="font-code inline-block" dir="ltr">
+                          {profileEmp.personnelNumber}
+                        </span>
+                      ) : (
+                        '—'
+                      )}
+                    </div>
                   </div>
-                  <div>
+                  <div className="text-right">
                     <div className="text-slate-500 dark:text-slate-400">کد ملی</div>
-                    <div className="font-code mt-0.5 font-semibold">{profileEmp.nationalCode || '—'}</div>
+                    <div className="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
+                      {profileEmp.nationalCode ? (
+                        <span className="font-code inline-block" dir="ltr">
+                          {profileEmp.nationalCode}
+                        </span>
+                      ) : (
+                        '—'
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    <div className="text-slate-500 dark:text-slate-400">شماره تماس</div>
-                    <div className="font-code mt-0.5 font-semibold">{profileEmp.phoneNumber || '—'}</div>
+                  <div className="text-right">
+                    <div className="text-slate-500 dark:text-slate-400">شماره موبایل</div>
+                    <div className="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
+                      {profileEmp.phoneNumber ? (
+                        <span className="font-code inline-block" dir="ltr">
+                          {profileEmp.phoneNumber}
+                        </span>
+                      ) : (
+                        '—'
+                      )}
+                    </div>
                   </div>
-                  <div>
+                  <div className="text-right">
                     <div className="text-slate-500 dark:text-slate-400">داخلی</div>
-                    <div className="font-code mt-0.5 font-semibold">{profileEmp.extensionNumber || '—'}</div>
+                    <div className="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
+                      {profileEmp.extensionNumber ? (
+                        <span className="font-code inline-block" dir="ltr">
+                          {profileEmp.extensionNumber}
+                        </span>
+                      ) : (
+                        '—'
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -1255,9 +1478,10 @@ export function PeopleUnitsView({
                         const ipPair = formatDualIpPair(a.ipAddress, a.secondaryIpAddress);
                         return (
                           <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
-                            <div>
+                            <div className="flex items-center gap-2 min-w-0">
+                              <AssetIcon category={a.category} computerType={a.computerType} className="h-3.5 w-3.5" />
                               <span className="font-code font-bold text-[var(--tamin-primary)]">{a.assetCode}</span>
-                              <span className="mx-1.5 text-slate-300">|</span>
+                              <span className="text-slate-300 dark:text-slate-700">|</span>
                               <span className="font-medium">{buildAssetDisplayTitle(a)}</span>
                             </div>
                             <div className="font-code text-slate-500 dark:text-slate-400" dir="ltr">
@@ -1270,50 +1494,86 @@ export function PeopleUnitsView({
                   )}
                 </div>
 
-                {/* Assigned Consumables & Issue History */}
+                {/* Assigned Consumables + Collapsible Audit History */}
                 <div>
-                  <div className="mb-2 flex items-center justify-between">
+                  <div className="mb-2 flex items-center justify-between gap-2">
                     <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                      قطعات مصرفی تحویل‌شده به همکار ({toPersianDigits(empConsumables.length)} فعال | {toPersianDigits(empIssues.length)} سابقه)
+                      قطعات مصرفی در اختیار همکار ({toPersianDigits(empConsumables.length)} قلم)
                     </h4>
+                    {empIssues.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowConsumableHistory((prev) => !prev)}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--tamin-primary)] hover:underline"
+                      >
+                        <History className="h-3.5 w-3.5" />
+                        <span>
+                          {showConsumableHistory
+                            ? 'بستن تاریخچه تحویل و عودت'
+                            : `تاریخچه تحویل و عودت (${toPersianDigits(empIssues.length)} رویداد)`}
+                        </span>
+                        <ChevronDown
+                          className={`h-3.5 w-3.5 transition-transform ${showConsumableHistory ? 'rotate-180' : ''}`}
+                        />
+                      </button>
+                    )}
                   </div>
-                  {empConsumables.length === 0 && empIssues.length === 0 ? (
+
+                  {empConsumables.length === 0 ? (
                     <p className="rounded-lg border border-dashed border-slate-200 py-4 text-center text-xs text-slate-500 dark:border-slate-800">
-                      قطعه مصرفی‌ای به نام این همکار ثبت نشده است.
+                      در حال حاضر قطعه مصرفی‌ای در اختیار این همکار نیست.
                     </p>
                   ) : (
-                    <div className="space-y-2.5">
-                      {empConsumables.length > 0 && (
-                        <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
-                          {empConsumables.map((c) => (
-                            <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
-                              <div>
-                                <span className="font-semibold">{c.name}</span>
-                                <span className="mx-1.5 text-slate-300">|</span>
-                                <span className="font-code text-slate-600 dark:text-slate-300">SN: {c.serialNumber || '—'}</span>
-                              </div>
-                              <div className="text-slate-500 dark:text-slate-400">
-                                {[c.category, c.currentAssetCode ? `دستگاه ${c.currentAssetCode}` : ''].filter(Boolean).join(' · ')}
-                              </div>
+                    <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+                      {empConsumables.map((c) => {
+                        const latestHandover = empIssues.find(
+                          (iss) =>
+                            iss.consumableId === c.id ||
+                            (c.serialNumber && iss.serialNumber === c.serialNumber)
+                        );
+                        return (
+                          <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <ConsumableIcon category={c.category} className="h-3.5 w-3.5" />
+                              <span className="font-semibold">{c.name}</span>
+                              <span className="text-slate-300 dark:text-slate-700">|</span>
+                              <span className="font-code text-slate-600 dark:text-slate-300">SN: {c.serialNumber || '—'}</span>
                             </div>
-                          ))}
-                        </div>
-                      )}
-                      {empIssues.length > 0 && (
-                        <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-slate-50/50 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900/40">
-                          {empIssues.slice(0, 8).map((iss) => (
-                            <div key={iss.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-[11px]">
-                              <div>
-                                <span className="font-semibold">{iss.actionType || 'تحویل به همکار'}</span>
-                                {' · '}
-                                <span>{iss.consumableName}</span>
-                                {iss.serialNumber && <span className="font-code mr-1.5 text-slate-500">({iss.serialNumber})</span>}
-                              </div>
-                              <span className="text-slate-500 dark:text-slate-400">{formatJalali(iss.issuedAt)}</span>
+                            <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                              <span>
+                                {[
+                                  c.category,
+                                  c.currentAssetCode ? `دستگاه ${c.currentAssetCode}` : '',
+                                  latestHandover ? `تحویل ${formatJalali(latestHandover.issuedAt)}` : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </span>
                             </div>
-                          ))}
-                        </div>
-                      )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {showConsumableHistory && empIssues.length > 0 && (
+                    <div className="mt-2.5 overflow-hidden rounded-xl border border-slate-200 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-900/40">
+                      <div className="border-b border-slate-200/80 px-3.5 py-1.5 text-[11px] font-semibold text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                        گزارش رویدادهای تحویل، جابجایی و عودت
+                      </div>
+                      <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {empIssues.slice(0, 12).map((iss) => (
+                          <div key={iss.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-[11px]">
+                            <div>
+                              <span className="font-semibold">{iss.actionType || 'تحویل به همکار'}</span>
+                              {' · '}
+                              <span>{iss.consumableName}</span>
+                              {iss.serialNumber && <span className="font-code mr-1.5 text-slate-500">({iss.serialNumber})</span>}
+                            </div>
+                            <span className="text-slate-500 dark:text-slate-400">{formatJalali(iss.issuedAt)}</span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1325,7 +1585,7 @@ export function PeopleUnitsView({
       <ConfirmDialog
         open={resetRolesOpen}
         title="بازنشانی سمت‌های سازمانی"
-        message="آیا از بازنشانی فهرست سمت‌های سازمانی به ۲۰ سمت استاندارد سازمان تأمین اجتماعی مطمئن هستید؟"
+        message="آیا از بازنشانی فهرست سمت‌های سازمانی به ۲۲ سمت استاندارد سازمان تأمین اجتماعی مطمئن هستید؟"
         confirmLabel="تأیید بازنشانی"
         danger={false}
         loading={saving}

@@ -1,9 +1,10 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowLeftRight,
   ChevronDown,
   ChevronUp,
+  Eye,
   FileSpreadsheet,
   History,
   Package,
@@ -19,10 +20,12 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { ConsumableIcon } from '../components/AssetIcon';
 import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DesktopModal } from '../components/DesktopModal';
 import { EmployeePickerModal } from '../components/EmployeePickerModal';
+import { RowActionMenu } from '../components/RowActionMenu';
 import { CARTRIDGE_COMPATIBLE_PRINTERS, MODELS_BY_GROUP } from '../constants/branchPresets';
 import {
   CONNECTION_TYPES,
@@ -48,6 +51,7 @@ interface ConsumablesViewProps {
   configOptions: ConfigOption[];
   onRefresh: () => Promise<void>;
   onToast: (message: string, type?: 'success' | 'error') => void;
+  initialSearch?: { query: string; token: number } | null;
 }
 
 const DEFAULT_CATEGORIES = ['ماوس', 'کیبورد', 'کارتریج'];
@@ -100,14 +104,24 @@ export function ConsumablesView({
   configOptions,
   onRefresh,
   onToast,
+  initialSearch,
 }: ConsumablesViewProps) {
   const [activeTab, setActiveTab] = useState<'inventory' | 'timeline'>('inventory');
+  const [viewingConsumable, setViewingConsumable] = useState<Consumable | null>(null);
 
   // Inventory filters
   const [invSearch, setInvSearch] = useState('');
   const [catFilter, setCatFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const hasInvFilters = Boolean(invSearch.trim() || catFilter !== 'ALL' || statusFilter !== 'ALL');
+
+  useEffect(() => {
+    if (!initialSearch?.query) return;
+    setActiveTab('inventory');
+    setCatFilter('ALL');
+    setStatusFilter('ALL');
+    setInvSearch(initialSearch.query);
+  }, [initialSearch?.token, initialSearch?.query]);
 
   // Timeline filters
   const [timelineSearch, setTimelineSearch] = useState('');
@@ -117,6 +131,8 @@ export function ConsumablesView({
   // Add/Edit serial item modal
   const [itemModalOpen, setItemModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Consumable | null>(null);
+  const [addingCustomCat, setAddingCustomCat] = useState(false);
+  const [customCatInput, setCustomCatInput] = useState('');
   const [itemForm, setItemForm] = useState({
     category: 'ماوس',
     serialNumber: '',
@@ -648,19 +664,63 @@ export function ConsumablesView({
     }
   };
 
+  const hasTimelineFilters = Boolean(timelineSearch.trim() || timelineEmpFilter);
+
   const handleExportInventoryExcel = async () => {
+    if (filteredConsumables.length === 0) {
+      onToast('کالایی برای خروجی اکسل وجود ندارد.', 'error');
+      return;
+    }
     try {
-      await api.downloadConsumablesReport(branch.id, branch.branchCode);
-      onToast('گزارش اکسل موجودی سریال‌محور قطعات مصرفی دانلود شد.');
+      const filterParts: string[] = [];
+      if (statusFilter !== 'ALL') filterParts.push(`وضعیت: ${statusFilter}`);
+      if (catFilter !== 'ALL') filterParts.push(`دسته: ${catFilter}`);
+      if (invSearch.trim()) filterParts.push(`جستجو: «${invSearch.trim()}»`);
+      await api.downloadConsumablesReport(
+        branch.id,
+        branch.branchCode,
+        hasInvFilters
+          ? {
+              ids: filteredConsumables.map((c) => c.id),
+              filterNote: filterParts.join(' | '),
+            }
+          : undefined
+      );
+      onToast(
+        hasInvFilters
+          ? `گزارش اکسل ${toPersianDigits(filteredConsumables.length)} قلم فیلترشده دانلود شد.`
+          : 'گزارش اکسل موجودی سریال‌محور قطعات مصرفی دانلود شد.'
+      );
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'خطا در تولید گزارش اکسل', 'error');
     }
   };
 
   const handleExportIssuesExcel = async () => {
+    if (filteredIssues.length === 0) {
+      onToast('سابقه‌ای برای خروجی اکسل وجود ندارد.', 'error');
+      return;
+    }
     try {
-      await api.downloadConsumableIssuesReport(branch.id, branch.branchCode, timelineEmpFilter || undefined);
-      onToast('گزارش اکسل سوابق تحویل و تایم‌لاین دانلود شد.');
+      const filterParts: string[] = [];
+      if (timelineEmpFilter) filterParts.push(`همکار: ${timelineEmpFilter}`);
+      if (timelineSearch.trim()) filterParts.push(`جستجو: «${timelineSearch.trim()}»`);
+      await api.downloadConsumableIssuesReport(
+        branch.id,
+        branch.branchCode,
+        timelineEmpFilter || undefined,
+        hasTimelineFilters
+          ? {
+              ids: filteredIssues.map((iss) => iss.id),
+              filterNote: filterParts.join(' | '),
+            }
+          : undefined
+      );
+      onToast(
+        hasTimelineFilters
+          ? `گزارش اکسل ${toPersianDigits(filteredIssues.length)} سابقه فیلترشده دانلود شد.`
+          : 'گزارش اکسل سوابق تحویل و تایم‌لاین دانلود شد.'
+      );
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'خطا در تولید گزارش اکسل', 'error');
     }
@@ -680,16 +740,22 @@ export function ConsumablesView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2" data-tour="consumables-actions">
           {activeTab === 'inventory' ? (
             <>
               <button
                 type="button"
                 onClick={handleExportInventoryExcel}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                  hasInvFilters
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+                }`}
               >
                 <FileSpreadsheet className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
-                گزارش اکسل انبار
+                {hasInvFilters
+                  ? `اکسل فیلترشده (${toPersianDigits(filteredConsumables.length)})`
+                  : 'گزارش اکسل انبار'}
               </button>
               <button
                 type="button"
@@ -704,10 +770,16 @@ export function ConsumablesView({
             <button
               type="button"
               onClick={handleExportIssuesExcel}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                hasTimelineFilters
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+              }`}
             >
               <FileSpreadsheet className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
-              خروجی اکسل سوابق تحویل
+              {hasTimelineFilters
+                ? `اکسل سوابق فیلترشده (${toPersianDigits(filteredIssues.length)})`
+                : 'خروجی اکسل سوابق تحویل'}
             </button>
           )}
         </div>
@@ -715,7 +787,7 @@ export function ConsumablesView({
 
       {/* Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800/80">
+        <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800/80" data-tour="consumables-tabs">
           <button
             type="button"
             onClick={() => setActiveTab('inventory')}
@@ -726,7 +798,7 @@ export function ConsumablesView({
             }`}
           >
             <Warehouse className="h-3.5 w-3.5" />
-            موجودی انبار ({toPersianDigits(consumables.length)})
+            فهرست کل اقلام ({toPersianDigits(consumables.length)})
           </button>
           <button
             type="button"
@@ -760,37 +832,52 @@ export function ConsumablesView({
                 />
               </div>
 
-              <div className="filter-segment flex items-center gap-0.5 rounded-lg p-1">
-                {['ALL', ...CONSUMABLE_STATUSES].map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setStatusFilter(st)}
-                    className={`rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
-                      statusFilter === st
-                        ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
-                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
-                    }`}
-                  >
-                    {st === 'ALL' ? 'همه وضعیت‌ها' : st}
-                  </button>
-                ))}
+              <div className="filter-segment inline-flex h-[38px] items-center gap-0.5 rounded-lg p-1 shrink-0">
+                {['ALL', ...CONSUMABLE_STATUSES].map((st) => {
+                  const stCount =
+                    st === 'ALL'
+                      ? kpi.total
+                      : st === 'موجود در انبار'
+                      ? kpi.inStock
+                      : st === 'تحویل به همکار'
+                      ? kpi.issued
+                      : kpi.faulty;
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setStatusFilter(st)}
+                      className={`inline-flex h-full items-center rounded-md px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                        statusFilter === st
+                          ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                      }`}
+                    >
+                      {st === 'ALL'
+                        ? `همه وضعیت‌ها (${toPersianDigits(stCount)})`
+                        : `${st} (${toPersianDigits(stCount)})`}
+                    </button>
+                  );
+                })}
               </div>
 
-              {hasInvFilters && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setInvSearch('');
-                    setCatFilter('ALL');
-                    setStatusFilter('ALL');
-                  }}
-                  className="btn-secondary inline-flex h-[38px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0"
-                >
-                  <X className="h-3.5 w-3.5" />
-                  پاک‌سازی
-                </button>
-              )}
+              <button
+                type="button"
+                disabled={!hasInvFilters}
+                onClick={() => {
+                  setInvSearch('');
+                  setCatFilter('ALL');
+                  setStatusFilter('ALL');
+                }}
+                className={`inline-flex h-[38px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  hasInvFilters
+                    ? 'border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300 dark:hover:bg-rose-900/50'
+                    : 'border-slate-200 bg-slate-50/70 text-slate-400 opacity-55 cursor-not-allowed dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-600'
+                }`}
+              >
+                <X className="h-3.5 w-3.5" />
+                پاک‌سازی
+              </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-1 border-t border-slate-100 pt-2.5 dark:border-slate-800/80">
@@ -835,30 +922,41 @@ export function ConsumablesView({
                     {filteredConsumables.map((item) => {
                       const status = item.status || 'موجود در انبار';
                       const compatibleList = parseCompatiblePrinters(item.compatibleModel);
-                      const specLine = [
-                        item.brand,
-                        item.model,
-                        item.connectionType,
-                      ]
-                        .filter(Boolean)
+                      const nameLower = (item.name || '').trim().toLowerCase();
+                      const specLine = [item.brand, item.model, item.connectionType]
+                        .map((part) => (part || '').trim())
+                        .filter((part) => Boolean(part) && !nameLower.includes(part.toLowerCase()))
                         .join(' | ');
 
                       return (
                         <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                           <td className="px-4 py-3 align-top">
-                            <div className="font-code text-xs font-bold text-[var(--tamin-primary)]">
+                            <button
+                              type="button"
+                              onClick={() => setViewingConsumable(item)}
+                              className="font-code text-xs font-bold text-[var(--tamin-primary)] hover:underline"
+                            >
                               {item.serialNumber || 'بدون سریال'}
-                            </div>
+                            </button>
                             <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                               {formatJalali(item.updatedAt)}
                             </div>
                           </td>
                           <td className="px-4 py-3 align-top">
-                            <div className="flex items-center gap-2">
-                              <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                                {item.category}
+                            <div className="flex items-center gap-2.5">
+                              <span
+                                title={item.category}
+                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-50 dark:border-slate-700/80 dark:bg-slate-800/70"
+                              >
+                                <ConsumableIcon category={item.category} className="h-4 w-4" />
                               </span>
-                              <span className="font-semibold">{item.name}</span>
+                              <button
+                                type="button"
+                                onClick={() => setViewingConsumable(item)}
+                                className="text-right font-semibold hover:text-[var(--tamin-primary)]"
+                              >
+                                {item.name}
+                              </button>
                             </div>
                             {specLine && (
                               <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -914,65 +1012,71 @@ export function ConsumablesView({
                               </span>
                             )}
                           </td>
-                          <td className="px-4 py-3 align-top">
-                            <div className="flex flex-wrap items-center justify-end gap-1.5">
-                              {status === 'موجود در انبار' && (
-                                <button
-                                  type="button"
-                                  onClick={() => openIssueModal(item)}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-[var(--tamin-primary)] px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-95 whitespace-nowrap"
-                                >
-                                  <Send className="h-3.5 w-3.5" />
-                                  تحویل به همکار
-                                </button>
-                              )}
-                              {status === 'تحویل به همکار' && (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => openIssueModal(item)}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--tamin-primary)]/30 bg-[var(--tamin-primary-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--tamin-primary)] hover:opacity-90 whitespace-nowrap"
-                                  >
-                                    <ArrowLeftRight className="h-3.5 w-3.5" />
-                                    جابجایی
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => openReturnModal(item)}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300 whitespace-nowrap"
-                                  >
-                                    <RotateCcw className="h-3.5 w-3.5" />
-                                    عودت
-                                  </button>
-                                </>
-                              )}
-                              {item.serialNumber && (
-                                <button
-                                  type="button"
-                                  onClick={() => jumpToSerialTimeline(item.serialNumber)}
-                                  title="مشاهده تایم‌لاین این سریال"
-                                  className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                                >
-                                  <History className="h-4 w-4" />
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => openEditItemModal(item)}
-                                title="ویرایش"
-                                className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setDeleteItemTarget(item)}
-                                title="حذف"
-                                className="rounded-lg p-1.5 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            </div>
+                          <td className="px-4 py-3 align-top text-left">
+                            <RowActionMenu
+                              items={[
+                                {
+                                  key: 'view',
+                                  label: 'مشاهده جزئیات کالا',
+                                  icon: <Eye className="h-3.5 w-3.5" />,
+                                  tone: 'primary',
+                                  onClick: () => setViewingConsumable(item),
+                                },
+                                ...(status === 'موجود در انبار'
+                                  ? [
+                                      {
+                                        key: 'issue',
+                                        label: 'تحویل به همکار',
+                                        icon: <Send className="h-3.5 w-3.5" />,
+                                        tone: 'success' as const,
+                                        onClick: () => openIssueModal(item),
+                                      },
+                                    ]
+                                  : []),
+                                ...(status === 'تحویل به همکار'
+                                  ? [
+                                      {
+                                        key: 'move',
+                                        label: 'جابجایی بین همکاران',
+                                        icon: <ArrowLeftRight className="h-3.5 w-3.5" />,
+                                        tone: 'primary' as const,
+                                        onClick: () => openIssueModal(item),
+                                      },
+                                      {
+                                        key: 'return',
+                                        label: 'عودت به انبار / اسقاط',
+                                        icon: <RotateCcw className="h-3.5 w-3.5" />,
+                                        tone: 'warning' as const,
+                                        onClick: () => openReturnModal(item),
+                                      },
+                                    ]
+                                  : []),
+                                ...(item.serialNumber
+                                  ? [
+                                      {
+                                        key: 'timeline',
+                                        label: 'مشاهده تایم‌لاین سریال',
+                                        icon: <History className="h-3.5 w-3.5" />,
+                                        onClick: () => jumpToSerialTimeline(item.serialNumber),
+                                      },
+                                    ]
+                                  : []),
+                                {
+                                  key: 'edit',
+                                  label: 'ویرایش کالا',
+                                  icon: <Pencil className="h-3.5 w-3.5" />,
+                                  onClick: () => openEditItemModal(item),
+                                },
+                                {
+                                  key: 'delete',
+                                  label: 'حذف کالا',
+                                  icon: <Trash2 className="h-3.5 w-3.5" />,
+                                  tone: 'danger',
+                                  dividerBefore: true,
+                                  onClick: () => setDeleteItemTarget(item),
+                                },
+                              ]}
+                            />
                           </td>
                         </tr>
                       );
@@ -1013,19 +1117,27 @@ export function ConsumablesView({
               </select>
             </div>
 
-            {(timelineSearch.trim() || timelineEmpFilter) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setTimelineSearch('');
-                  setTimelineEmpFilter('');
-                }}
-                className="btn-secondary inline-flex h-[38px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0"
-              >
-                <X className="h-3.5 w-3.5" />
-                پاک‌سازی
-              </button>
-            )}
+            {(() => {
+              const hasTimelineFilters = Boolean(timelineSearch.trim() || timelineEmpFilter);
+              return (
+                <button
+                  type="button"
+                  disabled={!hasTimelineFilters}
+                  onClick={() => {
+                    setTimelineSearch('');
+                    setTimelineEmpFilter('');
+                  }}
+                  className={`inline-flex h-[38px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    hasTimelineFilters
+                      ? 'border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300 dark:hover:bg-rose-900/50'
+                      : 'border-slate-200 bg-slate-50/70 text-slate-400 opacity-55 cursor-not-allowed dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-600'
+                  }`}
+                >
+                  <X className="h-3.5 w-3.5" />
+                  پاک‌سازی
+                </button>
+              );
+            })()}
           </div>
 
           {timelineGroups.length === 0 ? (
@@ -1233,11 +1345,84 @@ export function ConsumablesView({
         }
       >
         <div className="space-y-5">
-          {/* Category Selector */}
+          {/* Category Selector + Inline Add New Consumable Type */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium">
-              نوع کالا <span className="text-red-600">*</span>
-            </label>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label className="block text-xs font-medium">
+                نوع کالا <span className="text-red-600">*</span>
+              </label>
+              {!addingCustomCat ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddingCustomCat(true);
+                    setCustomCatInput('');
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--tamin-primary)] hover:underline"
+                >
+                  <Plus className="h-3 w-3" />
+                  نوع کالای جدید
+                </button>
+              ) : (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={customCatInput}
+                    onChange={(e) => setCustomCatInput(e.target.value)}
+                    onKeyDown={async (e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const clean = customCatInput.trim();
+                        if (!clean) return;
+                        await persistConsumableOption('CONSUMABLE_CAT', 'ALL', clean, 'انواع کالاهای مصرفی');
+                        setItemForm((prev) => ({
+                          ...prev,
+                          category: clean,
+                          brand: '',
+                          model: '',
+                          compatiblePrinters: [],
+                        }));
+                        setAddingCustomCat(false);
+                        setCustomCatInput('');
+                      }
+                    }}
+                    placeholder="نام نوع کالای جدید..."
+                    className="input-field h-7 w-40 rounded-md px-2 text-xs"
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const clean = customCatInput.trim();
+                      if (!clean) return;
+                      await persistConsumableOption('CONSUMABLE_CAT', 'ALL', clean, 'انواع کالاهای مصرفی');
+                      setItemForm((prev) => ({
+                        ...prev,
+                        category: clean,
+                        brand: '',
+                        model: '',
+                        compatiblePrinters: [],
+                      }));
+                      setAddingCustomCat(false);
+                      setCustomCatInput('');
+                    }}
+                    className="btn-primary h-7 rounded-md px-2.5 text-[11px] font-semibold"
+                  >
+                    افزودن
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddingCustomCat(false);
+                      setCustomCatInput('');
+                    }}
+                    className="btn-secondary h-7 rounded-md px-2 text-[11px]"
+                  >
+                    لغو
+                  </button>
+                </div>
+              )}
+            </div>
             <div className="flex flex-wrap gap-1.5">
               {categories.map((cat) => (
                 <button
@@ -1346,7 +1531,7 @@ export function ConsumablesView({
                     onChange={handleCartridgeModelChange}
                     onCreateOption={(val) => persistConsumableOption('MODEL', 'کارتریج', val, 'مدل‌های کارتریج')}
                     options={cartridgeModels}
-                    placeholder="مثلاً HP 05A (CE505A) یا G&B T402"
+                    placeholder="HP 05A (CE505A)"
                     ltr
                     required
                   />
@@ -1434,12 +1619,15 @@ export function ConsumablesView({
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-medium">برند</label>
-                <input
-                  type="text"
-                  dir="ltr"
+                <ComboInput
                   value={itemForm.brand}
-                  onChange={(e) => setItemForm({ ...itemForm, brand: e.target.value })}
-                  className="input-field font-code h-[38px] w-full rounded-lg px-3.5 text-left text-sm"
+                  onChange={(val) => setItemForm({ ...itemForm, brand: val })}
+                  onCreateOption={(val) =>
+                    persistConsumableOption('BRAND', itemForm.category, val, `برندهای ${itemForm.category}`)
+                  }
+                  options={brandsForCategory}
+                  placeholder="انتخاب یا تایپ برند"
+                  ltr
                 />
               </div>
               <div>
@@ -1449,6 +1637,7 @@ export function ConsumablesView({
                   dir="ltr"
                   value={itemForm.model}
                   onChange={(e) => setItemForm({ ...itemForm, model: e.target.value })}
+                  placeholder="Model"
                   className="input-field font-code h-[38px] w-full rounded-lg px-3.5 text-left text-sm"
                 />
               </div>
@@ -1740,6 +1929,104 @@ export function ConsumablesView({
         }}
         onClose={() => setEmpPickerOpen(false)}
       />
+
+      {/* Read-Only Consumable Details Modal */}
+      <DesktopModal
+        open={Boolean(viewingConsumable)}
+        title={viewingConsumable ? `جزئیات ${viewingConsumable.name}` : 'جزئیات کالا'}
+        subtitle={
+          viewingConsumable
+            ? [viewingConsumable.category, viewingConsumable.serialNumber || 'بدون سریال'].filter(Boolean).join(' · ')
+            : undefined
+        }
+        onClose={() => setViewingConsumable(null)}
+        maxWidthClass="max-w-lg"
+        footer={
+          viewingConsumable && (
+            <>
+              <button
+                type="button"
+                onClick={() => setViewingConsumable(null)}
+                className="btn-secondary rounded-lg px-4 py-2 text-xs font-medium"
+              >
+                بستن
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = viewingConsumable;
+                  setViewingConsumable(null);
+                  openEditItemModal(target);
+                }}
+                className="btn-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                ویرایش کالا
+              </button>
+            </>
+          )
+        }
+      >
+        {viewingConsumable && (
+          <div className="space-y-3 text-xs">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2 dark:border-slate-800">
+                <span className="text-slate-500">شماره سریال</span>
+                <span className="font-code font-bold text-[var(--tamin-primary)]" dir="ltr">
+                  {viewingConsumable.serialNumber || '—'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2 dark:border-slate-800">
+                <span className="text-slate-500">وضعیت</span>
+                <span className="font-bold">{viewingConsumable.status || 'موجود در انبار'}</span>
+              </div>
+              <div className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2 dark:border-slate-800">
+                <span className="text-slate-500">برند / مدل</span>
+                <span className="font-code font-semibold" dir="ltr">
+                  {[viewingConsumable.brand, viewingConsumable.model].filter(Boolean).join(' ') || '—'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2 dark:border-slate-800">
+                <span className="text-slate-500">نوع اتصال</span>
+                <span className="font-semibold">{viewingConsumable.connectionType || '—'}</span>
+              </div>
+              <div className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2 dark:border-slate-800">
+                <span className="text-slate-500">تحویل‌گیرنده</span>
+                <span className="font-semibold">{viewingConsumable.currentEmployeeName || 'انبار فناوری اطلاعات'}</span>
+              </div>
+              <div className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2 dark:border-slate-800">
+                <span className="text-slate-500">واحد / دستگاه</span>
+                <span className="font-semibold">
+                  {[viewingConsumable.currentLocationName, viewingConsumable.currentAssetCode]
+                    .filter(Boolean)
+                    .join(' · ') || '—'}
+                </span>
+              </div>
+            </div>
+            {parseCompatiblePrinters(viewingConsumable.compatibleModel).length > 0 && (
+              <div className="rounded-xl border border-slate-100 p-3 dark:border-slate-800">
+                <div className="mb-1.5 text-[11px] font-semibold text-slate-500">چاپگرهای سازگار</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {parseCompatiblePrinters(viewingConsumable.compatibleModel).map((pr) => (
+                    <span
+                      key={pr}
+                      className="font-code rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      {pr}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+            {viewingConsumable.notes && (
+              <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 dark:border-slate-800 dark:bg-slate-900/40">
+                <div className="mb-1 text-[11px] font-semibold text-slate-500">توضیحات</div>
+                <p className="whitespace-pre-wrap leading-6">{viewingConsumable.notes}</p>
+              </div>
+            )}
+          </div>
+        )}
+      </DesktopModal>
 
       {/* Delete Consumable Confirmation */}
       <ConfirmDialog

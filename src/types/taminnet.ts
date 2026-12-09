@@ -43,6 +43,8 @@ export interface Employee {
   createdAt: number;
 }
 
+export type LocationType = 'PERSONNEL' | 'TECHNICAL' | 'STORAGE';
+
 export interface LocationItem {
   id: number;
   branchId: number;
@@ -52,6 +54,7 @@ export interface LocationItem {
   roomCode: string;
   isStorage: number;
   isDefault: number;
+  locationType?: LocationType | '';
 }
 
 export interface Asset {
@@ -72,6 +75,7 @@ export interface Asset {
   powerRating: string;
   serialNumber: string;
   networkNode: string;
+  hostName?: string;
   ipAddress: string;
   secondaryIpAddress: string;
   macAddress: string;
@@ -150,6 +154,11 @@ export interface NetworkNode {
   status: 'idle' | 'active' | 'reserved' | 'faulty';
   connectedAssetId: number | null;
   connectedDeviceTitle: string;
+  voipAssetId?: number | null;
+  voipDeviceTitle?: string;
+  voipExtension?: string;
+  voipIpAddress?: string;
+  hostName?: string;
   ipAddress: string;
   secondaryIpAddress: string;
   vlan: string;
@@ -228,7 +237,12 @@ export interface BranchBackupSnapshot {
   transfers: Array<Omit<AssetTransfer, 'id' | 'branchId' | 'assetId' | 'fromEmployeeId' | 'toEmployeeId'>>;
   tickets: Array<Omit<MaintenanceTicket, 'id' | 'branchId' | 'assetId'>>;
   maintenanceLogs: Array<Omit<MaintenanceLog, 'id' | 'branchId' | 'assetId' | 'ticketId'>>;
-  nodes: Array<Omit<NetworkNode, 'id' | 'branchId' | 'connectedAssetId'> & { connectedAssetCode?: string }>;
+  nodes: Array<
+    Omit<NetworkNode, 'id' | 'branchId' | 'connectedAssetId' | 'voipAssetId'> & {
+      connectedAssetCode?: string;
+      voipAssetCode?: string;
+    }
+  >;
   consumables: Array<Omit<Consumable, 'id' | 'branchId'>>;
   consumableIssues?: Array<Omit<ConsumableIssue, 'id' | 'branchId'>>;
 }
@@ -298,12 +312,13 @@ export const ASSET_CATEGORIES = [
   'مانیتور',
   'چاپگر',
   'اسکنر',
-  'تلفن VoIP',
-  'تبلت و لپ‌تاپ',
   'فکس',
-  'UPS',
+  'تلفن',
+  'موبایل و تبلت',
+  'ذخیره‌ساز',
+  'نظارتی',
   'تجهیزات شبکه',
-  'سایر',
+  'یو‌پی‌اس',
 ] as const;
 
 export const COMPUTER_TYPES = [
@@ -311,6 +326,7 @@ export const COMPUTER_TYPES = [
   'مینی‌کیس',
   'آل‌این‌وان',
   'تین‌کلاینت',
+  'لپ‌تاپ',
   'سرور',
 ] as const;
 

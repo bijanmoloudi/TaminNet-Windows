@@ -5,13 +5,20 @@ import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DesktopModal } from '../components/DesktopModal';
 import { IP_PREFIX_PRESETS } from '../constants/branchPresets';
-import type { Branch } from '../types/taminnet';
-import { formatBranchRanges, formatBranchTitle, normalizeBranchCode, normalizeSubnetPrefix } from '../utils/format';
+import type { Branch, Employee } from '../types/taminnet';
+import {
+  formatBranchRanges,
+  formatBranchTitle,
+  normalizeBranchCode,
+  normalizeSubnetPrefix,
+  resolveBranchItOfficer,
+} from '../utils/format';
 import { toPersianDigits } from '../utils/jalali';
 
 interface BranchesViewProps {
   branches: Branch[];
   activeBranch: Branch;
+  employees: Employee[];
   onSwitchBranch: (id: number) => void;
   onRefreshAll: () => Promise<void>;
   onToast: (message: string, type?: 'success' | 'error') => void;
@@ -20,10 +27,13 @@ interface BranchesViewProps {
 export function BranchesView({
   branches,
   activeBranch,
+  employees,
   onSwitchBranch,
   onRefreshAll,
   onToast,
 }: BranchesViewProps) {
+  const autoDetectedItOfficer = resolveBranchItOfficer('', employees);
+  const employeeNames = employees.map((e) => e.fullName).filter(Boolean);
   // Active branch inline editor
   const [activeForm, setActiveForm] = useState({
     branchCode: activeBranch.branchCode,
@@ -210,6 +220,7 @@ export function BranchesView({
 
         <button
           type="button"
+          data-tour="branches-actions"
           onClick={openNewBranch}
           className="btn-primary inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0"
         >
@@ -219,7 +230,7 @@ export function BranchesView({
       </div>
 
       {/* Active Branch Settings Card */}
-      <div className="surface-panel rounded-xl p-6">
+      <div className="surface-panel rounded-xl p-6" data-tour="branches-active-form">
         <div className="flex items-center gap-2.5 border-b border-slate-200 pb-4 dark:border-slate-800">
           <Building2 className="h-5 w-5 text-[var(--tamin-primary)]" />
           <h3 className="text-[1.1rem] font-semibold">مشخصات شعبه فعال</h3>
@@ -256,12 +267,16 @@ export function BranchesView({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium">مسئول فناوری اطلاعات</label>
-            <input
-              type="text"
+            <label className="mb-1.5 block text-xs font-medium">مسئول فناوری اطلاعات (اختیاری)</label>
+            <ComboInput
               value={activeForm.itOfficerName}
-              onChange={(e) => setActiveForm({ ...activeForm, itOfficerName: e.target.value })}
-              className="input-field h-[38px] w-full rounded-lg px-3.5 text-sm"
+              onChange={(val) => setActiveForm({ ...activeForm, itOfficerName: val })}
+              options={employeeNames}
+              placeholder={
+                autoDetectedItOfficer
+                  ? `خودکار از پرسنل: ${autoDetectedItOfficer}`
+                  : 'انتخاب از پرسنل شعبه یا ورود دستی'
+              }
             />
           </div>
 
@@ -381,7 +396,9 @@ export function BranchesView({
                     <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       {[
                         `کد ${toPersianDigits(b.branchCode)}`,
-                        b.itOfficerName ? `مسئول IT: ${b.itOfficerName}` : '',
+                        (isActive ? resolveBranchItOfficer(b.itOfficerName, employees) : b.itOfficerName)
+                          ? `مسئول IT: ${isActive ? resolveBranchItOfficer(b.itOfficerName, employees) : b.itOfficerName}`
+                          : '',
                       ]
                         .filter(Boolean)
                         .join(' · ')}
@@ -498,15 +515,20 @@ export function BranchesView({
               className="input-field h-[38px] w-full rounded-lg px-3 text-sm"
             />
           </div>
-          <div>
-            <label className="mb-1.5 block text-xs font-medium">مسئول فناوری اطلاعات</label>
-            <input
-              type="text"
-              value={modalForm.itOfficerName}
-              onChange={(e) => setModalForm({ ...modalForm, itOfficerName: e.target.value })}
-              className="input-field h-[38px] w-full rounded-lg px-3 text-sm"
-            />
-          </div>
+          {editingBranch && (
+            <div>
+              <label className="mb-1.5 block text-xs font-medium">
+                مسئول فناوری اطلاعات
+                <span className="mr-1 text-[10px] font-normal text-slate-400">(اختیاری · تشخیص خودکار از پرسنل)</span>
+              </label>
+              <ComboInput
+                value={modalForm.itOfficerName}
+                onChange={(val) => setModalForm({ ...modalForm, itOfficerName: val })}
+                options={editingBranch.id === activeBranch.id ? employeeNames : []}
+                placeholder="خالی = تشخیص خودکار از لیست پرسنل شعبه"
+              />
+            </div>
+          )}
           <div>
             <label className="mb-1.5 block text-xs font-medium">رنج IP شعبه اصلی</label>
             <ComboInput

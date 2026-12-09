@@ -42,25 +42,32 @@ export const DEFAULT_RACK_PRESETS = [
 ] as const;
 
 export const SUBTYPES_BY_CATEGORY: Record<string, readonly string[]> = {
-  'کامپیوتر': ['کیس', 'مینی‌کیس', 'آل‌این‌وان', 'تین‌کلاینت', 'سرور'],
-  'چاپگر': ['لیزری تک‌کاره', 'چندکاره', 'سوزنی', 'لیبل/فیش‌پرینتر'],
-  'اسکنر': ['فیدردار پرسرعت', 'تخت', 'پاسپورت/کارت'],
+  'کامپیوتر': ['کیس', 'مینی‌کیس', 'آل‌این‌وان', 'تین‌کلاینت', 'لپ‌تاپ', 'سرور'],
+  'چاپگر': ['لیزری تک‌کاره', 'چندکاره', 'سوزنی', 'لیبل و فیش‌پرینتر'],
+  'اسکنر': ['فیدردار پرسرعت', 'تخت', 'پاسپورت و کارت', 'اسکنر اثر انگشت'],
+  'تلفن': ['VoIP', 'آنالوگ باسیم', 'آنالوگ بی‌سیم'],
+  'موبایل و تبلت': ['تبلت', 'گوشی موبایل'],
+  'ذخیره‌ساز': ['هارد اکسترنال', 'فلش مموری', 'دی‌وی‌دی رایتر اکسترنال', 'NAS'],
+  'نظارتی': ['دوربین مداربسته', 'NVR', 'تلویزیون', 'وب‌کم', 'میکروفن بی‌سیم'],
   'تجهیزات شبکه': [
     'سوئیچ',
     'روتر',
-    'سرور',
     'مودم',
-    'ذخیره‌ساز NAS',
-    'ویپ Gateway',
-    'KVM سوییچ',
+    'VoIP Gateway',
+    'KVM Switch',
     'رک',
   ],
-  'UPS': ['آنلاین', 'لاین‌اینترکتیو', 'کابینت باتری'],
+  'یو‌پی‌اس': ['آنلاین', 'لاین‌اینترکتیو', 'آفلاین', 'کابینت باتری'],
+  // Backward compatibility for legacy records imported from older backups
   'تبلت و لپ‌تاپ': ['لپ‌تاپ', 'تبلت'],
+  'UPS': ['آنلاین', 'لاین‌اینترکتیو', 'آفلاین', 'کابینت باتری'],
 };
 
 export function getSubTypesForCategory(category: string): readonly string[] {
-  if (category === 'یو‌پی‌اس') return SUBTYPES_BY_CATEGORY['UPS'];
+  if (category === 'UPS' || category === 'یو‌پی‌اس') return SUBTYPES_BY_CATEGORY['یو‌پی‌اس'];
+  if (category === 'ذخیره‌سازی و درایو اکسترنال') return SUBTYPES_BY_CATEGORY['ذخیره‌ساز'];
+  if (category === 'صوتی، تصویری و نظارتی') return SUBTYPES_BY_CATEGORY['نظارتی'];
+  if (category === 'تلفن آنالوگ (رومیزی)' || category === 'تلفن VoIP') return SUBTYPES_BY_CATEGORY['تلفن'];
   return SUBTYPES_BY_CATEGORY[category] || [];
 }
 
@@ -72,9 +79,51 @@ export const BRANDS_BY_CATEGORY: Record<string, readonly string[]> = {
   'مانیتور': ['Samsung', 'LG', 'MSI', 'Univo'],
   'چاپگر': ['HP', 'G&B', 'Gplus'],
   'اسکنر': ['Kodak', 'Avision'],
-  'تلفن VoIP': ['Yealink', 'Fanvil'],
   'فکس': ['Canon'],
-  'UPS': ['Faratel', 'APC', 'Pernik', 'Hazhir Sanat', 'Alef-Ba', 'Master'],
+  'تلفن': ['Yealink', 'Fanvil', 'Panasonic', 'Gigaset', 'Alcatel', 'VTech', 'Siemens'],
+  'موبایل و تبلت': ['Samsung', 'Apple', 'Xiaomi', 'Lenovo', 'Huawei', 'Nokia'],
+  'ذخیره‌ساز': [
+    'Western Digital',
+    'Seagate',
+    'ADATA',
+    'Toshiba',
+    'Silicon Power',
+    'Samsung',
+    'SanDisk',
+    'Kingston',
+    'Lexar',
+    'Transcend',
+    'ASUS',
+    'LG',
+    'Lite-On',
+    'HP',
+    'QNAP',
+    'Synology',
+    'Asustor',
+  ],
+  'نظارتی': [
+    'Hikvision',
+    'Dahua',
+    'Uniview',
+    'Tiandy',
+    'Axis',
+    'LG',
+    'Samsung',
+    'GPlus',
+    'Snowa',
+    'TCL',
+    'Sony',
+    'Logitech',
+    'A4Tech',
+    'Rapoo',
+    'Genius',
+    'Microsoft',
+    'Boya',
+    'Rode',
+    'Saramonic',
+    'Shure',
+    'DJI',
+  ],
   'تجهیزات شبکه': [
     'Cisco',
     'HP Aruba',
@@ -90,10 +139,6 @@ export const BRANDS_BY_CATEGORY: Record<string, readonly string[]> = {
     'Huawei',
     'UTel',
     'Zyxel',
-    'QNAP',
-    'Synology',
-    'WD',
-    'Asustor',
     'Grandstream',
     'NewRock',
     'Dinstar',
@@ -106,28 +151,44 @@ export const BRANDS_BY_CATEGORY: Record<string, readonly string[]> = {
     'Kaveh',
     'Nexans',
   ],
-  'تبلت و لپ‌تاپ': ['Lenovo', 'HP', 'Asus', 'Dell', 'Samsung', 'Acer', 'Apple', 'Microsoft'],
-  'سایر': ['HP', 'Samsung', 'LG', 'Sony', 'Hikvision', 'Dahua'],
+  'یو‌پی‌اس': ['Faratel', 'APC', 'Pernik', 'Hazhir Sanat', 'Alef-Ba', 'Master'],
   'ماوس': ['Logitech', 'Rapoo', 'TSCO', 'Farassoo', 'Green', 'A4Tech', 'Genius', 'HP', 'Lenovo', 'Microsoft', 'Master Tech'],
   'کیبورد': ['Logitech', 'Rapoo', 'TSCO', 'Farassoo', 'Green', 'A4Tech', 'Genius', 'HP', 'Lenovo', 'Microsoft', 'Master Tech'],
 };
 
 /**
- * Subtype-specific brand lists (ThinClient/Case/Server + 8 Network subtypes).
+ * Subtype-specific brand lists (pure Persian or pure English labels).
  */
 export const BRANDS_BY_SUBTYPE: Record<string, readonly string[]> = {
   'کامپیوتر | تین‌کلاینت': ['Master Tech', 'SimAva', 'ThinAva', 'Hatron', 'HST', 'Univo'],
   'کامپیوتر | مینی‌کیس': ['Master Tech', 'SimAva', 'ThinAva', 'Hatron', 'HST', 'Univo'],
   'کامپیوتر | آل‌این‌وان': ['Master Tech', 'SimAva', 'ThinAva', 'Hatron', 'HST', 'Univo'],
+  'کامپیوتر | لپ‌تاپ': ['Lenovo', 'HP', 'Asus', 'Dell', 'Acer', 'MSI', 'Apple', 'Microsoft'],
   'کامپیوتر | کیس': ['Green', 'Awest'],
   'کامپیوتر | سرور': ['HP'],
+  'اسکنر | فیدردار پرسرعت': ['Kodak', 'Avision'],
+  'اسکنر | تخت': ['Kodak', 'Avision', 'HP', 'Canon', 'Epson'],
+  'اسکنر | پاسپورت و کارت': ['Kodak', 'Avision', 'Epson'],
+  'اسکنر | اسکنر اثر انگشت': ['Suprema', 'Futronic', 'ZKTeco', 'DigitalPersona', 'SecuGen'],
+  'تلفن | VoIP': ['Yealink', 'Fanvil'],
+  'تلفن | آنالوگ باسیم': ['Panasonic', 'Gigaset', 'Alcatel', 'Siemens'],
+  'تلفن | آنالوگ بی‌سیم': ['Panasonic', 'Gigaset', 'VTech', 'Alcatel'],
+  'موبایل و تبلت | تبلت': ['Samsung', 'Apple', 'Lenovo', 'Xiaomi', 'Huawei', 'Microsoft'],
+  'موبایل و تبلت | گوشی موبایل': ['Samsung', 'Xiaomi', 'Apple', 'Nokia', 'Huawei'],
+  'ذخیره‌ساز | هارد اکسترنال': ['Western Digital', 'Seagate', 'ADATA', 'Toshiba', 'Silicon Power', 'Samsung'],
+  'ذخیره‌ساز | فلش مموری': ['SanDisk', 'Kingston', 'Silicon Power', 'ADATA', 'Lexar', 'Transcend', 'HP'],
+  'ذخیره‌ساز | دی‌وی‌دی رایتر اکسترنال': ['ASUS', 'LG', 'Lite-On', 'Transcend', 'HP'],
+  'ذخیره‌ساز | NAS': ['QNAP', 'Synology', 'Western Digital', 'Asustor'],
+  'نظارتی | دوربین مداربسته': ['Hikvision', 'Dahua', 'Uniview', 'Tiandy', 'Axis'],
+  'نظارتی | NVR': ['Hikvision', 'Dahua', 'Uniview', 'Tiandy'],
+  'نظارتی | تلویزیون': ['LG', 'Samsung', 'GPlus', 'Snowa', 'TCL', 'Sony'],
+  'نظارتی | وب‌کم': ['Logitech', 'A4Tech', 'Rapoo', 'Genius', 'Microsoft'],
+  'نظارتی | میکروفن بی‌سیم': ['Boya', 'Rode', 'Saramonic', 'Shure', 'DJI'],
   'تجهیزات شبکه | سوئیچ': ['Cisco', 'HP Aruba', 'MikroTik', 'D-Link', 'TP-Link', 'Ubiquiti'],
   'تجهیزات شبکه | روتر': ['MikroTik', 'Cisco', 'Ubiquiti', 'TP-Link', 'D-Link'],
-  'تجهیزات شبکه | سرور': ['HP'],
   'تجهیزات شبکه | مودم': ['D-Link', 'TP-Link', 'Huawei', 'UTel', 'Cisco', 'Zyxel'],
-  'تجهیزات شبکه | ذخیره‌ساز NAS': ['QNAP', 'Synology', 'WD', 'Asustor'],
-  'تجهیزات شبکه | ویپ Gateway': ['Grandstream', 'NewRock', 'Dinstar', 'Yeastar', 'Cisco', 'Sangoma'],
-  'تجهیزات شبکه | KVM سوییچ': ['ATEN', 'D-Link', 'TP-Link', 'TRENDnet', 'UGREEN'],
+  'تجهیزات شبکه | VoIP Gateway': ['Grandstream', 'NewRock', 'Dinstar', 'Yeastar', 'Cisco', 'Sangoma'],
+  'تجهیزات شبکه | KVM Switch': ['ATEN', 'D-Link', 'TP-Link', 'TRENDnet', 'UGREEN'],
   'تجهیزات شبکه | رک': ['HPix', 'Kaveh', 'Nexans'],
 };
 
@@ -147,10 +208,10 @@ export const MODELS_BY_GROUP: Record<string, readonly string[]> = {
   'کیس | Green': ['Ava Plus'],
   'کیس | Awest': [],
 
-  // Servers (isolated from Thin Clients)
+  // Servers
   'سرور | HP': ['ProLiant G5', 'ProLiant G8'],
 
-  // Monitors (sorted cleanly)
+  // Monitors
   'مانیتور | Samsung': [
     'N1750',
     'E1945 NX Plus',
@@ -175,7 +236,7 @@ export const MODELS_BY_GROUP: Record<string, readonly string[]> = {
   ],
   'مانیتور | Univo': ['UM2421'],
 
-  // Printers (sorted cleanly)
+  // Printers
   'چاپگر | HP': [
     'LaserJet P2014',
     'LaserJet P2015',
@@ -190,23 +251,105 @@ export const MODELS_BY_GROUP: Record<string, readonly string[]> = {
   'چاپگر | G&B': ['1402DN'],
   'چاپگر | Gplus': ['G123DN'],
 
-  // Scanners (sorted cleanly)
+  // Scanners
   'اسکنر | Kodak': ['i2600', 'i2620'],
   'اسکنر | Avision': ['AD230', 'AD240', 'AD250', 'AD340', 'AD345', 'AD545', 'AD570', 'AV332U'],
-
-  // VoIP Phones (sorted cleanly)
-  'تلفن VoIP | Yealink': ['T19', 'T21E2', 'T21P E2', 'T30', 'T31'],
-  'تلفن VoIP | Fanvil': ['X3SG Lite'],
+  'اسکنر اثر انگشت | Suprema': ['BioMini Plus 2', 'BioMini Slim 2', 'BioMini Slim 3'],
+  'اسکنر اثر انگشت | Futronic': ['FS80H', 'FS88H', 'FS82H'],
+  'اسکنر اثر انگشت | ZKTeco': ['SLK20R', 'ZK9500', 'ZK4500'],
+  'اسکنر اثر انگشت | DigitalPersona': ['U.are.U 4500', 'U.are.U 5300'],
+  'اسکنر اثر انگشت | SecuGen': ['Hamster Pro 20', 'Hamster Plus'],
 
   // Fax
   'فکس | Canon': ['MF4870dn'],
 
-  // UPS
-  'UPS | Faratel': ['SDC1000', 'SDC1500', 'SDC2000', 'DSS3000', 'SST1000', 'SP650'],
-  'UPS | APC': ['Back-UPS 1100VA', 'Back-UPS 1400VA', 'Smart-UPS 1500VA', 'Smart-UPS 3000VA'],
-  'UPS | Pernik': ['PR1000', 'PR1500', 'PR2000', 'PR3000 Online'],
-  'UPS | Hazhir Sanat': ['HS-1000', 'HS-2000', 'HS-3000 Online'],
-  'UPS | Alef-Ba': ['AB-1000', 'AB-2000', 'AB-3000'],
+  // Phones (unified category: VoIP, Analog Wired, Analog Cordless)
+  'VoIP | Yealink': ['T19', 'T21E2', 'T21P E2', 'T30', 'T31'],
+  'VoIP | Fanvil': ['X3SG Lite'],
+  'آنالوگ باسیم | Panasonic': ['KX-TS500', 'KX-TSC11', 'KX-T7703', 'KX-T7730'],
+  'آنالوگ باسیم | Gigaset': ['DA610', 'DA710'],
+  'آنالوگ باسیم | Alcatel': ['T26', 'T56', 'T76'],
+  'آنالوگ باسیم | Siemens': ['Euroset 5020'],
+  'آنالوگ بی‌سیم | Panasonic': ['KX-TG3711', 'KX-TG6811', 'KX-TG1611'],
+  'آنالوگ بی‌سیم | Gigaset': ['A170', 'A270', 'A120'],
+  'آنالوگ بی‌سیم | VTech': ['LS1000', 'ES2310'],
+  'آنالوگ بی‌سیم | Alcatel': ['S250', 'E260'],
+
+  // Laptops (under Computer category)
+  'لپ‌تاپ | Lenovo': ['ThinkPad E14', 'ThinkPad E15', 'ThinkPad T14', 'IdeaPad 3', 'V15 G3'],
+  'لپ‌تاپ | HP': ['ProBook 450 G8', 'ProBook 450 G9', 'EliteBook 840 G8', '250 G8'],
+  'لپ‌تاپ | Asus': ['ExpertBook B1', 'VivoBook 15', 'ZenBook 14'],
+  'لپ‌تاپ | Dell': ['Latitude 3520', 'Latitude 5420', 'Vostro 3510'],
+  'لپ‌تاپ | Acer': ['Aspire 5', 'TravelMate P2', 'Extensa 15'],
+  'لپ‌تاپ | MSI': ['Modern 14', 'Modern 15', 'Summit E14'],
+  'لپ‌تاپ | Apple': ['MacBook Air M2', 'MacBook Pro 14'],
+
+  // Mobile & Tablet
+  'تبلت | Samsung': ['Galaxy Tab A8', 'Galaxy Tab A9+', 'Galaxy Tab S9 FE', 'Galaxy Tab Active4 Pro'],
+  'تبلت | Apple': ['iPad 10th Gen', 'iPad Air', 'iPad Pro 11'],
+  'تبلت | Lenovo': ['Tab M10 Plus', 'Tab P11'],
+  'تبلت | Xiaomi': ['Redmi Pad SE', 'Xiaomi Pad 6'],
+  'تبلت | Huawei': ['MatePad 11', 'MatePad SE'],
+  'گوشی موبایل | Samsung': ['Galaxy A15', 'Galaxy A25', 'Galaxy A35', 'Galaxy A55', 'Galaxy S24'],
+  'گوشی موبایل | Xiaomi': ['Redmi Note 13', 'Redmi 13C', 'Poco X6'],
+  'گوشی موبایل | Apple': ['iPhone 13', 'iPhone 14', 'iPhone 15'],
+  'گوشی موبایل | Nokia': ['Nokia 105', 'Nokia 106', 'Nokia G21'],
+
+  // Storage (External HDD, Flash, External DVD, NAS)
+  'هارد اکسترنال | Western Digital': ['My Passport', 'Elements Portable', 'My Book Desktop'],
+  'هارد اکسترنال | Seagate': ['Expansion Portable', 'Backup Plus Slim', 'One Touch'],
+  'هارد اکسترنال | ADATA': ['HD710 Pro', 'HD720', 'HV300', 'HD680'],
+  'هارد اکسترنال | Toshiba': ['Canvio Basics', 'Canvio Ready', 'Canvio Advance'],
+  'هارد اکسترنال | Silicon Power': ['Armor A60', 'Armor A80', 'Stream S03'],
+  'هارد اکسترنال | Samsung': ['T7 Portable SSD', 'T7 Shield'],
+
+  'فلش مموری | SanDisk': ['Ultra Flair USB 3.0', 'Cruzer Blade', 'Ultra Dual Drive'],
+  'فلش مموری | Kingston': ['DataTraveler Exodia', 'DataTraveler Kyson', 'DataTraveler Max'],
+  'فلش مموری | Silicon Power': ['Blaze B02', 'Marvel M01', 'Ultima U05'],
+  'فلش مموری | ADATA': ['UV128', 'UV150', 'C008'],
+  'فلش مموری | Lexar': ['JumpDrive V40', 'JumpDrive S80'],
+  'فلش مموری | Transcend': ['JetFlash 790', 'JetFlash 700'],
+
+  'دی‌وی‌دی رایتر اکسترنال | ASUS': ['ZenDrive U7M', 'ZenDrive U9M', 'SDRW-08D2S-U Lite'],
+  'دی‌وی‌دی رایتر اکسترنال | LG': ['GP65NB60', 'GP57EB40'],
+  'دی‌وی‌دی رایتر اکسترنال | Lite-On': ['eBAU108', 'eTAU108'],
+  'دی‌وی‌دی رایتر اکسترنال | Transcend': ['TS8XDVDS-K'],
+
+  'NAS | QNAP': ['TS-233', 'TS-431P3', 'TS-453D', 'TS-464', 'TS-664', 'TS-873A'],
+  'NAS | Synology': ['DS220+', 'DS224+', 'DS423+', 'DS920+', 'DS923+', 'RS822+'],
+  'NAS | Western Digital': ['My Cloud EX2 Ultra', 'My Cloud PR4100', 'My Cloud EX4100'],
+  'NAS | Asustor': ['Drivestor 2 AS1102T', 'Lockerstor 4 AS6604T', 'Nimbustor 4 AS5304T'],
+
+  // Surveillance & AV (CCTV, NVR, TV, Webcam, Wireless Mic)
+  'دوربین مداربسته | Hikvision': ['DS-2CD1023G0E-I', 'DS-2CD1123G0E-I', 'DS-2CD1043G2-I', 'DS-2CE16D0T-EXIPF'],
+  'دوربین مداربسته | Dahua': ['IPC-HFW1230S', 'IPC-HDW1230S', 'IPC-HFW2431S', 'HAC-B1A21P'],
+  'دوربین مداربسته | Uniview': ['IPC2122LR3', 'IPC3612LR3', 'IPC2124LR3'],
+  'دوربین مداربسته | Tiandy': ['TC-C321N', 'TC-C34QN'],
+  'دوربین مداربسته | Axis': ['M1065-LW', 'P3245-LV'],
+
+  'NVR | Hikvision': ['DS-7608NI-K2', 'DS-7616NI-K2', 'DS-7616NXI-K2', 'DS-7732NI-K4'],
+  'NVR | Dahua': ['NVR2108HS-4KS2', 'NVR4116HS-4KS2/L', 'NVR4216-4KS2/L', 'NVR5232-4KS2'],
+  'NVR | Uniview': ['NVR301-08S3', 'NVR302-16S2', 'NVR304-32E2'],
+  'NVR | Tiandy': ['TC-R3108', 'TC-R3216', 'TC-R3432'],
+
+  'تلویزیون | LG': ['43UQ75', '50UQ75', '55UQ75', '43LM6300'],
+  'تلویزیون | Samsung': ['43CU7000', '50CU7000', '55CU7000', '43T5300'],
+  'تلویزیون | GPlus': ['GTV-43LU722N', 'GTV-50LU722N', 'GTV-55LU722N'],
+  'تلویزیون | Snowa': ['SSD-43SA620U', 'SSD-50SA620U', 'SSD-55SA620U'],
+  'تلویزیون | TCL': ['43P635', '50P635', '55P635'],
+  'تلویزیون | Sony': ['KD-43X75K', 'KD-55X75K'],
+
+  'وب‌کم | Logitech': ['C270 HD', 'C505 HD', 'C920 Pro HD', 'C922 Pro', 'Brio 4K'],
+  'وب‌کم | A4Tech': ['PK-910H', 'PK-925H', 'PK-635G'],
+  'وب‌کم | Rapoo': ['C200', 'C260', 'C280'],
+  'وب‌کم | Genius': ['FaceCam 1000X', 'QCam 6000'],
+  'وب‌کم | Microsoft': ['LifeCam HD-3000', 'LifeCam Studio'],
+
+  'میکروفن بی‌سیم | Boya': ['BY-WM4 Pro', 'BY-XM6-S2', 'BY-V20', 'BOYALINK'],
+  'میکروفن بی‌سیم | Rode': ['Wireless GO II', 'Wireless ME', 'Wireless PRO'],
+  'میکروفن بی‌سیم | Saramonic': ['Blink 500 Pro B2', 'Blink 500 B2+', 'UwMic9S'],
+  'میکروفن بی‌سیم | Shure': ['BLX24/SM58', 'SLXD24/SM58'],
+  'میکروفن بی‌سیم | DJI': ['DJI Mic 2', 'DJI Mic Mini'],
 
   // Network Equipment by SubType + Brand
   'سوئیچ | Cisco': ['Catalyst 2960-X 24P', 'Catalyst 2960-X 48P', 'Catalyst 9200L-24P', 'SG350-28'],
@@ -229,35 +372,29 @@ export const MODELS_BY_GROUP: Record<string, readonly string[]> = {
   'مودم | Cisco': ['887VA', '897VA'],
   'مودم | Zyxel': ['VMG1312-T20B', 'AMG1202', 'LTE3301'],
 
-  'ذخیره‌ساز NAS | QNAP': ['TS-233', 'TS-431P3', 'TS-453D', 'TS-464', 'TS-664', 'TS-873A'],
-  'ذخیره‌ساز NAS | Synology': ['DS220+', 'DS224+', 'DS423+', 'DS920+', 'DS923+', 'RS822+'],
-  'ذخیره‌ساز NAS | WD': ['My Cloud EX2 Ultra', 'My Cloud PR4100', 'My Cloud EX4100'],
-  'ذخیره‌ساز NAS | Asustor': ['Drivestor 2 AS1102T', 'Lockerstor 4 AS6604T', 'Nimbustor 4 AS5304T'],
+  'VoIP Gateway | Grandstream': ['GXW4104 4-FXO', 'GXW4108 8-FXO', 'GXW4216 16-FXS', 'HT814', 'HT818'],
+  'VoIP Gateway | NewRock': ['MX8G', 'MX60E', 'OM20G', 'HX4G'],
+  'VoIP Gateway | Dinstar': ['DAG1000-4O', 'DAG1000-8O', 'DAG2000-16S', 'DAG2000-24S'],
+  'VoIP Gateway | Yeastar': ['TA410 4-FXO', 'TA810 8-FXO', 'TA800 8-FXS', 'TG400'],
+  'VoIP Gateway | Cisco': ['VG204XM', 'VG224', 'SPA8000'],
+  'VoIP Gateway | Sangoma': ['Vega 60G 4-FXO', 'Vega 60G 8-FXO', 'Vega 100G'],
 
-  'ویپ Gateway | Grandstream': ['GXW4104 4-FXO', 'GXW4108 8-FXO', 'GXW4216 16-FXS', 'HT814', 'HT818'],
-  'ویپ Gateway | NewRock': ['MX8G', 'MX60E', 'OM20G', 'HX4G'],
-  'ویپ Gateway | Dinstar': ['DAG1000-4O', 'DAG1000-8O', 'DAG2000-16S', 'DAG2000-24S'],
-  'ویپ Gateway | Yeastar': ['TA410 4-FXO', 'TA810 8-FXO', 'TA800 8-FXS', 'TG400'],
-  'ویپ Gateway | Cisco': ['VG204XM', 'VG224', 'SPA8000'],
-  'ویپ Gateway | Sangoma': ['Vega 60G 4-FXO', 'Vega 60G 8-FXO', 'Vega 100G'],
-
-  'KVM سوییچ | ATEN': ['CS1308 8-Port', 'CS1316 16-Port', 'CS1708A', 'CL1008M Rack LCD', 'CS62US'],
-  'KVM سوییچ | D-Link': ['KVM-440 8-Port', 'KVM-450 16-Port', 'KVM-221'],
-  'KVM سوییچ | TP-Link': ['TL-KVM202', 'TL-KVM402'],
-  'KVM سوییچ | TRENDnet': ['TK-803R 8-Port', 'TK-1603R 16-Port', 'TK-207K'],
-  'KVM سوییچ | UGREEN': ['CM206', 'CM194', 'CM293'],
+  'KVM Switch | ATEN': ['CS1308 8-Port', 'CS1316 16-Port', 'CS1708A', 'CL1008M Rack LCD', 'CS62US'],
+  'KVM Switch | D-Link': ['KVM-440 8-Port', 'KVM-450 16-Port', 'KVM-221'],
+  'KVM Switch | TP-Link': ['TL-KVM202', 'TL-KVM402'],
+  'KVM Switch | TRENDnet': ['TK-803R 8-Port', 'TK-1603R 16-Port', 'TK-207K'],
+  'KVM Switch | UGREEN': ['CM206', 'CM194', 'CM293'],
 
   'رک | HPix': ['Rack 42U', 'Rack 27U', 'Rack 12U Wall', 'Rack 9U Wall'],
   'رک | Kaveh': ['Rack 42U', 'Rack 27U', 'Rack 12U'],
   'رک | Nexans': ['Rack 42U', 'Rack 24U', 'Rack 9U'],
 
-  // Tablet & Laptop
-  'تبلت و لپ‌تاپ | Lenovo': ['ThinkPad E14', 'ThinkPad E15', 'ThinkPad T14', 'IdeaPad 3', 'V15 G3'],
-  'تبلت و لپ‌تاپ | HP': ['ProBook 450 G8', 'ProBook 450 G9', 'EliteBook 840 G8', '250 G8'],
-  'تبلت و لپ‌تاپ | Asus': ['ExpertBook B1', 'VivoBook 15', 'ZenBook 14'],
-  'تبلت و لپ‌تاپ | Dell': ['Latitude 3520', 'Latitude 5420', 'Vostro 3510'],
-  'تبلت و لپ‌تاپ | Samsung': ['Galaxy Tab A8', 'Galaxy Tab S9 FE', 'Galaxy Tab Active4 Pro'],
-  'تبلت و لپ‌تاپ | Acer': ['Aspire 5', 'TravelMate P2', 'Extensa 15'],
+  // UPS (یو‌پی‌اس)
+  'یو‌پی‌اس | Faratel': ['SDC1000', 'SDC1500', 'SDC2000', 'DSS3000', 'SST1000', 'SP650'],
+  'یو‌پی‌اس | APC': ['Back-UPS 1100VA', 'Back-UPS 1400VA', 'Smart-UPS 1500VA', 'Smart-UPS 3000VA'],
+  'یو‌پی‌اس | Pernik': ['PR1000', 'PR1500', 'PR2000', 'PR3000 Online'],
+  'یو‌پی‌اس | Hazhir Sanat': ['HS-1000', 'HS-2000', 'HS-3000 Online'],
+  'یو‌پی‌اس | Alef-Ba': ['AB-1000', 'AB-2000', 'AB-3000'],
 
   // Cartridges matched directly to the branch's exact printers & Canon MF4870dn fax (v1.6)
   'کارتریج': [
@@ -296,8 +433,10 @@ export const CARTRIDGE_COMPATIBLE_PRINTERS: Record<string, readonly string[]> = 
   'Canon 728': ['Canon MF4870dn'],
 };
 
+/**
+ * Unified Hardware Presets (Client + Server combined into single clean lists in v1.6).
+ */
 export const HARDWARE_PRESETS: Record<string, readonly string[]> = {
-  // User / Client Systems (based on Yazd branch fleet)
   CPU_TYPE: [
     'Intel Celeron J1900',
     'Intel Celeron J3160',
@@ -312,6 +451,15 @@ export const HARDWARE_PRESETS: Record<string, readonly string[]> = {
     'Intel Core i5-1335U',
     'Intel Core i5-13400',
     'Intel Core i5-14400',
+    'Intel Xeon E5420',
+    'Intel Xeon E5450',
+    'Intel Xeon X5460',
+    'Intel Xeon E5-2620',
+    'Intel Xeon E5-2620 v2',
+    'Intel Xeon E5-2640 v2',
+    'Intel Xeon E5-2650',
+    'Intel Xeon E5-2650 v2',
+    'Intel Xeon E5-2670 v2',
   ],
   CPU_SERIES: [
     'J-Series (Thin Client)',
@@ -323,8 +471,22 @@ export const HARDWARE_PRESETS: Record<string, readonly string[]> = {
     'Gen 12',
     'Gen 13',
     'Gen 14',
+    'Xeon 5400 (G5)',
+    'Xeon E5 v1 (G8)',
+    'Xeon E5 v2 (G8)',
   ],
-  RAM_SIZE: ['2 GB', '4 GB', '8 GB', '16 GB', '32 GB'],
+  RAM_SIZE: [
+    '2 GB',
+    '4 GB',
+    '8 GB',
+    '16 GB',
+    '32 GB',
+    '8 GB ECC',
+    '16 GB ECC',
+    '32 GB ECC',
+    '64 GB ECC',
+    '128 GB ECC',
+  ],
   STORAGE: [
     '60GB SSD',
     '120GB SSD',
@@ -336,6 +498,11 @@ export const HARDWARE_PRESETS: Record<string, readonly string[]> = {
     '1TB HDD',
     '256GB SSD + 1TB HDD',
     '512GB SSD + 1TB HDD',
+    '300GB SAS',
+    '600GB SAS',
+    '900GB SAS',
+    '1.2TB SAS',
+    '2TB SAS',
   ],
   MOTHERBOARD: [
     'ASUS PRIME H610T2-CSM D4',
@@ -352,53 +519,16 @@ export const HARDWARE_PRESETS: Record<string, readonly string[]> = {
     'ECS BSWI-D',
     'sharevdi HK-BDW01',
     'AMI Aptio CRB',
-  ],
-
-  // Server Systems (HP ProLiant G5 & HP ProLiant G8 & Virtual Servers)
-  SERVER_CPU_TYPE: [
-    'Intel Xeon E5420',
-    'Intel Xeon E5450',
-    'Intel Xeon X5460',
-    'Intel Xeon E5-2620',
-    'Intel Xeon E5-2620 v2',
-    'Intel Xeon E5-2640 v2',
-    'Intel Xeon E5-2650',
-    'Intel Xeon E5-2650 v2',
-    'Intel Xeon E5-2670 v2',
-  ],
-  SERVER_CPU_SERIES: [
-    'Xeon 5400 (G5)',
-    'Xeon E5 v1 (G8)',
-    'Xeon E5 v2 (G8)',
-  ],
-  SERVER_RAM_SIZE: [
-    '8 GB ECC',
-    '16 GB ECC',
-    '32 GB ECC',
-    '64 GB ECC',
-    '128 GB ECC',
-  ],
-  SERVER_STORAGE: [
-    '300GB SAS',
-    '600GB SAS',
-    '900GB SAS',
-    '1.2TB SAS',
-    '2TB SAS',
-    '256GB SSD',
-    '512GB SSD',
-    '1TB SSD',
-  ],
-  SERVER_MOTHERBOARD: [
     'HP ProLiant G5 System Board',
     'HP ProLiant G8 System Board',
-    'Intel 440BX Desktop Reference Platform',
   ],
-
   CASE_NAME: [
     'Green Ava Plus',
     'Awest',
   ],
   MONITOR_SIZE: ['17"', '19"', '20"', '22"', '24"'],
+  TV_SIZE: ['32"', '40"', '43"', '50"', '55"', '65"', '75"'],
+  EXTERNAL_CAPACITY: ['32 GB', '64 GB', '128 GB', '256 GB', '512 GB', '1 TB', '2 TB', '4 TB', '5 TB', '8 TB', '12 TB', '16 TB'],
   UPS_RATING: ['650VA', '1000VA', '1500VA', '2000VA', '3000VA', '6KVA', '10KVA'],
 };
 
@@ -442,12 +572,33 @@ export const COMMON_FAULTS_BY_CATEGORY: Record<string, readonly string[]> = {
     'پرش تصویر یا خرابی کابل تصویر',
     'خرابی آداپتور / برد تغذیه',
   ],
+  'تلفن': [
+    'قطع شدن داخلی و عدم رجیستر روی سرور',
+    'قطع بوق خط تلفن یا نویز شدید',
+    'خرابی سیم گوشی، هندست یا کلیدهای شماره‌گیری',
+    'عدم دریافت برق PoE یا خرابی باتری پایه بی‌سیم',
+  ],
   'تلفن VoIP': [
     'قطع شدن داخلی و عدم رجیستر روی سرور',
     'خرابی سیم یا گوشی هندست',
     'عدم دریافت برق PoE از پورت شبکه',
   ],
-  'UPS': [
+  'موبایل و تبلت': [
+    'خرابی باتری یا سوکت شارژ',
+    'شکستگی یا عدم عملکرد تاچ و نمایشگر',
+    'کندی سیستم و نیاز به به‌روزرسانی نرم‌افزاری',
+  ],
+  'ذخیره‌ساز': [
+    'عدم شناسایی درایو توسط کامپیوتر یا شبکه',
+    'خرابی کابل اتصال یا آداپتور تغذیه',
+    'بدسکتور، خطای هارد یا کاهش سرعت خواندن و نوشتن',
+  ],
+  'نظارتی': [
+    'قطع تصویر دوربین یا عدم ضبط روی دستگاه NVR',
+    'خرابی آداپتور، کابل تصویر یا پورت HDMI',
+    'عدم شناسایی وب‌کم یا قطعی صدای میکروفن بی‌سیم',
+  ],
+  'یو‌پی‌اس': [
     'عدم نگهداری شارژ و خرابی باتری‌ها',
     'بوق ممتد خطا و هشدار بار اضافی',
     'روشن نشدن در زمان قطع برق',
@@ -461,7 +612,10 @@ export const COMMON_FAULTS_BY_CATEGORY: Record<string, readonly string[]> = {
 
 export function getCommonFaultsForCategory(category?: string): readonly string[] {
   if (!category) return COMMON_FAULTS_BY_CATEGORY['سایر'];
-  if (category === 'یو‌پی‌اس') return COMMON_FAULTS_BY_CATEGORY['UPS'];
+  if (category === 'UPS' || category === 'یو‌پی‌اس') return COMMON_FAULTS_BY_CATEGORY['یو‌پی‌اس'];
+  if (category === 'ذخیره‌سازی و درایو اکسترنال') return COMMON_FAULTS_BY_CATEGORY['ذخیره‌ساز'];
+  if (category === 'صوتی، تصویری و نظارتی') return COMMON_FAULTS_BY_CATEGORY['نظارتی'];
+  if (category === 'تلفن آنالوگ (رومیزی)') return COMMON_FAULTS_BY_CATEGORY['تلفن'];
   return COMMON_FAULTS_BY_CATEGORY[category] || COMMON_FAULTS_BY_CATEGORY['سایر'];
 }
 
@@ -474,28 +628,54 @@ export const COMMON_SOLUTIONS = [
   'تعویض باتری و کالیبراسیون انجام شد',
 ] as const;
 
+export function normalizeCategoryKey(category: string): string {
+  if (category === 'UPS') return 'یو‌پی‌اس';
+  if (category === 'ذخیره‌سازی و درایو اکسترنال') return 'ذخیره‌ساز';
+  if (category === 'صوتی، تصویری و نظارتی') return 'نظارتی';
+  if (category === 'تلفن VoIP' || category === 'تلفن آنالوگ (رومیزی)') return 'تلفن';
+  return category;
+}
+
 export function resolveBrandItemGroup(category: string, subType?: string): string {
-  const normCat = category === 'یو‌پی‌اس' ? 'UPS' : category;
-  if ((normCat === 'کامپیوتر' || normCat === 'تجهیزات شبکه') && subType === 'سرور') {
+  const normCat = normalizeCategoryKey(category);
+  const effectiveSub =
+    category === 'تلفن VoIP' && !subType
+      ? 'VoIP'
+      : subType;
+  if ((normCat === 'کامپیوتر' || normCat === 'تجهیزات شبکه') && effectiveSub === 'سرور') {
     return 'کامپیوتر | سرور';
   }
-  if (subType) {
-    const subKey = `${normCat} | ${subType}`;
+  if (effectiveSub) {
+    const subKey = `${normCat} | ${effectiveSub}`;
     if (BRANDS_BY_SUBTYPE[subKey]) return subKey;
   }
   return normCat || 'کامپیوتر';
 }
 
 export function resolveModelItemGroup(category: string, brand: string, subType?: string): string {
-  const normCat = category === 'یو‌پی‌اس' ? 'UPS' : category;
-  if ((normCat === 'کامپیوتر' || normCat === 'تجهیزات شبکه') && subType === 'سرور') {
+  const normCat = normalizeCategoryKey(category);
+  const effectiveSub =
+    category === 'تلفن VoIP' && !subType
+      ? 'VoIP'
+      : subType;
+  if ((normCat === 'کامپیوتر' || normCat === 'تجهیزات شبکه') && effectiveSub === 'سرور') {
     return `سرور | ${brand}`;
   }
-  if (normCat === 'کامپیوتر' && subType === 'کیس') {
-    return `کیس | ${brand}`;
+  if (normCat === 'کامپیوتر' && (effectiveSub === 'کیس' || effectiveSub === 'لپ‌تاپ')) {
+    return `${effectiveSub} | ${brand}`;
   }
-  if (normCat === 'تجهیزات شبکه' && subType) {
-    return `${subType} | ${brand}`;
+  if (normCat === 'اسکنر' && effectiveSub === 'اسکنر اثر انگشت') {
+    return `اسکنر اثر انگشت | ${brand}`;
+  }
+  if (
+    effectiveSub &&
+    (normCat === 'تجهیزات شبکه' ||
+      normCat === 'تلفن' ||
+      normCat === 'موبایل و تبلت' ||
+      normCat === 'ذخیره‌ساز' ||
+      normCat === 'نظارتی')
+  ) {
+    return `${effectiveSub} | ${brand}`;
   }
   if (normCat && brand) {
     return `${normCat} | ${brand}`;

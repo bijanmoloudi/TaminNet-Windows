@@ -94525,9 +94525,51 @@ var BRANDS_BY_CATEGORY = {
   "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631": ["Samsung", "LG", "MSI", "Univo"],
   "\u0686\u0627\u067E\u06AF\u0631": ["HP", "G&B", "Gplus"],
   "\u0627\u0633\u06A9\u0646\u0631": ["Kodak", "Avision"],
-  "\u062A\u0644\u0641\u0646 VoIP": ["Yealink", "Fanvil"],
   "\u0641\u06A9\u0633": ["Canon"],
-  "UPS": ["Faratel", "APC", "Pernik", "Hazhir Sanat", "Alef-Ba", "Master"],
+  "\u062A\u0644\u0641\u0646": ["Yealink", "Fanvil", "Panasonic", "Gigaset", "Alcatel", "VTech", "Siemens"],
+  "\u0645\u0648\u0628\u0627\u06CC\u0644 \u0648 \u062A\u0628\u0644\u062A": ["Samsung", "Apple", "Xiaomi", "Lenovo", "Huawei", "Nokia"],
+  "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632": [
+    "Western Digital",
+    "Seagate",
+    "ADATA",
+    "Toshiba",
+    "Silicon Power",
+    "Samsung",
+    "SanDisk",
+    "Kingston",
+    "Lexar",
+    "Transcend",
+    "ASUS",
+    "LG",
+    "Lite-On",
+    "HP",
+    "QNAP",
+    "Synology",
+    "Asustor"
+  ],
+  "\u0646\u0638\u0627\u0631\u062A\u06CC": [
+    "Hikvision",
+    "Dahua",
+    "Uniview",
+    "Tiandy",
+    "Axis",
+    "LG",
+    "Samsung",
+    "GPlus",
+    "Snowa",
+    "TCL",
+    "Sony",
+    "Logitech",
+    "A4Tech",
+    "Rapoo",
+    "Genius",
+    "Microsoft",
+    "Boya",
+    "Rode",
+    "Saramonic",
+    "Shure",
+    "DJI"
+  ],
   "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647": [
     "Cisco",
     "HP Aruba",
@@ -94543,10 +94585,6 @@ var BRANDS_BY_CATEGORY = {
     "Huawei",
     "UTel",
     "Zyxel",
-    "QNAP",
-    "Synology",
-    "WD",
-    "Asustor",
     "Grandstream",
     "NewRock",
     "Dinstar",
@@ -94559,8 +94597,7 @@ var BRANDS_BY_CATEGORY = {
     "Kaveh",
     "Nexans"
   ],
-  "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E": ["Lenovo", "HP", "Asus", "Dell", "Samsung", "Acer", "Apple", "Microsoft"],
-  "\u0633\u0627\u06CC\u0631": ["HP", "Samsung", "LG", "Sony", "Hikvision", "Dahua"],
+  "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633": ["Faratel", "APC", "Pernik", "Hazhir Sanat", "Alef-Ba", "Master"],
   "\u0645\u0627\u0648\u0633": ["Logitech", "Rapoo", "TSCO", "Farassoo", "Green", "A4Tech", "Genius", "HP", "Lenovo", "Microsoft", "Master Tech"],
   "\u06A9\u06CC\u0628\u0648\u0631\u062F": ["Logitech", "Rapoo", "TSCO", "Farassoo", "Green", "A4Tech", "Genius", "HP", "Lenovo", "Microsoft", "Master Tech"]
 };
@@ -94568,15 +94605,32 @@ var BRANDS_BY_SUBTYPE = {
   "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | \u062A\u06CC\u0646\u200C\u06A9\u0644\u0627\u06CC\u0646\u062A": ["Master Tech", "SimAva", "ThinAva", "Hatron", "HST", "Univo"],
   "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | \u0645\u06CC\u0646\u06CC\u200C\u06A9\u06CC\u0633": ["Master Tech", "SimAva", "ThinAva", "Hatron", "HST", "Univo"],
   "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | \u0622\u0644\u200C\u0627\u06CC\u0646\u200C\u0648\u0627\u0646": ["Master Tech", "SimAva", "ThinAva", "Hatron", "HST", "Univo"],
+  "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | \u0644\u067E\u200C\u062A\u0627\u067E": ["Lenovo", "HP", "Asus", "Dell", "Acer", "MSI", "Apple", "Microsoft"],
   "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | \u06A9\u06CC\u0633": ["Green", "Awest"],
   "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | \u0633\u0631\u0648\u0631": ["HP"],
+  "\u0627\u0633\u06A9\u0646\u0631 | \u0641\u06CC\u062F\u0631\u062F\u0627\u0631 \u067E\u0631\u0633\u0631\u0639\u062A": ["Kodak", "Avision"],
+  "\u0627\u0633\u06A9\u0646\u0631 | \u062A\u062E\u062A": ["Kodak", "Avision", "HP", "Canon", "Epson"],
+  "\u0627\u0633\u06A9\u0646\u0631 | \u067E\u0627\u0633\u067E\u0648\u0631\u062A \u0648 \u06A9\u0627\u0631\u062A": ["Kodak", "Avision", "Epson"],
+  "\u0627\u0633\u06A9\u0646\u0631 | \u0627\u0633\u06A9\u0646\u0631 \u0627\u062B\u0631 \u0627\u0646\u06AF\u0634\u062A": ["Suprema", "Futronic", "ZKTeco", "DigitalPersona", "SecuGen"],
+  "\u062A\u0644\u0641\u0646 | VoIP": ["Yealink", "Fanvil"],
+  "\u062A\u0644\u0641\u0646 | \u0622\u0646\u0627\u0644\u0648\u06AF \u0628\u0627\u0633\u06CC\u0645": ["Panasonic", "Gigaset", "Alcatel", "Siemens"],
+  "\u062A\u0644\u0641\u0646 | \u0622\u0646\u0627\u0644\u0648\u06AF \u0628\u06CC\u200C\u0633\u06CC\u0645": ["Panasonic", "Gigaset", "VTech", "Alcatel"],
+  "\u0645\u0648\u0628\u0627\u06CC\u0644 \u0648 \u062A\u0628\u0644\u062A | \u062A\u0628\u0644\u062A": ["Samsung", "Apple", "Lenovo", "Xiaomi", "Huawei", "Microsoft"],
+  "\u0645\u0648\u0628\u0627\u06CC\u0644 \u0648 \u062A\u0628\u0644\u062A | \u06AF\u0648\u0634\u06CC \u0645\u0648\u0628\u0627\u06CC\u0644": ["Samsung", "Xiaomi", "Apple", "Nokia", "Huawei"],
+  "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 | \u0647\u0627\u0631\u062F \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644": ["Western Digital", "Seagate", "ADATA", "Toshiba", "Silicon Power", "Samsung"],
+  "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 | \u0641\u0644\u0634 \u0645\u0645\u0648\u0631\u06CC": ["SanDisk", "Kingston", "Silicon Power", "ADATA", "Lexar", "Transcend", "HP"],
+  "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 | \u062F\u06CC\u200C\u0648\u06CC\u200C\u062F\u06CC \u0631\u0627\u06CC\u062A\u0631 \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644": ["ASUS", "LG", "Lite-On", "Transcend", "HP"],
+  "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 | NAS": ["QNAP", "Synology", "Western Digital", "Asustor"],
+  "\u0646\u0638\u0627\u0631\u062A\u06CC | \u062F\u0648\u0631\u0628\u06CC\u0646 \u0645\u062F\u0627\u0631\u0628\u0633\u062A\u0647": ["Hikvision", "Dahua", "Uniview", "Tiandy", "Axis"],
+  "\u0646\u0638\u0627\u0631\u062A\u06CC | NVR": ["Hikvision", "Dahua", "Uniview", "Tiandy"],
+  "\u0646\u0638\u0627\u0631\u062A\u06CC | \u062A\u0644\u0648\u06CC\u0632\u06CC\u0648\u0646": ["LG", "Samsung", "GPlus", "Snowa", "TCL", "Sony"],
+  "\u0646\u0638\u0627\u0631\u062A\u06CC | \u0648\u0628\u200C\u06A9\u0645": ["Logitech", "A4Tech", "Rapoo", "Genius", "Microsoft"],
+  "\u0646\u0638\u0627\u0631\u062A\u06CC | \u0645\u06CC\u06A9\u0631\u0648\u0641\u0646 \u0628\u06CC\u200C\u0633\u06CC\u0645": ["Boya", "Rode", "Saramonic", "Shure", "DJI"],
   "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0633\u0648\u0626\u06CC\u0686": ["Cisco", "HP Aruba", "MikroTik", "D-Link", "TP-Link", "Ubiquiti"],
   "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0631\u0648\u062A\u0631": ["MikroTik", "Cisco", "Ubiquiti", "TP-Link", "D-Link"],
-  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0633\u0631\u0648\u0631": ["HP"],
   "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0645\u0648\u062F\u0645": ["D-Link", "TP-Link", "Huawei", "UTel", "Cisco", "Zyxel"],
-  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 NAS": ["QNAP", "Synology", "WD", "Asustor"],
-  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0648\u06CC\u067E Gateway": ["Grandstream", "NewRock", "Dinstar", "Yeastar", "Cisco", "Sangoma"],
-  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | KVM \u0633\u0648\u06CC\u06CC\u0686": ["ATEN", "D-Link", "TP-Link", "TRENDnet", "UGREEN"],
+  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | VoIP Gateway": ["Grandstream", "NewRock", "Dinstar", "Yeastar", "Cisco", "Sangoma"],
+  "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | KVM Switch": ["ATEN", "D-Link", "TP-Link", "TRENDnet", "UGREEN"],
   "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0631\u06A9": ["HPix", "Kaveh", "Nexans"]
 };
 var MODELS_BY_GROUP = {
@@ -94590,9 +94644,9 @@ var MODELS_BY_GROUP = {
   // Cases
   "\u06A9\u06CC\u0633 | Green": ["Ava Plus"],
   "\u06A9\u06CC\u0633 | Awest": [],
-  // Servers (isolated from Thin Clients)
+  // Servers
   "\u0633\u0631\u0648\u0631 | HP": ["ProLiant G5", "ProLiant G8"],
-  // Monitors (sorted cleanly)
+  // Monitors
   "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | Samsung": [
     "N1750",
     "E1945 NX Plus",
@@ -94616,7 +94670,7 @@ var MODELS_BY_GROUP = {
     "PRO MP252 (3PC4)"
   ],
   "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631 | Univo": ["UM2421"],
-  // Printers (sorted cleanly)
+  // Printers
   "\u0686\u0627\u067E\u06AF\u0631 | HP": [
     "LaserJet P2014",
     "LaserJet P2015",
@@ -94630,20 +94684,92 @@ var MODELS_BY_GROUP = {
   ],
   "\u0686\u0627\u067E\u06AF\u0631 | G&B": ["1402DN"],
   "\u0686\u0627\u067E\u06AF\u0631 | Gplus": ["G123DN"],
-  // Scanners (sorted cleanly)
+  // Scanners
   "\u0627\u0633\u06A9\u0646\u0631 | Kodak": ["i2600", "i2620"],
   "\u0627\u0633\u06A9\u0646\u0631 | Avision": ["AD230", "AD240", "AD250", "AD340", "AD345", "AD545", "AD570", "AV332U"],
-  // VoIP Phones (sorted cleanly)
-  "\u062A\u0644\u0641\u0646 VoIP | Yealink": ["T19", "T21E2", "T21P E2", "T30", "T31"],
-  "\u062A\u0644\u0641\u0646 VoIP | Fanvil": ["X3SG Lite"],
+  "\u0627\u0633\u06A9\u0646\u0631 \u0627\u062B\u0631 \u0627\u0646\u06AF\u0634\u062A | Suprema": ["BioMini Plus 2", "BioMini Slim 2", "BioMini Slim 3"],
+  "\u0627\u0633\u06A9\u0646\u0631 \u0627\u062B\u0631 \u0627\u0646\u06AF\u0634\u062A | Futronic": ["FS80H", "FS88H", "FS82H"],
+  "\u0627\u0633\u06A9\u0646\u0631 \u0627\u062B\u0631 \u0627\u0646\u06AF\u0634\u062A | ZKTeco": ["SLK20R", "ZK9500", "ZK4500"],
+  "\u0627\u0633\u06A9\u0646\u0631 \u0627\u062B\u0631 \u0627\u0646\u06AF\u0634\u062A | DigitalPersona": ["U.are.U 4500", "U.are.U 5300"],
+  "\u0627\u0633\u06A9\u0646\u0631 \u0627\u062B\u0631 \u0627\u0646\u06AF\u0634\u062A | SecuGen": ["Hamster Pro 20", "Hamster Plus"],
   // Fax
   "\u0641\u06A9\u0633 | Canon": ["MF4870dn"],
-  // UPS
-  "UPS | Faratel": ["SDC1000", "SDC1500", "SDC2000", "DSS3000", "SST1000", "SP650"],
-  "UPS | APC": ["Back-UPS 1100VA", "Back-UPS 1400VA", "Smart-UPS 1500VA", "Smart-UPS 3000VA"],
-  "UPS | Pernik": ["PR1000", "PR1500", "PR2000", "PR3000 Online"],
-  "UPS | Hazhir Sanat": ["HS-1000", "HS-2000", "HS-3000 Online"],
-  "UPS | Alef-Ba": ["AB-1000", "AB-2000", "AB-3000"],
+  // Phones (unified category: VoIP, Analog Wired, Analog Cordless)
+  "VoIP | Yealink": ["T19", "T21E2", "T21P E2", "T30", "T31"],
+  "VoIP | Fanvil": ["X3SG Lite"],
+  "\u0622\u0646\u0627\u0644\u0648\u06AF \u0628\u0627\u0633\u06CC\u0645 | Panasonic": ["KX-TS500", "KX-TSC11", "KX-T7703", "KX-T7730"],
+  "\u0622\u0646\u0627\u0644\u0648\u06AF \u0628\u0627\u0633\u06CC\u0645 | Gigaset": ["DA610", "DA710"],
+  "\u0622\u0646\u0627\u0644\u0648\u06AF \u0628\u0627\u0633\u06CC\u0645 | Alcatel": ["T26", "T56", "T76"],
+  "\u0622\u0646\u0627\u0644\u0648\u06AF \u0628\u0627\u0633\u06CC\u0645 | Siemens": ["Euroset 5020"],
+  "\u0622\u0646\u0627\u0644\u0648\u06AF \u0628\u06CC\u200C\u0633\u06CC\u0645 | Panasonic": ["KX-TG3711", "KX-TG6811", "KX-TG1611"],
+  "\u0622\u0646\u0627\u0644\u0648\u06AF \u0628\u06CC\u200C\u0633\u06CC\u0645 | Gigaset": ["A170", "A270", "A120"],
+  "\u0622\u0646\u0627\u0644\u0648\u06AF \u0628\u06CC\u200C\u0633\u06CC\u0645 | VTech": ["LS1000", "ES2310"],
+  "\u0622\u0646\u0627\u0644\u0648\u06AF \u0628\u06CC\u200C\u0633\u06CC\u0645 | Alcatel": ["S250", "E260"],
+  // Laptops (under Computer category)
+  "\u0644\u067E\u200C\u062A\u0627\u067E | Lenovo": ["ThinkPad E14", "ThinkPad E15", "ThinkPad T14", "IdeaPad 3", "V15 G3"],
+  "\u0644\u067E\u200C\u062A\u0627\u067E | HP": ["ProBook 450 G8", "ProBook 450 G9", "EliteBook 840 G8", "250 G8"],
+  "\u0644\u067E\u200C\u062A\u0627\u067E | Asus": ["ExpertBook B1", "VivoBook 15", "ZenBook 14"],
+  "\u0644\u067E\u200C\u062A\u0627\u067E | Dell": ["Latitude 3520", "Latitude 5420", "Vostro 3510"],
+  "\u0644\u067E\u200C\u062A\u0627\u067E | Acer": ["Aspire 5", "TravelMate P2", "Extensa 15"],
+  "\u0644\u067E\u200C\u062A\u0627\u067E | MSI": ["Modern 14", "Modern 15", "Summit E14"],
+  "\u0644\u067E\u200C\u062A\u0627\u067E | Apple": ["MacBook Air M2", "MacBook Pro 14"],
+  // Mobile & Tablet
+  "\u062A\u0628\u0644\u062A | Samsung": ["Galaxy Tab A8", "Galaxy Tab A9+", "Galaxy Tab S9 FE", "Galaxy Tab Active4 Pro"],
+  "\u062A\u0628\u0644\u062A | Apple": ["iPad 10th Gen", "iPad Air", "iPad Pro 11"],
+  "\u062A\u0628\u0644\u062A | Lenovo": ["Tab M10 Plus", "Tab P11"],
+  "\u062A\u0628\u0644\u062A | Xiaomi": ["Redmi Pad SE", "Xiaomi Pad 6"],
+  "\u062A\u0628\u0644\u062A | Huawei": ["MatePad 11", "MatePad SE"],
+  "\u06AF\u0648\u0634\u06CC \u0645\u0648\u0628\u0627\u06CC\u0644 | Samsung": ["Galaxy A15", "Galaxy A25", "Galaxy A35", "Galaxy A55", "Galaxy S24"],
+  "\u06AF\u0648\u0634\u06CC \u0645\u0648\u0628\u0627\u06CC\u0644 | Xiaomi": ["Redmi Note 13", "Redmi 13C", "Poco X6"],
+  "\u06AF\u0648\u0634\u06CC \u0645\u0648\u0628\u0627\u06CC\u0644 | Apple": ["iPhone 13", "iPhone 14", "iPhone 15"],
+  "\u06AF\u0648\u0634\u06CC \u0645\u0648\u0628\u0627\u06CC\u0644 | Nokia": ["Nokia 105", "Nokia 106", "Nokia G21"],
+  // Storage (External HDD, Flash, External DVD, NAS)
+  "\u0647\u0627\u0631\u062F \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644 | Western Digital": ["My Passport", "Elements Portable", "My Book Desktop"],
+  "\u0647\u0627\u0631\u062F \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644 | Seagate": ["Expansion Portable", "Backup Plus Slim", "One Touch"],
+  "\u0647\u0627\u0631\u062F \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644 | ADATA": ["HD710 Pro", "HD720", "HV300", "HD680"],
+  "\u0647\u0627\u0631\u062F \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644 | Toshiba": ["Canvio Basics", "Canvio Ready", "Canvio Advance"],
+  "\u0647\u0627\u0631\u062F \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644 | Silicon Power": ["Armor A60", "Armor A80", "Stream S03"],
+  "\u0647\u0627\u0631\u062F \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644 | Samsung": ["T7 Portable SSD", "T7 Shield"],
+  "\u0641\u0644\u0634 \u0645\u0645\u0648\u0631\u06CC | SanDisk": ["Ultra Flair USB 3.0", "Cruzer Blade", "Ultra Dual Drive"],
+  "\u0641\u0644\u0634 \u0645\u0645\u0648\u0631\u06CC | Kingston": ["DataTraveler Exodia", "DataTraveler Kyson", "DataTraveler Max"],
+  "\u0641\u0644\u0634 \u0645\u0645\u0648\u0631\u06CC | Silicon Power": ["Blaze B02", "Marvel M01", "Ultima U05"],
+  "\u0641\u0644\u0634 \u0645\u0645\u0648\u0631\u06CC | ADATA": ["UV128", "UV150", "C008"],
+  "\u0641\u0644\u0634 \u0645\u0645\u0648\u0631\u06CC | Lexar": ["JumpDrive V40", "JumpDrive S80"],
+  "\u0641\u0644\u0634 \u0645\u0645\u0648\u0631\u06CC | Transcend": ["JetFlash 790", "JetFlash 700"],
+  "\u062F\u06CC\u200C\u0648\u06CC\u200C\u062F\u06CC \u0631\u0627\u06CC\u062A\u0631 \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644 | ASUS": ["ZenDrive U7M", "ZenDrive U9M", "SDRW-08D2S-U Lite"],
+  "\u062F\u06CC\u200C\u0648\u06CC\u200C\u062F\u06CC \u0631\u0627\u06CC\u062A\u0631 \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644 | LG": ["GP65NB60", "GP57EB40"],
+  "\u062F\u06CC\u200C\u0648\u06CC\u200C\u062F\u06CC \u0631\u0627\u06CC\u062A\u0631 \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644 | Lite-On": ["eBAU108", "eTAU108"],
+  "\u062F\u06CC\u200C\u0648\u06CC\u200C\u062F\u06CC \u0631\u0627\u06CC\u062A\u0631 \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644 | Transcend": ["TS8XDVDS-K"],
+  "NAS | QNAP": ["TS-233", "TS-431P3", "TS-453D", "TS-464", "TS-664", "TS-873A"],
+  "NAS | Synology": ["DS220+", "DS224+", "DS423+", "DS920+", "DS923+", "RS822+"],
+  "NAS | Western Digital": ["My Cloud EX2 Ultra", "My Cloud PR4100", "My Cloud EX4100"],
+  "NAS | Asustor": ["Drivestor 2 AS1102T", "Lockerstor 4 AS6604T", "Nimbustor 4 AS5304T"],
+  // Surveillance & AV (CCTV, NVR, TV, Webcam, Wireless Mic)
+  "\u062F\u0648\u0631\u0628\u06CC\u0646 \u0645\u062F\u0627\u0631\u0628\u0633\u062A\u0647 | Hikvision": ["DS-2CD1023G0E-I", "DS-2CD1123G0E-I", "DS-2CD1043G2-I", "DS-2CE16D0T-EXIPF"],
+  "\u062F\u0648\u0631\u0628\u06CC\u0646 \u0645\u062F\u0627\u0631\u0628\u0633\u062A\u0647 | Dahua": ["IPC-HFW1230S", "IPC-HDW1230S", "IPC-HFW2431S", "HAC-B1A21P"],
+  "\u062F\u0648\u0631\u0628\u06CC\u0646 \u0645\u062F\u0627\u0631\u0628\u0633\u062A\u0647 | Uniview": ["IPC2122LR3", "IPC3612LR3", "IPC2124LR3"],
+  "\u062F\u0648\u0631\u0628\u06CC\u0646 \u0645\u062F\u0627\u0631\u0628\u0633\u062A\u0647 | Tiandy": ["TC-C321N", "TC-C34QN"],
+  "\u062F\u0648\u0631\u0628\u06CC\u0646 \u0645\u062F\u0627\u0631\u0628\u0633\u062A\u0647 | Axis": ["M1065-LW", "P3245-LV"],
+  "NVR | Hikvision": ["DS-7608NI-K2", "DS-7616NI-K2", "DS-7616NXI-K2", "DS-7732NI-K4"],
+  "NVR | Dahua": ["NVR2108HS-4KS2", "NVR4116HS-4KS2/L", "NVR4216-4KS2/L", "NVR5232-4KS2"],
+  "NVR | Uniview": ["NVR301-08S3", "NVR302-16S2", "NVR304-32E2"],
+  "NVR | Tiandy": ["TC-R3108", "TC-R3216", "TC-R3432"],
+  "\u062A\u0644\u0648\u06CC\u0632\u06CC\u0648\u0646 | LG": ["43UQ75", "50UQ75", "55UQ75", "43LM6300"],
+  "\u062A\u0644\u0648\u06CC\u0632\u06CC\u0648\u0646 | Samsung": ["43CU7000", "50CU7000", "55CU7000", "43T5300"],
+  "\u062A\u0644\u0648\u06CC\u0632\u06CC\u0648\u0646 | GPlus": ["GTV-43LU722N", "GTV-50LU722N", "GTV-55LU722N"],
+  "\u062A\u0644\u0648\u06CC\u0632\u06CC\u0648\u0646 | Snowa": ["SSD-43SA620U", "SSD-50SA620U", "SSD-55SA620U"],
+  "\u062A\u0644\u0648\u06CC\u0632\u06CC\u0648\u0646 | TCL": ["43P635", "50P635", "55P635"],
+  "\u062A\u0644\u0648\u06CC\u0632\u06CC\u0648\u0646 | Sony": ["KD-43X75K", "KD-55X75K"],
+  "\u0648\u0628\u200C\u06A9\u0645 | Logitech": ["C270 HD", "C505 HD", "C920 Pro HD", "C922 Pro", "Brio 4K"],
+  "\u0648\u0628\u200C\u06A9\u0645 | A4Tech": ["PK-910H", "PK-925H", "PK-635G"],
+  "\u0648\u0628\u200C\u06A9\u0645 | Rapoo": ["C200", "C260", "C280"],
+  "\u0648\u0628\u200C\u06A9\u0645 | Genius": ["FaceCam 1000X", "QCam 6000"],
+  "\u0648\u0628\u200C\u06A9\u0645 | Microsoft": ["LifeCam HD-3000", "LifeCam Studio"],
+  "\u0645\u06CC\u06A9\u0631\u0648\u0641\u0646 \u0628\u06CC\u200C\u0633\u06CC\u0645 | Boya": ["BY-WM4 Pro", "BY-XM6-S2", "BY-V20", "BOYALINK"],
+  "\u0645\u06CC\u06A9\u0631\u0648\u0641\u0646 \u0628\u06CC\u200C\u0633\u06CC\u0645 | Rode": ["Wireless GO II", "Wireless ME", "Wireless PRO"],
+  "\u0645\u06CC\u06A9\u0631\u0648\u0641\u0646 \u0628\u06CC\u200C\u0633\u06CC\u0645 | Saramonic": ["Blink 500 Pro B2", "Blink 500 B2+", "UwMic9S"],
+  "\u0645\u06CC\u06A9\u0631\u0648\u0641\u0646 \u0628\u06CC\u200C\u0633\u06CC\u0645 | Shure": ["BLX24/SM58", "SLXD24/SM58"],
+  "\u0645\u06CC\u06A9\u0631\u0648\u0641\u0646 \u0628\u06CC\u200C\u0633\u06CC\u0645 | DJI": ["DJI Mic 2", "DJI Mic Mini"],
   // Network Equipment by SubType + Brand
   "\u0633\u0648\u0626\u06CC\u0686 | Cisco": ["Catalyst 2960-X 24P", "Catalyst 2960-X 48P", "Catalyst 9200L-24P", "SG350-28"],
   "\u0633\u0648\u0626\u06CC\u0686 | HP Aruba": ["Aruba 2530-24G", "Aruba 2930F-24G", "Instant On 1930 24G"],
@@ -94662,31 +94788,26 @@ var MODELS_BY_GROUP = {
   "\u0645\u0648\u062F\u0645 | UTel": ["V304F VDSL", "A304", "L443 4G"],
   "\u0645\u0648\u062F\u0645 | Cisco": ["887VA", "897VA"],
   "\u0645\u0648\u062F\u0645 | Zyxel": ["VMG1312-T20B", "AMG1202", "LTE3301"],
-  "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 NAS | QNAP": ["TS-233", "TS-431P3", "TS-453D", "TS-464", "TS-664", "TS-873A"],
-  "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 NAS | Synology": ["DS220+", "DS224+", "DS423+", "DS920+", "DS923+", "RS822+"],
-  "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 NAS | WD": ["My Cloud EX2 Ultra", "My Cloud PR4100", "My Cloud EX4100"],
-  "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 NAS | Asustor": ["Drivestor 2 AS1102T", "Lockerstor 4 AS6604T", "Nimbustor 4 AS5304T"],
-  "\u0648\u06CC\u067E Gateway | Grandstream": ["GXW4104 4-FXO", "GXW4108 8-FXO", "GXW4216 16-FXS", "HT814", "HT818"],
-  "\u0648\u06CC\u067E Gateway | NewRock": ["MX8G", "MX60E", "OM20G", "HX4G"],
-  "\u0648\u06CC\u067E Gateway | Dinstar": ["DAG1000-4O", "DAG1000-8O", "DAG2000-16S", "DAG2000-24S"],
-  "\u0648\u06CC\u067E Gateway | Yeastar": ["TA410 4-FXO", "TA810 8-FXO", "TA800 8-FXS", "TG400"],
-  "\u0648\u06CC\u067E Gateway | Cisco": ["VG204XM", "VG224", "SPA8000"],
-  "\u0648\u06CC\u067E Gateway | Sangoma": ["Vega 60G 4-FXO", "Vega 60G 8-FXO", "Vega 100G"],
-  "KVM \u0633\u0648\u06CC\u06CC\u0686 | ATEN": ["CS1308 8-Port", "CS1316 16-Port", "CS1708A", "CL1008M Rack LCD", "CS62US"],
-  "KVM \u0633\u0648\u06CC\u06CC\u0686 | D-Link": ["KVM-440 8-Port", "KVM-450 16-Port", "KVM-221"],
-  "KVM \u0633\u0648\u06CC\u06CC\u0686 | TP-Link": ["TL-KVM202", "TL-KVM402"],
-  "KVM \u0633\u0648\u06CC\u06CC\u0686 | TRENDnet": ["TK-803R 8-Port", "TK-1603R 16-Port", "TK-207K"],
-  "KVM \u0633\u0648\u06CC\u06CC\u0686 | UGREEN": ["CM206", "CM194", "CM293"],
+  "VoIP Gateway | Grandstream": ["GXW4104 4-FXO", "GXW4108 8-FXO", "GXW4216 16-FXS", "HT814", "HT818"],
+  "VoIP Gateway | NewRock": ["MX8G", "MX60E", "OM20G", "HX4G"],
+  "VoIP Gateway | Dinstar": ["DAG1000-4O", "DAG1000-8O", "DAG2000-16S", "DAG2000-24S"],
+  "VoIP Gateway | Yeastar": ["TA410 4-FXO", "TA810 8-FXO", "TA800 8-FXS", "TG400"],
+  "VoIP Gateway | Cisco": ["VG204XM", "VG224", "SPA8000"],
+  "VoIP Gateway | Sangoma": ["Vega 60G 4-FXO", "Vega 60G 8-FXO", "Vega 100G"],
+  "KVM Switch | ATEN": ["CS1308 8-Port", "CS1316 16-Port", "CS1708A", "CL1008M Rack LCD", "CS62US"],
+  "KVM Switch | D-Link": ["KVM-440 8-Port", "KVM-450 16-Port", "KVM-221"],
+  "KVM Switch | TP-Link": ["TL-KVM202", "TL-KVM402"],
+  "KVM Switch | TRENDnet": ["TK-803R 8-Port", "TK-1603R 16-Port", "TK-207K"],
+  "KVM Switch | UGREEN": ["CM206", "CM194", "CM293"],
   "\u0631\u06A9 | HPix": ["Rack 42U", "Rack 27U", "Rack 12U Wall", "Rack 9U Wall"],
   "\u0631\u06A9 | Kaveh": ["Rack 42U", "Rack 27U", "Rack 12U"],
   "\u0631\u06A9 | Nexans": ["Rack 42U", "Rack 24U", "Rack 9U"],
-  // Tablet & Laptop
-  "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E | Lenovo": ["ThinkPad E14", "ThinkPad E15", "ThinkPad T14", "IdeaPad 3", "V15 G3"],
-  "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E | HP": ["ProBook 450 G8", "ProBook 450 G9", "EliteBook 840 G8", "250 G8"],
-  "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E | Asus": ["ExpertBook B1", "VivoBook 15", "ZenBook 14"],
-  "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E | Dell": ["Latitude 3520", "Latitude 5420", "Vostro 3510"],
-  "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E | Samsung": ["Galaxy Tab A8", "Galaxy Tab S9 FE", "Galaxy Tab Active4 Pro"],
-  "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E | Acer": ["Aspire 5", "TravelMate P2", "Extensa 15"],
+  // UPS (یو‌پی‌اس)
+  "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633 | Faratel": ["SDC1000", "SDC1500", "SDC2000", "DSS3000", "SST1000", "SP650"],
+  "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633 | APC": ["Back-UPS 1100VA", "Back-UPS 1400VA", "Smart-UPS 1500VA", "Smart-UPS 3000VA"],
+  "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633 | Pernik": ["PR1000", "PR1500", "PR2000", "PR3000 Online"],
+  "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633 | Hazhir Sanat": ["HS-1000", "HS-2000", "HS-3000 Online"],
+  "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633 | Alef-Ba": ["AB-1000", "AB-2000", "AB-3000"],
   // Cartridges matched directly to the branch's exact printers & Canon MF4870dn fax (v1.6)
   "\u06A9\u0627\u0631\u062A\u0631\u06CC\u062C": [
     "HP 05A (CE505A)",
@@ -94705,7 +94826,6 @@ var MODELS_BY_GROUP = {
   ]
 };
 var HARDWARE_PRESETS = {
-  // User / Client Systems (based on Yazd branch fleet)
   CPU_TYPE: [
     "Intel Celeron J1900",
     "Intel Celeron J3160",
@@ -94719,7 +94839,16 @@ var HARDWARE_PRESETS = {
     "Intel Core i5-12400",
     "Intel Core i5-1335U",
     "Intel Core i5-13400",
-    "Intel Core i5-14400"
+    "Intel Core i5-14400",
+    "Intel Xeon E5420",
+    "Intel Xeon E5450",
+    "Intel Xeon X5460",
+    "Intel Xeon E5-2620",
+    "Intel Xeon E5-2620 v2",
+    "Intel Xeon E5-2640 v2",
+    "Intel Xeon E5-2650",
+    "Intel Xeon E5-2650 v2",
+    "Intel Xeon E5-2670 v2"
   ],
   CPU_SERIES: [
     "J-Series (Thin Client)",
@@ -94730,9 +94859,23 @@ var HARDWARE_PRESETS = {
     "Gen 9",
     "Gen 12",
     "Gen 13",
-    "Gen 14"
+    "Gen 14",
+    "Xeon 5400 (G5)",
+    "Xeon E5 v1 (G8)",
+    "Xeon E5 v2 (G8)"
   ],
-  RAM_SIZE: ["2 GB", "4 GB", "8 GB", "16 GB", "32 GB"],
+  RAM_SIZE: [
+    "2 GB",
+    "4 GB",
+    "8 GB",
+    "16 GB",
+    "32 GB",
+    "8 GB ECC",
+    "16 GB ECC",
+    "32 GB ECC",
+    "64 GB ECC",
+    "128 GB ECC"
+  ],
   STORAGE: [
     "60GB SSD",
     "120GB SSD",
@@ -94743,7 +94886,12 @@ var HARDWARE_PRESETS = {
     "500GB HDD",
     "1TB HDD",
     "256GB SSD + 1TB HDD",
-    "512GB SSD + 1TB HDD"
+    "512GB SSD + 1TB HDD",
+    "300GB SAS",
+    "600GB SAS",
+    "900GB SAS",
+    "1.2TB SAS",
+    "2TB SAS"
   ],
   MOTHERBOARD: [
     "ASUS PRIME H610T2-CSM D4",
@@ -94759,75 +94907,52 @@ var HARDWARE_PRESETS = {
     "JETWAY NLBT-I Series",
     "ECS BSWI-D",
     "sharevdi HK-BDW01",
-    "AMI Aptio CRB"
-  ],
-  // Server Systems (HP ProLiant G5 & HP ProLiant G8 & Virtual Servers)
-  SERVER_CPU_TYPE: [
-    "Intel Xeon E5420",
-    "Intel Xeon E5450",
-    "Intel Xeon X5460",
-    "Intel Xeon E5-2620",
-    "Intel Xeon E5-2620 v2",
-    "Intel Xeon E5-2640 v2",
-    "Intel Xeon E5-2650",
-    "Intel Xeon E5-2650 v2",
-    "Intel Xeon E5-2670 v2"
-  ],
-  SERVER_CPU_SERIES: [
-    "Xeon 5400 (G5)",
-    "Xeon E5 v1 (G8)",
-    "Xeon E5 v2 (G8)"
-  ],
-  SERVER_RAM_SIZE: [
-    "8 GB ECC",
-    "16 GB ECC",
-    "32 GB ECC",
-    "64 GB ECC",
-    "128 GB ECC"
-  ],
-  SERVER_STORAGE: [
-    "300GB SAS",
-    "600GB SAS",
-    "900GB SAS",
-    "1.2TB SAS",
-    "2TB SAS",
-    "256GB SSD",
-    "512GB SSD",
-    "1TB SSD"
-  ],
-  SERVER_MOTHERBOARD: [
+    "AMI Aptio CRB",
     "HP ProLiant G5 System Board",
-    "HP ProLiant G8 System Board",
-    "Intel 440BX Desktop Reference Platform"
+    "HP ProLiant G8 System Board"
   ],
   CASE_NAME: [
     "Green Ava Plus",
     "Awest"
   ],
   MONITOR_SIZE: ['17"', '19"', '20"', '22"', '24"'],
+  TV_SIZE: ['32"', '40"', '43"', '50"', '55"', '65"', '75"'],
+  EXTERNAL_CAPACITY: ["32 GB", "64 GB", "128 GB", "256 GB", "512 GB", "1 TB", "2 TB", "4 TB", "5 TB", "8 TB", "12 TB", "16 TB"],
   UPS_RATING: ["650VA", "1000VA", "1500VA", "2000VA", "3000VA", "6KVA", "10KVA"]
 };
+function normalizeCategoryKey(category) {
+  if (category === "UPS") return "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633";
+  if (category === "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632\u06CC \u0648 \u062F\u0631\u0627\u06CC\u0648 \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644") return "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632";
+  if (category === "\u0635\u0648\u062A\u06CC\u060C \u062A\u0635\u0648\u06CC\u0631\u06CC \u0648 \u0646\u0638\u0627\u0631\u062A\u06CC") return "\u0646\u0638\u0627\u0631\u062A\u06CC";
+  if (category === "\u062A\u0644\u0641\u0646 VoIP" || category === "\u062A\u0644\u0641\u0646 \u0622\u0646\u0627\u0644\u0648\u06AF (\u0631\u0648\u0645\u06CC\u0632\u06CC)") return "\u062A\u0644\u0641\u0646";
+  return category;
+}
 function resolveBrandItemGroup(category, subType) {
-  const normCat = category === "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633" ? "UPS" : category;
-  if ((normCat === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" || normCat === "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647") && subType === "\u0633\u0631\u0648\u0631") {
+  const normCat = normalizeCategoryKey(category);
+  const effectiveSub = category === "\u062A\u0644\u0641\u0646 VoIP" && !subType ? "VoIP" : subType;
+  if ((normCat === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" || normCat === "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647") && effectiveSub === "\u0633\u0631\u0648\u0631") {
     return "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631 | \u0633\u0631\u0648\u0631";
   }
-  if (subType) {
-    const subKey = `${normCat} | ${subType}`;
+  if (effectiveSub) {
+    const subKey = `${normCat} | ${effectiveSub}`;
     if (BRANDS_BY_SUBTYPE[subKey]) return subKey;
   }
   return normCat || "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631";
 }
 function resolveModelItemGroup(category, brand, subType) {
-  const normCat = category === "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633" ? "UPS" : category;
-  if ((normCat === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" || normCat === "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647") && subType === "\u0633\u0631\u0648\u0631") {
+  const normCat = normalizeCategoryKey(category);
+  const effectiveSub = category === "\u062A\u0644\u0641\u0646 VoIP" && !subType ? "VoIP" : subType;
+  if ((normCat === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" || normCat === "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647") && effectiveSub === "\u0633\u0631\u0648\u0631") {
     return `\u0633\u0631\u0648\u0631 | ${brand}`;
   }
-  if (normCat === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" && subType === "\u06A9\u06CC\u0633") {
-    return `\u06A9\u06CC\u0633 | ${brand}`;
+  if (normCat === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" && (effectiveSub === "\u06A9\u06CC\u0633" || effectiveSub === "\u0644\u067E\u200C\u062A\u0627\u067E")) {
+    return `${effectiveSub} | ${brand}`;
   }
-  if (normCat === "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647" && subType) {
-    return `${subType} | ${brand}`;
+  if (normCat === "\u0627\u0633\u06A9\u0646\u0631" && effectiveSub === "\u0627\u0633\u06A9\u0646\u0631 \u0627\u062B\u0631 \u0627\u0646\u06AF\u0634\u062A") {
+    return `\u0627\u0633\u06A9\u0646\u0631 \u0627\u062B\u0631 \u0627\u0646\u06AF\u0634\u062A | ${brand}`;
+  }
+  if (effectiveSub && (normCat === "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647" || normCat === "\u062A\u0644\u0641\u0646" || normCat === "\u0645\u0648\u0628\u0627\u06CC\u0644 \u0648 \u062A\u0628\u0644\u062A" || normCat === "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632" || normCat === "\u0646\u0638\u0627\u0631\u062A\u06CC")) {
+    return `${effectiveSub} | ${brand}`;
   }
   if (normCat && brand) {
     return `${normCat} | ${brand}`;
@@ -94988,22 +95113,22 @@ var SqlJsAdapter = class {
 };
 var db = new SqlJsAdapter();
 var STANDARD_LOCATIONS = [
-  { name: "\u0631\u06CC\u0627\u0633\u062A \u0634\u0639\u0628\u0647", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
-  { name: "\u0645\u0639\u0627\u0648\u0646\u062A \u0634\u0639\u0628\u0647", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
-  { name: "\u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
-  { name: "\u0627\u062A\u0627\u0642 \u0633\u0631\u0648\u0631", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
-  { name: "\u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
-  { name: "\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC \u0648 \u062D\u0633\u0627\u0628\u200C\u0647\u0627\u06CC \u0627\u0646\u0641\u0631\u0627\u062F\u06CC", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
-  { name: "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
-  { name: "\u0645\u0633\u062A\u0645\u0631\u06CC\u200C\u0647\u0627", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
-  { name: "\u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
-  { name: "\u0628\u0627\u0632\u0631\u0633\u06CC \u06A9\u0627\u0631\u06AF\u0627\u0647\u200C\u0647\u0627", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
-  { name: "\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
-  { name: "\u0627\u062F\u0627\u0631\u06CC \u0648 \u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
-  { name: "\u0628\u0627\u06CC\u06AF\u0627\u0646\u06CC \u0648 \u0627\u0633\u0646\u0627\u062F", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
-  { name: "\u0627\u062A\u0627\u0642 \u0628\u0631\u0642", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0 },
-  { name: "\u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 1 },
-  { name: "\u0627\u0646\u0628\u0627\u0631 \u0631\u0627\u06A9\u062F \u0648 \u0627\u0633\u0642\u0627\u0637", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 1 }
+  { name: "\u0631\u06CC\u0627\u0633\u062A \u0634\u0639\u0628\u0647", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0, locationType: "PERSONNEL" },
+  { name: "\u0645\u0639\u0627\u0648\u0646\u062A \u0634\u0639\u0628\u0647", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0, locationType: "PERSONNEL" },
+  { name: "\u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0, locationType: "PERSONNEL" },
+  { name: "\u0627\u062A\u0627\u0642 \u0633\u0631\u0648\u0631", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0, locationType: "TECHNICAL" },
+  { name: "\u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0, locationType: "PERSONNEL" },
+  { name: "\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC \u0648 \u062D\u0633\u0627\u0628\u200C\u0647\u0627\u06CC \u0627\u0646\u0641\u0631\u0627\u062F\u06CC", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0, locationType: "PERSONNEL" },
+  { name: "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0, locationType: "PERSONNEL" },
+  { name: "\u0645\u0633\u062A\u0645\u0631\u06CC\u200C\u0647\u0627", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0, locationType: "PERSONNEL" },
+  { name: "\u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0, locationType: "PERSONNEL" },
+  { name: "\u0628\u0627\u0632\u0631\u0633\u06CC \u06A9\u0627\u0631\u06AF\u0627\u0647\u200C\u0647\u0627", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0, locationType: "PERSONNEL" },
+  { name: "\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0, locationType: "PERSONNEL" },
+  { name: "\u0627\u062F\u0627\u0631\u06CC \u0648 \u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0, locationType: "PERSONNEL" },
+  { name: "\u0628\u0627\u06CC\u06AF\u0627\u0646\u06CC \u0648 \u0627\u0633\u0646\u0627\u062F", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0, locationType: "PERSONNEL" },
+  { name: "\u0627\u062A\u0627\u0642 \u0628\u0631\u0642", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0, locationType: "TECHNICAL" },
+  { name: "\u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 1, locationType: "STORAGE" },
+  { name: "\u0627\u0646\u0628\u0627\u0631 \u0631\u0627\u06A9\u062F \u0648 \u0627\u0633\u0642\u0627\u0637", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 1, locationType: "STORAGE" }
 ];
 var DEFAULT_PATCH_PANELS = ["A", "B", "C", "D", "E", "F"];
 function buildDefaultConfigOptions() {
@@ -95042,8 +95167,8 @@ function buildDefaultConfigOptions() {
     ["\u0645\u062F\u06CC\u0631\u06CC\u062A \u0648 \u0633\u0631\u067E\u0631\u0633\u062A\u06CC", "\u0645\u0639\u0627\u0648\u0646 \u0634\u0639\u0628\u0647"],
     ["\u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A"],
     ["\u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A"],
-    ["\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0627\u062F\u0627\u0631\u06CC"],
-    ["\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0627\u062F\u0627\u0631\u06CC"],
+    ["\u0627\u062F\u0627\u0631\u06CC \u0648 \u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0627\u062F\u0627\u0631\u06CC"],
+    ["\u0627\u062F\u0627\u0631\u06CC \u0648 \u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0627\u062F\u0627\u0631\u06CC"],
     ["\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0645\u0627\u0644\u06CC"],
     ["\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0645\u0627\u0644\u06CC"],
     ["\u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0627\u062C\u0631\u0627\u0626\u06CC\u0627\u062A"],
@@ -95054,6 +95179,8 @@ function buildDefaultConfigOptions() {
     ["\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646"],
     ["\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646"],
     ["\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", "\u0645\u0633\u0626\u0648\u0644 \u062A\u0639\u0647\u062F\u0627\u062A \u0628\u06CC\u0645\u0647\u200C\u0627\u06CC"],
+    ["\u0645\u0633\u062A\u0645\u0631\u06CC \u0647\u0627", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0645\u0633\u062A\u0645\u0631\u06CC"],
+    ["\u0645\u0633\u062A\u0645\u0631\u06CC \u0647\u0627", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0645\u0633\u062A\u0645\u0631\u06CC"],
     ["\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC \u0648 \u062D\u0633\u0627\u0628\u200C\u0647\u0627\u06CC \u0627\u0646\u0641\u0631\u0627\u062F\u06CC", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC"],
     ["\u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC \u0648 \u062D\u0633\u0627\u0628\u200C\u0647\u0627\u06CC \u0627\u0646\u0641\u0631\u0627\u062F\u06CC", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0646\u0627\u0645\u200C\u0646\u0648\u06CC\u0633\u06CC"],
     ["\u0628\u0627\u0632\u0631\u0633\u06CC \u06A9\u0627\u0631\u06AF\u0627\u0647\u06CC", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0628\u0627\u0632\u0631\u0633\u06CC"],
@@ -95138,6 +95265,7 @@ async function initDatabase() {
       roomCode TEXT NOT NULL DEFAULT '',
       isStorage INTEGER NOT NULL DEFAULT 0,
       isDefault INTEGER NOT NULL DEFAULT 0,
+      locationType TEXT NOT NULL DEFAULT '',
       FOREIGN KEY (branchId) REFERENCES branches(id) ON DELETE CASCADE
     );
 
@@ -95159,6 +95287,7 @@ async function initDatabase() {
       powerRating TEXT NOT NULL DEFAULT '',
       serialNumber TEXT NOT NULL DEFAULT '',
       networkNode TEXT NOT NULL DEFAULT '',
+      hostName TEXT NOT NULL DEFAULT '',
       ipAddress TEXT NOT NULL DEFAULT '',
       secondaryIpAddress TEXT NOT NULL DEFAULT '',
       macAddress TEXT NOT NULL DEFAULT '',
@@ -95241,6 +95370,10 @@ async function initDatabase() {
       status TEXT NOT NULL DEFAULT 'idle',
       connectedAssetId INTEGER,
       connectedDeviceTitle TEXT NOT NULL DEFAULT '',
+      voipAssetId INTEGER,
+      voipDeviceTitle TEXT NOT NULL DEFAULT '',
+      voipExtension TEXT NOT NULL DEFAULT '',
+      hostName TEXT NOT NULL DEFAULT '',
       ipAddress TEXT NOT NULL DEFAULT '',
       secondaryIpAddress TEXT NOT NULL DEFAULT '',
       vlan TEXT NOT NULL DEFAULT '',
@@ -95338,9 +95471,20 @@ async function initDatabase() {
   ensureColumn("branches", "secondarySubnetPrefix", "TEXT NOT NULL DEFAULT ''");
   ensureColumn("assets", "secondaryIpAddress", "TEXT NOT NULL DEFAULT ''");
   ensureColumn("network_nodes", "secondaryIpAddress", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("network_nodes", "voipAssetId", "INTEGER");
+  ensureColumn("network_nodes", "voipDeviceTitle", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("network_nodes", "voipExtension", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("network_nodes", "hostName", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("assets", "hostName", "TEXT NOT NULL DEFAULT ''");
   ensureColumn("assets", "hasAssetTag", "INTEGER NOT NULL DEFAULT 1");
   ensureColumn("assets", "updatedAt", "INTEGER");
+  ensureColumn("locations", "locationType", "TEXT NOT NULL DEFAULT ''");
   db.prepare("UPDATE assets SET hasAssetTag = 0 WHERE UPPER(TRIM(assetCode)) LIKE 'NT-%'").run();
+  db.prepare("UPDATE locations SET locationType = 'STORAGE' WHERE TRIM(locationType) = '' AND isStorage = 1").run();
+  db.prepare(
+    "UPDATE locations SET locationType = 'TECHNICAL' WHERE TRIM(locationType) = '' AND isStorage = 0 AND (name LIKE '%\u0627\u062A\u0627\u0642 \u0628\u0631\u0642%' OR name LIKE '%\u0627\u062A\u0627\u0642 \u0633\u0631\u0648\u0631%' OR name LIKE '%\u0627\u062A\u0627\u0642 \u0631\u06A9%' OR name LIKE '%\u0645\u0648\u062A\u0648\u0631\u062E\u0627\u0646\u0647%' OR name LIKE '%\u062A\u0623\u0633\u06CC\u0633\u0627\u062A%' OR name LIKE '%\u062A\u0627\u0633\u06CC\u0633\u0627\u062A%')"
+  ).run();
+  db.prepare("UPDATE locations SET locationType = 'PERSONNEL' WHERE TRIM(locationType) = ''").run();
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_consumables_serial ON consumables(serialNumber);
     CREATE INDEX IF NOT EXISTS idx_consumable_issues_serial ON consumable_issues(serialNumber);
@@ -95353,7 +95497,8 @@ async function initDatabase() {
       "REPAIR_VENDOR",
       "TRANSFER_REASON",
       "CONSUMABLE_CAT",
-      "CONSUMABLE_UNIT"
+      "CONSUMABLE_UNIT",
+      "ASSET_CATEGORY"
     ];
     for (const cat of generalCats) {
       db.prepare(
@@ -95390,7 +95535,6 @@ async function initDatabase() {
     db.prepare("UPDATE assets SET status = '\u0641\u0639\u0627\u0644 - \u062A\u062D\u0648\u06CC\u0644' WHERE status = '\u0641\u0639\u0627\u0644'").run();
     db.prepare("UPDATE assets SET status = '\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631' WHERE status = '\u062F\u0631 \u0627\u0646\u0628\u0627\u0631'").run();
     db.prepare("UPDATE assets SET status = '\u0627\u0633\u0642\u0627\u0637\u06CC' WHERE status = '\u0627\u0633\u0642\u0627\u0637 \u0648 \u0631\u0627\u06A9\u062F'").run();
-    db.prepare("UPDATE assets SET category = 'UPS' WHERE category = '\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633'").run();
     db.prepare(
       "UPDATE maintenance_tickets SET status = '\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u0639\u0645\u06CC\u0631' WHERE status IN ('\u062B\u0628\u062A \u0634\u062F\u0647', '\u062F\u0631 \u062D\u0627\u0644 \u0628\u0631\u0631\u0633\u06CC', '\u0627\u0631\u0633\u0627\u0644 \u0628\u0647 \u062A\u0639\u0645\u06CC\u0631\u06AF\u0627\u0647', '\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u0642\u0637\u0639\u0647')"
     ).run();
@@ -95437,7 +95581,6 @@ async function initDatabase() {
       "\u0631\u0626\u06CC\u0633 \u0627\u062F\u0627\u0631\u0647",
       "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u062F\u0631\u0622\u0645\u062F",
       "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0646\u0627\u0645\u0646\u0648\u06CC\u0633\u06CC",
-      "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0645\u0633\u062A\u0645\u0631\u06CC",
       "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0627\u0645\u0648\u0631 \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646",
       "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0627\u0645\u0648\u0631 \u0641\u0646\u06CC",
       "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 IT",
@@ -95567,7 +95710,8 @@ async function initDatabase() {
   if (!v16Roles13Flag) {
     const legacyRoleGroupMap = [
       ["\u0645\u062F\u06CC\u0631\u06CC\u062A \u0634\u0639\u0628\u0647", "\u0645\u062F\u06CC\u0631\u06CC\u062A \u0648 \u0633\u0631\u067E\u0631\u0633\u062A\u06CC"],
-      ["\u0627\u062F\u0627\u0631\u06CC", "\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC"],
+      ["\u0627\u062F\u0627\u0631\u06CC", "\u0627\u062F\u0627\u0631\u06CC \u0648 \u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647"],
+      ["\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC", "\u0627\u062F\u0627\u0631\u06CC \u0648 \u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647"],
       ["\u0645\u0627\u0644\u06CC", "\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC"],
       ["\u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646"],
       ["\u0641\u0646\u06CC \u0628\u06CC\u0645\u0647 \u0634\u062F\u06AF\u0627\u0646", "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646"],
@@ -95596,6 +95740,158 @@ async function initDatabase() {
       db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_roles13_applied', '1')").run();
     });
     migrateRoles13Tx();
+  }
+  const v16RolesPensionFlag = db.prepare("SELECT value FROM app_meta WHERE key = 'presets_v1_6_roles_pension_admin_applied'").get();
+  if (!v16RolesPensionFlag) {
+    const migratePensionAdminTx = db.transaction(() => {
+      db.prepare(
+        "UPDATE OR IGNORE config_options SET itemGroup = '\u0627\u062F\u0627\u0631\u06CC \u0648 \u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647' WHERE category = 'JOB_ROLE' AND itemGroup IN ('\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC', '\u0627\u062F\u0627\u0631\u06CC')"
+      ).run();
+      db.prepare(
+        "DELETE FROM config_options WHERE category = 'JOB_ROLE' AND itemGroup IN ('\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC', '\u0627\u062F\u0627\u0631\u06CC')"
+      ).run();
+      const insertOpt = db.prepare(
+        "INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES (?, ?, ?)"
+      );
+      insertOpt.run("JOB_ROLE", "\u0645\u0633\u062A\u0645\u0631\u06CC \u0647\u0627", "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0645\u0633\u062A\u0645\u0631\u06CC");
+      insertOpt.run("JOB_ROLE", "\u0645\u0633\u062A\u0645\u0631\u06CC \u0647\u0627", "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0645\u0633\u062A\u0645\u0631\u06CC");
+      db.prepare(
+        "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_roles_pension_admin_applied', '1')"
+      ).run();
+    });
+    migratePensionAdminTx();
+  }
+  const v16DevicesV2Flag = db.prepare("SELECT value FROM app_meta WHERE key = 'presets_v1_6_devices_v2_applied'").get();
+  if (!v16DevicesV2Flag) {
+    const migrateDevicesV2Tx = db.transaction(() => {
+      db.prepare(
+        "DELETE FROM config_options WHERE category = 'BRAND' AND itemGroup IN ('\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E', '\u0633\u0627\u06CC\u0631')"
+      ).run();
+      db.prepare(
+        "DELETE FROM config_options WHERE category = 'MODEL' AND itemGroup LIKE '\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E | %'"
+      ).run();
+      const insertOpt = db.prepare(
+        "INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES (?, ?, ?)"
+      );
+      for (const opt of DEFAULT_CONFIG_OPTIONS) {
+        if (opt.category === "BRAND" || opt.category === "MODEL" || opt.category === "HARDWARE") {
+          insertOpt.run(opt.category, opt.itemGroup, opt.optionValue);
+        }
+      }
+      db.prepare(
+        "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_devices_v2_applied', '1')"
+      ).run();
+    });
+    migrateDevicesV2Tx();
+  }
+  const v16UnifiedV3Flag = db.prepare("SELECT value FROM app_meta WHERE key = 'presets_v1_6_unified_hw_v3_applied'").get();
+  if (!v16UnifiedV3Flag) {
+    const migrateUnifiedV3Tx = db.transaction(() => {
+      const hwMergePairs = [
+        ["SERVER_CPU_TYPE", "CPU_TYPE"],
+        ["SERVER_CPU_SERIES", "CPU_SERIES"],
+        ["SERVER_RAM_SIZE", "RAM_SIZE"],
+        ["SERVER_STORAGE", "STORAGE"],
+        ["SERVER_MOTHERBOARD", "MOTHERBOARD"]
+      ];
+      for (const [oldGrp, newGrp] of hwMergePairs) {
+        db.prepare(
+          "UPDATE OR IGNORE config_options SET itemGroup = ? WHERE category = 'HARDWARE' AND itemGroup = ?"
+        ).run(newGrp, oldGrp);
+        db.prepare("DELETE FROM config_options WHERE category = 'HARDWARE' AND itemGroup = ?").run(oldGrp);
+      }
+      db.prepare("UPDATE assets SET category = '\u062A\u0644\u0641\u0646', computerType = 'VoIP' WHERE category = '\u062A\u0644\u0641\u0646 VoIP'").run();
+      db.prepare(
+        "UPDATE assets SET category = '\u062A\u0644\u0641\u0646', computerType = '\u0622\u0646\u0627\u0644\u0648\u06AF \u0628\u06CC\u200C\u0633\u06CC\u0645' WHERE category = '\u062A\u0644\u0641\u0646 \u0622\u0646\u0627\u0644\u0648\u06AF (\u0631\u0648\u0645\u06CC\u0632\u06CC)' AND computerType LIKE '%\u0628\u06CC\u200C\u0633\u06CC\u0645%'"
+      ).run();
+      db.prepare(
+        "UPDATE assets SET category = '\u062A\u0644\u0641\u0646', computerType = '\u0622\u0646\u0627\u0644\u0648\u06AF \u0628\u0627\u0633\u06CC\u0645' WHERE category = '\u062A\u0644\u0641\u0646 \u0622\u0646\u0627\u0644\u0648\u06AF (\u0631\u0648\u0645\u06CC\u0632\u06CC)'"
+      ).run();
+      db.prepare("UPDATE assets SET category = '\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632' WHERE category = '\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632\u06CC \u0648 \u062F\u0631\u0627\u06CC\u0648 \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644'").run();
+      db.prepare(
+        "UPDATE assets SET category = '\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632', computerType = 'NAS' WHERE category = '\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647' AND computerType = '\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 NAS'"
+      ).run();
+      db.prepare("UPDATE assets SET category = '\u0646\u0638\u0627\u0631\u062A\u06CC' WHERE category = '\u0635\u0648\u062A\u06CC\u060C \u062A\u0635\u0648\u06CC\u0631\u06CC \u0648 \u0646\u0638\u0627\u0631\u062A\u06CC'").run();
+      db.prepare("UPDATE assets SET category = '\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633' WHERE category = 'UPS'").run();
+      db.prepare("UPDATE assets SET computerType = 'VoIP Gateway' WHERE computerType = '\u0648\u06CC\u067E Gateway'").run();
+      db.prepare("UPDATE assets SET computerType = 'KVM Switch' WHERE computerType = 'KVM \u0633\u0648\u06CC\u06CC\u0686'").run();
+      db.prepare("UPDATE assets SET computerType = '\u0644\u06CC\u0628\u0644 \u0648 \u0641\u06CC\u0634\u200C\u067E\u0631\u06CC\u0646\u062A\u0631' WHERE computerType = '\u0644\u06CC\u0628\u0644/\u0641\u06CC\u0634\u200C\u067E\u0631\u06CC\u0646\u062A\u0631'").run();
+      db.prepare("UPDATE assets SET computerType = '\u067E\u0627\u0633\u067E\u0648\u0631\u062A \u0648 \u06A9\u0627\u0631\u062A' WHERE computerType = '\u067E\u0627\u0633\u067E\u0648\u0631\u062A/\u06A9\u0627\u0631\u062A'").run();
+      const legacyBrandGroupMoves = [
+        ["\u062A\u0644\u0641\u0646 VoIP", "\u062A\u0644\u0641\u0646 | VoIP"],
+        ["\u062A\u0644\u0641\u0646 \u0622\u0646\u0627\u0644\u0648\u06AF (\u0631\u0648\u0645\u06CC\u0632\u06CC)", "\u062A\u0644\u0641\u0646 | \u0622\u0646\u0627\u0644\u0648\u06AF \u0628\u0627\u0633\u06CC\u0645"],
+        ["UPS", "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633"],
+        ["\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632\u06CC \u0648 \u062F\u0631\u0627\u06CC\u0648 \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644", "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632"],
+        ["\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632\u06CC \u0648 \u062F\u0631\u0627\u06CC\u0648 \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644 | \u0647\u0627\u0631\u062F \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644", "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 | \u0647\u0627\u0631\u062F \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644"],
+        ["\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632\u06CC \u0648 \u062F\u0631\u0627\u06CC\u0648 \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644 | \u0641\u0644\u0634 \u0645\u0645\u0648\u0631\u06CC", "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 | \u0641\u0644\u0634 \u0645\u0645\u0648\u0631\u06CC"],
+        ["\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632\u06CC \u0648 \u062F\u0631\u0627\u06CC\u0648 \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644 | \u062F\u06CC\u200C\u0648\u06CC\u200C\u062F\u06CC \u0631\u0627\u06CC\u062A\u0631 \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644", "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 | \u062F\u06CC\u200C\u0648\u06CC\u200C\u062F\u06CC \u0631\u0627\u06CC\u062A\u0631 \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644"],
+        ["\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 NAS", "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 | NAS"],
+        ["\u0635\u0648\u062A\u06CC\u060C \u062A\u0635\u0648\u06CC\u0631\u06CC \u0648 \u0646\u0638\u0627\u0631\u062A\u06CC", "\u0646\u0638\u0627\u0631\u062A\u06CC"],
+        ["\u0635\u0648\u062A\u06CC\u060C \u062A\u0635\u0648\u06CC\u0631\u06CC \u0648 \u0646\u0638\u0627\u0631\u062A\u06CC | \u062F\u0648\u0631\u0628\u06CC\u0646 \u0645\u062F\u0627\u0631\u0628\u0633\u062A\u0647", "\u0646\u0638\u0627\u0631\u062A\u06CC | \u062F\u0648\u0631\u0628\u06CC\u0646 \u0645\u062F\u0627\u0631\u0628\u0633\u062A\u0647"],
+        ["\u0635\u0648\u062A\u06CC\u060C \u062A\u0635\u0648\u06CC\u0631\u06CC \u0648 \u0646\u0638\u0627\u0631\u062A\u06CC | \u062A\u0644\u0648\u06CC\u0632\u06CC\u0648\u0646", "\u0646\u0638\u0627\u0631\u062A\u06CC | \u062A\u0644\u0648\u06CC\u0632\u06CC\u0648\u0646"],
+        ["\u0635\u0648\u062A\u06CC\u060C \u062A\u0635\u0648\u06CC\u0631\u06CC \u0648 \u0646\u0638\u0627\u0631\u062A\u06CC | \u0648\u0628\u200C\u06A9\u0645", "\u0646\u0638\u0627\u0631\u062A\u06CC | \u0648\u0628\u200C\u06A9\u0645"],
+        ["\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0648\u06CC\u067E Gateway", "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | VoIP Gateway"],
+        ["\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | KVM \u0633\u0648\u06CC\u06CC\u0686", "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | KVM Switch"],
+        ["\u0627\u0633\u06A9\u0646\u0631 | \u067E\u0627\u0633\u067E\u0648\u0631\u062A/\u06A9\u0627\u0631\u062A", "\u0627\u0633\u06A9\u0646\u0631 | \u067E\u0627\u0633\u067E\u0648\u0631\u062A \u0648 \u06A9\u0627\u0631\u062A"]
+      ];
+      for (const [oldGrp, newGrp] of legacyBrandGroupMoves) {
+        db.prepare(
+          "UPDATE OR IGNORE config_options SET itemGroup = ? WHERE category = 'BRAND' AND itemGroup = ?"
+        ).run(newGrp, oldGrp);
+        db.prepare("DELETE FROM config_options WHERE category = 'BRAND' AND itemGroup = ?").run(oldGrp);
+      }
+      const legacyModelPrefixMoves = [
+        ["\u062A\u0644\u0641\u0646 VoIP | ", "VoIP | "],
+        ["\u062A\u0644\u0641\u0646 \u0622\u0646\u0627\u0644\u0648\u06AF (\u0631\u0648\u0645\u06CC\u0632\u06CC) | ", "\u0622\u0646\u0627\u0644\u0648\u06AF \u0628\u0627\u0633\u06CC\u0645 | "],
+        ["UPS | ", "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633 | "],
+        ["\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632 NAS | ", "NAS | "],
+        ["\u0648\u06CC\u067E Gateway | ", "VoIP Gateway | "],
+        ["KVM \u0633\u0648\u06CC\u06CC\u0686 | ", "KVM Switch | "]
+      ];
+      const modelRows = db.prepare("SELECT id, itemGroup FROM config_options WHERE category = 'MODEL'").all();
+      for (const r of modelRows) {
+        for (const [oldPrefix, newPrefix] of legacyModelPrefixMoves) {
+          if (r.itemGroup.startsWith(oldPrefix)) {
+            const nextGroup = newPrefix + r.itemGroup.slice(oldPrefix.length);
+            const res = db.prepare("UPDATE OR IGNORE config_options SET itemGroup = ? WHERE id = ?").run(nextGroup, r.id);
+            if (res.changes === 0) {
+              db.prepare("DELETE FROM config_options WHERE id = ?").run(r.id);
+            }
+            break;
+          }
+        }
+      }
+      const insertOpt = db.prepare(
+        "INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES (?, ?, ?)"
+      );
+      for (const opt of DEFAULT_CONFIG_OPTIONS) {
+        if (opt.category === "BRAND" || opt.category === "MODEL" || opt.category === "HARDWARE") {
+          insertOpt.run(opt.category, opt.itemGroup, opt.optionValue);
+        }
+      }
+      db.prepare(
+        "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_unified_hw_v3_applied', '1')"
+      ).run();
+    });
+    migrateUnifiedV3Tx();
+  }
+  const v16RemoveNetServerFlag = db.prepare("SELECT value FROM app_meta WHERE key = 'presets_v1_6_remove_net_server_v1'").get();
+  if (!v16RemoveNetServerFlag) {
+    const migrateNetServerTx = db.transaction(() => {
+      db.prepare(
+        "UPDATE assets SET category = '\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631' WHERE category = '\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647' AND computerType = '\u0633\u0631\u0648\u0631'"
+      ).run();
+      db.prepare(
+        "DELETE FROM config_options WHERE category = 'ASSET_SUBTYPE' AND itemGroup = '\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647' AND optionValue = '\u0633\u0631\u0648\u0631'"
+      ).run();
+      db.prepare(
+        "DELETE FROM config_options WHERE category = 'BRAND' AND itemGroup = '\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647 | \u0633\u0631\u0648\u0631'"
+      ).run();
+      db.prepare(
+        "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_remove_net_server_v1', '1')"
+      ).run();
+    });
+    migrateNetServerTx();
   }
 }
 function seedDefaultConfigOptions() {
@@ -95637,7 +95933,7 @@ function ensureConfigOption(category, itemGroup, optionValue) {
 }
 function seedBranchDefaults(branchId, seedStandardLocations = true) {
   const insertLoc = db.prepare(
-    "INSERT INTO locations (branchId, name, floor, building, roomCode, isStorage, isDefault) VALUES (?, ?, ?, ?, ?, ?, ?)"
+    "INSERT INTO locations (branchId, name, floor, building, roomCode, isStorage, isDefault, locationType) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
   );
   const insertNode = db.prepare(
     "INSERT INTO network_nodes (branchId, patchPanel, portNumber, nodeCode, status, connectedAssetId, connectedDeviceTitle, ipAddress, vlan, switchPort, locationOrUser, rackLocation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
@@ -95645,7 +95941,7 @@ function seedBranchDefaults(branchId, seedStandardLocations = true) {
   const tx = db.transaction(() => {
     if (seedStandardLocations) {
       for (const loc of STANDARD_LOCATIONS) {
-        insertLoc.run(branchId, loc.name, loc.floor, loc.building, "", loc.isStorage, 1);
+        insertLoc.run(branchId, loc.name, loc.floor, loc.building, "", loc.isStorage, 1, loc.locationType);
       }
     }
     for (const panel of DEFAULT_PATCH_PANELS) {
@@ -95673,13 +95969,13 @@ function seedBranchDefaults(branchId, seedStandardLocations = true) {
 function seedStandardLocationsForBranch(branchId) {
   const existing = db.prepare("SELECT id FROM locations WHERE branchId = ? AND TRIM(name) = ?");
   const insertLoc = db.prepare(
-    "INSERT INTO locations (branchId, name, floor, building, roomCode, isStorage, isDefault) VALUES (?, ?, ?, ?, ?, ?, 1)"
+    "INSERT INTO locations (branchId, name, floor, building, roomCode, isStorage, isDefault, locationType) VALUES (?, ?, ?, ?, ?, ?, 1, ?)"
   );
   let added = 0;
   const tx = db.transaction(() => {
     for (const loc of STANDARD_LOCATIONS) {
       if (!existing.get(branchId, loc.name)) {
-        insertLoc.run(branchId, loc.name, loc.floor, loc.building, "", loc.isStorage);
+        insertLoc.run(branchId, loc.name, loc.floor, loc.building, "", loc.isStorage, loc.locationType);
         added++;
       }
     }
@@ -95763,6 +96059,15 @@ function formatJalali(timestamp, persianDigits = true) {
   const formatted = `${jy}/${String(jm).padStart(2, "0")}/${String(jd).padStart(2, "0")}`;
   return persianDigits ? toPersianDigits(formatted) : formatted;
 }
+function formatJalaliDateTime(timestamp) {
+  if (!timestamp || !Number.isFinite(timestamp)) return "\u2014";
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return "\u2014";
+  const dStr = formatJalali(timestamp, true);
+  const hh = String(date.getHours()).padStart(2, "0");
+  const mm = String(date.getMinutes()).padStart(2, "0");
+  return `${dStr} | ${toPersianDigits(`${hh}:${mm}`)}`;
+}
 
 // src/utils/format.ts
 function normalizeAssetCode(raw) {
@@ -95796,10 +96101,95 @@ function normalizeSubnetPrefix(raw) {
   if (!cleaned) return "";
   return cleaned.endsWith(".") ? cleaned : `${cleaned}.`;
 }
+var DHCP_IP_VALUE = "DHCP";
+function isDhcpIp(ip) {
+  const clean = toEnglishDigits(ip || "").trim().toUpperCase();
+  if (!clean) return false;
+  return clean === DHCP_IP_VALUE || clean.startsWith(`${DHCP_IP_VALUE}:`) || clean.startsWith(`${DHCP_IP_VALUE} `) || clean.startsWith(`${DHCP_IP_VALUE}\xB7`);
+}
+function extractDhcpOptionalIp(ip) {
+  const clean = toEnglishDigits(ip || "").trim();
+  if (!clean) return "";
+  if (!isDhcpIp(clean)) return clean;
+  const rest = clean.replace(/^dhcp\s*[:·\-]?\s*/i, "").trim();
+  if (!rest || /^dhcp$/i.test(rest)) return "";
+  return rest;
+}
+function composeDhcpIp(optionalIp) {
+  const cleanOptional = extractDhcpOptionalIp(optionalIp);
+  return cleanOptional ? `${DHCP_IP_VALUE}:${cleanOptional}` : DHCP_IP_VALUE;
+}
+function normalizeIpValue(raw) {
+  const clean = toEnglishDigits(raw || "").trim();
+  if (!clean) return "";
+  if (isDhcpIp(clean)) {
+    return composeDhcpIp(clean);
+  }
+  return clean;
+}
+function formatIpDisplay(ip) {
+  const clean = toEnglishDigits(ip || "").trim();
+  if (!clean) return "";
+  if (isDhcpIp(clean)) {
+    const opt = extractDhcpOptionalIp(clean);
+    return opt ? `${DHCP_IP_VALUE} \xB7 ${opt}` : DHCP_IP_VALUE;
+  }
+  return clean;
+}
+function isVoipPhoneCategory(category, subType) {
+  const cat = (category || "").trim();
+  const sub = (subType || "").trim().toLowerCase();
+  return cat === "\u062A\u0644\u0641\u0646 VoIP" || cat === "\u062A\u0644\u0641\u0646" && sub === "voip";
+}
+function supportsVoipPassThrough(category) {
+  return category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" || category === "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E";
+}
+function supportsHostName(category, subType = "") {
+  return category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" || category === "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E" || category === "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647" && subType === "\u0633\u0631\u0648\u0631";
+}
+function normalizeHostName(raw) {
+  return toEnglishDigits(raw || "").trim().replace(/\s+/g, "-").toUpperCase();
+}
+function resolveLocationType(loc) {
+  if (typeof loc !== "string") {
+    const explicit = (loc.locationType || "").trim().toUpperCase();
+    if (explicit === "STORAGE" || explicit === "TECHNICAL" || explicit === "PERSONNEL") {
+      return explicit;
+    }
+    if (loc.isStorage) return "STORAGE";
+  }
+  const name = (typeof loc === "string" ? loc : loc.name || "").trim();
+  if (!name) return "PERSONNEL";
+  if (/^انبار/i.test(name) || name.includes("\u0627\u0646\u0628\u0627\u0631 ")) return "STORAGE";
+  if (/^(اتاق\s*(برق|سرور|تأسیسات|تاسیسات|مخابرات|رک|یو\s*پی\s*اس|ups)|موتورخانه|بایگانی\s*راکد|آبدارخانه)/i.test(name) || name.includes("\u0627\u062A\u0627\u0642 \u0628\u0631\u0642") || name.includes("\u0627\u062A\u0627\u0642 \u0633\u0631\u0648\u0631")) {
+    return "TECHNICAL";
+  }
+  return "PERSONNEL";
+}
+function isNonPersonnelLocation(loc) {
+  return resolveLocationType(loc) !== "PERSONNEL";
+}
+function resolveBranchItOfficer(branchItOfficerName, employees) {
+  const direct = (branchItOfficerName || "").trim();
+  if (direct) return direct;
+  if (!employees || employees.length === 0) return "";
+  const lead = employees.find((e) => {
+    const r = (e.roleTitle || "").trim();
+    return r.includes("\u0645\u0633\u0626\u0648\u0644") && (r.includes("\u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A") || r.toLowerCase().includes("it"));
+  });
+  if (lead?.fullName) return lead.fullName.trim();
+  const expert = employees.find((e) => {
+    const r = (e.roleTitle || "").trim();
+    const u = (e.defaultLocation || "").trim();
+    return r.includes("\u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A") || u.includes("\u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A");
+  });
+  return expert?.fullName?.trim() || "";
+}
 function supportsDualIp(category, subType = "") {
   return category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" || category === "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E" || category === "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647" && subType === "\u0633\u0631\u0648\u0631";
 }
 function formatDualIpPair(ip1, ip2) {
+  if (isDhcpIp(ip1)) return formatIpDisplay(ip1);
   return [(ip1 || "").trim(), (ip2 || "").trim()].filter(Boolean).join(" / ");
 }
 function buildAssetDisplayTitle(asset) {
@@ -95813,13 +96203,30 @@ function buildAssetDisplayTitle(asset) {
     return parts2.join(" | ");
   }
   const isServer = (asset.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" || asset.category === "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647") && asset.computerType === "\u0633\u0631\u0648\u0631";
-  const typeLabel = asset.computerType ? asset.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" ? asset.computerType : `${asset.category} (${asset.computerType})` : asset.category;
+  const selfDescriptiveSubTypes = /* @__PURE__ */ new Set([
+    "\u0647\u0627\u0631\u062F \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644",
+    "\u0641\u0644\u0634 \u0645\u0645\u0648\u0631\u06CC",
+    "\u062F\u06CC\u200C\u0648\u06CC\u200C\u062F\u06CC \u0631\u0627\u06CC\u062A\u0631 \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644",
+    "NAS",
+    "\u062F\u0648\u0631\u0628\u06CC\u0646 \u0645\u062F\u0627\u0631\u0628\u0633\u062A\u0647",
+    "NVR",
+    "\u062A\u0644\u0648\u06CC\u0632\u06CC\u0648\u0646",
+    "\u0648\u0628\u200C\u06A9\u0645",
+    "\u0645\u06CC\u06A9\u0631\u0648\u0641\u0646 \u0628\u06CC\u200C\u0633\u06CC\u0645",
+    "\u062A\u0628\u0644\u062A",
+    "\u06AF\u0648\u0634\u06CC \u0645\u0648\u0628\u0627\u06CC\u0644",
+    "\u0627\u0633\u06A9\u0646\u0631 \u0627\u062B\u0631 \u0627\u0646\u06AF\u0634\u062A"
+  ]);
+  const typeLabel = asset.computerType ? asset.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" || selfDescriptiveSubTypes.has(asset.computerType) ? asset.computerType : `${asset.category} (${asset.computerType})` : asset.category;
   const brandModel = [asset.brand, asset.model].filter(Boolean).join(" ");
+  const isTv = (asset.category === "\u0646\u0638\u0627\u0631\u062A\u06CC" || asset.category === "\u0635\u0648\u062A\u06CC\u060C \u062A\u0635\u0648\u06CC\u0631\u06CC \u0648 \u0646\u0638\u0627\u0631\u062A\u06CC") && asset.computerType === "\u062A\u0644\u0648\u06CC\u0632\u06CC\u0648\u0646";
+  const isExternalStorage = asset.category === "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632" || asset.category === "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632\u06CC \u0648 \u062F\u0631\u0627\u06CC\u0648 \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644" || (asset.category === "\u0646\u0638\u0627\u0631\u062A\u06CC" || asset.category === "\u0635\u0648\u062A\u06CC\u060C \u062A\u0635\u0648\u06CC\u0631\u06CC \u0648 \u0646\u0638\u0627\u0631\u062A\u06CC") && asset.computerType === "NVR";
   const parts = [
     typeLabel,
     brandModel,
     isServer && !brandModel && asset.cpuType ? asset.cpuType : "",
-    asset.category === "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631" && asset.screenSize ? asset.screenSize : "",
+    (asset.category === "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631" || isTv) && asset.screenSize ? asset.screenSize : "",
+    isExternalStorage && asset.storageDetails ? asset.storageDetails : "",
     (asset.category === "UPS" || asset.category === "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633") && asset.powerRating ? asset.powerRating : ""
   ].filter(Boolean);
   return parts.join(" | ");
@@ -95829,26 +96236,20 @@ function buildAssetSpecSummary(asset) {
   const isCase = isComputer && asset.computerType === "\u06A9\u06CC\u0633";
   const isServer = (isComputer || asset.category === "\u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0628\u06A9\u0647") && asset.computerType === "\u0633\u0631\u0648\u0631";
   if (isComputer || asset.category === "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E" || isServer) {
+    const cpuPart = isCase ? (asset.cpuSeries || "").trim() : [asset.cpuType, asset.cpuSeries].filter(Boolean).join(" ").trim();
     const parts = [
-      isCase && asset.caseName ? `\u06A9\u06CC\u0633 ${asset.caseName}` : "",
-      !isCase && (asset.brand || asset.model) ? [asset.brand, asset.model].filter(Boolean).join(" ") : "",
-      asset.motherboard ? `\u0645\u0627\u062F\u0631\u0628\u0648\u0631\u062F ${asset.motherboard}` : "",
-      asset.cpuType ? [asset.cpuType, asset.cpuSeries].filter(Boolean).join(" ") : "",
+      cpuPart,
       asset.ramSize ? `RAM ${asset.ramSize}` : "",
-      asset.storageDetails ? asset.storageDetails : ""
+      asset.storageDetails ? asset.storageDetails : "",
+      asset.motherboard ? `\u0645\u0627\u062F\u0631\u0628\u0648\u0631\u062F ${asset.motherboard}` : "",
+      asset.serialNumber ? `\u0633\u0631\u06CC\u0627\u0644 ${asset.serialNumber}` : ""
     ].filter(Boolean);
-    return parts.join(" | ") || "\u2014";
+    return parts.join(" | ");
   }
-  if (asset.category === "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631") {
-    return [asset.brand, asset.model, asset.screenSize].filter(Boolean).join(" | ") || "\u2014";
+  if (asset.serialNumber) {
+    return `\u0633\u0631\u06CC\u0627\u0644 ${asset.serialNumber}`;
   }
-  if (asset.category === "UPS" || asset.category === "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633") {
-    return [asset.computerType, asset.brand, asset.model, asset.powerRating].filter(Boolean).join(" | ") || "\u2014";
-  }
-  if (asset.category === "\u062A\u0644\u0641\u0646 VoIP") {
-    return [asset.brand, asset.model, asset.voipExtension ? `\u062F\u0627\u062E\u0644\u06CC ${asset.voipExtension}` : ""].filter(Boolean).join(" | ") || "\u2014";
-  }
-  return [asset.computerType, asset.brand, asset.model, asset.serialNumber ? `\u0633\u0631\u06CC\u0627\u0644 ${asset.serialNumber}` : ""].filter(Boolean).join(" | ") || "\u2014";
+  return "";
 }
 function sanitizeAssetByCategory(input) {
   const out = { ...input };
@@ -95864,10 +96265,14 @@ function sanitizeAssetByCategory(input) {
     out.serialNumber = toEnglishDigits(out.serialNumber).trim();
   }
   if (out.ipAddress !== void 0) {
-    out.ipAddress = toEnglishDigits(out.ipAddress).trim();
+    out.ipAddress = normalizeIpValue(out.ipAddress);
   }
   if (out.secondaryIpAddress !== void 0) {
-    out.secondaryIpAddress = toEnglishDigits(out.secondaryIpAddress).trim();
+    const cleanSec = toEnglishDigits(out.secondaryIpAddress).trim();
+    out.secondaryIpAddress = isDhcpIp(cleanSec) ? "" : cleanSec;
+  }
+  if (out.hostName !== void 0) {
+    out.hostName = normalizeHostName(out.hostName);
   }
   if (out.macAddress !== void 0) {
     out.macAddress = toEnglishDigits(out.macAddress).trim().toUpperCase();
@@ -95875,15 +96280,22 @@ function sanitizeAssetByCategory(input) {
   if (out.voipExtension !== void 0) {
     out.voipExtension = toEnglishDigits(out.voipExtension).trim();
   }
-  if (!supportsDualIp(category, out.computerType || "") || out.isNetworkEnabled === 0) {
+  if (!supportsDualIp(category, out.computerType || "") || out.isNetworkEnabled === 0 || isDhcpIp(out.ipAddress)) {
     out.secondaryIpAddress = "";
   }
+  if (!supportsHostName(category, out.computerType || "")) {
+    out.hostName = "";
+  }
   const isComputerFamily = isComputer || category === "\u062A\u0628\u0644\u062A \u0648 \u0644\u067E\u200C\u062A\u0627\u067E" || isServer;
+  const isExternalStorage = category === "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632" || category === "\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632\u06CC \u0648 \u062F\u0631\u0627\u06CC\u0648 \u0627\u06A9\u0633\u062A\u0631\u0646\u0627\u0644" || (category === "\u0646\u0638\u0627\u0631\u062A\u06CC" || category === "\u0635\u0648\u062A\u06CC\u060C \u062A\u0635\u0648\u06CC\u0631\u06CC \u0648 \u0646\u0638\u0627\u0631\u062A\u06CC") && out.computerType === "NVR";
+  const isTv = (category === "\u0646\u0638\u0627\u0631\u062A\u06CC" || category === "\u0635\u0648\u062A\u06CC\u060C \u062A\u0635\u0648\u06CC\u0631\u06CC \u0648 \u0646\u0638\u0627\u0631\u062A\u06CC") && out.computerType === "\u062A\u0644\u0648\u06CC\u0632\u06CC\u0648\u0646";
   if (!isComputerFamily) {
     out.cpuType = "";
     out.cpuSeries = "";
     out.ramSize = "";
-    out.storageDetails = "";
+    if (!isExternalStorage) {
+      out.storageDetails = "";
+    }
     out.motherboard = "";
     out.caseName = "";
   } else {
@@ -95898,13 +96310,13 @@ function sanitizeAssetByCategory(input) {
     out.brand = "";
     out.model = "";
   }
-  if (category !== "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631") {
+  if (category !== "\u0645\u0627\u0646\u06CC\u062A\u0648\u0631" && !isTv) {
     out.screenSize = "";
   }
   if (!isUps) {
     out.powerRating = "";
   }
-  if (category !== "\u062A\u0644\u0641\u0646 VoIP") {
+  if (!isVoipPhoneCategory(category, out.computerType)) {
     out.voipExtension = "";
   }
   return out;
@@ -95997,10 +96409,11 @@ function chooseValue(localVal, incomingVal, preferIncoming) {
 function exportBranchSnapshot(branchId) {
   const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
   if (!branch) return null;
-  const rawLocations = db.prepare("SELECT name, floor, building, roomCode, isStorage, isDefault FROM locations WHERE branchId = ? ORDER BY id").all(branchId);
+  const rawLocations = db.prepare("SELECT name, floor, building, roomCode, isStorage, locationType, isDefault FROM locations WHERE branchId = ? ORDER BY id").all(branchId);
   const locations = rawLocations.map((l2) => ({
     ...l2,
     isStorage: Boolean(l2.isStorage),
+    locationType: resolveLocationType(l2),
     isDefault: Boolean(l2.isDefault)
   }));
   const employees = db.prepare(
@@ -96008,7 +96421,7 @@ function exportBranchSnapshot(branchId) {
   ).all(branchId);
   const rawAssets = db.prepare(
     `SELECT assetCode, category, computerType, brand, model, screenSize, cpuType, cpuSeries, ramSize,
-              storageDetails, motherboard, caseName, powerRating, serialNumber, networkNode, ipAddress,
+              storageDetails, motherboard, caseName, powerRating, serialNumber, networkNode, hostName, ipAddress,
               secondaryIpAddress, macAddress, voipExtension, isNetworkEnabled, hasAssetTag, status, currentEmployeeName,
               currentLocationName, assignedDate, lastMaintenanceDate, updatedAt, notes
        FROM assets WHERE branchId = ? ORDER BY id`
@@ -96038,10 +96451,16 @@ function exportBranchSnapshot(branchId) {
   const nodes = db.prepare(
     `SELECT n.patchPanel, n.portNumber, n.nodeCode, n.status, n.connectedAssetId,
               COALESCE(a.assetCode, '') AS connectedAssetCode,
-              n.connectedDeviceTitle, n.ipAddress, n.secondaryIpAddress,
+              n.connectedDeviceTitle,
+              COALESCE(v.assetCode, '') AS voipAssetCode,
+              COALESCE(n.voipDeviceTitle, '') AS voipDeviceTitle,
+              COALESCE(n.voipExtension, '') AS voipExtension,
+              COALESCE(n.hostName, a.hostName, '') AS hostName,
+              n.ipAddress, n.secondaryIpAddress,
               n.vlan, n.switchPort, n.locationOrUser, n.rackLocation
        FROM network_nodes n
        LEFT JOIN assets a ON a.id = n.connectedAssetId
+       LEFT JOIN assets v ON v.id = n.voipAssetId
        WHERE n.branchId = ?
        ORDER BY n.patchPanel, n.portNumber`
   ).all(branchId);
@@ -96230,16 +96649,23 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
       for (const incLoc of snap.locations || []) {
         const locName = collapseSpaces(incLoc.name);
         if (!locName) continue;
+        const resolvedType = resolveLocationType({
+          name: locName,
+          isStorage: incLoc.isStorage,
+          locationType: incLoc.locationType
+        });
+        const isStorageInt = resolvedType === "STORAGE" || incLoc.isStorage ? 1 : 0;
         if (!locByName.has(locName)) {
           const res = db.prepare(
-            "INSERT INTO locations (branchId, name, floor, building, roomCode, isStorage, isDefault) VALUES (?, ?, ?, ?, ?, ?, ?)"
+            "INSERT INTO locations (branchId, name, floor, building, roomCode, isStorage, locationType, isDefault) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
           ).run(
             branchId,
             locName,
             normalizeStr(incLoc.floor) || "\u0647\u0645\u06A9\u0641",
             normalizeStr(incLoc.building),
             normalizeStr(incLoc.roomCode),
-            incLoc.isStorage ? 1 : 0,
+            isStorageInt,
+            resolvedType,
             incLoc.isDefault ? 1 : 0
           );
           locByName.set(locName, {
@@ -96249,10 +96675,20 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
             floor: normalizeStr(incLoc.floor) || "\u0647\u0645\u06A9\u0641",
             building: normalizeStr(incLoc.building),
             roomCode: normalizeStr(incLoc.roomCode),
-            isStorage: incLoc.isStorage ? 1 : 0,
+            isStorage: isStorageInt,
+            locationType: resolvedType,
             isDefault: incLoc.isDefault ? 1 : 0
           });
           report.locationsAdded++;
+        } else if (incLoc.locationType) {
+          const existingLoc = locByName.get(locName);
+          if (!existingLoc.locationType || incomingAlwaysWins) {
+            db.prepare("UPDATE locations SET locationType = ?, isStorage = ? WHERE id = ?").run(
+              resolvedType,
+              isStorageInt,
+              existingLoc.id
+            );
+          }
         }
       }
       const localEmps = db.prepare("SELECT * FROM employees WHERE branchId = ?").all(branchId);
@@ -96374,14 +96810,15 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
         const existing = assetByCode.get(codeKey);
         if (!existing) {
           const initialUpdatedAt = Number(incAsset.updatedAt || 0) || Math.max(Number(incAsset.assignedDate || 0), Number(incAsset.lastMaintenanceDate || 0)) || Date.now();
+          const incHostName = supportsHostName(incCat, incSub) ? normalizeHostName(incAsset.hostName) : "";
           const res = db.prepare(
             `INSERT INTO assets (
                 branchId, assetCode, category, computerType, brand, model, screenSize,
                 cpuType, cpuSeries, ramSize, storageDetails, motherboard, caseName, powerRating,
-                serialNumber, networkNode, ipAddress, secondaryIpAddress, macAddress, voipExtension, isNetworkEnabled, hasAssetTag,
+                serialNumber, networkNode, hostName, ipAddress, secondaryIpAddress, macAddress, voipExtension, isNetworkEnabled, hasAssetTag,
                 status, currentEmployeeId, currentEmployeeName, currentLocationName,
                 assignedDate, lastMaintenanceDate, updatedAt, notes
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           ).run(
             branchId,
             codeKey,
@@ -96399,7 +96836,8 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
             normalizeStr(incAsset.powerRating),
             normalizeStr(incAsset.serialNumber),
             normalizeStr(incAsset.networkNode),
-            normalizeStr(incAsset.ipAddress),
+            incHostName,
+            normalizeIpValue(incAsset.ipAddress),
             incSecIp,
             normalizeStr(incAsset.macAddress),
             normalizeStr(incAsset.voipExtension),
@@ -96459,6 +96897,7 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
             powerRating: chooseValue(existing.powerRating, normalizeStr(incAsset.powerRating), preferInc),
             serialNumber: chooseValue(existing.serialNumber, normalizeStr(incAsset.serialNumber), preferInc),
             networkNode: resolvedNode,
+            hostName: chooseValue(existing.hostName || "", normalizeHostName(incAsset.hostName), preferInc),
             ipAddress: resolvedIp,
             secondaryIpAddress: resolvedSecIp,
             macAddress: chooseValue(existing.macAddress, normalizeStr(incAsset.macAddress), preferInc),
@@ -96473,14 +96912,15 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
           const nextMaint = Math.max(existing.lastMaintenanceDate || 0, incAsset.lastMaintenanceDate || 0) || null;
           const nextEmpId = merged.currentEmployeeName ? empByName.get(collapseSpaces(merged.currentEmployeeName))?.id ?? existing.currentEmployeeId : null;
           const nextSecIp = supportsDualIp(merged.category || "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631", merged.computerType || "") ? merged.secondaryIpAddress || "" : "";
+          const nextHostName = supportsHostName(merged.category || "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631", merged.computerType || "") ? normalizeHostName(merged.hostName) : "";
           const nextUpdatedAt = Math.max(Number(existing.updatedAt || 0), Number(incAsset.updatedAt || 0)) || Date.now();
-          const changed = merged.category !== existing.category || merged.computerType !== existing.computerType || merged.brand !== existing.brand || merged.model !== existing.model || merged.screenSize !== existing.screenSize || merged.cpuType !== existing.cpuType || merged.cpuSeries !== existing.cpuSeries || merged.ramSize !== existing.ramSize || merged.storageDetails !== existing.storageDetails || merged.caseName !== existing.caseName || merged.motherboard !== existing.motherboard || merged.powerRating !== existing.powerRating || merged.serialNumber !== existing.serialNumber || merged.networkNode !== existing.networkNode || merged.ipAddress !== existing.ipAddress || nextSecIp !== (existing.secondaryIpAddress || "") || merged.macAddress !== existing.macAddress || merged.voipExtension !== existing.voipExtension || nextIsNet !== existing.isNetworkEnabled || nextHasTag !== existingHasTag || merged.status !== existing.status || merged.currentEmployeeName !== existing.currentEmployeeName || merged.currentLocationName !== existing.currentLocationName || nextAssigned !== existing.assignedDate || nextMaint !== existing.lastMaintenanceDate || merged.notes !== existing.notes;
+          const changed = merged.category !== existing.category || merged.computerType !== existing.computerType || merged.brand !== existing.brand || merged.model !== existing.model || merged.screenSize !== existing.screenSize || merged.cpuType !== existing.cpuType || merged.cpuSeries !== existing.cpuSeries || merged.ramSize !== existing.ramSize || merged.storageDetails !== existing.storageDetails || merged.caseName !== existing.caseName || merged.motherboard !== existing.motherboard || merged.powerRating !== existing.powerRating || merged.serialNumber !== existing.serialNumber || merged.networkNode !== existing.networkNode || nextHostName !== (existing.hostName || "") || merged.ipAddress !== existing.ipAddress || nextSecIp !== (existing.secondaryIpAddress || "") || merged.macAddress !== existing.macAddress || merged.voipExtension !== existing.voipExtension || nextIsNet !== existing.isNetworkEnabled || nextHasTag !== existingHasTag || merged.status !== existing.status || merged.currentEmployeeName !== existing.currentEmployeeName || merged.currentLocationName !== existing.currentLocationName || nextAssigned !== existing.assignedDate || nextMaint !== existing.lastMaintenanceDate || merged.notes !== existing.notes;
           if (changed) {
             db.prepare(
               `UPDATE assets SET
                 category=?, computerType=?, brand=?, model=?, screenSize=?,
                 cpuType=?, cpuSeries=?, ramSize=?, storageDetails=?, motherboard=?, caseName=?, powerRating=?,
-                serialNumber=?, networkNode=?, ipAddress=?, secondaryIpAddress=?, macAddress=?, voipExtension=?, isNetworkEnabled=?, hasAssetTag=?,
+                serialNumber=?, networkNode=?, hostName=?, ipAddress=?, secondaryIpAddress=?, macAddress=?, voipExtension=?, isNetworkEnabled=?, hasAssetTag=?,
                 status=?, currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?,
                 assignedDate=?, lastMaintenanceDate=?, updatedAt=?, notes=?
                WHERE id=?`
@@ -96499,6 +96939,7 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
               merged.powerRating || "",
               merged.serialNumber || "",
               merged.networkNode || "",
+              nextHostName,
               merged.ipAddress || "",
               nextSecIp,
               merged.macAddress || "",
@@ -96525,27 +96966,41 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
         nodeByCode.set(n.nodeCode.toUpperCase(), n);
       }
       const latestAssets = db.prepare("SELECT * FROM assets WHERE branchId = ?").all(branchId);
-      const assetByNodeCode = /* @__PURE__ */ new Map();
+      const dataAssetByNodeCode = /* @__PURE__ */ new Map();
+      const voipAssetByNodeCode = /* @__PURE__ */ new Map();
       for (const a of latestAssets) {
         assetByCode.set(normalizeAssetCode(a.assetCode), a);
         const nCode = normalizeStr(a.networkNode).toUpperCase();
-        if (nCode && !assetByNodeCode.has(nCode)) {
-          assetByNodeCode.set(nCode, a);
+        if (!nCode) continue;
+        if (isVoipPhoneCategory(a.category, a.computerType)) {
+          if (!voipAssetByNodeCode.has(nCode)) voipAssetByNodeCode.set(nCode, a);
+        } else {
+          if (!dataAssetByNodeCode.has(nCode)) dataAssetByNodeCode.set(nCode, a);
         }
       }
+      const primaryAssetForNode = (code2) => dataAssetByNodeCode.get(code2) || voipAssetByNodeCode.get(code2);
       const rankNodeStatus = (st) => st === "active" ? 4 : st === "faulty" ? 3 : st === "reserved" ? 2 : 1;
       for (const incNode of snap.nodes || []) {
         const code2 = normalizeStr(incNode.nodeCode).toUpperCase();
         if (!code2) continue;
         const incStatus = incNode.status === "active" || incNode.status === "reserved" || incNode.status === "faulty" ? incNode.status : "idle";
         const incConnectedCode = normalizeAssetCode(incNode.connectedAssetCode || "");
-        const resolvedLinkedAsset = (incConnectedCode ? assetByCode.get(incConnectedCode) : void 0) || assetByNodeCode.get(code2);
+        const incVoipCode = normalizeAssetCode(incNode.voipAssetCode || "");
+        const resolvedLinkedAsset = dataAssetByNodeCode.get(code2) || (incConnectedCode ? assetByCode.get(incConnectedCode) : void 0) || voipAssetByNodeCode.get(code2);
+        const resolvedVoipAsset = voipAssetByNodeCode.get(code2) || (incVoipCode ? assetByCode.get(incVoipCode) : void 0) || (resolvedLinkedAsset && isVoipPhoneCategory(resolvedLinkedAsset.category, resolvedLinkedAsset.computerType) ? resolvedLinkedAsset : void 0);
+        const canAttachVoip = Boolean(resolvedVoipAsset) && (!resolvedLinkedAsset || isVoipPhoneCategory(resolvedLinkedAsset.category, resolvedLinkedAsset.computerType) || supportsVoipPassThrough(resolvedLinkedAsset.category));
         const resolvedAssetId = incStatus === "idle" ? null : resolvedLinkedAsset?.id ?? null;
+        const resolvedVoipId = incStatus === "idle" || !canAttachVoip ? null : resolvedVoipAsset?.id ?? null;
+        const resolvedVoipTitle = resolvedVoipId && resolvedVoipAsset ? normalizeStr(incNode.voipDeviceTitle) || [resolvedVoipAsset.category, resolvedVoipAsset.brand, resolvedVoipAsset.model].filter(Boolean).join(" ") : "";
+        const resolvedVoipExt = resolvedVoipId && resolvedVoipAsset ? normalizeStr(incNode.voipExtension) || normalizeStr(resolvedVoipAsset.voipExtension) : "";
+        const cleanIncIp = normalizeIpValue(incNode.ipAddress);
+        const cleanIncSecIp = isDhcpIp(cleanIncIp) ? "" : normalizeStr(incNode.secondaryIpAddress);
+        const cleanIncHost = incStatus === "idle" ? "" : normalizeHostName(incNode.hostName) || (resolvedLinkedAsset && supportsHostName(resolvedLinkedAsset.category, resolvedLinkedAsset.computerType) ? normalizeHostName(resolvedLinkedAsset.hostName) : "");
         const existing = nodeByCode.get(code2);
         if (!existing) {
           db.prepare(
-            `INSERT INTO network_nodes (branchId, patchPanel, portNumber, nodeCode, status, connectedAssetId, connectedDeviceTitle, ipAddress, secondaryIpAddress, vlan, switchPort, locationOrUser, rackLocation)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, ?)`
+            `INSERT INTO network_nodes (branchId, patchPanel, portNumber, nodeCode, status, connectedAssetId, connectedDeviceTitle, voipAssetId, voipDeviceTitle, voipExtension, hostName, ipAddress, secondaryIpAddress, vlan, switchPort, locationOrUser, rackLocation)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, ?)`
           ).run(
             branchId,
             normalizeStr(incNode.patchPanel).toUpperCase() || code2.slice(0, 1),
@@ -96554,28 +97009,79 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
             incStatus,
             resolvedAssetId,
             normalizeStr(incNode.connectedDeviceTitle),
-            normalizeStr(incNode.ipAddress),
-            normalizeStr(incNode.secondaryIpAddress),
+            resolvedVoipId,
+            resolvedVoipTitle,
+            resolvedVoipExt,
+            cleanIncHost,
+            cleanIncIp,
+            cleanIncSecIp,
             normalizeStr(incNode.locationOrUser),
             normalizeStr(incNode.rackLocation) || "\u0631\u06A9 \u0633\u0648\u0626\u06CC\u0686\u200C\u0647\u0627"
           );
           report.nodesUpdated++;
         } else {
-          const assetDetached = incStatus === "idle" && existing.connectedAssetId !== null && !assetByNodeCode.has(code2);
+          const assetDetached = incStatus === "idle" && (existing.connectedAssetId !== null || existing.voipAssetId != null) && !primaryAssetForNode(code2);
           const preferInc = incomingAlwaysWins || !localAlwaysWins && (rankNodeStatus(incStatus) > rankNodeStatus(existing.status) || assetDetached);
           const nextStatus = preferInc ? incStatus : existing.status;
           const clearIdleFields = preferInc && nextStatus === "idle";
           const nextTitle = clearIdleFields ? "" : chooseValue(existing.connectedDeviceTitle, normalizeStr(incNode.connectedDeviceTitle), preferInc);
-          const nextIp = clearIdleFields ? "" : chooseValue(existing.ipAddress, normalizeStr(incNode.ipAddress), preferInc);
-          const nextSecIp = clearIdleFields ? "" : chooseValue(existing.secondaryIpAddress || "", normalizeStr(incNode.secondaryIpAddress), preferInc);
+          const nextIp = clearIdleFields ? "" : chooseValue(existing.ipAddress, cleanIncIp, preferInc);
+          const nextSecIp = clearIdleFields || isDhcpIp(nextIp) ? "" : chooseValue(existing.secondaryIpAddress || "", cleanIncSecIp, preferInc);
+          const nextHost = clearIdleFields ? "" : chooseValue(existing.hostName || "", cleanIncHost, preferInc);
           const nextLoc = clearIdleFields ? "" : chooseValue(existing.locationOrUser, normalizeStr(incNode.locationOrUser), preferInc);
           const nextRack = chooseValue(existing.rackLocation, normalizeStr(incNode.rackLocation), preferInc) || "\u0631\u06A9 \u0633\u0648\u0626\u06CC\u0686\u200C\u0647\u0627";
           const nextAssetId = nextStatus === "idle" ? null : preferInc ? resolvedAssetId ?? existing.connectedAssetId ?? null : existing.connectedAssetId ?? resolvedAssetId ?? null;
-          if (nextStatus !== existing.status || nextAssetId !== existing.connectedAssetId || nextTitle !== existing.connectedDeviceTitle || nextIp !== existing.ipAddress || nextSecIp !== (existing.secondaryIpAddress || "") || nextLoc !== existing.locationOrUser || nextRack !== existing.rackLocation) {
+          const nextVoipId = nextStatus === "idle" ? null : resolvedVoipId ?? existing.voipAssetId ?? null;
+          const nextVoipTitle = nextStatus === "idle" ? "" : resolvedVoipTitle || existing.voipDeviceTitle || "";
+          const nextVoipExt = nextStatus === "idle" ? "" : resolvedVoipExt || existing.voipExtension || "";
+          if (nextStatus !== existing.status || nextAssetId !== existing.connectedAssetId || nextVoipId !== (existing.voipAssetId ?? null) || nextVoipTitle !== (existing.voipDeviceTitle || "") || nextVoipExt !== (existing.voipExtension || "") || nextHost !== (existing.hostName || "") || nextTitle !== existing.connectedDeviceTitle || nextIp !== existing.ipAddress || nextSecIp !== (existing.secondaryIpAddress || "") || nextLoc !== existing.locationOrUser || nextRack !== existing.rackLocation) {
             db.prepare(
-              `UPDATE network_nodes SET status=?, connectedAssetId=?, connectedDeviceTitle=?, ipAddress=?, secondaryIpAddress=?, locationOrUser=?, rackLocation=? WHERE id=?`
-            ).run(nextStatus, nextAssetId, nextTitle, nextIp, nextSecIp, nextLoc, nextRack, existing.id);
+              `UPDATE network_nodes SET status=?, connectedAssetId=?, connectedDeviceTitle=?, voipAssetId=?, voipDeviceTitle=?, voipExtension=?, hostName=?, ipAddress=?, secondaryIpAddress=?, locationOrUser=?, rackLocation=? WHERE id=?`
+            ).run(
+              nextStatus,
+              nextAssetId,
+              nextTitle,
+              nextVoipId,
+              nextVoipTitle,
+              nextVoipExt,
+              nextHost,
+              nextIp,
+              nextSecIp,
+              nextLoc,
+              nextRack,
+              existing.id
+            );
             report.nodesUpdated++;
+          }
+        }
+      }
+      const refreshedNodes = db.prepare("SELECT * FROM network_nodes WHERE branchId = ?").all(branchId);
+      for (const n of refreshedNodes) {
+        const code2 = n.nodeCode.trim().toUpperCase();
+        const dAsset = dataAssetByNodeCode.get(code2);
+        const vAsset = voipAssetByNodeCode.get(code2);
+        if (!dAsset && !vAsset) continue;
+        if (dAsset && vAsset && supportsVoipPassThrough(dAsset.category)) {
+          const dTitle = dAsset.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" && dAsset.computerType === "\u06A9\u06CC\u0633" ? `\u06A9\u06CC\u0633 ${dAsset.caseName || dAsset.assetCode}` : [dAsset.category, dAsset.brand, dAsset.model].filter(Boolean).join(" ") || dAsset.assetCode;
+          const vTitle = [vAsset.category, vAsset.brand, vAsset.model].filter(Boolean).join(" ") || vAsset.assetCode;
+          const vExt = normalizeStr(vAsset.voipExtension);
+          const primaryIp = normalizeIpValue(dAsset.ipAddress);
+          const secIp = !isDhcpIp(primaryIp) && supportsDualIp(dAsset.category, dAsset.computerType) ? normalizeStr(dAsset.secondaryIpAddress) : "";
+          const dHost = supportsHostName(dAsset.category, dAsset.computerType) ? normalizeHostName(dAsset.hostName) : "";
+          const locUser = [dAsset.currentEmployeeName, dAsset.currentLocationName].filter(Boolean).join(" | ") || [vAsset.currentEmployeeName, vAsset.currentLocationName].filter(Boolean).join(" | ");
+          if (n.connectedAssetId !== dAsset.id || (n.voipAssetId ?? null) !== vAsset.id || (n.voipExtension || "") !== vExt || (n.hostName || "") !== dHost || n.ipAddress !== primaryIp || (n.secondaryIpAddress || "") !== secIp) {
+            db.prepare(
+              `UPDATE network_nodes
+               SET status='active', connectedAssetId=?, connectedDeviceTitle=?,
+                   voipAssetId=?, voipDeviceTitle=?, voipExtension=?, hostName=?,
+                   ipAddress=?, secondaryIpAddress=?, locationOrUser=?
+               WHERE id=?`
+            ).run(dAsset.id, dTitle, vAsset.id, vTitle, vExt, dHost, primaryIp, secIp, locUser, n.id);
+          }
+        } else if (dAsset && supportsHostName(dAsset.category, dAsset.computerType)) {
+          const dHost = normalizeHostName(dAsset.hostName);
+          if (dHost && (n.hostName || "") !== dHost) {
+            db.prepare("UPDATE network_nodes SET hostName=? WHERE id=?").run(dHost, n.id);
           }
         }
       }
@@ -96887,6 +97393,121 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
 
 // server/excelService.ts
 var import_exceljs = __toESM(require_excel(), 1);
+var FONT_TITLE = "B Titr";
+var FONT_BODY = "B Nazanin";
+var FONT_LATIN = "Calibri";
+function fontTitle(size, colorArgb = "FF0F172A") {
+  return { name: FONT_TITLE, size, bold: true, family: 2, charset: 178, color: { argb: colorArgb } };
+}
+function fontBody(size, opts) {
+  return {
+    name: FONT_BODY,
+    size,
+    bold: opts?.bold ?? false,
+    italic: opts?.italic ?? false,
+    family: 2,
+    charset: 178,
+    color: { argb: opts?.colorArgb ?? "FF0F172A" }
+  };
+}
+function fontLatin(size = 10.5, opts) {
+  return {
+    name: FONT_LATIN,
+    size,
+    bold: opts?.bold ?? false,
+    italic: opts?.italic ?? false,
+    family: 2,
+    color: { argb: opts?.colorArgb ?? "FF0F172A" }
+  };
+}
+function fontCode(size = 10, opts) {
+  return fontLatin(size, { bold: opts?.bold ?? true, italic: opts?.italic ?? false, colorArgb: opts?.colorArgb });
+}
+var PERSIAN_CHAR_RE = /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+var LATIN_CHAR_RE = /[A-Za-z]/;
+function applyBidiCellContent(cell, rawText, persianFont, latinFont) {
+  const text = String(rawText ?? "");
+  const hasPersian = PERSIAN_CHAR_RE.test(text);
+  const hasLatin = LATIN_CHAR_RE.test(text);
+  if (hasLatin && !hasPersian) {
+    cell.value = text;
+    cell.font = latinFont;
+    return "ltr";
+  }
+  if (!hasLatin) {
+    cell.value = text;
+    cell.font = persianFont;
+    return "rtl";
+  }
+  const tokenRe = /([A-Za-z][A-Za-z0-9._/:+\-()&"]*|[0-9]+(?:\.[0-9]+)*(?:\s*(?:GB|TB|MB|VA|KVA|SSD|HDD|SAS|ECC|DDR[0-9]|G[0-9]+|MHz|GHz))?)/g;
+  const runs = [];
+  let lastIdx = 0;
+  let match;
+  while ((match = tokenRe.exec(text)) !== null) {
+    const start = match.index;
+    const token = match[0];
+    const isLatinToken = LATIN_CHAR_RE.test(token);
+    if (!isLatinToken) continue;
+    if (start > lastIdx) {
+      runs.push({ text: text.slice(lastIdx, start), font: persianFont });
+    }
+    runs.push({ text: token, font: latinFont });
+    lastIdx = start + token.length;
+  }
+  if (lastIdx < text.length) {
+    runs.push({ text: text.slice(lastIdx), font: persianFont });
+  }
+  if (runs.length <= 1) {
+    cell.value = text;
+    cell.font = hasPersian ? persianFont : latinFont;
+    return hasPersian ? "rtl" : "ltr";
+  }
+  cell.value = { richText: runs };
+  cell.font = persianFont;
+  return "rtl";
+}
+function extractCellPlainText(value) {
+  if (value === null || value === void 0) return "";
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  if (typeof value === "object" && "richText" in value && Array.isArray(value.richText)) {
+    return value.richText.map((r) => r.text || "").join("");
+  }
+  if (typeof value === "object" && "text" in value) {
+    return String(value.text ?? "");
+  }
+  return String(value);
+}
+function autoFitRowHeight(row, minHeight = 27) {
+  const ws = row.worksheet;
+  let maxLines = 1;
+  row.eachCell({ includeEmpty: false }, (cell, colNumber) => {
+    const text = extractCellPlainText(cell.value).trim();
+    if (!text || text === "\u2014") return;
+    const colWidth = Number(ws.getColumn(colNumber)?.width || 16);
+    const charsPerLine = Math.max(7, Math.floor((colWidth - 2.2) * 0.82));
+    const paragraphs = text.split(/\r?\n/);
+    let totalLines = 0;
+    for (const para of paragraphs) {
+      const len = para.trim().length;
+      totalLines += Math.max(1, Math.ceil(len / charsPerLine));
+    }
+    if (totalLines > maxLines) {
+      maxLines = totalLines;
+    }
+  });
+  row.height = Math.max(minHeight, Math.min(150, maxLines * 18 + 10));
+}
+var OFFICIAL_PRINT_MARGINS = {
+  left: 0.3,
+  right: 0.3,
+  top: 0.45,
+  bottom: 0.5,
+  header: 0.2,
+  footer: 0.25
+};
+var OFFICIAL_FOOTER = "&C\u0635\u0641\u062D\u0647 &P \u0627\u0632 &N&R\u0633\u0627\u0645\u0627\u0646\u0647 \u0645\u062F\u06CC\u0631\u06CC\u062A \u0627\u0645\u0648\u0627\u0644 \u0648 \u0634\u0628\u06A9\u0647 \u062A\u0623\u0645\u06CC\u0646\u200C\u0646\u062A";
 var BORDER_THIN = {
   top: { style: "thin", color: { argb: "FFCBD5E1" } },
   left: { style: "thin", color: { argb: "FFCBD5E1" } },
@@ -96966,7 +97587,8 @@ function initOfficialLandscapeSheet(wb, sheetName, reportTitle, branch, columns,
   const headerRowIndex = 5;
   const lastCol = colLetter(columns.length);
   const ws = wb.addWorksheet(sheetName, {
-    views: [{ rightToLeft: true, state: "frozen", ySplit: headerRowIndex }],
+    views: [{ rightToLeft: true, state: "frozen", ySplit: headerRowIndex, showGridLines: true }],
+    properties: { defaultRowHeight: 26 },
     pageSetup: {
       paperSize: 9,
       // A4
@@ -96974,28 +97596,30 @@ function initOfficialLandscapeSheet(wb, sheetName, reportTitle, branch, columns,
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 0,
+      horizontalCentered: true,
+      showGridLines: true,
       horizontalDpi: 300,
       verticalDpi: 300,
-      margins: { left: 0.35, right: 0.35, top: 0.45, bottom: 0.55, header: 0.2, footer: 0.25 },
+      margins: OFFICIAL_PRINT_MARGINS,
       printTitlesRow: `1:${headerRowIndex}`
     },
     headerFooter: {
-      oddFooter: "&C\u0635\u0641\u062D\u0647 &P \u0627\u0632 &N"
+      oddFooter: OFFICIAL_FOOTER
     }
   });
   ws.columns = columns.map((c) => ({ key: c.key, width: c.width }));
   ws.mergeCells(`A1:${lastCol}1`);
   const c1 = ws.getCell("A1");
   c1.value = branch.orgTitle || "\u0633\u0627\u0632\u0645\u0627\u0646 \u062A\u0623\u0645\u06CC\u0646 \u0627\u062C\u062A\u0645\u0627\u0639\u06CC";
-  c1.font = { name: "B Nazanin", size: 16, bold: true, color: { argb: "FF053D70" } };
-  c1.alignment = { horizontal: "center", vertical: "middle" };
-  ws.getRow(1).height = 28;
+  c1.font = fontTitle(16, "FF053D70");
+  c1.alignment = { horizontal: "center", vertical: "middle", readingOrder: "rtl" };
+  ws.getRow(1).height = 34;
   ws.mergeCells(`A2:${lastCol}2`);
   const c2 = ws.getCell("A2");
   c2.value = `${reportTitle} | ${branch.branchName} | \u06A9\u062F \u0634\u0639\u0628\u0647 ${toPersianDigits(branch.branchCode || "\u2014")}`;
-  c2.font = { name: "B Nazanin", size: 13, bold: true, color: { argb: "FF0F172A" } };
-  c2.alignment = { horizontal: "center", vertical: "middle" };
-  ws.getRow(2).height = 24;
+  c2.font = fontTitle(13, "FF0F172A");
+  c2.alignment = { horizontal: "center", vertical: "middle", readingOrder: "rtl" };
+  ws.getRow(2).height = 28;
   ws.mergeCells(`A3:${lastCol}3`);
   const c3 = ws.getCell("A3");
   c3.value = [
@@ -97003,71 +97627,106 @@ function initOfficialLandscapeSheet(wb, sheetName, reportTitle, branch, columns,
     `\u062A\u0627\u0631\u06CC\u062E \u06AF\u0632\u0627\u0631\u0634: ${formatJalali(Date.now(), true)}`,
     extraSubtitle
   ].filter(Boolean).join("  |  ");
-  c3.font = { name: "B Nazanin", size: 11, bold: true, color: { argb: "FF334155" } };
+  c3.font = fontBody(11.5, { bold: true, colorArgb: "FF334155" });
   c3.fill = SUBHEADER_FILL;
-  c3.alignment = { horizontal: "center", vertical: "middle" };
+  c3.alignment = { horizontal: "center", vertical: "middle", wrapText: true, readingOrder: "rtl" };
   c3.border = BORDER_THIN;
-  ws.getRow(3).height = 22;
+  ws.getRow(3).height = 25;
   ws.getRow(4).height = 8;
   const hRow = ws.getRow(headerRowIndex);
-  hRow.height = 28;
+  hRow.height = 34;
   columns.forEach((col, i) => {
     const cell = hRow.getCell(i + 1);
-    cell.value = col.header;
-    cell.font = { name: "B Nazanin", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
+    applyBidiCellContent(
+      cell,
+      col.header,
+      fontTitle(10.5, "FFFFFFFF"),
+      fontLatin(10, { bold: true, colorArgb: "FFFFFFFF" })
+    );
     cell.fill = HEADER_FILL;
-    cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true, readingOrder: "rtl" };
     cell.border = BORDER_HEADER;
   });
   return { ws, headerRowIndex };
 }
 function styleDataRow(row, rowIdxZeroBased, codeColIndexes, statusColIndexes) {
-  row.height = 24;
+  const bodyFont = fontBody(12, { colorArgb: "FF0F172A" });
+  const latinBodyFont = fontLatin(10.5, { colorArgb: "FF0F172A" });
   row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
     cell.border = BORDER_THIN;
     const isCode = codeColIndexes.includes(colNumber);
     const isStatus = statusColIndexes.includes(colNumber);
-    if (isCode) {
-      cell.font = { name: "Tahoma", size: 10, bold: true, color: { argb: "FF0F172A" } };
-      cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-    } else {
-      cell.font = { name: "B Nazanin", size: 11, color: { argb: "FF0F172A" } };
-      cell.alignment = { horizontal: colNumber === 1 ? "center" : "right", vertical: "middle", wrapText: true };
-    }
+    const rawStr = extractCellPlainText(cell.value);
     if (rowIdxZeroBased % 2 === 1) {
       cell.fill = ZEBRA_FILL;
     }
     if (isStatus) {
-      const stStyle = getStatusStyle(String(cell.value ?? "").trim());
+      const stStyle = getStatusStyle(rawStr.trim());
       if (stStyle) {
         cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: stStyle.fill } };
-        cell.font = { name: "B Nazanin", size: 11, bold: true, color: { argb: stStyle.color } };
-        cell.alignment = { horizontal: "center", vertical: "middle" };
+        cell.font = fontBody(12, { bold: true, colorArgb: stStyle.color });
+        cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true, readingOrder: "rtl" };
+      } else {
+        cell.font = bodyFont;
+        cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true, readingOrder: "rtl" };
       }
+      return;
     }
+    if (isCode) {
+      const hasPersian = PERSIAN_CHAR_RE.test(rawStr);
+      if (hasPersian) {
+        applyBidiCellContent(
+          cell,
+          rawStr,
+          fontBody(11.5, { bold: true, colorArgb: "FF0F172A" }),
+          fontCode(10, { bold: true, colorArgb: "FF0F172A" })
+        );
+      } else {
+        cell.font = fontCode(10, { bold: true, colorArgb: "FF0F172A" });
+      }
+      cell.alignment = {
+        horizontal: "center",
+        vertical: "middle",
+        wrapText: true,
+        readingOrder: hasPersian ? "rtl" : "ltr"
+      };
+      return;
+    }
+    const readingOrder = applyBidiCellContent(cell, rawStr, bodyFont, latinBodyFont);
+    cell.alignment = {
+      horizontal: colNumber === 1 ? "center" : readingOrder === "ltr" ? "center" : "right",
+      vertical: "middle",
+      wrapText: true,
+      readingOrder
+    };
   });
+  autoFitRowHeight(row, 27);
 }
-async function generateAssetsReportBuffer(branch, assets) {
+async function generateAssetsReportBuffer(branch, assets, filterNote = "") {
   const wb = new import_exceljs.default.Workbook();
   wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
   wb.created = /* @__PURE__ */ new Date();
   const hasDualIp = Boolean((branch.secondarySubnetPrefix || "").trim()) || assets.some((a) => supportsDualIp(a.category, a.computerType) && Boolean((a.secondaryIpAddress || "").trim()));
   const unlabeledCount = assets.filter((a) => isUnlabeledAsset(a)).length;
-  const assetsSummaryNote = unlabeledCount > 0 ? `\u062A\u0639\u062F\u0627\u062F \u06A9\u0644: ${toPersianDigits(assets.length)} \u0642\u0644\u0645 | \u0641\u0627\u0642\u062F \u0628\u0631\u0686\u0633\u0628: ${toPersianDigits(unlabeledCount)}` : `\u062A\u0639\u062F\u0627\u062F \u06A9\u0644: ${toPersianDigits(assets.length)} \u0642\u0644\u0645`;
+  const assetsSummaryNote = [
+    unlabeledCount > 0 ? `\u062A\u0639\u062F\u0627\u062F: ${toPersianDigits(assets.length)} \u0642\u0644\u0645 | \u0641\u0627\u0642\u062F \u0628\u0631\u0686\u0633\u0628: ${toPersianDigits(unlabeledCount)}` : `\u062A\u0639\u062F\u0627\u062F: ${toPersianDigits(assets.length)} \u0642\u0644\u0645`,
+    filterNote ? `\u0641\u06CC\u0644\u062A\u0631: ${filterNote}` : ""
+  ].filter(Boolean).join("  |  ");
   const columns = hasDualIp ? [
     { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
     { header: "\u06A9\u062F \u0627\u0645\u0648\u0627\u0644 / \u0634\u0646\u0627\u0633\u0647", key: "assetCode", width: 16 },
     { header: "\u0648\u0636\u0639\u06CC\u062A \u0628\u0631\u0686\u0633\u0628", key: "tagStatus", width: 14 },
     { header: "\u062F\u0633\u062A\u0647", key: "category", width: 15 },
     { header: "\u0632\u06CC\u0631\u06AF\u0631\u0648\u0647", key: "subCategory", width: 13 },
-    { header: "\u0628\u0631\u0646\u062F / \u0646\u0627\u0645 \u06A9\u06CC\u0633", key: "brandOrCase", width: 16 },
+    { header: "\u0628\u0631\u0646\u062F / \u0628\u0631\u0646\u062F \u06A9\u06CC\u0633", key: "brandOrCase", width: 16 },
     { header: "\u0645\u062F\u0644 / \u0645\u0627\u062F\u0631\u0628\u0648\u0631\u062F", key: "modelOrBoard", width: 18 },
     { header: "\u0634\u0645\u0627\u0631\u0647 \u0633\u0631\u06CC\u0627\u0644", key: "serialNumber", width: 16 },
     { header: "\u0645\u0634\u062E\u0635\u0627\u062A \u0641\u0646\u06CC", key: "specs", width: 28 },
     { header: "\u0648\u0627\u062D\u062F \u0627\u0633\u062A\u0642\u0631\u0627\u0631", key: "currentLocationName", width: 18 },
     { header: "\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647", key: "currentEmployeeName", width: 18 },
     { header: "\u0646\u0648\u062F \u0634\u0628\u06A9\u0647", key: "networkNode", width: 11 },
-    { header: "\u0622\u062F\u0631\u0633 IP \u0627\u0648\u0644", key: "ipAddress", width: 15 },
+    { header: "\u0646\u0627\u0645 \u0633\u06CC\u0633\u062A\u0645 (Hostname)", key: "hostName", width: 16 },
+    { header: "\u0622\u062F\u0631\u0633 IP \u0627\u0648\u0644", key: "ipAddress", width: 17 },
     { header: "\u0622\u062F\u0631\u0633 IP \u062F\u0648\u0645", key: "secondaryIpAddress", width: 15 },
     { header: "\u062F\u0627\u062E\u0644\u06CC VoIP", key: "voipExtension", width: 11 },
     { header: "\u0648\u0636\u0639\u06CC\u062A \u0641\u0639\u0644\u06CC", key: "status", width: 15 },
@@ -97079,14 +97738,15 @@ async function generateAssetsReportBuffer(branch, assets) {
     { header: "\u0648\u0636\u0639\u06CC\u062A \u0628\u0631\u0686\u0633\u0628", key: "tagStatus", width: 14 },
     { header: "\u062F\u0633\u062A\u0647", key: "category", width: 15 },
     { header: "\u0632\u06CC\u0631\u06AF\u0631\u0648\u0647", key: "subCategory", width: 13 },
-    { header: "\u0628\u0631\u0646\u062F / \u0646\u0627\u0645 \u06A9\u06CC\u0633", key: "brandOrCase", width: 16 },
+    { header: "\u0628\u0631\u0646\u062F / \u0628\u0631\u0646\u062F \u06A9\u06CC\u0633", key: "brandOrCase", width: 16 },
     { header: "\u0645\u062F\u0644 / \u0645\u0627\u062F\u0631\u0628\u0648\u0631\u062F", key: "modelOrBoard", width: 18 },
     { header: "\u0634\u0645\u0627\u0631\u0647 \u0633\u0631\u06CC\u0627\u0644", key: "serialNumber", width: 16 },
     { header: "\u0645\u0634\u062E\u0635\u0627\u062A \u0641\u0646\u06CC", key: "specs", width: 28 },
     { header: "\u0648\u0627\u062D\u062F \u0627\u0633\u062A\u0642\u0631\u0627\u0631", key: "currentLocationName", width: 18 },
     { header: "\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647", key: "currentEmployeeName", width: 18 },
     { header: "\u0646\u0648\u062F \u0634\u0628\u06A9\u0647", key: "networkNode", width: 11 },
-    { header: "\u0622\u062F\u0631\u0633 IP", key: "ipAddress", width: 15 },
+    { header: "\u0646\u0627\u0645 \u0633\u06CC\u0633\u062A\u0645 (Hostname)", key: "hostName", width: 16 },
+    { header: "\u0622\u062F\u0631\u0633 IP", key: "ipAddress", width: 17 },
     { header: "\u062F\u0627\u062E\u0644\u06CC VoIP", key: "voipExtension", width: 11 },
     { header: "\u0648\u0636\u0639\u06CC\u062A \u0641\u0639\u0644\u06CC", key: "status", width: 15 },
     { header: "\u062A\u0627\u0631\u06CC\u062E \u062A\u062D\u0648\u06CC\u0644", key: "assignedDate", width: 13 },
@@ -97113,11 +97773,12 @@ async function generateAssetsReportBuffer(branch, assets) {
       brandOrCase: (isCase ? a.caseName : a.brand) || "\u2014",
       modelOrBoard: (isCase ? a.motherboard : a.model) || "\u2014",
       serialNumber: a.serialNumber || "\u2014",
-      specs: buildAssetSpecSummary(a),
+      specs: buildAssetSpecSummary(a) || "\u2014",
       currentLocationName: a.currentLocationName || "\u2014",
       currentEmployeeName: a.currentEmployeeName || "\u2014",
       networkNode: a.networkNode || "\u2014",
-      ipAddress: a.ipAddress || "\u2014",
+      hostName: a.hostName || "\u2014",
+      ipAddress: formatIpDisplay(a.ipAddress) || "\u2014",
       ...hasDualIp ? { secondaryIpAddress: secIpDisplay } : {},
       voipExtension: a.voipExtension || "\u2014",
       status: a.status,
@@ -97128,8 +97789,8 @@ async function generateAssetsReportBuffer(branch, assets) {
     styleDataRow(
       r,
       idx,
-      hasDualIp ? [2, 8, 12, 13, 14, 15] : [2, 8, 12, 13, 14],
-      hasDualIp ? [3, 16] : [3, 15]
+      hasDualIp ? [2, 8, 12, 13, 14, 15, 16] : [2, 8, 12, 13, 14, 15],
+      hasDualIp ? [3, 17] : [3, 16]
     );
   });
   const arrayBuffer = await wb.xlsx.writeBuffer();
@@ -97141,7 +97802,8 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
   wb.created = /* @__PURE__ */ new Date();
   const headerRowIdx = 10;
   const ws = wb.addWorksheet("\u0635\u0648\u0631\u062A\u062C\u0644\u0633\u0647 \u062A\u062D\u0648\u06CC\u0644 \u0627\u0645\u0648\u0627\u0644", {
-    views: [{ rightToLeft: true, state: "frozen", ySplit: headerRowIdx }],
+    views: [{ rightToLeft: true, state: "frozen", ySplit: headerRowIdx, showGridLines: true }],
+    properties: { defaultRowHeight: 26 },
     pageSetup: {
       paperSize: 9,
       // A4
@@ -97149,13 +97811,15 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 0,
+      horizontalCentered: true,
+      showGridLines: true,
       horizontalDpi: 300,
       verticalDpi: 300,
-      margins: { left: 0.35, right: 0.35, top: 0.45, bottom: 0.55, header: 0.2, footer: 0.25 },
+      margins: OFFICIAL_PRINT_MARGINS,
       printTitlesRow: `${headerRowIdx}:${headerRowIdx}`
     },
     headerFooter: {
-      oddFooter: "&C\u0635\u0641\u062D\u0647 &P \u0627\u0632 &N"
+      oddFooter: OFFICIAL_FOOTER
     }
   });
   ws.columns = [
@@ -97172,39 +97836,39 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
   ws.mergeCells("A1:I1");
   const r1 = ws.getCell("A1");
   r1.value = branch.orgTitle || "\u0633\u0627\u0632\u0645\u0627\u0646 \u062A\u0623\u0645\u06CC\u0646 \u0627\u062C\u062A\u0645\u0627\u0639\u06CC";
-  r1.font = { name: "B Nazanin", size: 16, bold: true, color: { argb: "FF053D70" } };
-  r1.alignment = { horizontal: "center", vertical: "middle" };
-  ws.getRow(1).height = 28;
+  r1.font = fontTitle(16, "FF053D70");
+  r1.alignment = { horizontal: "center", vertical: "middle", readingOrder: "rtl" };
+  ws.getRow(1).height = 34;
   ws.mergeCells("A2:I2");
   const r2 = ws.getCell("A2");
   r2.value = `\u0635\u0648\u0631\u062A\u062C\u0644\u0633\u0647 \u062A\u062D\u0648\u06CC\u0644 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0648 \u0627\u0645\u0648\u0627\u0644 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A | ${branch.branchName} | \u06A9\u062F \u0634\u0639\u0628\u0647 ${toPersianDigits(branch.branchCode || "\u2014")}`;
-  r2.font = { name: "B Nazanin", size: 13, bold: true, color: { argb: "FF0F172A" } };
-  r2.alignment = { horizontal: "center", vertical: "middle" };
-  ws.getRow(2).height = 24;
+  r2.font = fontTitle(13, "FF0F172A");
+  r2.alignment = { horizontal: "center", vertical: "middle", readingOrder: "rtl" };
+  ws.getRow(2).height = 28;
   ws.mergeCells("A3:E3");
   ws.getCell("A3").value = `\u062A\u0627\u0631\u06CC\u062E \u062A\u0646\u0638\u06CC\u0645: ${formatJalali(Date.now(), true)}`;
-  ws.getCell("A3").font = { name: "B Nazanin", size: 11, bold: true };
-  ws.getCell("A3").alignment = { horizontal: "right", vertical: "middle" };
+  ws.getCell("A3").font = fontBody(12, { bold: true });
+  ws.getCell("A3").alignment = { horizontal: "right", vertical: "middle", readingOrder: "rtl" };
   ws.mergeCells("F3:I3");
   ws.getCell("F3").value = `\u0634\u0645\u0627\u0631\u0647 \u0635\u0648\u0631\u062A\u062C\u0644\u0633\u0647: ${toPersianDigits(documentNumber || `${branch.branchCode}-${Date.now().toString().slice(-5)}`)}`;
-  ws.getCell("F3").font = { name: "Tahoma", size: 10, bold: true };
-  ws.getCell("F3").alignment = { horizontal: "left", vertical: "middle" };
-  ws.getRow(3).height = 20;
+  ws.getCell("F3").font = fontBody(12, { bold: true });
+  ws.getCell("F3").alignment = { horizontal: "left", vertical: "middle", readingOrder: "rtl" };
+  ws.getRow(3).height = 24;
   ws.mergeCells("A5:I5");
   const sec1 = ws.getCell("A5");
   sec1.value = "\u0645\u0634\u062E\u0635\u0627\u062A \u0647\u0645\u06A9\u0627\u0631 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647";
-  sec1.font = { name: "B Nazanin", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
+  sec1.font = fontTitle(11, "FFFFFFFF");
   sec1.fill = HEADER_FILL;
-  sec1.alignment = { horizontal: "right", vertical: "middle" };
-  ws.getRow(5).height = 24;
+  sec1.alignment = { horizontal: "right", vertical: "middle", readingOrder: "rtl" };
+  ws.getRow(5).height = 28;
   const infoRows = [
     ["\u0646\u0627\u0645 \u0648 \u0646\u0627\u0645 \u062E\u0627\u0646\u0648\u0627\u062F\u06AF\u06CC:", employee.fullName, "\u0634\u0645\u0627\u0631\u0647 \u067E\u0631\u0633\u0646\u0644\u06CC:", toPersianDigits(employee.personnelNumber || "\u2014")],
     ["\u06A9\u062F \u0645\u0644\u06CC:", toPersianDigits(employee.nationalCode || "\u2014"), "\u0648\u0627\u062D\u062F \u0645\u062D\u0644 \u062E\u062F\u0645\u062A:", employee.defaultLocation || "\u2014"],
-    ["\u0633\u0645\u062A \u0633\u0627\u0632\u0645\u0627\u0646\u06CC:", employee.roleTitle || "\u2014", "\u062A\u0644\u0641\u0646 / \u062F\u0627\u062E\u0644\u06CC:", toPersianDigits([employee.phoneNumber, employee.extensionNumber].filter(Boolean).join(" | ") || "\u2014")]
+    ["\u0633\u0645\u062A \u0633\u0627\u0632\u0645\u0627\u0646\u06CC:", employee.roleTitle || "\u2014", "\u0645\u0648\u0628\u0627\u06CC\u0644 / \u062F\u0627\u062E\u0644\u06CC:", toPersianDigits([employee.phoneNumber, employee.extensionNumber].filter(Boolean).join(" | ") || "\u2014")]
   ];
   infoRows.forEach((ir, idx) => {
     const rowIdx = 6 + idx;
-    ws.getRow(rowIdx).height = 22;
+    ws.getRow(rowIdx).height = 25;
     ws.mergeCells(`A${rowIdx}:B${rowIdx}`);
     ws.getCell(`A${rowIdx}`).value = ir[0];
     ws.mergeCells(`C${rowIdx}:D${rowIdx}`);
@@ -97216,15 +97880,15 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
     ["A", "B", "C", "D", "E", "F", "G", "H", "I"].forEach((col) => {
       const cell = ws.getCell(`${col}${rowIdx}`);
       cell.border = BORDER_THIN;
-      cell.alignment = { horizontal: "right", vertical: "middle" };
+      cell.alignment = { horizontal: "right", vertical: "middle", wrapText: true, readingOrder: "rtl" };
       const isLabel = col === "A" || col === "B" || col === "E" || col === "F";
-      cell.font = { name: isLabel ? "B Nazanin" : "Tahoma", size: isLabel ? 11 : 10, bold: isLabel };
+      cell.font = fontBody(12, { bold: isLabel });
       if (isLabel) {
         cell.fill = SUBHEADER_FILL;
       }
     });
   });
-  ws.getRow(headerRowIdx).height = 26;
+  ws.getRow(headerRowIdx).height = 31;
   const headers = [
     "\u0631\u062F\u06CC\u0641",
     "\u06A9\u062F \u0627\u0645\u0648\u0627\u0644 / \u0634\u0646\u0627\u0633\u0647",
@@ -97239,22 +97903,21 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
   headers.forEach((h, i) => {
     const cell = ws.getRow(headerRowIdx).getCell(i + 1);
     cell.value = h;
-    cell.font = { name: "B Nazanin", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
+    cell.font = fontTitle(10.5, "FFFFFFFF");
     cell.fill = HEADER_FILL;
-    cell.alignment = { horizontal: "center", vertical: "middle" };
+    cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true, readingOrder: "rtl" };
     cell.border = BORDER_HEADER;
   });
   let currentRow = headerRowIdx + 1;
   assets.forEach((asset, idx) => {
     const row = ws.getRow(currentRow);
-    row.height = 28;
     const isCase = asset.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" && asset.computerType === "\u06A9\u06CC\u0633";
     const title = isCase ? [
       "\u06A9\u06CC\u0633 \u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631",
-      asset.caseName ? `\u06A9\u06CC\u0633 ${asset.caseName}` : "",
+      asset.caseName ? `\u0628\u0631\u0646\u062F ${asset.caseName}` : "",
       asset.motherboard ? `\u0645\u0627\u062F\u0631\u0628\u0648\u0631\u062F ${asset.motherboard}` : ""
     ].filter(Boolean).join(" | ") : buildAssetDisplayTitle(asset);
-    const specs = buildAssetSpecSummary(asset);
+    const specs = buildAssetSpecSummary(asset) || "\u2014";
     const ipPair = supportsDualIp(asset.category, asset.computerType) ? formatDualIpPair(asset.ipAddress, asset.secondaryIpAddress) : (asset.ipAddress || "").trim();
     const codeDisplay = isUnlabeledAsset(asset) ? `${asset.assetCode} (\u0641\u0627\u0642\u062F \u0628\u0631\u0686\u0633\u0628)` : asset.assetCode;
     const vals = [
@@ -97268,43 +97931,61 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
       ipPair || "\u2014",
       asset.status || "\u0641\u0639\u0627\u0644 - \u062A\u062D\u0648\u06CC\u0644"
     ];
+    const bodyFont = fontBody(12, { colorArgb: "FF0F172A" });
+    const latinBodyFont = fontLatin(10.5, { colorArgb: "FF0F172A" });
     vals.forEach((v, i) => {
       const cell = row.getCell(i + 1);
-      cell.value = v;
       cell.border = BORDER_THIN;
       const isCodeCol = i === 1 || i === 5 || i === 6 || i === 7;
       const isStatusCol = i === 8;
-      cell.font = { name: isCodeCol ? "Tahoma" : "B Nazanin", size: isCodeCol ? 10 : 11, bold: isCodeCol };
-      cell.alignment = {
-        horizontal: i === 0 || isCodeCol || isStatusCol ? "center" : "right",
-        vertical: "middle",
-        wrapText: true
-      };
       if (idx % 2 === 1) {
         cell.fill = ZEBRA_FILL;
       }
       if (isStatusCol) {
+        cell.value = v;
         const stStyle = getStatusStyle(String(v).trim());
         if (stStyle) {
           cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: stStyle.fill } };
-          cell.font = { name: "B Nazanin", size: 11, bold: true, color: { argb: stStyle.color } };
+          cell.font = fontBody(12, { bold: true, colorArgb: stStyle.color });
+        } else {
+          cell.font = bodyFont;
         }
+        cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true, readingOrder: "rtl" };
+        return;
       }
+      if (isCodeCol) {
+        const order2 = applyBidiCellContent(
+          cell,
+          v,
+          fontBody(11, { bold: true, colorArgb: "FF0F172A" }),
+          fontCode(10, { bold: true, colorArgb: "FF0F172A" })
+        );
+        cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true, readingOrder: order2 };
+        return;
+      }
+      const order = applyBidiCellContent(cell, v, bodyFont, latinBodyFont);
+      cell.alignment = {
+        horizontal: i === 0 ? "center" : order === "ltr" ? "center" : "right",
+        vertical: "middle",
+        wrapText: true,
+        readingOrder: order
+      };
     });
+    autoFitRowHeight(row, 30);
     currentRow++;
   });
   currentRow += 1;
   ws.mergeCells(`A${currentRow}:I${currentRow + 1}`);
   const pledgeCell = ws.getCell(`A${currentRow}`);
   pledgeCell.value = "\u0627\u06CC\u0646\u062C\u0627\u0646\u0628 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0641\u0648\u0642\u060C \u0627\u0642\u0644\u0627\u0645 \u0645\u0646\u062F\u0631\u062C \u062F\u0631 \u062C\u062F\u0648\u0644 \u0628\u0627\u0644\u0627 \u0631\u0627 \u0628\u0647\u200C\u0635\u0648\u0631\u062A \u0633\u0627\u0644\u0645 \u0648 \u06A9\u0627\u0645\u0644 \u062A\u062D\u0648\u06CC\u0644 \u06AF\u0631\u0641\u062A\u0647 \u0648 \u0645\u062A\u0639\u0647\u062F \u0645\u06CC\u200C\u06AF\u0631\u062F\u0645 \u0636\u0645\u0646 \u0646\u06AF\u0647\u062F\u0627\u0631\u06CC \u0635\u062D\u06CC\u062D \u0648 \u0627\u0633\u062A\u0641\u0627\u062F\u0647 \u0635\u0631\u0641\u0627\u064B \u0627\u062F\u0627\u0631\u06CC\u060C \u0627\u0632 \u0647\u0631\u06AF\u0648\u0646\u0647 \u062C\u0627\u0628\u062C\u0627\u06CC\u06CC\u060C \u0628\u0627\u0632 \u06A9\u0631\u062F\u0646 \u0642\u0637\u0639\u0627\u062A \u06CC\u0627 \u0648\u0627\u06AF\u0630\u0627\u0631\u06CC \u0628\u0647 \u063A\u06CC\u0631 \u0628\u062F\u0648\u0646 \u0647\u0645\u0627\u0647\u0646\u06AF\u06CC \u06A9\u062A\u0628\u06CC \u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0634\u0639\u0628\u0647 \u062E\u0648\u062F\u062F\u0627\u0631\u06CC \u0646\u0645\u0627\u06CC\u0645.";
-  pledgeCell.font = { name: "B Nazanin", size: 11 };
-  pledgeCell.alignment = { horizontal: "right", vertical: "middle", wrapText: true };
+  pledgeCell.font = fontBody(12);
+  pledgeCell.alignment = { horizontal: "right", vertical: "middle", wrapText: true, readingOrder: "rtl" };
   pledgeCell.fill = ZEBRA_FILL;
   pledgeCell.border = BORDER_THIN;
-  ws.getRow(currentRow).height = 24;
-  ws.getRow(currentRow + 1).height = 24;
+  ws.getRow(currentRow).height = 26;
+  ws.getRow(currentRow + 1).height = 26;
   const sigHeaderRow = currentRow + 3;
-  ws.getRow(sigHeaderRow).height = 24;
+  ws.getRow(sigHeaderRow).height = 28;
   ws.mergeCells(`A${sigHeaderRow}:C${sigHeaderRow}`);
   ws.mergeCells(`D${sigHeaderRow}:F${sigHeaderRow}`);
   ws.mergeCells(`G${sigHeaderRow}:I${sigHeaderRow}`);
@@ -97316,8 +97997,8 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
   sigTitles.forEach(([ref, text]) => {
     const c = ws.getCell(ref);
     c.value = text;
-    c.font = { name: "B Nazanin", size: 11, bold: true };
-    c.alignment = { horizontal: "center", vertical: "middle" };
+    c.font = fontTitle(10, "FF053D70");
+    c.alignment = { horizontal: "center", vertical: "middle", readingOrder: "rtl" };
     c.fill = SUBHEADER_FILL;
     c.border = BORDER_THIN;
   });
@@ -97327,39 +98008,50 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
   ws.mergeCells(`D${sigBoxStart}:F${sigBoxEnd}`);
   ws.mergeCells(`G${sigBoxStart}:I${sigBoxEnd}`);
   for (let r = sigBoxStart; r <= sigBoxEnd; r++) {
-    ws.getRow(r).height = 22;
+    ws.getRow(r).height = 24;
   }
   [`A${sigBoxStart}`, `D${sigBoxStart}`, `G${sigBoxStart}`].forEach((ref) => {
     const c = ws.getCell(ref);
     c.value = "\u0627\u0645\u0636\u0627\u0621 \u0648 \u0645\u0647\u0631";
-    c.font = { name: "B Nazanin", size: 10, color: { argb: "FF64748B" } };
-    c.alignment = { horizontal: "center", vertical: "bottom" };
+    c.font = fontBody(11, { colorArgb: "FF64748B" });
+    c.alignment = { horizontal: "center", vertical: "bottom", readingOrder: "rtl" };
     c.border = BORDER_THIN;
   });
   const arrayBuffer = await wb.xlsx.writeBuffer();
   return Buffer.from(new Uint8Array(arrayBuffer));
 }
-async function generateMaintenanceReportBuffer(branch, tickets) {
+async function generateMaintenanceReportBuffer(branch, tickets, filterNote = "") {
   const wb = new import_exceljs.default.Workbook();
   wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
   wb.created = /* @__PURE__ */ new Date();
-  const { ws } = initOfficialLandscapeSheet(wb, "\u062A\u0639\u0645\u06CC\u0631\u0627\u062A \u0648 \u0633\u0631\u0648\u06CC\u0633", "\u06AF\u0632\u0627\u0631\u0634 \u062A\u06CC\u06A9\u062A\u200C\u0647\u0627 \u0648 \u0633\u0648\u0627\u0628\u0642 \u062A\u0639\u0645\u06CC\u0631\u0627\u062A", branch, [
-    { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
-    { header: "\u0634\u0645\u0627\u0631\u0647 \u062A\u06CC\u06A9\u062A", key: "ticketNumber", width: 17 },
-    { header: "\u06A9\u062F \u0627\u0645\u0648\u0627\u0644", key: "assetCode", width: 15 },
-    { header: "\u0639\u0646\u0648\u0627\u0646 \u062A\u062C\u0647\u06CC\u0632", key: "assetTitle", width: 24 },
-    { header: "\u06A9\u0627\u0631\u0628\u0631 \u0648 \u0648\u0627\u062D\u062F", key: "holderInfo", width: 22 },
-    { header: "\u0634\u0631\u062D \u0627\u06CC\u0631\u0627\u062F", key: "issueDescription", width: 30 },
-    { header: "\u0646\u0648\u0639 \u062A\u0639\u0645\u06CC\u0631", key: "repairType", width: 16 },
-    { header: "\u0645\u062D\u0644 \u062A\u0639\u0645\u06CC\u0631", key: "repairLocation", width: 15 },
-    { header: "\u0645\u0631\u06A9\u0632 \u062A\u0639\u0645\u06CC\u0631", key: "vendorOrServiceCenter", width: 20 },
-    { header: "\u0627\u0648\u0644\u0648\u06CC\u062A", key: "priority", width: 11 },
-    { header: "\u0648\u0636\u0639\u06CC\u062A", key: "status", width: 15 },
-    { header: "\u062A\u0627\u0631\u06CC\u062E \u0627\u0631\u0633\u0627\u0644", key: "sentDate", width: 13 },
-    { header: "\u062A\u0627\u0631\u06CC\u062E \u0628\u0627\u0632\u06AF\u0634\u062A", key: "returnDate", width: 13 },
-    { header: "\u0647\u0632\u06CC\u0646\u0647 (\u062A\u0648\u0645\u0627\u0646)", key: "costAmount", width: 15 },
-    { header: "\u0627\u0642\u062F\u0627\u0645\u0627\u062A \u0627\u0646\u062C\u0627\u0645\u200C\u0634\u062F\u0647", key: "solutionNotes", width: 28 }
-  ]);
+  const subtitle = [
+    `\u062A\u0639\u062F\u0627\u062F: ${toPersianDigits(tickets.length)} \u062A\u06CC\u06A9\u062A`,
+    filterNote ? `\u0641\u06CC\u0644\u062A\u0631: ${filterNote}` : ""
+  ].filter(Boolean).join("  |  ");
+  const { ws } = initOfficialLandscapeSheet(
+    wb,
+    "\u062A\u0639\u0645\u06CC\u0631\u0627\u062A \u0648 \u0633\u0631\u0648\u06CC\u0633",
+    "\u06AF\u0632\u0627\u0631\u0634 \u062A\u06CC\u06A9\u062A\u200C\u0647\u0627 \u0648 \u0633\u0648\u0627\u0628\u0642 \u062A\u0639\u0645\u06CC\u0631\u0627\u062A",
+    branch,
+    [
+      { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
+      { header: "\u0634\u0645\u0627\u0631\u0647 \u062A\u06CC\u06A9\u062A", key: "ticketNumber", width: 17 },
+      { header: "\u06A9\u062F \u0627\u0645\u0648\u0627\u0644", key: "assetCode", width: 15 },
+      { header: "\u0639\u0646\u0648\u0627\u0646 \u062A\u062C\u0647\u06CC\u0632", key: "assetTitle", width: 24 },
+      { header: "\u06A9\u0627\u0631\u0628\u0631 \u0648 \u0648\u0627\u062D\u062F", key: "holderInfo", width: 22 },
+      { header: "\u0634\u0631\u062D \u0627\u06CC\u0631\u0627\u062F", key: "issueDescription", width: 30 },
+      { header: "\u0646\u0648\u0639 \u062A\u0639\u0645\u06CC\u0631", key: "repairType", width: 16 },
+      { header: "\u0645\u062D\u0644 \u062A\u0639\u0645\u06CC\u0631", key: "repairLocation", width: 15 },
+      { header: "\u0645\u0631\u06A9\u0632 \u062A\u0639\u0645\u06CC\u0631", key: "vendorOrServiceCenter", width: 20 },
+      { header: "\u0627\u0648\u0644\u0648\u06CC\u062A", key: "priority", width: 11 },
+      { header: "\u0648\u0636\u0639\u06CC\u062A", key: "status", width: 15 },
+      { header: "\u062A\u0627\u0631\u06CC\u062E \u0627\u0631\u0633\u0627\u0644", key: "sentDate", width: 13 },
+      { header: "\u062A\u0627\u0631\u06CC\u062E \u0628\u0627\u0632\u06AF\u0634\u062A", key: "returnDate", width: 13 },
+      { header: "\u0647\u0632\u06CC\u0646\u0647 (\u062A\u0648\u0645\u0627\u0646)", key: "costAmount", width: 15 },
+      { header: "\u0627\u0642\u062F\u0627\u0645\u0627\u062A \u0627\u0646\u062C\u0627\u0645\u200C\u0634\u062F\u0647", key: "solutionNotes", width: 28 }
+    ],
+    subtitle
+  );
   tickets.forEach((t, idx) => {
     const holderInfo = [t.employeeName, t.locationName].filter(Boolean).join(" - ") || "\u2014";
     const r = ws.addRow({
@@ -97384,7 +98076,7 @@ async function generateMaintenanceReportBuffer(branch, tickets) {
   const arrayBuffer = await wb.xlsx.writeBuffer();
   return Buffer.from(new Uint8Array(arrayBuffer));
 }
-async function generateNetworkReportBuffer(branch, nodes) {
+async function generateNetworkReportBuffer(branch, nodes, filterNote = "") {
   const wb = new import_exceljs.default.Workbook();
   wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
   wb.created = /* @__PURE__ */ new Date();
@@ -97397,7 +98089,8 @@ async function generateNetworkReportBuffer(branch, nodes) {
     { header: "\u0631\u06A9 \u0645\u062D\u0644 \u0627\u0633\u062A\u0642\u0631\u0627\u0631", key: "rackLocation", width: 20 },
     { header: "\u0648\u0636\u0639\u06CC\u062A", key: "status", width: 13 },
     { header: "\u062A\u062C\u0647\u06CC\u0632 \u0645\u062A\u0635\u0644", key: "connectedDeviceTitle", width: 26 },
-    { header: "\u0622\u062F\u0631\u0633 IP \u0627\u0648\u0644", key: "ipAddress", width: 16 },
+    { header: "\u0646\u0627\u0645 \u0633\u06CC\u0633\u062A\u0645 (Hostname)", key: "hostName", width: 16 },
+    { header: "\u0622\u062F\u0631\u0633 IP \u0627\u0648\u0644", key: "ipAddress", width: 18 },
     { header: "\u0622\u062F\u0631\u0633 IP \u062F\u0648\u0645", key: "secondaryIpAddress", width: 16 },
     { header: "\u0648\u0627\u062D\u062F / \u06A9\u0627\u0631\u0628\u0631", key: "locationOrUser", width: 24 }
   ] : [
@@ -97408,12 +98101,26 @@ async function generateNetworkReportBuffer(branch, nodes) {
     { header: "\u0631\u06A9 \u0645\u062D\u0644 \u0627\u0633\u062A\u0642\u0631\u0627\u0631", key: "rackLocation", width: 22 },
     { header: "\u0648\u0636\u0639\u06CC\u062A", key: "status", width: 14 },
     { header: "\u062A\u062C\u0647\u06CC\u0632 \u0645\u062A\u0635\u0644", key: "connectedDeviceTitle", width: 28 },
-    { header: "\u0646\u0634\u0627\u0646\u06CC IP", key: "ipAddress", width: 17 },
+    { header: "\u0646\u0627\u0645 \u0633\u06CC\u0633\u062A\u0645 (Hostname)", key: "hostName", width: 16 },
+    { header: "\u0646\u0634\u0627\u0646\u06CC IP", key: "ipAddress", width: 18 },
     { header: "\u0648\u0627\u062D\u062F / \u06A9\u0627\u0631\u0628\u0631", key: "locationOrUser", width: 26 }
   ];
-  const { ws } = initOfficialLandscapeSheet(wb, "\u067E\u0686\u200C\u067E\u0646\u0644 \u0648 \u0634\u0628\u06A9\u0647", "\u06AF\u0632\u0627\u0631\u0634 \u067E\u0686\u200C\u067E\u0646\u0644\u200C\u0647\u0627 \u0648 \u0646\u0648\u062F\u0647\u0627\u06CC \u0634\u0628\u06A9\u0647 \u0634\u0639\u0628\u0647", branch, columns);
+  const subtitle = [
+    `\u062A\u0639\u062F\u0627\u062F: ${toPersianDigits(nodes.length)} \u067E\u0648\u0631\u062A`,
+    filterNote ? `\u0641\u06CC\u0644\u062A\u0631: ${filterNote}` : ""
+  ].filter(Boolean).join("  |  ");
+  const { ws } = initOfficialLandscapeSheet(
+    wb,
+    "\u067E\u0686\u200C\u067E\u0646\u0644 \u0648 \u0634\u0628\u06A9\u0647",
+    "\u06AF\u0632\u0627\u0631\u0634 \u067E\u0686\u200C\u067E\u0646\u0644\u200C\u0647\u0627 \u0648 \u0646\u0648\u062F\u0647\u0627\u06CC \u0634\u0628\u06A9\u0647 \u0634\u0639\u0628\u0647",
+    branch,
+    columns,
+    subtitle
+  );
   const statusMap = { active: "\u0641\u0639\u0627\u0644", reserved: "\u0631\u0632\u0631\u0648", idle: "\u0622\u0632\u0627\u062F", faulty: "\u0645\u0639\u06CC\u0648\u0628" };
   nodes.forEach((n, idx) => {
+    const hasPassThroughVoip = Boolean(n.voipAssetId && n.voipAssetId !== n.connectedAssetId);
+    const voipTag = hasPassThroughVoip ? ` + \u062A\u0644\u0641\u0646 VoIP${n.voipExtension ? ` (\u062F\u0627\u062E\u0644\u06CC ${n.voipExtension})` : ""}` : n.voipExtension && n.connectedDeviceTitle && !n.connectedDeviceTitle.includes(n.voipExtension) ? ` (\u062F\u0627\u062E\u0644\u06CC ${n.voipExtension})` : "";
     const r = ws.addRow({
       rowNum: toPersianDigits(idx + 1),
       nodeCode: n.nodeCode,
@@ -97421,36 +98128,48 @@ async function generateNetworkReportBuffer(branch, nodes) {
       portNumber: toPersianDigits(n.portNumber),
       rackLocation: n.rackLocation || "\u0631\u06A9 \u0633\u0648\u0626\u06CC\u0686\u200C\u0647\u0627",
       status: statusMap[n.status] || n.status,
-      connectedDeviceTitle: n.connectedDeviceTitle || "\u2014",
-      ipAddress: n.ipAddress || "\u2014",
+      connectedDeviceTitle: n.connectedDeviceTitle ? `${n.connectedDeviceTitle}${voipTag}` : "\u2014",
+      hostName: n.hostName || "\u2014",
+      ipAddress: formatIpDisplay(n.ipAddress) || "\u2014",
       ...hasDualIp ? { secondaryIpAddress: n.secondaryIpAddress || "\u2014" } : {},
       locationOrUser: n.locationOrUser || "\u2014"
     });
-    styleDataRow(r, idx, hasDualIp ? [2, 3, 8, 9] : [2, 3, 8], [6]);
+    styleDataRow(r, idx, hasDualIp ? [2, 3, 8, 9, 10] : [2, 3, 8, 9], [6]);
   });
   const arrayBuffer = await wb.xlsx.writeBuffer();
   return Buffer.from(new Uint8Array(arrayBuffer));
 }
-async function generateConsumablesReportBuffer(branch, consumables) {
+async function generateConsumablesReportBuffer(branch, consumables, filterNote = "") {
   const wb = new import_exceljs.default.Workbook();
   wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
   wb.created = /* @__PURE__ */ new Date();
-  const { ws } = initOfficialLandscapeSheet(wb, "\u0627\u0646\u0628\u0627\u0631 \u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC", "\u06AF\u0632\u0627\u0631\u0634 \u0627\u0646\u0628\u0627\u0631 \u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC \u0633\u0631\u06CC\u0627\u0644\u200C\u062F\u0627\u0631 \u0634\u0639\u0628\u0647", branch, [
-    { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
-    { header: "\u0634\u0645\u0627\u0631\u0647 \u0633\u0631\u06CC\u0627\u0644", key: "serialNumber", width: 18 },
-    { header: "\u0646\u0648\u0639 \u06A9\u0627\u0644\u0627", key: "category", width: 13 },
-    { header: "\u0646\u0627\u0645 \u06A9\u0627\u0644\u0627", key: "name", width: 22 },
-    { header: "\u0628\u0631\u0646\u062F", key: "brand", width: 14 },
-    { header: "\u0645\u062F\u0644", key: "model", width: 15 },
-    { header: "\u0646\u0648\u0639 \u0627\u062A\u0635\u0627\u0644", key: "connectionType", width: 12 },
-    { header: "\u0686\u0627\u067E\u06AF\u0631\u0647\u0627\u06CC \u0633\u0627\u0632\u06AF\u0627\u0631", key: "compatibleModel", width: 24 },
-    { header: "\u0648\u0636\u0639\u06CC\u062A \u0641\u0639\u0644\u06CC", key: "status", width: 15 },
-    { header: "\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647 \u0641\u0639\u0644\u06CC", key: "currentEmployeeName", width: 20 },
-    { header: "\u0648\u0627\u062D\u062F \u0627\u0633\u062A\u0642\u0631\u0627\u0631", key: "currentLocationName", width: 18 },
-    { header: "\u062A\u062C\u0647\u06CC\u0632 \u0645\u0631\u062A\u0628\u0637", key: "linkedAsset", width: 20 },
-    { header: "\u062A\u0627\u0631\u06CC\u062E \u0622\u062E\u0631\u06CC\u0646 \u062A\u063A\u06CC\u06CC\u0631", key: "updatedAt", width: 14 },
-    { header: "\u062A\u0648\u0636\u06CC\u062D\u0627\u062A", key: "notes", width: 22 }
-  ]);
+  const subtitle = [
+    `\u062A\u0639\u062F\u0627\u062F: ${toPersianDigits(consumables.length)} \u0642\u0644\u0645`,
+    filterNote ? `\u0641\u06CC\u0644\u062A\u0631: ${filterNote}` : ""
+  ].filter(Boolean).join("  |  ");
+  const { ws } = initOfficialLandscapeSheet(
+    wb,
+    "\u0627\u0646\u0628\u0627\u0631 \u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC",
+    "\u06AF\u0632\u0627\u0631\u0634 \u0627\u0646\u0628\u0627\u0631 \u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC \u0633\u0631\u06CC\u0627\u0644\u200C\u062F\u0627\u0631 \u0634\u0639\u0628\u0647",
+    branch,
+    [
+      { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
+      { header: "\u0634\u0645\u0627\u0631\u0647 \u0633\u0631\u06CC\u0627\u0644", key: "serialNumber", width: 18 },
+      { header: "\u0646\u0648\u0639 \u06A9\u0627\u0644\u0627", key: "category", width: 13 },
+      { header: "\u0646\u0627\u0645 \u06A9\u0627\u0644\u0627", key: "name", width: 22 },
+      { header: "\u0628\u0631\u0646\u062F", key: "brand", width: 14 },
+      { header: "\u0645\u062F\u0644", key: "model", width: 15 },
+      { header: "\u0646\u0648\u0639 \u0627\u062A\u0635\u0627\u0644", key: "connectionType", width: 12 },
+      { header: "\u0686\u0627\u067E\u06AF\u0631\u0647\u0627\u06CC \u0633\u0627\u0632\u06AF\u0627\u0631", key: "compatibleModel", width: 24 },
+      { header: "\u0648\u0636\u0639\u06CC\u062A \u0641\u0639\u0644\u06CC", key: "status", width: 15 },
+      { header: "\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647 \u0641\u0639\u0644\u06CC", key: "currentEmployeeName", width: 20 },
+      { header: "\u0648\u0627\u062D\u062F \u0627\u0633\u062A\u0642\u0631\u0627\u0631", key: "currentLocationName", width: 18 },
+      { header: "\u062A\u062C\u0647\u06CC\u0632 \u0645\u0631\u062A\u0628\u0637", key: "linkedAsset", width: 20 },
+      { header: "\u062A\u0627\u0631\u06CC\u062E \u0622\u062E\u0631\u06CC\u0646 \u062A\u063A\u06CC\u06CC\u0631", key: "updatedAt", width: 14 },
+      { header: "\u062A\u0648\u0636\u06CC\u062D\u0627\u062A", key: "notes", width: 22 }
+    ],
+    subtitle
+  );
   consumables.forEach((c, idx) => {
     const linkedAsset = [c.currentAssetCode, c.currentAssetTitle].filter(Boolean).join(" - ") || "\u2014";
     const r = ws.addRow({
@@ -97474,7 +98193,7 @@ async function generateConsumablesReportBuffer(branch, consumables) {
   const arrayBuffer = await wb.xlsx.writeBuffer();
   return Buffer.from(new Uint8Array(arrayBuffer));
 }
-async function generateConsumableIssuesReportBuffer(branch, issues, filterEmployeeName) {
+async function generateConsumableIssuesReportBuffer(branch, issues, filterEmployeeName, filterNote) {
   const wb = new import_exceljs.default.Workbook();
   wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
   wb.created = /* @__PURE__ */ new Date();
@@ -97483,20 +98202,31 @@ async function generateConsumableIssuesReportBuffer(branch, issues, filterEmploy
     (i) => i.employeeName.trim() === cleanEmpFilter || (i.fromEmployeeName || "").trim() === cleanEmpFilter
   ) : issues;
   const title = cleanEmpFilter ? `\u06AF\u0632\u0627\u0631\u0634 \u0633\u0648\u0627\u0628\u0642 \u0648 \u062A\u0627\u06CC\u0645\u200C\u0644\u0627\u06CC\u0646 \u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC \u0647\u0645\u06A9\u0627\u0631: ${cleanEmpFilter}` : "\u06AF\u0632\u0627\u0631\u0634 \u062C\u0627\u0645\u0639 \u0633\u0648\u0627\u0628\u0642 \u0648 \u062A\u0627\u06CC\u0645\u200C\u0644\u0627\u06CC\u0646 \u062A\u062D\u0648\u06CC\u0644 \u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC \u0634\u0639\u0628\u0647";
-  const { ws } = initOfficialLandscapeSheet(wb, "\u0633\u0648\u0627\u0628\u0642 \u062A\u062D\u0648\u06CC\u0644 \u0645\u0635\u0631\u0641\u06CC", title, branch, [
-    { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
-    { header: "\u062A\u0627\u0631\u06CC\u062E \u062A\u062D\u0648\u06CC\u0644", key: "issuedAt", width: 13 },
-    { header: "\u0646\u0648\u0639 \u0639\u0645\u0644\u06CC\u0627\u062A", key: "actionType", width: 15 },
-    { header: "\u0634\u0645\u0627\u0631\u0647 \u0633\u0631\u06CC\u0627\u0644", key: "serialNumber", width: 17 },
-    { header: "\u0646\u0648\u0639 \u06A9\u0627\u0644\u0627", key: "category", width: 12 },
-    { header: "\u0646\u0627\u0645 \u06A9\u0627\u0644\u0627", key: "consumableName", width: 20 },
-    { header: "\u0645\u0628\u062F\u0623 / \u062A\u062D\u0648\u06CC\u0644\u200C\u062F\u0647\u0646\u062F\u0647", key: "fromEmployeeName", width: 20 },
-    { header: "\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647", key: "employeeName", width: 20 },
-    { header: "\u0648\u0627\u062D\u062F", key: "locationName", width: 18 },
-    { header: "\u06A9\u062F \u0627\u0645\u0648\u0627\u0644 \u062F\u0633\u062A\u06AF\u0627\u0647", key: "assetCode", width: 15 },
-    { header: "\u062F\u0633\u062A\u06AF\u0627\u0647 \u0645\u0631\u062A\u0628\u0637", key: "assetTitle", width: 22 },
-    { header: "\u062A\u0648\u0636\u06CC\u062D\u0627\u062A", key: "notes", width: 22 }
-  ]);
+  const summaryNote = [
+    `\u062A\u0639\u062F\u0627\u062F \u0631\u0648\u06CC\u062F\u0627\u062F: ${toPersianDigits(filtered.length)}`,
+    filterNote ? `\u0641\u06CC\u0644\u062A\u0631: ${filterNote}` : ""
+  ].filter(Boolean).join(" | ");
+  const { ws } = initOfficialLandscapeSheet(
+    wb,
+    "\u0633\u0648\u0627\u0628\u0642 \u062A\u062D\u0648\u06CC\u0644 \u0645\u0635\u0631\u0641\u06CC",
+    title,
+    branch,
+    [
+      { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
+      { header: "\u062A\u0627\u0631\u06CC\u062E \u062A\u062D\u0648\u06CC\u0644", key: "issuedAt", width: 13 },
+      { header: "\u0646\u0648\u0639 \u0639\u0645\u0644\u06CC\u0627\u062A", key: "actionType", width: 15 },
+      { header: "\u0634\u0645\u0627\u0631\u0647 \u0633\u0631\u06CC\u0627\u0644", key: "serialNumber", width: 17 },
+      { header: "\u0646\u0648\u0639 \u06A9\u0627\u0644\u0627", key: "category", width: 12 },
+      { header: "\u0646\u0627\u0645 \u06A9\u0627\u0644\u0627", key: "consumableName", width: 20 },
+      { header: "\u0645\u0628\u062F\u0623 / \u062A\u062D\u0648\u06CC\u0644\u200C\u062F\u0647\u0646\u062F\u0647", key: "fromEmployeeName", width: 20 },
+      { header: "\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647", key: "employeeName", width: 20 },
+      { header: "\u0648\u0627\u062D\u062F", key: "locationName", width: 18 },
+      { header: "\u06A9\u062F \u0627\u0645\u0648\u0627\u0644 \u062F\u0633\u062A\u06AF\u0627\u0647", key: "assetCode", width: 15 },
+      { header: "\u062F\u0633\u062A\u06AF\u0627\u0647 \u0645\u0631\u062A\u0628\u0637", key: "assetTitle", width: 22 },
+      { header: "\u062A\u0648\u0636\u06CC\u062D\u0627\u062A", key: "notes", width: 22 }
+    ],
+    summaryNote
+  );
   filtered.forEach((iss, idx) => {
     const r = ws.addRow({
       rowNum: toPersianDigits(idx + 1),
@@ -97515,7 +98245,7 @@ async function generateConsumableIssuesReportBuffer(branch, issues, filterEmploy
     styleDataRow(r, idx, [4, 10], [3]);
   });
   const sigHeaderRow = ws.lastRow ? ws.lastRow.number + 3 : 8;
-  ws.getRow(sigHeaderRow).height = 24;
+  ws.getRow(sigHeaderRow).height = 28;
   ws.mergeCells(`A${sigHeaderRow}:D${sigHeaderRow}`);
   ws.mergeCells(`E${sigHeaderRow}:H${sigHeaderRow}`);
   ws.mergeCells(`I${sigHeaderRow}:L${sigHeaderRow}`);
@@ -97527,9 +98257,9 @@ async function generateConsumableIssuesReportBuffer(branch, issues, filterEmploy
   sigTitles.forEach(([addr, text]) => {
     const c = ws.getCell(addr);
     c.value = text;
-    c.font = { name: "B Nazanin", size: 11, bold: true, color: { argb: "FF053D70" } };
-    c.alignment = { horizontal: "center", vertical: "middle" };
-    c.fill = ZEBRA_FILL;
+    c.font = fontTitle(10, "FF053D70");
+    c.alignment = { horizontal: "center", vertical: "middle", readingOrder: "rtl" };
+    c.fill = SUBHEADER_FILL;
     c.border = BORDER_THIN;
   });
   const sigBoxStart = sigHeaderRow + 1;
@@ -97538,13 +98268,13 @@ async function generateConsumableIssuesReportBuffer(branch, issues, filterEmploy
   ws.mergeCells(`E${sigBoxStart}:H${sigBoxEnd}`);
   ws.mergeCells(`I${sigBoxStart}:L${sigBoxEnd}`);
   for (let r = sigBoxStart; r <= sigBoxEnd; r++) {
-    ws.getRow(r).height = 20;
+    ws.getRow(r).height = 24;
   }
   [`A${sigBoxStart}`, `E${sigBoxStart}`, `I${sigBoxStart}`].forEach((addr) => {
     const c = ws.getCell(addr);
     c.value = "\u0645\u062D\u0644 \u0627\u0645\u0636\u0627\u0621\u060C \u062A\u0627\u0631\u06CC\u062E \u0648 \u0645\u0647\u0631";
-    c.font = { name: "B Nazanin", size: 10, color: { argb: "FF94A3B8" } };
-    c.alignment = { horizontal: "center", vertical: "bottom" };
+    c.font = fontBody(11, { colorArgb: "FF64748B" });
+    c.alignment = { horizontal: "center", vertical: "bottom", readingOrder: "rtl" };
     c.border = BORDER_THIN;
   });
   const arrayBuffer = await wb.xlsx.writeBuffer();
@@ -97570,19 +98300,22 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
   const issuedConsCount = consumables.filter((c) => c.status === "\u062A\u062D\u0648\u06CC\u0644 \u0628\u0647 \u0647\u0645\u06A9\u0627\u0631").length;
   const faultyConsCount = consumables.filter((c) => c.status === "\u062E\u0631\u0627\u0628 / \u0627\u0633\u0642\u0627\u0637").length;
   const wsSum = wb.addWorksheet("\u062E\u0644\u0627\u0635\u0647 \u0645\u062F\u06CC\u0631\u06CC\u062A\u06CC", {
-    views: [{ rightToLeft: true }],
+    views: [{ rightToLeft: true, showGridLines: true }],
+    properties: { defaultRowHeight: 26 },
     pageSetup: {
       paperSize: 9,
       orientation: "landscape",
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 1,
+      horizontalCentered: true,
+      showGridLines: true,
       horizontalDpi: 300,
       verticalDpi: 300,
-      margins: { left: 0.4, right: 0.4, top: 0.45, bottom: 0.55, header: 0.2, footer: 0.25 }
+      margins: OFFICIAL_PRINT_MARGINS
     },
     headerFooter: {
-      oddFooter: "&C\u0635\u0641\u062D\u0647 &P \u0627\u0632 &N"
+      oddFooter: OFFICIAL_FOOTER
     }
   });
   wsSum.columns = [
@@ -97595,14 +98328,14 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
   ];
   wsSum.mergeCells("A1:F1");
   wsSum.getCell("A1").value = branch.orgTitle || "\u0633\u0627\u0632\u0645\u0627\u0646 \u062A\u0623\u0645\u06CC\u0646 \u0627\u062C\u062A\u0645\u0627\u0639\u06CC";
-  wsSum.getCell("A1").font = { name: "B Nazanin", size: 16, bold: true, color: { argb: "FF053D70" } };
-  wsSum.getCell("A1").alignment = { horizontal: "center", vertical: "middle" };
-  wsSum.getRow(1).height = 28;
+  wsSum.getCell("A1").font = fontTitle(16, "FF053D70");
+  wsSum.getCell("A1").alignment = { horizontal: "center", vertical: "middle", readingOrder: "rtl" };
+  wsSum.getRow(1).height = 34;
   wsSum.mergeCells("A2:F2");
   wsSum.getCell("A2").value = `\u06AF\u0632\u0627\u0631\u0634 \u062E\u0644\u0627\u0635\u0647 \u0645\u062F\u06CC\u0631\u06CC\u062A\u06CC \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A | ${branch.branchName} | \u06A9\u062F \u0634\u0639\u0628\u0647 ${toPersianDigits(branch.branchCode || "\u2014")}`;
-  wsSum.getCell("A2").font = { name: "B Nazanin", size: 13, bold: true, color: { argb: "FF0F172A" } };
-  wsSum.getCell("A2").alignment = { horizontal: "center", vertical: "middle" };
-  wsSum.getRow(2).height = 24;
+  wsSum.getCell("A2").font = fontTitle(13, "FF0F172A");
+  wsSum.getCell("A2").alignment = { horizontal: "center", vertical: "middle", readingOrder: "rtl" };
+  wsSum.getRow(2).height = 28;
   wsSum.mergeCells("A3:F3");
   const subnetDesc = branch.secondarySubnetPrefix ? `\u0631\u0646\u062C \u0634\u0628\u06A9\u0647: ${branch.subnetPrefix}x \u0648 ${branch.secondarySubnetPrefix}x` : `\u0631\u0646\u062C \u0634\u0628\u06A9\u0647: ${branch.subnetPrefix}x`;
   wsSum.getCell("A3").value = [
@@ -97610,18 +98343,18 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
     subnetDesc,
     `\u062A\u0627\u0631\u06CC\u062E \u06AF\u0632\u0627\u0631\u0634: ${formatJalali(Date.now(), true)}`
   ].filter(Boolean).join("  |  ");
-  wsSum.getCell("A3").font = { name: "B Nazanin", size: 11, bold: true, color: { argb: "FF334155" } };
+  wsSum.getCell("A3").font = fontBody(11.5, { bold: true, colorArgb: "FF334155" });
   wsSum.getCell("A3").fill = SUBHEADER_FILL;
-  wsSum.getCell("A3").alignment = { horizontal: "center", vertical: "middle" };
+  wsSum.getCell("A3").alignment = { horizontal: "center", vertical: "middle", readingOrder: "rtl" };
   wsSum.getCell("A3").border = BORDER_THIN;
-  wsSum.getRow(3).height = 22;
+  wsSum.getRow(3).height = 25;
   wsSum.getRow(4).height = 8;
   wsSum.mergeCells("A5:F5");
   wsSum.getCell("A5").value = "\u0634\u0627\u062E\u0635\u200C\u0647\u0627\u06CC \u06A9\u0644\u06CC\u062F\u06CC \u0648\u0636\u0639\u06CC\u062A \u0634\u0639\u0628\u0647 (KPI)";
-  wsSum.getCell("A5").font = { name: "B Nazanin", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
+  wsSum.getCell("A5").font = fontTitle(11, "FFFFFFFF");
   wsSum.getCell("A5").fill = HEADER_FILL;
-  wsSum.getCell("A5").alignment = { horizontal: "right", vertical: "middle" };
-  wsSum.getRow(5).height = 25;
+  wsSum.getCell("A5").alignment = { horizontal: "right", vertical: "middle", readingOrder: "rtl" };
+  wsSum.getRow(5).height = 28;
   const kpiRows = [
     [
       "\u062A\u0639\u062F\u0627\u062F \u06A9\u0644 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A",
@@ -97675,32 +98408,32 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
   kpiRows.forEach((kr, idx) => {
     const rIdx = 6 + idx;
     const row = wsSum.getRow(rIdx);
-    row.height = 23;
+    row.height = 26;
     kr.forEach((val, cIdx) => {
       const cell = row.getCell(cIdx + 1);
       cell.value = val;
       cell.border = BORDER_THIN;
       const isLabel = cIdx % 2 === 0;
-      cell.font = { name: isLabel ? "B Nazanin" : "Tahoma", size: isLabel ? 11 : 10, bold: true, color: { argb: isLabel ? "FF334155" : "FF053D70" } };
+      cell.font = fontBody(12, { bold: true, colorArgb: isLabel ? "FF334155" : "FF053D70" });
       cell.fill = isLabel ? SUBHEADER_FILL : idx % 2 === 1 ? ZEBRA_FILL : { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFFFF" } };
-      cell.alignment = { horizontal: isLabel ? "right" : "center", vertical: "middle" };
+      cell.alignment = { horizontal: isLabel ? "right" : "center", vertical: "middle", readingOrder: "rtl" };
     });
   });
   const catSectionRow = 14;
   wsSum.mergeCells(`A${catSectionRow}:F${catSectionRow}`);
   wsSum.getCell(`A${catSectionRow}`).value = "\u062A\u0641\u06A9\u06CC\u06A9 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0634\u0639\u0628\u0647 \u0628\u0631 \u0627\u0633\u0627\u0633 \u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC";
-  wsSum.getCell(`A${catSectionRow}`).font = { name: "B Nazanin", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
+  wsSum.getCell(`A${catSectionRow}`).font = fontTitle(11, "FFFFFFFF");
   wsSum.getCell(`A${catSectionRow}`).fill = HEADER_FILL;
-  wsSum.getCell(`A${catSectionRow}`).alignment = { horizontal: "right", vertical: "middle" };
-  wsSum.getRow(catSectionRow).height = 25;
+  wsSum.getCell(`A${catSectionRow}`).alignment = { horizontal: "right", vertical: "middle", readingOrder: "rtl" };
+  wsSum.getRow(catSectionRow).height = 28;
   const catHeaderRow = wsSum.getRow(catSectionRow + 1);
-  catHeaderRow.height = 24;
+  catHeaderRow.height = 28;
   ["\u0631\u062F\u06CC\u0641", "\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC \u062A\u062C\u0647\u06CC\u0632", "\u062A\u0639\u062F\u0627\u062F \u06A9\u0644", "\u0641\u0639\u0627\u0644 - \u062A\u062D\u0648\u06CC\u0644", "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631", "\u062A\u0639\u0645\u06CC\u0631 / \u0627\u0633\u0642\u0627\u0637"].forEach((h, i) => {
     const cell = catHeaderRow.getCell(i + 1);
     cell.value = h;
-    cell.font = { name: "B Nazanin", size: 11, bold: true, color: { argb: "FF053D70" } };
+    cell.font = fontTitle(10, "FF053D70");
     cell.fill = SUBHEADER_FILL;
-    cell.alignment = { horizontal: "center", vertical: "middle" };
+    cell.alignment = { horizontal: "center", vertical: "middle", readingOrder: "rtl" };
     cell.border = BORDER_THIN;
   });
   const catGroups = /* @__PURE__ */ new Map();
@@ -97716,7 +98449,7 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
   const sortedCats = Array.from(catGroups.entries()).sort((a, b) => b[1].total - a[1].total);
   sortedCats.forEach(([catName, stats], idx) => {
     const r = wsSum.getRow(catSectionRow + 2 + idx);
-    r.height = 22;
+    r.height = 25;
     const vals = [
       toPersianDigits(idx + 1),
       catName,
@@ -97729,8 +98462,8 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
       const cell = r.getCell(i + 1);
       cell.value = v;
       cell.border = BORDER_THIN;
-      cell.font = { name: i === 1 ? "B Nazanin" : "Tahoma", size: i === 1 ? 11 : 10, bold: i === 1 || i === 2 };
-      cell.alignment = { horizontal: i === 1 ? "right" : "center", vertical: "middle" };
+      cell.font = fontBody(12, { bold: i === 1 || i === 2 });
+      cell.alignment = { horizontal: i === 1 ? "right" : "center", vertical: "middle", readingOrder: "rtl" };
       if (idx % 2 === 1) cell.fill = ZEBRA_FILL;
     });
   });
@@ -97741,14 +98474,15 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
     { header: "\u0648\u0636\u0639\u06CC\u062A \u0628\u0631\u0686\u0633\u0628", key: "tagStatus", width: 14 },
     { header: "\u062F\u0633\u062A\u0647", key: "category", width: 15 },
     { header: "\u0632\u06CC\u0631\u06AF\u0631\u0648\u0647", key: "subCategory", width: 13 },
-    { header: "\u0628\u0631\u0646\u062F / \u0646\u0627\u0645 \u06A9\u06CC\u0633", key: "brandOrCase", width: 16 },
+    { header: "\u0628\u0631\u0646\u062F / \u0628\u0631\u0646\u062F \u06A9\u06CC\u0633", key: "brandOrCase", width: 16 },
     { header: "\u0645\u062F\u0644 / \u0645\u0627\u062F\u0631\u0628\u0648\u0631\u062F", key: "modelOrBoard", width: 18 },
     { header: "\u0634\u0645\u0627\u0631\u0647 \u0633\u0631\u06CC\u0627\u0644", key: "serialNumber", width: 16 },
     { header: "\u0645\u0634\u062E\u0635\u0627\u062A \u0641\u0646\u06CC", key: "specs", width: 28 },
     { header: "\u0648\u0627\u062D\u062F \u0627\u0633\u062A\u0642\u0631\u0627\u0631", key: "currentLocationName", width: 18 },
     { header: "\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647", key: "currentEmployeeName", width: 18 },
     { header: "\u0646\u0648\u062F \u0634\u0628\u06A9\u0647", key: "networkNode", width: 11 },
-    { header: "\u0622\u062F\u0631\u0633 IP \u0627\u0648\u0644", key: "ipAddress", width: 15 },
+    { header: "\u0646\u0627\u0645 \u0633\u06CC\u0633\u062A\u0645 (Hostname)", key: "hostName", width: 16 },
+    { header: "\u0622\u062F\u0631\u0633 IP \u0627\u0648\u0644", key: "ipAddress", width: 17 },
     { header: "\u0622\u062F\u0631\u0633 IP \u062F\u0648\u0645", key: "secondaryIpAddress", width: 15 },
     { header: "\u062F\u0627\u062E\u0644\u06CC VoIP", key: "voipExtension", width: 11 },
     { header: "\u0648\u0636\u0639\u06CC\u062A \u0641\u0639\u0644\u06CC", key: "status", width: 15 },
@@ -97760,14 +98494,15 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
     { header: "\u0648\u0636\u0639\u06CC\u062A \u0628\u0631\u0686\u0633\u0628", key: "tagStatus", width: 14 },
     { header: "\u062F\u0633\u062A\u0647", key: "category", width: 15 },
     { header: "\u0632\u06CC\u0631\u06AF\u0631\u0648\u0647", key: "subCategory", width: 13 },
-    { header: "\u0628\u0631\u0646\u062F / \u0646\u0627\u0645 \u06A9\u06CC\u0633", key: "brandOrCase", width: 16 },
+    { header: "\u0628\u0631\u0646\u062F / \u0628\u0631\u0646\u062F \u06A9\u06CC\u0633", key: "brandOrCase", width: 16 },
     { header: "\u0645\u062F\u0644 / \u0645\u0627\u062F\u0631\u0628\u0648\u0631\u062F", key: "modelOrBoard", width: 18 },
     { header: "\u0634\u0645\u0627\u0631\u0647 \u0633\u0631\u06CC\u0627\u0644", key: "serialNumber", width: 16 },
     { header: "\u0645\u0634\u062E\u0635\u0627\u062A \u0641\u0646\u06CC", key: "specs", width: 28 },
     { header: "\u0648\u0627\u062D\u062F \u0627\u0633\u062A\u0642\u0631\u0627\u0631", key: "currentLocationName", width: 18 },
     { header: "\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647", key: "currentEmployeeName", width: 18 },
     { header: "\u0646\u0648\u062F \u0634\u0628\u06A9\u0647", key: "networkNode", width: 11 },
-    { header: "\u0622\u062F\u0631\u0633 IP", key: "ipAddress", width: 15 },
+    { header: "\u0646\u0627\u0645 \u0633\u06CC\u0633\u062A\u0645 (Hostname)", key: "hostName", width: 16 },
+    { header: "\u0622\u062F\u0631\u0633 IP", key: "ipAddress", width: 17 },
     { header: "\u062F\u0627\u062E\u0644\u06CC VoIP", key: "voipExtension", width: 11 },
     { header: "\u0648\u0636\u0639\u06CC\u062A \u0641\u0639\u0644\u06CC", key: "status", width: 15 },
     { header: "\u062A\u0627\u0631\u06CC\u062E \u062A\u062D\u0648\u06CC\u0644", key: "assignedDate", width: 13 },
@@ -97794,11 +98529,12 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
       brandOrCase: (isCase ? a.caseName : a.brand) || "\u2014",
       modelOrBoard: (isCase ? a.motherboard : a.model) || "\u2014",
       serialNumber: a.serialNumber || "\u2014",
-      specs: buildAssetSpecSummary(a),
+      specs: buildAssetSpecSummary(a) || "\u2014",
       currentLocationName: a.currentLocationName || "\u2014",
       currentEmployeeName: a.currentEmployeeName || "\u2014",
       networkNode: a.networkNode || "\u2014",
-      ipAddress: a.ipAddress || "\u2014",
+      hostName: a.hostName || "\u2014",
+      ipAddress: formatIpDisplay(a.ipAddress) || "\u2014",
       ...hasDualAssetIp ? { secondaryIpAddress: secIpDisplay } : {},
       voipExtension: a.voipExtension || "\u2014",
       status: a.status,
@@ -97808,8 +98544,8 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
     styleDataRow(
       r,
       idx,
-      hasDualAssetIp ? [2, 8, 12, 13, 14, 15] : [2, 8, 12, 13, 14],
-      hasDualAssetIp ? [3, 16] : [3, 15]
+      hasDualAssetIp ? [2, 8, 12, 13, 14, 15, 16] : [2, 8, 12, 13, 14, 15],
+      hasDualAssetIp ? [3, 17] : [3, 16]
     );
   });
   const hasDualNodeIp = Boolean((branch.secondarySubnetPrefix || "").trim()) || nodes.some((n) => Boolean((n.secondaryIpAddress || "").trim()));
@@ -97821,7 +98557,8 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
     { header: "\u0631\u06A9 \u0645\u062D\u0644 \u0627\u0633\u062A\u0642\u0631\u0627\u0631", key: "rackLocation", width: 20 },
     { header: "\u0648\u0636\u0639\u06CC\u062A", key: "status", width: 13 },
     { header: "\u062A\u062C\u0647\u06CC\u0632 \u0645\u062A\u0635\u0644", key: "connectedDeviceTitle", width: 26 },
-    { header: "\u0622\u062F\u0631\u0633 IP \u0627\u0648\u0644", key: "ipAddress", width: 16 },
+    { header: "\u0646\u0627\u0645 \u0633\u06CC\u0633\u062A\u0645 (Hostname)", key: "hostName", width: 16 },
+    { header: "\u0622\u062F\u0631\u0633 IP \u0627\u0648\u0644", key: "ipAddress", width: 18 },
     { header: "\u0622\u062F\u0631\u0633 IP \u062F\u0648\u0645", key: "secondaryIpAddress", width: 16 },
     { header: "\u0648\u0627\u062D\u062F / \u06A9\u0627\u0631\u0628\u0631", key: "locationOrUser", width: 24 }
   ] : [
@@ -97832,12 +98569,15 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
     { header: "\u0631\u06A9 \u0645\u062D\u0644 \u0627\u0633\u062A\u0642\u0631\u0627\u0631", key: "rackLocation", width: 22 },
     { header: "\u0648\u0636\u0639\u06CC\u062A", key: "status", width: 14 },
     { header: "\u062A\u062C\u0647\u06CC\u0632 \u0645\u062A\u0635\u0644", key: "connectedDeviceTitle", width: 28 },
-    { header: "\u0646\u0634\u0627\u0646\u06CC IP", key: "ipAddress", width: 17 },
+    { header: "\u0646\u0627\u0645 \u0633\u06CC\u0633\u062A\u0645 (Hostname)", key: "hostName", width: 16 },
+    { header: "\u0646\u0634\u0627\u0646\u06CC IP", key: "ipAddress", width: 18 },
     { header: "\u0648\u0627\u062D\u062F / \u06A9\u0627\u0631\u0628\u0631", key: "locationOrUser", width: 26 }
   ];
   const { ws: wsNet } = initOfficialLandscapeSheet(wb, "\u067E\u0686\u200C\u067E\u0646\u0644 \u0648 \u0634\u0628\u06A9\u0647", "\u06AF\u0632\u0627\u0631\u0634 \u067E\u0686\u200C\u067E\u0646\u0644\u200C\u0647\u0627 \u0648 \u0646\u0648\u062F\u0647\u0627\u06CC \u0634\u0628\u06A9\u0647 \u0634\u0639\u0628\u0647", branch, netColumns);
   const statusMap = { active: "\u0641\u0639\u0627\u0644", reserved: "\u0631\u0632\u0631\u0648", idle: "\u0622\u0632\u0627\u062F", faulty: "\u0645\u0639\u06CC\u0648\u0628" };
   nodes.forEach((n, idx) => {
+    const hasPassThroughVoip = Boolean(n.voipAssetId && n.voipAssetId !== n.connectedAssetId);
+    const voipTag = hasPassThroughVoip ? ` + \u062A\u0644\u0641\u0646 VoIP${n.voipExtension ? ` (\u062F\u0627\u062E\u0644\u06CC ${n.voipExtension})` : ""}` : n.voipExtension && n.connectedDeviceTitle && !n.connectedDeviceTitle.includes(n.voipExtension) ? ` (\u062F\u0627\u062E\u0644\u06CC ${n.voipExtension})` : "";
     const r = wsNet.addRow({
       rowNum: toPersianDigits(idx + 1),
       nodeCode: n.nodeCode,
@@ -97845,12 +98585,13 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
       portNumber: toPersianDigits(n.portNumber),
       rackLocation: n.rackLocation || "\u0631\u06A9 \u0633\u0648\u0626\u06CC\u0686\u200C\u0647\u0627",
       status: statusMap[n.status] || n.status,
-      connectedDeviceTitle: n.connectedDeviceTitle || "\u2014",
-      ipAddress: n.ipAddress || "\u2014",
+      connectedDeviceTitle: n.connectedDeviceTitle ? `${n.connectedDeviceTitle}${voipTag}` : "\u2014",
+      hostName: n.hostName || "\u2014",
+      ipAddress: formatIpDisplay(n.ipAddress) || "\u2014",
       ...hasDualNodeIp ? { secondaryIpAddress: n.secondaryIpAddress || "\u2014" } : {},
       locationOrUser: n.locationOrUser || "\u2014"
     });
-    styleDataRow(r, idx, hasDualNodeIp ? [2, 3, 8, 9] : [2, 3, 8], [6]);
+    styleDataRow(r, idx, hasDualNodeIp ? [2, 3, 8, 9, 10] : [2, 3, 8, 9], [6]);
   });
   const { ws: wsTickets } = initOfficialLandscapeSheet(wb, "\u062A\u0639\u0645\u06CC\u0631\u0627\u062A \u0648 \u0633\u0631\u0648\u06CC\u0633", "\u06AF\u0632\u0627\u0631\u0634 \u062A\u06CC\u06A9\u062A\u200C\u0647\u0627 \u0648 \u0633\u0648\u0627\u0628\u0642 \u062A\u0639\u0645\u06CC\u0631\u0627\u062A", branch, [
     { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
@@ -97977,12 +98718,23 @@ async function generateEmployeeTemplateBuffer(options) {
     new Set((options?.jobRoles || []).map((v) => String(v || "").trim()).filter(Boolean))
   );
   const ws = wb.addWorksheet("\u0644\u06CC\u0633\u062A \u067E\u0631\u0633\u0646\u0644", {
-    views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }],
+    views: [{ rightToLeft: true, state: "frozen", ySplit: 1, showGridLines: true }],
+    properties: { defaultRowHeight: 26 },
     pageSetup: {
       paperSize: 9,
       orientation: "landscape",
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      horizontalCentered: true,
+      showGridLines: true,
       horizontalDpi: 300,
-      verticalDpi: 300
+      verticalDpi: 300,
+      margins: OFFICIAL_PRINT_MARGINS,
+      printTitlesRow: "1:1"
+    },
+    headerFooter: {
+      oddFooter: OFFICIAL_FOOTER
     }
   });
   ws.columns = [
@@ -97996,36 +98748,36 @@ async function generateEmployeeTemplateBuffer(options) {
     { header: "\u062F\u0627\u062E\u0644\u06CC \u062A\u0644\u0641\u0646", key: "extensionNumber", width: 14, style: { numFmt: "@" } }
   ];
   const header = ws.getRow(1);
-  header.height = 26;
+  header.height = 31;
   header.eachCell((cell) => {
-    cell.font = { name: "B Nazanin", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
+    cell.font = fontTitle(10.5, "FFFFFFFF");
     cell.fill = HEADER_FILL;
-    cell.alignment = { horizontal: "center", vertical: "middle" };
+    cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true, readingOrder: "rtl" };
     cell.border = BORDER_HEADER;
   });
-  const sampleLocation = uniqueLocations.includes("\u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A") ? "\u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A" : uniqueLocations[0] || "\u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A";
+  const sampleLocation = uniqueLocations.includes("\u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A") ? "\u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A" : uniqueLocations.includes("\u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A") ? "\u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A" : uniqueLocations[0] || "\u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A";
   const sampleRole = uniqueRoles.includes("\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A") ? "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A" : uniqueRoles[0] || "\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A";
   const sampleRow = ws.addRow({
     firstName: "\u0639\u0644\u06CC",
     lastName: "\u0631\u0636\u0627\u06CC\u06CC",
-    personnelNumber: "123456",
+    personnelNumber: "365123",
     nationalCode: "4431234567",
     phoneNumber: "09131234567",
     defaultLocation: sampleLocation,
     roleTitle: sampleRole,
     extensionNumber: "101"
   });
-  sampleRow.height = 23;
+  sampleRow.height = 25;
   sampleRow.eachCell((cell, colNumber) => {
     const isCode = colNumber === 3 || colNumber === 4 || colNumber === 5 || colNumber === 8;
-    cell.font = {
-      name: isCode ? "Tahoma" : "B Nazanin",
-      size: isCode ? 10 : 11,
-      italic: true,
-      color: { argb: "FF475569" }
-    };
+    cell.font = isCode ? fontCode(9.5, { bold: false, italic: true, colorArgb: "FF475569" }) : fontBody(12, { italic: true, colorArgb: "FF475569" });
     cell.fill = ZEBRA_FILL;
-    cell.alignment = { horizontal: isCode ? "center" : "right", vertical: "middle" };
+    cell.alignment = {
+      horizontal: isCode ? "center" : "right",
+      vertical: "middle",
+      wrapText: true,
+      readingOrder: isCode ? "ltr" : "rtl"
+    };
     cell.border = BORDER_THIN;
   });
   if (uniqueLocations.length > 0 || uniqueRoles.length > 0) {
@@ -98165,8 +98917,99 @@ async function parseEmployeesFromExcel(buffer) {
 }
 function generateEmployeeCsvTemplateBuffer() {
   const header = "\u0646\u0627\u0645,\u0646\u0627\u0645 \u062E\u0627\u0646\u0648\u0627\u062F\u06AF\u06CC,\u0634\u0645\u0627\u0631\u0647 \u067E\u0631\u0633\u0646\u0644\u06CC,\u06A9\u062F \u0645\u0644\u06CC,\u0634\u0645\u0627\u0631\u0647 \u0645\u0648\u0628\u0627\u06CC\u0644,\u0648\u0627\u062D\u062F \u0633\u0627\u0632\u0645\u0627\u0646\u06CC,\u0633\u0645\u062A \u0633\u0627\u0632\u0645\u0627\u0646\u06CC,\u062F\u0627\u062E\u0644\u06CC \u062A\u0644\u0641\u0646\r\n";
-  const sample = "\u0639\u0644\u06CC,\u0631\u0636\u0627\u06CC\u06CC,123456,4431234567,09131234567,\u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A,\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A,101\r\n";
+  const sample = "\u0639\u0644\u06CC,\u0631\u0636\u0627\u06CC\u06CC,365123,4431234567,09131234567,\u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A,\u0645\u0633\u0626\u0648\u0644 \u0648\u0627\u062D\u062F \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A,101\r\n";
   return Buffer.from("\uFEFF" + header + sample, "utf8");
+}
+async function generateEmployeesReportBuffer(branch, employees, assetCountByEmployeeId, filterNote = "") {
+  const wb = new import_exceljs.default.Workbook();
+  wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
+  wb.created = /* @__PURE__ */ new Date();
+  const subtitle = [
+    `\u062A\u0639\u062F\u0627\u062F: ${toPersianDigits(employees.length)} \u0647\u0645\u06A9\u0627\u0631`,
+    filterNote ? `\u0641\u06CC\u0644\u062A\u0631: ${filterNote}` : ""
+  ].filter(Boolean).join("  |  ");
+  const { ws } = initOfficialLandscapeSheet(
+    wb,
+    "\u0644\u06CC\u0633\u062A \u067E\u0631\u0633\u0646\u0644",
+    "\u06AF\u0632\u0627\u0631\u0634 \u0641\u0647\u0631\u0633\u062A \u067E\u0631\u0633\u0646\u0644 \u0634\u0639\u0628\u0647",
+    branch,
+    [
+      { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
+      { header: "\u0646\u0627\u0645 \u0648 \u0646\u0627\u0645 \u062E\u0627\u0646\u0648\u0627\u062F\u06AF\u06CC", key: "fullName", width: 24 },
+      { header: "\u06A9\u062F \u067E\u0631\u0633\u0646\u0644\u06CC", key: "personnelNumber", width: 15 },
+      { header: "\u06A9\u062F \u0645\u0644\u06CC", key: "nationalCode", width: 16 },
+      { header: "\u0648\u0627\u062D\u062F \u0633\u0627\u0632\u0645\u0627\u0646\u06CC", key: "defaultLocation", width: 22 },
+      { header: "\u0633\u0645\u062A \u0633\u0627\u0632\u0645\u0627\u0646\u06CC", key: "roleTitle", width: 24 },
+      { header: "\u0634\u0645\u0627\u0631\u0647 \u0645\u0648\u0628\u0627\u06CC\u0644", key: "phoneNumber", width: 16 },
+      { header: "\u062F\u0627\u062E\u0644\u06CC \u062A\u0644\u0641\u0646", key: "extensionNumber", width: 13 },
+      { header: "\u062A\u0639\u062F\u0627\u062F \u0627\u0645\u0648\u0627\u0644 \u062A\u062D\u0648\u06CC\u0644\u06CC", key: "assetCount", width: 16 }
+    ],
+    subtitle
+  );
+  employees.forEach((emp, idx) => {
+    const r = ws.addRow({
+      rowNum: toPersianDigits(idx + 1),
+      fullName: emp.fullName,
+      personnelNumber: emp.personnelNumber || "\u2014",
+      nationalCode: emp.nationalCode || "\u2014",
+      defaultLocation: emp.defaultLocation || "\u2014",
+      roleTitle: emp.roleTitle || "\u2014",
+      phoneNumber: emp.phoneNumber || "\u2014",
+      extensionNumber: emp.extensionNumber || "\u2014",
+      assetCount: toPersianDigits(assetCountByEmployeeId.get(emp.id) || 0)
+    });
+    styleDataRow(r, idx, [3, 4, 7, 8, 9], []);
+  });
+  const arrayBuffer = await wb.xlsx.writeBuffer();
+  return Buffer.from(new Uint8Array(arrayBuffer));
+}
+async function generateMaintenanceLogsReportBuffer(branch, logs, assetMetaByKey, filterNote = "") {
+  const wb = new import_exceljs.default.Workbook();
+  wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
+  wb.created = /* @__PURE__ */ new Date();
+  const subtitle = [
+    `\u062A\u0639\u062F\u0627\u062F: ${toPersianDigits(logs.length)} \u06AF\u0632\u0627\u0631\u0634`,
+    filterNote ? `\u0641\u06CC\u0644\u062A\u0631: ${filterNote}` : ""
+  ].filter(Boolean).join("  |  ");
+  const { ws } = initOfficialLandscapeSheet(
+    wb,
+    "\u0633\u0648\u0627\u0628\u0642 \u0633\u0631\u0648\u06CC\u0633 \u0648 \u0646\u06AF\u0647\u062F\u0627\u0631\u06CC",
+    "\u06AF\u0632\u0627\u0631\u0634 \u062A\u0627\u0631\u06CC\u062E\u0686\u0647 \u0633\u0631\u0648\u06CC\u0633 \u0648 \u062A\u0639\u0645\u06CC\u0631\u0627\u062A \u062A\u062C\u0647\u06CC\u0632\u0627\u062A",
+    branch,
+    [
+      { header: "\u0631\u062F\u06CC\u0641", key: "rowNum", width: 7 },
+      { header: "\u062A\u0627\u0631\u06CC\u062E \u0648 \u0633\u0627\u0639\u062A", key: "loggedAt", width: 18 },
+      { header: "\u0639\u0646\u0648\u0627\u0646 \u0627\u0642\u062F\u0627\u0645", key: "actionTitle", width: 22 },
+      { header: "\u0634\u0645\u0627\u0631\u0647 \u062A\u06CC\u06A9\u062A", key: "ticketNumber", width: 16 },
+      { header: "\u06A9\u062F \u0627\u0645\u0648\u0627\u0644", key: "assetCode", width: 15 },
+      { header: "\u0639\u0646\u0648\u0627\u0646 \u062A\u062C\u0647\u06CC\u0632", key: "assetTitle", width: 26 },
+      { header: "\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647 \u0648 \u0648\u0627\u062D\u062F", key: "holder", width: 22 },
+      { header: "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 / \u062A\u0639\u0645\u06CC\u0631\u06A9\u0627\u0631", key: "technicianName", width: 18 },
+      { header: "\u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u200C\u0634\u062F\u0647", key: "partsUsed", width: 20 },
+      { header: "\u0647\u0632\u06CC\u0646\u0647 (\u062A\u0648\u0645\u0627\u0646)", key: "costAmount", width: 14 },
+      { header: "\u0634\u0631\u062D \u062C\u0632\u0626\u06CC\u0627\u062A", key: "notes", width: 32 }
+    ],
+    subtitle
+  );
+  logs.forEach((l2, idx) => {
+    const meta = (l2.assetId ? assetMetaByKey.get(`id:${l2.assetId}`) : void 0) || (l2.assetCode ? assetMetaByKey.get(`code:${l2.assetCode.toLowerCase()}`) : void 0);
+    const r = ws.addRow({
+      rowNum: toPersianDigits(idx + 1),
+      loggedAt: formatJalaliDateTime(l2.loggedAt),
+      actionTitle: l2.actionTitle,
+      ticketNumber: l2.ticketNumber || "\u2014",
+      assetCode: l2.assetCode || "\u2014",
+      assetTitle: meta?.title || "\u2014",
+      holder: meta?.holder || "\u2014",
+      technicianName: l2.technicianName || "\u2014",
+      partsUsed: l2.partsUsed || "\u2014",
+      costAmount: l2.costAmount ? toPersianDigits(Math.round(l2.costAmount).toLocaleString("en-US")) : "\u06F0",
+      notes: l2.notes || "\u2014"
+    });
+    styleDataRow(r, idx, [2, 4, 5, 10], []);
+  });
+  const arrayBuffer = await wb.xlsx.writeBuffer();
+  return Buffer.from(new Uint8Array(arrayBuffer));
 }
 function splitCsvLine(line, delimiter) {
   const cells = [];
@@ -98246,7 +99089,7 @@ var JOB_ROLE_CATEGORIES = [
   "\u0645\u062F\u06CC\u0631\u06CC\u062A \u0648 \u0633\u0631\u067E\u0631\u0633\u062A\u06CC",
   "\u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A",
   "\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC",
-  "\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC",
+  "\u0627\u062F\u0627\u0631\u06CC \u0648 \u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647",
   "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646",
   "\u0645\u0633\u062A\u0645\u0631\u06CC \u0647\u0627",
   "\u0648\u0635\u0648\u0644 \u062D\u0642 \u0628\u06CC\u0645\u0647",
@@ -98259,7 +99102,8 @@ var JOB_ROLE_CATEGORIES = [
 ];
 var LEGACY_JOB_ROLE_CATEGORY_MAP = {
   "\u0645\u062F\u06CC\u0631\u06CC\u062A \u0634\u0639\u0628\u0647": "\u0645\u062F\u06CC\u0631\u06CC\u062A \u0648 \u0633\u0631\u067E\u0631\u0633\u062A\u06CC",
-  "\u0627\u062F\u0627\u0631\u06CC": "\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC",
+  "\u0627\u062F\u0627\u0631\u06CC": "\u0627\u062F\u0627\u0631\u06CC \u0648 \u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647",
+  "\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC": "\u0627\u062F\u0627\u0631\u06CC \u0648 \u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647",
   "\u0645\u0627\u0644\u06CC": "\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC",
   "\u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646": "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646",
   "\u0641\u0646\u06CC \u0628\u06CC\u0645\u0647 \u0634\u062F\u06AF\u0627\u0646": "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646",
@@ -98283,9 +99127,10 @@ var UNIT_ALIAS_MAP = {
   "\u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC": { parentUnit: "\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC", subRank: 0 },
   "\u0645\u0627\u0644\u06CC": { parentUnit: "\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC", subRank: 0 },
   "\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC": { parentUnit: "\u0645\u0627\u0644\u06CC \u0648 \u062D\u0633\u0627\u0628\u062F\u0627\u0631\u06CC", subRank: 0 },
-  "\u0627\u062F\u0627\u0631\u06CC": { parentUnit: "\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC", subRank: 0 },
-  "\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC": { parentUnit: "\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC", subRank: 0 },
-  "\u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC": { parentUnit: "\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC", subRank: 1 },
+  "\u0627\u062F\u0627\u0631\u06CC": { parentUnit: "\u0627\u062F\u0627\u0631\u06CC \u0648 \u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647", subRank: 0 },
+  "\u0627\u062F\u0627\u0631\u06CC \u0648 \u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647": { parentUnit: "\u0627\u062F\u0627\u0631\u06CC \u0648 \u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647", subRank: 0 },
+  "\u0627\u062F\u0627\u0631\u06CC \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC": { parentUnit: "\u0627\u062F\u0627\u0631\u06CC \u0648 \u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647", subRank: 0 },
+  "\u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC": { parentUnit: "\u0627\u062F\u0627\u0631\u06CC \u0648 \u062F\u0628\u06CC\u0631\u062E\u0627\u0646\u0647", subRank: 1 },
   "\u062A\u0639\u0647\u062F\u0627\u062A \u0628\u06CC\u0645\u0647\u200C\u0627\u06CC": { parentUnit: "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", subRank: 1 },
   "\u062A\u0639\u0647\u062F\u0627\u062A \u0628\u06CC\u0645\u0647 \u0627\u06CC": { parentUnit: "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", subRank: 1 },
   "\u0641\u0646\u06CC \u0628\u06CC\u0645\u0647 \u0634\u062F\u06AF\u0627\u0646": { parentUnit: "\u0627\u0645\u0648\u0631 \u0641\u0646\u06CC \u0628\u06CC\u0645\u0647\u200C\u0634\u062F\u06AF\u0627\u0646", subRank: 0 },
@@ -98557,7 +99402,7 @@ app.get("/api/dashboard", (req, res) => {
   const linkedAssetIdsByIp = /* @__PURE__ */ new Set();
   const pushIpEntry = (ip, label, assetId) => {
     const clean = toEnglishDigits(ip || "").trim();
-    if (!clean) return;
+    if (!clean || isDhcpIp(clean)) return;
     const list = ipMap.get(clean) || [];
     list.push(label);
     ipMap.set(clean, list);
@@ -98565,10 +99410,10 @@ app.get("/api/dashboard", (req, res) => {
   };
   for (const a of ipAssets) {
     const baseLabel = `${a.assetCode} (${[a.category, a.brand, a.model].filter(Boolean).join(" ")})`;
-    if (a.ipAddress?.trim()) {
+    if (a.ipAddress?.trim() && !isDhcpIp(a.ipAddress)) {
       pushIpEntry(a.ipAddress, baseLabel, a.id);
     }
-    if (a.secondaryIpAddress?.trim()) {
+    if (a.secondaryIpAddress?.trim() && !isDhcpIp(a.secondaryIpAddress)) {
       pushIpEntry(a.secondaryIpAddress, `${baseLabel} [IP2]`, a.id);
     }
   }
@@ -98582,7 +99427,7 @@ app.get("/api/dashboard", (req, res) => {
       [n.secondaryIpAddress, " [IP2]"]
     ]) {
       const ip = toEnglishDigits(rawIp || "").trim();
-      if (!ip) continue;
+      if (!ip || isDhcpIp(ip)) continue;
       if (n.connectedAssetId && linkedAssetIdsByIp.has(`${ip}::${n.connectedAssetId}`)) {
         continue;
       }
@@ -98662,8 +99507,8 @@ app.put("/api/employees/:id", (req, res) => {
     db.prepare("UPDATE assets SET currentEmployeeName = ? WHERE currentEmployeeId = ?").run(fullName, id);
     db.prepare("UPDATE consumables SET currentEmployeeName = ? WHERE currentEmployeeId = ?").run(fullName, id);
     const linkedNodes = db.prepare(
-      `SELECT n.id, n.locationOrUser FROM network_nodes n
-         JOIN assets a ON a.id = n.connectedAssetId
+      `SELECT DISTINCT n.id, n.locationOrUser FROM network_nodes n
+         JOIN assets a ON a.id = n.connectedAssetId OR a.id = n.voipAssetId
          WHERE a.currentEmployeeId = ?`
     ).all(id);
     for (const node of linkedNodes) {
@@ -98715,11 +99560,13 @@ app.get("/api/employees/template", async (req, res) => {
       const firstBranch = db.prepare("SELECT id FROM branches ORDER BY id ASC LIMIT 1").get();
       branchId = firstBranch?.id ?? null;
     }
-    const locRows = branchId ? db.prepare("SELECT name FROM locations WHERE branchId = ? ORDER BY isStorage ASC, id ASC").all(branchId) : [];
-    const locations = locRows.length > 0 ? locRows.map((l2) => l2.name) : STANDARD_LOCATIONS.map((l2) => l2.name);
+    const locRows = branchId ? db.prepare("SELECT name, isStorage, locationType FROM locations WHERE branchId = ? ORDER BY isStorage ASC, id ASC").all(branchId) : [];
+    const personnelLocRows = locRows.filter((l2) => !isNonPersonnelLocation(l2));
+    const locations = personnelLocRows.length > 0 ? personnelLocRows.map((l2) => l2.name) : locRows.length > 0 ? locRows.map((l2) => l2.name) : STANDARD_LOCATIONS.filter((l2) => !isNonPersonnelLocation(l2)).map((l2) => l2.name);
     const roleRows = db.prepare("SELECT * FROM config_options WHERE category = 'JOB_ROLE' ORDER BY id ASC").all();
     const jobRoles = sortJobRoleNamesByUnit(roleRows);
     const buf = await generateEmployeeTemplateBuffer({ locations, jobRoles });
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     res.setHeader("Content-Disposition", 'attachment; filename="TaminNet-Employees-Template.xlsx"');
     res.setHeader("Content-Length", String(buf.length));
@@ -98731,6 +99578,7 @@ app.get("/api/employees/template", async (req, res) => {
 app.get("/api/employees/template-csv", (_req, res) => {
   try {
     const buf = generateEmployeeCsvTemplateBuffer();
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", 'attachment; filename="TaminNet-Employees-Template.csv"');
     res.setHeader("Content-Length", String(buf.length));
@@ -98811,15 +99659,19 @@ app.post("/api/locations", (req, res) => {
   if (!branchId) return;
   const name = String(req.body?.name ?? "").trim();
   if (!name) return res.status(400).json({ error: "\u0646\u0627\u0645 \u0648\u0627\u062D\u062F \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A." });
+  const rawType = String(req.body?.locationType ?? "").trim().toUpperCase();
+  const locationType = rawType === "PERSONNEL" || rawType === "TECHNICAL" || rawType === "STORAGE" ? rawType : resolveLocationType({ name, isStorage: req.body?.isStorage });
+  const isStorage = locationType === "STORAGE" ? 1 : 0;
   const info = db.prepare(
-    "INSERT INTO locations (branchId, name, floor, building, roomCode, isStorage, isDefault) VALUES (?, ?, ?, ?, ?, ?, 0)"
+    "INSERT INTO locations (branchId, name, floor, building, roomCode, isStorage, locationType, isDefault) VALUES (?, ?, ?, ?, ?, ?, ?, 0)"
   ).run(
     branchId,
     name,
     String(req.body?.floor ?? "").trim() || "\u0647\u0645\u06A9\u0641",
     String(req.body?.building ?? "").trim(),
     String(req.body?.roomCode ?? "").trim(),
-    req.body?.isStorage ? 1 : 0
+    isStorage,
+    locationType
   );
   res.status(201).json(db.prepare("SELECT * FROM locations WHERE id = ?").get(Number(info.lastInsertRowid)));
 });
@@ -98828,16 +99680,20 @@ app.put("/api/locations/:id", (req, res) => {
   if (!id) return res.status(400).json({ error: "\u0634\u0646\u0627\u0633\u0647 \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A." });
   const name = String(req.body?.name ?? "").trim();
   if (!name) return res.status(400).json({ error: "\u0646\u0627\u0645 \u0648\u0627\u062D\u062F \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A." });
-  const prev = db.prepare("SELECT branchId, name FROM locations WHERE id = ?").get(id);
+  const prev = db.prepare("SELECT branchId, name, locationType, isStorage FROM locations WHERE id = ?").get(id);
   if (!prev) return res.status(404).json({ error: "\u0648\u0627\u062D\u062F \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+  const rawType = String(req.body?.locationType ?? "").trim().toUpperCase();
+  const locationType = rawType === "PERSONNEL" || rawType === "TECHNICAL" || rawType === "STORAGE" ? rawType : req.body?.isStorage !== void 0 ? req.body.isStorage ? "STORAGE" : resolveLocationType({ name, isStorage: 0, locationType: prev.locationType === "STORAGE" ? "PERSONNEL" : prev.locationType }) : resolveLocationType({ name, isStorage: prev.isStorage, locationType: prev.locationType });
+  const isStorage = locationType === "STORAGE" ? 1 : 0;
   const now = Date.now();
   const tx = db.transaction(() => {
-    db.prepare("UPDATE locations SET name=?, floor=?, building=?, roomCode=?, isStorage=? WHERE id=?").run(
+    db.prepare("UPDATE locations SET name=?, floor=?, building=?, roomCode=?, isStorage=?, locationType=? WHERE id=?").run(
       name,
       String(req.body?.floor ?? "").trim() || "\u0647\u0645\u06A9\u0641",
       String(req.body?.building ?? "").trim(),
       String(req.body?.roomCode ?? "").trim(),
-      req.body?.isStorage ? 1 : 0,
+      isStorage,
+      locationType,
       id
     );
     if (prev.name && prev.name !== name) {
@@ -98869,25 +99725,140 @@ app.post("/api/locations/seed-defaults", (req, res) => {
   const added = seedStandardLocationsForBranch(branchId);
   res.json({ added });
 });
-function syncNodeWithAsset(branchId, asset) {
-  const nodeCode = asset.networkNode.trim().toUpperCase();
-  db.prepare(
-    `UPDATE network_nodes
-     SET status='idle', connectedAssetId=NULL, connectedDeviceTitle='', ipAddress='', secondaryIpAddress='', locationOrUser=''
-     WHERE branchId=? AND connectedAssetId=? AND UPPER(nodeCode) != ?`
-  ).run(branchId, asset.id, nodeCode);
-  if (nodeCode) {
-    const existingNode = db.prepare("SELECT * FROM network_nodes WHERE branchId=? AND UPPER(nodeCode)=?").get(branchId, nodeCode);
-    if (existingNode) {
-      const title = asset.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" && asset.computerType === "\u06A9\u06CC\u0633" ? `\u06A9\u06CC\u0633 ${asset.caseName || asset.assetCode}` : [asset.category, asset.brand, asset.model].filter(Boolean).join(" ");
-      const locUser = [asset.currentEmployeeName, asset.currentLocationName].filter(Boolean).join(" | ");
-      const secIp = supportsDualIp(asset.category, asset.computerType) ? asset.secondaryIpAddress || "" : "";
-      db.prepare(
-        `UPDATE network_nodes
-         SET status='active', connectedAssetId=?, connectedDeviceTitle=?, ipAddress=?, secondaryIpAddress=?, locationOrUser=?
-         WHERE id=?`
-      ).run(asset.id, title || asset.assetCode, asset.ipAddress, secIp, locUser, existingNode.id);
+function buildAssetNodeTitle(asset) {
+  if (asset.category === "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631" && asset.computerType === "\u06A9\u06CC\u0633") {
+    return `\u06A9\u06CC\u0633 ${asset.caseName || asset.assetCode}`;
+  }
+  const title = [asset.category, asset.brand, asset.model].filter(Boolean).join(" ");
+  return title || asset.assetCode;
+}
+function resolveEffectiveVoipExtension(voipAsset) {
+  if (!voipAsset) return "";
+  if (voipAsset.currentEmployeeId) {
+    const emp = db.prepare("SELECT extensionNumber FROM employees WHERE id = ?").get(voipAsset.currentEmployeeId);
+    const empExt = (emp?.extensionNumber || "").trim();
+    if (empExt) return empExt;
+  }
+  return (voipAsset.voipExtension || "").trim();
+}
+function enrichNetworkNodeRow(node) {
+  if (!node.voipAssetId) {
+    return { ...node, voipIpAddress: "" };
+  }
+  const voipAsset = db.prepare("SELECT ipAddress, voipExtension, currentEmployeeId FROM assets WHERE id = ?").get(node.voipAssetId);
+  const resolvedExt = resolveEffectiveVoipExtension(voipAsset) || (node.voipExtension || "").trim();
+  const resolvedVoipIp = voipAsset ? normalizeIpValue(voipAsset.ipAddress) || DHCP_IP_VALUE : "";
+  return {
+    ...node,
+    voipExtension: resolvedExt,
+    voipIpAddress: resolvedVoipIp
+  };
+}
+function reconcileNetworkNode(branchId, rawNodeCode) {
+  const nodeCode = rawNodeCode.trim().toUpperCase();
+  if (!nodeCode) return;
+  const existingNode = db.prepare("SELECT * FROM network_nodes WHERE branchId=? AND UPPER(nodeCode)=?").get(branchId, nodeCode);
+  if (!existingNode) return;
+  const nodeAssets = db.prepare(
+    "SELECT * FROM assets WHERE branchId=? AND UPPER(TRIM(networkNode))=? ORDER BY COALESCE(updatedAt, 0) DESC, id DESC"
+  ).all(branchId, nodeCode).map(normalizeAssetRow);
+  const voipAsset = nodeAssets.find((a) => isVoipPhoneCategory(a.category, a.computerType));
+  const dataAsset = nodeAssets.find((a) => !isVoipPhoneCategory(a.category, a.computerType));
+  if (dataAsset && voipAsset && supportsVoipPassThrough(dataAsset.category)) {
+    const locUser = [dataAsset.currentEmployeeName, dataAsset.currentLocationName].filter(Boolean).join(" | ") || [voipAsset.currentEmployeeName, voipAsset.currentLocationName].filter(Boolean).join(" | ");
+    const primaryIp = normalizeIpValue(dataAsset.ipAddress);
+    const secIp = !isDhcpIp(primaryIp) && supportsDualIp(dataAsset.category, dataAsset.computerType) ? (dataAsset.secondaryIpAddress || "").trim() : "";
+    const hostNameVal = supportsHostName(dataAsset.category, dataAsset.computerType) ? normalizeHostName(dataAsset.hostName) : "";
+    db.prepare(
+      `UPDATE network_nodes
+       SET status='active', connectedAssetId=?, connectedDeviceTitle=?,
+           voipAssetId=?, voipDeviceTitle=?, voipExtension=?, hostName=?,
+           ipAddress=?, secondaryIpAddress=?, locationOrUser=?
+       WHERE id=?`
+    ).run(
+      dataAsset.id,
+      buildAssetNodeTitle(dataAsset),
+      voipAsset.id,
+      buildAssetNodeTitle(voipAsset),
+      resolveEffectiveVoipExtension(voipAsset),
+      hostNameVal,
+      primaryIp,
+      secIp,
+      locUser,
+      existingNode.id
+    );
+    return;
+  }
+  if (dataAsset) {
+    const locUser = [dataAsset.currentEmployeeName, dataAsset.currentLocationName].filter(Boolean).join(" | ");
+    const primaryIp = normalizeIpValue(dataAsset.ipAddress);
+    const secIp = !isDhcpIp(primaryIp) && supportsDualIp(dataAsset.category, dataAsset.computerType) ? (dataAsset.secondaryIpAddress || "").trim() : "";
+    const hostNameVal = supportsHostName(dataAsset.category, dataAsset.computerType) ? normalizeHostName(dataAsset.hostName) : "";
+    db.prepare(
+      `UPDATE network_nodes
+       SET status='active', connectedAssetId=?, connectedDeviceTitle=?,
+           voipAssetId=NULL, voipDeviceTitle='', voipExtension='', hostName=?,
+           ipAddress=?, secondaryIpAddress=?, locationOrUser=?
+       WHERE id=?`
+    ).run(dataAsset.id, buildAssetNodeTitle(dataAsset), hostNameVal, primaryIp, secIp, locUser, existingNode.id);
+    return;
+  }
+  if (voipAsset) {
+    const locUser = [voipAsset.currentEmployeeName, voipAsset.currentLocationName].filter(Boolean).join(" | ");
+    const voipIp = normalizeIpValue(voipAsset.ipAddress) || DHCP_IP_VALUE;
+    const voipTitle = buildAssetNodeTitle(voipAsset);
+    db.prepare(
+      `UPDATE network_nodes
+       SET status='active', connectedAssetId=?, connectedDeviceTitle=?,
+           voipAssetId=?, voipDeviceTitle=?, voipExtension=?, hostName='',
+           ipAddress=?, secondaryIpAddress='', locationOrUser=?
+       WHERE id=?`
+    ).run(
+      voipAsset.id,
+      voipTitle,
+      voipAsset.id,
+      voipTitle,
+      resolveEffectiveVoipExtension(voipAsset),
+      voipIp,
+      locUser,
+      existingNode.id
+    );
+    return;
+  }
+  if (existingNode.connectedAssetId !== null || existingNode.voipAssetId != null) {
+    db.prepare(
+      `UPDATE network_nodes
+       SET status='idle', connectedAssetId=NULL, connectedDeviceTitle='',
+           voipAssetId=NULL, voipDeviceTitle='', voipExtension='', hostName='',
+           ipAddress='', secondaryIpAddress='', locationOrUser=''
+       WHERE id=?`
+    ).run(existingNode.id);
+  }
+}
+function syncNodeWithAsset(branchId, asset, prevNodeCode = "") {
+  const nextCode = asset.networkNode.trim().toUpperCase();
+  const prevCode = prevNodeCode.trim().toUpperCase();
+  const nowTs = Date.now();
+  const prevBoundNodes = db.prepare(
+    "SELECT nodeCode FROM network_nodes WHERE branchId=? AND (connectedAssetId=? OR voipAssetId=?)"
+  ).all(branchId, asset.id, asset.id);
+  const codesToReconcile = /* @__PURE__ */ new Set();
+  if (prevCode) codesToReconcile.add(prevCode);
+  for (const row of prevBoundNodes) {
+    if (row.nodeCode) codesToReconcile.add(row.nodeCode.trim().toUpperCase());
+  }
+  if (nextCode) {
+    const existingOnTarget = db.prepare("SELECT * FROM assets WHERE branchId=? AND UPPER(TRIM(networkNode))=? AND id != ?").all(branchId, nextCode, asset.id).map(normalizeAssetRow);
+    for (const other of existingOnTarget) {
+      const canShare = isVoipPhoneCategory(asset.category, asset.computerType) && supportsVoipPassThrough(other.category) || supportsVoipPassThrough(asset.category) && isVoipPhoneCategory(other.category, other.computerType);
+      if (!canShare) {
+        db.prepare("UPDATE assets SET networkNode='', updatedAt=? WHERE id=?").run(nowTs, other.id);
+      }
     }
+    codesToReconcile.add(nextCode);
+  }
+  for (const code of codesToReconcile) {
+    reconcileNetworkNode(branchId, code);
   }
 }
 function autoLearnAssetOptions(asset) {
@@ -98949,16 +99920,29 @@ app.post("/api/assets", (req, res) => {
   const isNet = clean.isNetworkEnabled ? 1 : 0;
   const catVal = String(clean.category || "\u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631").trim();
   const subVal = String(clean.computerType || "").trim();
+  const networkNodeVal = isNet ? String(clean.networkNode || "").trim().toUpperCase() : "";
+  const empIdVal = clean.currentEmployeeId ? Number(clean.currentEmployeeId) : null;
+  const empNameVal = String(clean.currentEmployeeName || "").trim();
+  const statusVal = String(clean.status || (empNameVal ? "\u0641\u0639\u0627\u0644 - \u062A\u062D\u0648\u06CC\u0644" : "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631")).trim();
+  if (networkNodeVal) {
+    if (!empIdVal && !empNameVal) {
+      return res.status(400).json({ error: "\u062A\u062C\u0647\u06CC\u0632\u06CC \u06A9\u0647 \u0628\u0647 \u0646\u0648\u062F \u0634\u0628\u06A9\u0647 \u0645\u062A\u0635\u0644 \u0627\u0633\u062A \u062D\u062A\u0645\u0627\u064B \u0628\u0627\u06CC\u062F \u062F\u0627\u0631\u0627\u06CC \u0647\u0645\u06A9\u0627\u0631 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647 \u0628\u0627\u0634\u062F." });
+    }
+    if (statusVal === "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631" || statusVal === "\u0627\u0633\u0642\u0627\u0637\u06CC") {
+      return res.status(400).json({ error: "\u062A\u062C\u0647\u06CC\u0632 \u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631 \u06CC\u0627 \u0627\u0633\u0642\u0627\u0637\u06CC \u0646\u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u062F \u0628\u0647 \u0646\u0648\u062F \u0634\u0628\u06A9\u0647 \u0645\u062A\u0635\u0644 \u0628\u0627\u0634\u062F." });
+    }
+  }
   const secIpVal = isNet && supportsDualIp(catVal, subVal) ? String(clean.secondaryIpAddress || "").trim() : "";
+  const hostNameVal = supportsHostName(catVal, subVal) ? normalizeHostName(clean.hostName) : "";
   const nowTs = Date.now();
   const info = db.prepare(
     `INSERT INTO assets (
         branchId, assetCode, category, computerType, brand, model, screenSize,
         cpuType, cpuSeries, ramSize, storageDetails, motherboard, caseName, powerRating,
-        serialNumber, networkNode, ipAddress, secondaryIpAddress, macAddress, voipExtension, isNetworkEnabled, hasAssetTag,
+        serialNumber, networkNode, hostName, ipAddress, secondaryIpAddress, macAddress, voipExtension, isNetworkEnabled, hasAssetTag,
         status, currentEmployeeId, currentEmployeeName, currentLocationName,
         assignedDate, lastMaintenanceDate, updatedAt, notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     branchId,
     assetCode,
@@ -98976,6 +99960,7 @@ app.post("/api/assets", (req, res) => {
     String(clean.powerRating || "").trim(),
     String(clean.serialNumber || "").trim(),
     String(clean.networkNode || "").trim().toUpperCase(),
+    hostNameVal,
     String(clean.ipAddress || "").trim(),
     secIpVal,
     String(clean.macAddress || "").trim(),
@@ -99040,13 +100025,26 @@ app.put("/api/assets/:id", (req, res) => {
   const isNet = clean.isNetworkEnabled ? 1 : 0;
   const catVal = String(clean.category || prev.category).trim();
   const subVal = String(clean.computerType ?? "").trim();
+  const networkNodeVal = isNet ? String(clean.networkNode ?? "").trim().toUpperCase() : "";
+  const empIdVal = clean.currentEmployeeId ? Number(clean.currentEmployeeId) : null;
+  const empNameVal = String(clean.currentEmployeeName ?? "").trim();
+  const statusVal = String(clean.status || prev.status).trim();
+  if (networkNodeVal) {
+    if (!empIdVal && !empNameVal) {
+      return res.status(400).json({ error: "\u062A\u062C\u0647\u06CC\u0632\u06CC \u06A9\u0647 \u0628\u0647 \u0646\u0648\u062F \u0634\u0628\u06A9\u0647 \u0645\u062A\u0635\u0644 \u0627\u0633\u062A \u062D\u062A\u0645\u0627\u064B \u0628\u0627\u06CC\u062F \u062F\u0627\u0631\u0627\u06CC \u0647\u0645\u06A9\u0627\u0631 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647 \u0628\u0627\u0634\u062F." });
+    }
+    if (statusVal === "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631" || statusVal === "\u0627\u0633\u0642\u0627\u0637\u06CC") {
+      return res.status(400).json({ error: "\u062A\u062C\u0647\u06CC\u0632 \u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631 \u06CC\u0627 \u0627\u0633\u0642\u0627\u0637\u06CC \u0646\u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u062F \u0628\u0647 \u0646\u0648\u062F \u0634\u0628\u06A9\u0647 \u0645\u062A\u0635\u0644 \u0628\u0627\u0634\u062F." });
+    }
+  }
   const secIpVal = isNet && supportsDualIp(catVal, subVal) ? String(clean.secondaryIpAddress ?? "").trim() : "";
+  const hostNameVal = supportsHostName(catVal, subVal) ? normalizeHostName(clean.hostName ?? prev.hostName) : "";
   const updateTx = db.transaction(() => {
     db.prepare(
       `UPDATE assets SET
         assetCode=?, category=?, computerType=?, brand=?, model=?, screenSize=?,
         cpuType=?, cpuSeries=?, ramSize=?, storageDetails=?, motherboard=?, caseName=?, powerRating=?,
-        serialNumber=?, networkNode=?, ipAddress=?, secondaryIpAddress=?, macAddress=?, voipExtension=?, isNetworkEnabled=?, hasAssetTag=?,
+        serialNumber=?, networkNode=?, hostName=?, ipAddress=?, secondaryIpAddress=?, macAddress=?, voipExtension=?, isNetworkEnabled=?, hasAssetTag=?,
         status=?, currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?,
         assignedDate=?, lastMaintenanceDate=?, updatedAt=?, notes=?
        WHERE id=?`
@@ -99066,6 +100064,7 @@ app.put("/api/assets/:id", (req, res) => {
       String(clean.powerRating ?? "").trim(),
       String(clean.serialNumber ?? "").trim(),
       String(clean.networkNode ?? "").trim().toUpperCase(),
+      hostNameVal,
       String(clean.ipAddress ?? "").trim(),
       secIpVal,
       String(clean.macAddress ?? "").trim(),
@@ -99097,16 +100096,22 @@ app.put("/api/assets/:id", (req, res) => {
   updateTx();
   const updated = normalizeAssetRow(db.prepare("SELECT * FROM assets WHERE id = ?").get(id));
   autoLearnAssetOptions(updated);
-  syncNodeWithAsset(prev.branchId, updated);
+  syncNodeWithAsset(prev.branchId, updated, prev.networkNode);
   res.json(updated);
 });
 app.delete("/api/assets/:id", (req, res) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) return res.status(400).json({ error: "\u0634\u0646\u0627\u0633\u0647 \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A." });
-  db.prepare(
-    "UPDATE network_nodes SET status='idle', connectedAssetId=NULL, connectedDeviceTitle='', ipAddress='', secondaryIpAddress='', locationOrUser='' WHERE connectedAssetId=?"
-  ).run(id);
+  const prevRaw = db.prepare("SELECT * FROM assets WHERE id = ?").get(id);
+  const prev = prevRaw ? normalizeAssetRow(prevRaw) : null;
+  const boundNodes = prev ? db.prepare("SELECT nodeCode FROM network_nodes WHERE branchId=? AND (connectedAssetId=? OR voipAssetId=?)").all(prev.branchId, id, id) : [];
   db.prepare("DELETE FROM assets WHERE id = ?").run(id);
+  if (prev) {
+    const codes = /* @__PURE__ */ new Set();
+    if (prev.networkNode) codes.add(prev.networkNode.trim().toUpperCase());
+    boundNodes.forEach((n) => n.nodeCode && codes.add(n.nodeCode.trim().toUpperCase()));
+    codes.forEach((code) => reconcileNetworkNode(prev.branchId, code));
+  }
   res.json({ ok: true });
 });
 app.post("/api/assets/:id/transfer", (req, res) => {
@@ -99154,7 +100159,7 @@ app.post("/api/assets/:id/transfer", (req, res) => {
   });
   tx();
   const updated = normalizeAssetRow(db.prepare("SELECT * FROM assets WHERE id = ?").get(id));
-  syncNodeWithAsset(asset.branchId, updated);
+  syncNodeWithAsset(asset.branchId, updated, asset.networkNode);
   res.json(updated);
 });
 app.get("/api/transfers", (req, res) => {
@@ -99176,11 +100181,15 @@ app.post("/api/tickets", (req, res) => {
   const issueDescription = String(req.body?.issueDescription ?? "").trim();
   if (!issueDescription) return res.status(400).json({ error: "\u0634\u0631\u062D \u0627\u06CC\u0631\u0627\u062F \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A." });
   const branch = db.prepare("SELECT branchCode, itOfficerName FROM branches WHERE id = ?").get(branchId);
+  const branchEmployees = db.prepare("SELECT fullName, roleTitle FROM employees WHERE branchId = ?").all(branchId);
+  const effectiveItOfficer = resolveBranchItOfficer(branch?.itOfficerName, branchEmployees);
   const count = db.prepare("SELECT COUNT(*) as c FROM maintenance_tickets WHERE branchId = ?").get(branchId).c;
   const ticketNumber = toEnglishDigits(String(req.body?.ticketNumber ?? "")).trim() || `TK-${branch?.branchCode || "0000"}-${String(count + 1).padStart(4, "0")}`;
   const assetId = req.body?.assetId ? Number(req.body.assetId) : null;
   const sentDate = Number(req.body?.sentDate) || Date.now();
   const status = String(req.body?.status || "\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u0639\u0645\u06CC\u0631").trim();
+  const repairLocation = String(req.body?.repairLocation ?? "\u062F\u0631\u0648\u0646\u200C\u0633\u0627\u0632\u0645\u0627\u0646\u06CC").trim();
+  const vendorOrServiceCenter = String(req.body?.vendorOrServiceCenter ?? "").trim();
   const info = db.prepare(
     `INSERT INTO maintenance_tickets (
         branchId, ticketNumber, assetId, assetCode, assetTitle, employeeName, locationName,
@@ -99197,8 +100206,8 @@ app.post("/api/tickets", (req, res) => {
     String(req.body?.locationName ?? "").trim(),
     issueDescription,
     String(req.body?.repairType ?? "").trim(),
-    String(req.body?.repairLocation ?? "\u062F\u0631\u0648\u0646\u200C\u0633\u0627\u0632\u0645\u0627\u0646\u06CC").trim(),
-    String(req.body?.vendorOrServiceCenter ?? "").trim(),
+    repairLocation,
+    vendorOrServiceCenter,
     String(req.body?.priority ?? "\u0639\u0627\u062F\u06CC").trim(),
     status,
     sentDate,
@@ -99217,6 +100226,10 @@ app.post("/api/tickets", (req, res) => {
       assetId
     );
   }
+  const createNote = [
+    issueDescription,
+    vendorOrServiceCenter ? `\u0645\u0631\u06A9\u0632 \u062A\u0639\u0645\u06CC\u0631: ${vendorOrServiceCenter}` : `\u0645\u062D\u0644 \u062A\u0639\u0645\u06CC\u0631: ${repairLocation}`
+  ].filter(Boolean).join(" | ");
   db.prepare(
     `INSERT INTO maintenance_logs (branchId, assetId, assetCode, ticketId, ticketNumber, actionTitle, statusSnapshot, technicianName, partsUsed, costAmount, notes, loggedAt)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?)`
@@ -99226,11 +100239,11 @@ app.post("/api/tickets", (req, res) => {
     normalizeAssetCode(String(req.body?.assetCode ?? "")),
     ticketId,
     ticketNumber,
-    "\u062B\u0628\u062A \u062A\u06CC\u06A9\u062A \u062A\u0639\u0645\u06CC\u0631",
+    "\u062B\u0628\u062A \u062E\u0631\u0627\u0628\u06CC \u0648 \u062A\u06CC\u06A9\u062A \u062A\u0639\u0645\u06CC\u0631",
     status,
-    branch?.itOfficerName || "",
+    String(req.body?.technicianName ?? "").trim() || effectiveItOfficer,
     Number(req.body?.costAmount) || 0,
-    issueDescription,
+    createNote,
     Date.now()
   );
   res.status(201).json(db.prepare("SELECT * FROM maintenance_tickets WHERE id = ?").get(ticketId));
@@ -99243,41 +100256,76 @@ app.put("/api/tickets/:id", (req, res) => {
   const status = String(req.body?.status || prev.status).trim();
   const isClosed = ["\u062A\u06A9\u0645\u06CC\u0644 \u0634\u062F\u0647", "\u062A\u0639\u0645\u06CC\u0631 \u0634\u062F\u0647", "\u062A\u062D\u0648\u06CC\u0644 \u0634\u062F\u0647"].includes(status);
   const returnDate = req.body?.returnDate !== void 0 ? req.body.returnDate : isClosed ? Date.now() : prev.returnDate;
+  const nextIssue = String(req.body?.issueDescription ?? prev.issueDescription).trim();
+  const nextRepairType = String(req.body?.repairType ?? prev.repairType).trim();
+  const nextRepairLoc = String(req.body?.repairLocation ?? prev.repairLocation).trim();
+  const nextVendor = String(req.body?.vendorOrServiceCenter ?? prev.vendorOrServiceCenter).trim();
+  const nextPriority = String(req.body?.priority ?? prev.priority).trim();
+  const nextCost = Number(req.body?.costAmount ?? prev.costAmount) || 0;
+  const nextSolution = String(req.body?.solutionNotes ?? prev.solutionNotes).trim();
   db.prepare(
     `UPDATE maintenance_tickets SET
       issueDescription=?, repairType=?, repairLocation=?, vendorOrServiceCenter=?,
       priority=?, status=?, returnDate=?, costAmount=?, solutionNotes=?
      WHERE id=?`
   ).run(
-    String(req.body?.issueDescription ?? prev.issueDescription).trim(),
-    String(req.body?.repairType ?? prev.repairType).trim(),
-    String(req.body?.repairLocation ?? prev.repairLocation).trim(),
-    String(req.body?.vendorOrServiceCenter ?? prev.vendorOrServiceCenter).trim(),
-    String(req.body?.priority ?? prev.priority).trim(),
+    nextIssue,
+    nextRepairType,
+    nextRepairLoc,
+    nextVendor,
+    nextPriority,
     status,
     returnDate,
-    Number(req.body?.costAmount ?? prev.costAmount) || 0,
-    String(req.body?.solutionNotes ?? prev.solutionNotes).trim(),
+    nextCost,
+    nextSolution,
     id
   );
+  let appliedAssetStatus = "";
   if (prev.assetId) {
     if (isClosed) {
-      const targetAsset = db.prepare("SELECT currentEmployeeId, currentEmployeeName FROM assets WHERE id = ?").get(prev.assetId);
-      const restoredStatus = targetAsset && (targetAsset.currentEmployeeId || targetAsset.currentEmployeeName) ? "\u0641\u0639\u0627\u0644 - \u062A\u062D\u0648\u06CC\u0644" : "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631";
+      const targetAsset = db.prepare("SELECT currentEmployeeId, currentEmployeeName, networkNode FROM assets WHERE id = ?").get(prev.assetId);
+      const requestedStatus = String(req.body?.assetStatusAfterRepair ?? "").trim();
+      const hasCustodian = Boolean(targetAsset && (targetAsset.currentEmployeeId || targetAsset.currentEmployeeName));
+      let restoredStatus = hasCustodian ? "\u0641\u0639\u0627\u0644 - \u062A\u062D\u0648\u06CC\u0644" : "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631";
+      if (requestedStatus === "\u0627\u0633\u0642\u0627\u0637\u06CC") {
+        restoredStatus = "\u0627\u0633\u0642\u0627\u0637\u06CC";
+      } else if (requestedStatus === "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631") {
+        restoredStatus = "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631";
+      } else if (requestedStatus === "\u0641\u0639\u0627\u0644 - \u062A\u062D\u0648\u06CC\u0644" && hasCustodian) {
+        restoredStatus = "\u0641\u0639\u0627\u0644 - \u062A\u062D\u0648\u06CC\u0644";
+      }
+      appliedAssetStatus = restoredStatus;
       const now = Date.now();
-      db.prepare("UPDATE assets SET status=?, lastMaintenanceDate=?, updatedAt=? WHERE id=?").run(
-        restoredStatus,
-        now,
-        now,
-        prev.assetId
-      );
+      if (restoredStatus === "\u0627\u0633\u0642\u0627\u0637\u06CC" || restoredStatus === "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631") {
+        const prevNode = targetAsset?.networkNode || "";
+        db.prepare(
+          `UPDATE assets SET status=?, currentEmployeeId=NULL, currentEmployeeName='', networkNode='', ipAddress='', secondaryIpAddress='', lastMaintenanceDate=?, updatedAt=? WHERE id=?`
+        ).run(restoredStatus, now, now, prev.assetId);
+        if (prevNode) reconcileNetworkNode(prev.branchId, prevNode);
+      } else {
+        db.prepare("UPDATE assets SET status=?, lastMaintenanceDate=?, updatedAt=? WHERE id=?").run(
+          restoredStatus,
+          now,
+          now,
+          prev.assetId
+        );
+      }
     } else {
       const assetRepairStatus = status === "\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631" ? "\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631" : "\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u0639\u0645\u06CC\u0631";
+      appliedAssetStatus = assetRepairStatus;
       db.prepare("UPDATE assets SET status=?, updatedAt=? WHERE id=?").run(assetRepairStatus, Date.now(), prev.assetId);
     }
   }
-  if (status !== prev.status) {
+  const actionNote = String(req.body?.actionNote ?? "").trim();
+  if (status !== prev.status || actionNote) {
     const branch = db.prepare("SELECT itOfficerName FROM branches WHERE id = ?").get(prev.branchId);
+    const branchEmployees = db.prepare("SELECT fullName, roleTitle FROM employees WHERE branchId = ?").all(prev.branchId);
+    const technicianName = String(req.body?.technicianName ?? "").trim() || resolveBranchItOfficer(branch?.itOfficerName, branchEmployees);
+    const actionTitle = status === "\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631" && prev.status !== "\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631" ? "\u0634\u0631\u0648\u0639 \u0639\u0645\u0644\u06CC\u0627\u062A \u062A\u0639\u0645\u06CC\u0631" : isClosed && prev.status !== status ? "\u062A\u06A9\u0645\u06CC\u0644 \u062A\u0639\u0645\u06CC\u0631 \u0648 \u062A\u062D\u0648\u06CC\u0644 \u062A\u062C\u0647\u06CC\u0632" : status !== prev.status ? `\u062A\u063A\u06CC\u06CC\u0631 \u0648\u0636\u0639\u06CC\u062A \u0628\u0647 ${status}` : "\u062B\u0628\u062A \u06AF\u0632\u0627\u0631\u0634 \u067E\u06CC\u06AF\u06CC\u0631\u06CC \u062A\u0639\u0645\u06CC\u0631";
+    const logNotes = [
+      actionNote || nextSolution || (status === "\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631" ? `\u0634\u0631\u0648\u0639 \u062A\u0639\u0645\u06CC\u0631 (${nextVendor || nextRepairLoc})` : ""),
+      isClosed && appliedAssetStatus ? `\u0648\u0636\u0639\u06CC\u062A \u062C\u062F\u06CC\u062F \u062A\u062C\u0647\u06CC\u0632: ${appliedAssetStatus}` : ""
+    ].filter(Boolean).join(" | ");
     db.prepare(
       `INSERT INTO maintenance_logs (branchId, assetId, assetCode, ticketId, ticketNumber, actionTitle, statusSnapshot, technicianName, partsUsed, costAmount, notes, loggedAt)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -99287,12 +100335,12 @@ app.put("/api/tickets/:id", (req, res) => {
       prev.assetCode,
       prev.id,
       prev.ticketNumber,
-      `\u062A\u063A\u06CC\u06CC\u0631 \u0648\u0636\u0639\u06CC\u062A \u0628\u0647 ${status}`,
+      actionTitle,
       status,
-      branch?.itOfficerName || "",
+      technicianName,
       String(req.body?.partsUsed ?? "").trim(),
-      Number(req.body?.costAmount ?? prev.costAmount) || 0,
-      String(req.body?.solutionNotes ?? "").trim(),
+      nextCost,
+      logNotes,
       Date.now()
     );
   }
@@ -99345,7 +100393,7 @@ app.get("/api/network-nodes", (req, res) => {
   const branchId = getBranchIdParam(req, res);
   if (!branchId) return;
   const rows = db.prepare("SELECT * FROM network_nodes WHERE branchId = ? ORDER BY patchPanel ASC, portNumber ASC").all(branchId);
-  res.json(rows);
+  res.json(rows.map(enrichNetworkNodeRow));
 });
 app.post("/api/network-nodes/panel", (req, res) => {
   const branchId = getBranchIdParam(req, res);
@@ -99417,47 +100465,121 @@ app.put("/api/network-nodes/:id", (req, res) => {
   if (!prev) return res.status(404).json({ error: "\u067E\u0648\u0631\u062A \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
   const status = ["idle", "active", "reserved", "faulty"].includes(String(req.body?.status)) ? String(req.body.status) : prev.status;
   const clearBinding = status === "idle" || status === "faulty";
-  const connectedAssetId = clearBinding ? null : req.body?.connectedAssetId ? Number(req.body.connectedAssetId) : null;
-  const connectedDeviceTitle = clearBinding ? "" : String(req.body?.connectedDeviceTitle ?? "").trim();
-  const ipAddress = clearBinding ? "" : toEnglishDigits(String(req.body?.ipAddress ?? "")).trim();
-  let secondaryIpAddress = clearBinding ? "" : toEnglishDigits(String(req.body?.secondaryIpAddress ?? "")).trim();
+  const rawConnectedId = clearBinding ? null : req.body?.connectedAssetId ? Number(req.body.connectedAssetId) : null;
+  const rawVoipId = clearBinding ? null : req.body?.voipAssetId !== void 0 ? req.body.voipAssetId ? Number(req.body.voipAssetId) : null : prev.voipAssetId ?? null;
+  const connectedAsset = rawConnectedId ? db.prepare("SELECT * FROM assets WHERE id = ?").get(rawConnectedId) : void 0;
+  let voipAsset = rawVoipId ? db.prepare("SELECT * FROM assets WHERE id = ?").get(rawVoipId) : void 0;
+  if (!clearBinding) {
+    if (connectedAsset && !connectedAsset.currentEmployeeId && !(connectedAsset.currentEmployeeName || "").trim()) {
+      return res.status(400).json({
+        error: `\u062A\u062C\u0647\u06CC\u0632 ${connectedAsset.assetCode} \u0641\u0627\u0642\u062F \u0647\u0645\u06A9\u0627\u0631 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647 \u0627\u0633\u062A\u061B \u0627\u0628\u062A\u062F\u0627 \u062F\u0631 \u0628\u062E\u0634 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647 \u0622\u0646 \u0631\u0627 \u0645\u0634\u062E\u0635 \u06A9\u0646\u06CC\u062F.`
+      });
+    }
+    if (voipAsset && !voipAsset.currentEmployeeId && !(voipAsset.currentEmployeeName || "").trim()) {
+      return res.status(400).json({
+        error: `\u062A\u0644\u0641\u0646 VoIP \u0628\u0627 \u06A9\u062F ${voipAsset.assetCode} \u0641\u0627\u0642\u062F \u0647\u0645\u06A9\u0627\u0631 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647 \u0627\u0633\u062A\u061B \u0627\u0628\u062A\u062F\u0627 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647 \u0622\u0646 \u0631\u0627 \u0645\u0634\u062E\u0635 \u06A9\u0646\u06CC\u062F.`
+      });
+    }
+  }
+  if (connectedAsset && isVoipPhoneCategory(connectedAsset.category, connectedAsset.computerType)) {
+    voipAsset = connectedAsset;
+  } else if (connectedAsset && !supportsVoipPassThrough(connectedAsset.category)) {
+    voipAsset = void 0;
+  }
+  let connectedAssetId = connectedAsset ? connectedAsset.id : voipAsset ? voipAsset.id : null;
+  const voipAssetId = voipAsset ? voipAsset.id : null;
+  const connectedDeviceTitle = clearBinding ? "" : String(req.body?.connectedDeviceTitle ?? "").trim() || (connectedAsset ? buildAssetNodeTitle(normalizeAssetRow(connectedAsset)) : voipAsset ? buildAssetNodeTitle(normalizeAssetRow(voipAsset)) : "");
+  const voipDeviceTitle = clearBinding || !voipAsset ? "" : buildAssetNodeTitle(normalizeAssetRow(voipAsset));
+  const voipExtension = clearBinding || !voipAsset ? "" : resolveEffectiveVoipExtension(voipAsset);
+  const rawIp = clearBinding ? "" : toEnglishDigits(String(req.body?.ipAddress ?? "")).trim();
+  const ipAddress = normalizeIpValue(rawIp);
+  let secondaryIpAddress = clearBinding || isDhcpIp(ipAddress) ? "" : toEnglishDigits(String(req.body?.secondaryIpAddress ?? "")).trim();
   const locationOrUser = clearBinding ? "" : String(req.body?.locationOrUser ?? "").trim();
   const rackLocation = String(req.body?.rackLocation ?? prev.rackLocation).trim() || "\u0631\u06A9 \u0633\u0648\u0626\u06CC\u0686\u200C\u0647\u0627";
-  if (connectedAssetId) {
-    const linkedAsset = db.prepare("SELECT category, computerType FROM assets WHERE id = ?").get(connectedAssetId);
-    if (linkedAsset && !supportsDualIp(linkedAsset.category, linkedAsset.computerType)) {
-      secondaryIpAddress = "";
-    }
+  const resolvedHostName = clearBinding ? "" : req.body?.hostName !== void 0 ? normalizeHostName(String(req.body.hostName)) : connectedAsset && supportsHostName(connectedAsset.category, connectedAsset.computerType) ? normalizeHostName(connectedAsset.hostName) : "";
+  if (connectedAsset && !supportsDualIp(connectedAsset.category, connectedAsset.computerType)) {
+    secondaryIpAddress = "";
   }
   const nowTs = Date.now();
   const updateNodeTx = db.transaction(() => {
     db.prepare(
       `UPDATE network_nodes
-       SET status=?, connectedAssetId=?, connectedDeviceTitle=?, ipAddress=?, secondaryIpAddress=?, vlan='', switchPort='', locationOrUser=?, rackLocation=?
+       SET status=?, connectedAssetId=?, connectedDeviceTitle=?,
+           voipAssetId=?, voipDeviceTitle=?, voipExtension=?, hostName=?,
+           ipAddress=?, secondaryIpAddress=?, vlan='', switchPort='', locationOrUser=?, rackLocation=?
        WHERE id=?`
-    ).run(status, connectedAssetId, connectedDeviceTitle, ipAddress, secondaryIpAddress, locationOrUser, rackLocation, id);
-    if (prev.connectedAssetId && prev.connectedAssetId !== connectedAssetId) {
-      db.prepare(
-        "UPDATE assets SET networkNode='', ipAddress='', secondaryIpAddress='', updatedAt=? WHERE id=? AND UPPER(networkNode)=UPPER(?)"
-      ).run(nowTs, prev.connectedAssetId, prev.nodeCode);
+    ).run(
+      status,
+      connectedAssetId,
+      connectedDeviceTitle,
+      voipAssetId,
+      voipDeviceTitle,
+      voipExtension,
+      resolvedHostName,
+      ipAddress,
+      secondaryIpAddress,
+      locationOrUser,
+      rackLocation,
+      id
+    );
+    const activeBoundIds = /* @__PURE__ */ new Set();
+    if (connectedAssetId) activeBoundIds.add(connectedAssetId);
+    if (voipAssetId) activeBoundIds.add(voipAssetId);
+    const previouslyOnNode = db.prepare(
+      `SELECT id, ipAddress FROM assets
+         WHERE branchId=? AND (
+           UPPER(TRIM(networkNode))=UPPER(?)
+           OR id = ?
+           OR id = ?
+         )`
+    ).all(prev.branchId, prev.nodeCode, prev.connectedAssetId ?? -1, prev.voipAssetId ?? -1);
+    for (const oldA of previouslyOnNode) {
+      if (!activeBoundIds.has(oldA.id)) {
+        db.prepare(
+          "UPDATE assets SET networkNode='', ipAddress='', secondaryIpAddress='', isNetworkEnabled=0, updatedAt=? WHERE id=?"
+        ).run(nowTs, oldA.id);
+      }
     }
     if (connectedAssetId) {
+      const prevNodeOfPrimary = db.prepare("SELECT networkNode FROM assets WHERE id=?").get(connectedAssetId)?.networkNode;
+      if (connectedAsset && supportsHostName(connectedAsset.category, connectedAsset.computerType) && req.body?.hostName !== void 0) {
+        db.prepare(
+          "UPDATE assets SET networkNode=?, hostName=?, ipAddress=?, secondaryIpAddress=?, isNetworkEnabled=1, updatedAt=? WHERE id=?"
+        ).run(prev.nodeCode, resolvedHostName, ipAddress, secondaryIpAddress, nowTs, connectedAssetId);
+      } else {
+        db.prepare(
+          "UPDATE assets SET networkNode=?, ipAddress=?, secondaryIpAddress=?, isNetworkEnabled=1, updatedAt=? WHERE id=?"
+        ).run(prev.nodeCode, ipAddress, secondaryIpAddress, nowTs, connectedAssetId);
+      }
+      if (prevNodeOfPrimary && prevNodeOfPrimary.trim().toUpperCase() !== prev.nodeCode.trim().toUpperCase()) {
+        reconcileNetworkNode(prev.branchId, prevNodeOfPrimary);
+      }
+    }
+    if (voipAssetId && voipAssetId !== connectedAssetId) {
+      const prevVoipRow = db.prepare("SELECT networkNode, ipAddress FROM assets WHERE id=?").get(voipAssetId);
+      const nextVoipIp = normalizeIpValue(prevVoipRow?.ipAddress) || DHCP_IP_VALUE;
       db.prepare(
-        "UPDATE assets SET networkNode=?, ipAddress=?, secondaryIpAddress=?, isNetworkEnabled=1, updatedAt=? WHERE id=?"
-      ).run(prev.nodeCode, ipAddress, secondaryIpAddress, nowTs, connectedAssetId);
+        "UPDATE assets SET networkNode=?, ipAddress=?, isNetworkEnabled=1, updatedAt=? WHERE id=?"
+      ).run(prev.nodeCode, nextVoipIp, nowTs, voipAssetId);
+      if (prevVoipRow?.networkNode && prevVoipRow.networkNode.trim().toUpperCase() !== prev.nodeCode.trim().toUpperCase()) {
+        reconcileNetworkNode(prev.branchId, prevVoipRow.networkNode);
+      }
     }
   });
   updateNodeTx();
-  res.json(db.prepare("SELECT * FROM network_nodes WHERE id = ?").get(id));
+  const refreshedNode = db.prepare("SELECT * FROM network_nodes WHERE id = ?").get(id);
+  res.json(enrichNetworkNodeRow(refreshedNode));
 });
 app.delete("/api/network-nodes/:id", (req, res) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) return res.status(400).json({ error: "\u0634\u0646\u0627\u0633\u0647 \u067E\u0648\u0631\u062A \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A." });
   const prev = db.prepare("SELECT * FROM network_nodes WHERE id = ?").get(id);
-  if (prev?.connectedAssetId) {
+  if (prev) {
     db.prepare(
-      "UPDATE assets SET networkNode='', ipAddress='', secondaryIpAddress='', updatedAt=? WHERE id=? AND UPPER(networkNode)=UPPER(?)"
-    ).run(Date.now(), prev.connectedAssetId, prev.nodeCode);
+      `UPDATE assets
+       SET networkNode='', ipAddress='', secondaryIpAddress='', isNetworkEnabled=0, updatedAt=?
+       WHERE branchId=? AND (UPPER(TRIM(networkNode))=UPPER(?) OR id=? OR id=?)`
+    ).run(Date.now(), prev.branchId, prev.nodeCode, prev.connectedAssetId ?? -1, prev.voipAssetId ?? -1);
   }
   db.prepare("DELETE FROM network_nodes WHERE id = ?").run(id);
   res.json({ ok: true });
@@ -99888,13 +101010,44 @@ function sendExcelBuffer(res, buf, filename) {
   res.setHeader("Cache-Control", "no-store");
   res.end(buf);
 }
+function getEffectiveBranchForReport(branchId) {
+  const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
+  if (!branch) return void 0;
+  if (!branch.itOfficerName?.trim()) {
+    const branchEmployees = db.prepare("SELECT fullName, roleTitle FROM employees WHERE branchId = ?").all(branchId);
+    const resolved = resolveBranchItOfficer(branch.itOfficerName, branchEmployees);
+    if (resolved) {
+      return { ...branch, itOfficerName: resolved };
+    }
+  }
+  return branch;
+}
+function parseFilterIdsFromReq(req) {
+  const rawBodyIds = req.body?.ids;
+  if (Array.isArray(rawBodyIds)) {
+    return new Set(rawBodyIds.map(Number).filter((n) => Number.isInteger(n) && n > 0));
+  }
+  if (typeof req.query.ids === "string") {
+    const trimmed = req.query.ids.trim();
+    if (!trimmed) return /* @__PURE__ */ new Set();
+    return new Set(
+      trimmed.split(",").map((s) => Number(s.trim())).filter((n) => Number.isInteger(n) && n > 0)
+    );
+  }
+  return null;
+}
+function parseFilterNoteFromReq(req) {
+  const raw = req.body?.filterNote ?? req.query.filterNote;
+  const clean = typeof raw === "string" ? raw.trim() : "";
+  return clean || void 0;
+}
 app.post("/api/reports/handover-receipt", async (req, res) => {
   try {
     const branchId = getBranchIdParam(req, res);
     if (!branchId) return;
     const employeeId = parsePositiveInt(req.body?.employeeId);
     if (!employeeId) return res.status(400).json({ error: "\u0627\u0646\u062A\u062E\u0627\u0628 \u0647\u0645\u06A9\u0627\u0631 \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A." });
-    const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
+    const branch = getEffectiveBranchForReport(branchId);
     const employee = db.prepare("SELECT * FROM employees WHERE id = ? AND branchId = ?").get(employeeId, branchId);
     if (!branch || !employee) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627 \u0647\u0645\u06A9\u0627\u0631 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
     const requestedAssetIds = Array.isArray(req.body?.assetIds) ? req.body.assetIds.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
@@ -99916,80 +101069,188 @@ app.post("/api/reports/handover-receipt", async (req, res) => {
     res.status(500).json({ error: err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062A\u0648\u0644\u06CC\u062F \u0635\u0648\u0631\u062A\u062C\u0644\u0633\u0647 \u0627\u06A9\u0633\u0644" });
   }
 });
-app.get("/api/reports/assets-excel", async (req, res) => {
+async function handleAssetsExcelReport(req, res) {
   try {
     const branchId = getBranchIdParam(req, res);
     if (!branchId) return;
-    const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
+    const branch = getEffectiveBranchForReport(branchId);
     if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
-    const assets = db.prepare("SELECT * FROM assets WHERE branchId = ? ORDER BY assetCode ASC").all(branchId);
-    const buf = await generateAssetsReportBuffer(branch, assets);
-    sendExcelBuffer(res, buf, `TaminNet_Assets_${branch.branchCode}.xlsx`);
+    const idFilter = parseFilterIdsFromReq(req);
+    const filterNote = parseFilterNoteFromReq(req);
+    let assets = db.prepare("SELECT * FROM assets WHERE branchId = ? ORDER BY assetCode ASC").all(branchId).map(normalizeAssetRow);
+    if (idFilter !== null) {
+      assets = assets.filter((a) => idFilter.has(a.id));
+    }
+    const buf = await generateAssetsReportBuffer(branch, assets, filterNote);
+    const suffix = idFilter !== null ? "_Filtered" : "";
+    sendExcelBuffer(res, buf, `TaminNet_Assets_${branch.branchCode}${suffix}.xlsx`);
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062A\u0648\u0644\u06CC\u062F \u06AF\u0632\u0627\u0631\u0634 \u0627\u06A9\u0633\u0644 \u0627\u0645\u0648\u0627\u0644" });
   }
-});
-app.get("/api/reports/network-excel", async (req, res) => {
+}
+app.get("/api/reports/assets-excel", handleAssetsExcelReport);
+app.post("/api/reports/assets-excel", handleAssetsExcelReport);
+async function handleEmployeesExcelReport(req, res) {
   try {
     const branchId = getBranchIdParam(req, res);
     if (!branchId) return;
-    const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
+    const branch = getEffectiveBranchForReport(branchId);
     if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
-    const nodes = db.prepare("SELECT * FROM network_nodes WHERE branchId = ? ORDER BY patchPanel ASC, portNumber ASC").all(branchId);
-    const buf = await generateNetworkReportBuffer(branch, nodes);
-    sendExcelBuffer(res, buf, `TaminNet_Network_${branch.branchCode}.xlsx`);
+    const idFilter = parseFilterIdsFromReq(req);
+    const filterNote = parseFilterNoteFromReq(req);
+    let employees = db.prepare("SELECT * FROM employees WHERE branchId = ? ORDER BY fullName ASC").all(branchId);
+    if (idFilter !== null) {
+      employees = employees.filter((e) => idFilter.has(e.id));
+    }
+    const assets = db.prepare("SELECT * FROM assets WHERE branchId = ? ORDER BY assetCode ASC").all(branchId).map(normalizeAssetRow);
+    const assetCountByEmployeeId = /* @__PURE__ */ new Map();
+    for (const a of assets) {
+      if (a.currentEmployeeId) {
+        assetCountByEmployeeId.set(
+          a.currentEmployeeId,
+          (assetCountByEmployeeId.get(a.currentEmployeeId) || 0) + 1
+        );
+      }
+    }
+    const buf = await generateEmployeesReportBuffer(branch, employees, assetCountByEmployeeId, filterNote);
+    const suffix = idFilter !== null ? "_Filtered" : "";
+    sendExcelBuffer(res, buf, `TaminNet_Employees_${branch.branchCode}${suffix}.xlsx`);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062A\u0648\u0644\u06CC\u062F \u06AF\u0632\u0627\u0631\u0634 \u0627\u06A9\u0633\u0644 \u067E\u0631\u0633\u0646\u0644" });
+  }
+}
+app.get("/api/reports/employees-excel", handleEmployeesExcelReport);
+app.post("/api/reports/employees-excel", handleEmployeesExcelReport);
+async function handleNetworkExcelReport(req, res) {
+  try {
+    const branchId = getBranchIdParam(req, res);
+    if (!branchId) return;
+    const branch = getEffectiveBranchForReport(branchId);
+    if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+    const idFilter = parseFilterIdsFromReq(req);
+    const filterNote = parseFilterNoteFromReq(req);
+    let nodes = db.prepare("SELECT * FROM network_nodes WHERE branchId = ? ORDER BY patchPanel ASC, portNumber ASC").all(branchId).map(enrichNetworkNodeRow);
+    if (idFilter !== null) {
+      nodes = nodes.filter((n) => idFilter.has(n.id));
+    }
+    const buf = await generateNetworkReportBuffer(branch, nodes, filterNote);
+    const suffix = idFilter !== null ? "_Filtered" : "";
+    sendExcelBuffer(res, buf, `TaminNet_Network_${branch.branchCode}${suffix}.xlsx`);
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062A\u0648\u0644\u06CC\u062F \u06AF\u0632\u0627\u0631\u0634 \u0627\u06A9\u0633\u0644 \u0634\u0628\u06A9\u0647" });
   }
-});
-app.get("/api/reports/maintenance-excel", async (req, res) => {
+}
+app.get("/api/reports/network-excel", handleNetworkExcelReport);
+app.post("/api/reports/network-excel", handleNetworkExcelReport);
+async function handleMaintenanceExcelReport(req, res) {
   try {
     const branchId = getBranchIdParam(req, res);
     if (!branchId) return;
-    const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
+    const branch = getEffectiveBranchForReport(branchId);
     if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
-    const tickets = db.prepare("SELECT * FROM maintenance_tickets WHERE branchId = ? ORDER BY sentDate DESC").all(branchId);
-    const buf = await generateMaintenanceReportBuffer(branch, tickets);
-    sendExcelBuffer(res, buf, `TaminNet_Maintenance_${branch.branchCode}.xlsx`);
+    const idFilter = parseFilterIdsFromReq(req);
+    const filterNote = parseFilterNoteFromReq(req);
+    let tickets = db.prepare("SELECT * FROM maintenance_tickets WHERE branchId = ? ORDER BY sentDate DESC").all(branchId);
+    if (idFilter !== null) {
+      tickets = tickets.filter((t) => idFilter.has(t.id));
+    }
+    const buf = await generateMaintenanceReportBuffer(branch, tickets, filterNote);
+    const suffix = idFilter !== null ? "_Filtered" : "";
+    sendExcelBuffer(res, buf, `TaminNet_Maintenance_${branch.branchCode}${suffix}.xlsx`);
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062A\u0648\u0644\u06CC\u062F \u06AF\u0632\u0627\u0631\u0634 \u0627\u06A9\u0633\u0644 \u062A\u0639\u0645\u06CC\u0631\u0627\u062A" });
   }
-});
-app.get("/api/reports/consumables-excel", async (req, res) => {
+}
+app.get("/api/reports/maintenance-excel", handleMaintenanceExcelReport);
+app.post("/api/reports/maintenance-excel", handleMaintenanceExcelReport);
+async function handleMaintenanceLogsExcelReport(req, res) {
   try {
     const branchId = getBranchIdParam(req, res);
     if (!branchId) return;
-    const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
+    const branch = getEffectiveBranchForReport(branchId);
     if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
-    const consumables = db.prepare("SELECT * FROM consumables WHERE branchId = ? ORDER BY name ASC").all(branchId);
-    const buf = await generateConsumablesReportBuffer(branch, consumables);
-    sendExcelBuffer(res, buf, `TaminNet_Consumables_${branch.branchCode}.xlsx`);
+    const idFilter = parseFilterIdsFromReq(req);
+    const filterNote = parseFilterNoteFromReq(req);
+    let logs = db.prepare("SELECT * FROM maintenance_logs WHERE branchId = ? ORDER BY loggedAt DESC, id DESC").all(branchId);
+    if (idFilter !== null) {
+      logs = logs.filter((l2) => idFilter.has(l2.id));
+    }
+    const assets = db.prepare("SELECT * FROM assets WHERE branchId = ?").all(branchId).map(normalizeAssetRow);
+    const tickets = db.prepare("SELECT * FROM maintenance_tickets WHERE branchId = ?").all(branchId);
+    const assetMetaByKey = /* @__PURE__ */ new Map();
+    for (const t of tickets) {
+      const holder = [t.employeeName, t.locationName].filter(Boolean).join(" \xB7 ");
+      const meta = { title: t.assetTitle || "", holder };
+      if (t.assetId) assetMetaByKey.set(`id:${t.assetId}`, meta);
+      if (t.assetCode) assetMetaByKey.set(`code:${t.assetCode.trim().toLowerCase()}`, meta);
+    }
+    for (const a of assets) {
+      const holder = [a.currentEmployeeName, a.currentLocationName].filter(Boolean).join(" \xB7 ");
+      const meta = { title: buildAssetDisplayTitle(a), holder };
+      assetMetaByKey.set(`id:${a.id}`, meta);
+      if (a.assetCode) assetMetaByKey.set(`code:${a.assetCode.trim().toLowerCase()}`, meta);
+    }
+    const buf = await generateMaintenanceLogsReportBuffer(branch, logs, assetMetaByKey, filterNote);
+    const suffix = idFilter !== null ? "_Filtered" : "";
+    sendExcelBuffer(res, buf, `TaminNet_MaintenanceLogs_${branch.branchCode}${suffix}.xlsx`);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062A\u0648\u0644\u06CC\u062F \u06AF\u0632\u0627\u0631\u0634 \u0627\u06A9\u0633\u0644 \u0633\u0648\u0627\u0628\u0642 \u0633\u0631\u0648\u06CC\u0633" });
+  }
+}
+app.get("/api/reports/maintenance-logs-excel", handleMaintenanceLogsExcelReport);
+app.post("/api/reports/maintenance-logs-excel", handleMaintenanceLogsExcelReport);
+async function handleConsumablesExcelReport(req, res) {
+  try {
+    const branchId = getBranchIdParam(req, res);
+    if (!branchId) return;
+    const branch = getEffectiveBranchForReport(branchId);
+    if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+    const idFilter = parseFilterIdsFromReq(req);
+    const filterNote = parseFilterNoteFromReq(req);
+    let consumables = db.prepare("SELECT * FROM consumables WHERE branchId = ? ORDER BY name ASC").all(branchId);
+    if (idFilter !== null) {
+      consumables = consumables.filter((c) => idFilter.has(c.id));
+    }
+    const buf = await generateConsumablesReportBuffer(branch, consumables, filterNote);
+    const suffix = idFilter !== null ? "_Filtered" : "";
+    sendExcelBuffer(res, buf, `TaminNet_Consumables_${branch.branchCode}${suffix}.xlsx`);
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062A\u0648\u0644\u06CC\u062F \u06AF\u0632\u0627\u0631\u0634 \u0627\u06A9\u0633\u0644 \u0642\u0637\u0639\u0627\u062A \u0645\u0635\u0631\u0641\u06CC" });
   }
-});
-app.get("/api/reports/consumable-issues-excel", async (req, res) => {
+}
+app.get("/api/reports/consumables-excel", handleConsumablesExcelReport);
+app.post("/api/reports/consumables-excel", handleConsumablesExcelReport);
+async function handleConsumableIssuesExcelReport(req, res) {
   try {
     const branchId = getBranchIdParam(req, res);
     if (!branchId) return;
-    const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
+    const branch = getEffectiveBranchForReport(branchId);
     if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
-    const employeeName = typeof req.query.employeeName === "string" ? req.query.employeeName.trim() : void 0;
-    const issues = db.prepare("SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC").all(branchId);
-    const buf = await generateConsumableIssuesReportBuffer(branch, issues, employeeName);
-    sendExcelBuffer(res, buf, `TaminNet_ConsumableIssues_${branch.branchCode}.xlsx`);
+    const rawEmp = req.body?.employeeName ?? req.query.employeeName;
+    const employeeName = typeof rawEmp === "string" ? rawEmp.trim() : void 0;
+    const idFilter = parseFilterIdsFromReq(req);
+    const filterNote = parseFilterNoteFromReq(req);
+    let issues = db.prepare("SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC").all(branchId);
+    if (idFilter !== null) {
+      issues = issues.filter((i) => idFilter.has(i.id));
+    }
+    const buf = await generateConsumableIssuesReportBuffer(branch, issues, employeeName, filterNote);
+    const suffix = idFilter !== null ? "_Filtered" : "";
+    sendExcelBuffer(res, buf, `TaminNet_ConsumableIssues_${branch.branchCode}${suffix}.xlsx`);
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062A\u0648\u0644\u06CC\u062F \u06AF\u0632\u0627\u0631\u0634 \u0633\u0648\u0627\u0628\u0642 \u062A\u062D\u0648\u06CC\u0644 \u0645\u0635\u0631\u0641\u06CC" });
   }
-});
+}
+app.get("/api/reports/consumable-issues-excel", handleConsumableIssuesExcelReport);
+app.post("/api/reports/consumable-issues-excel", handleConsumableIssuesExcelReport);
 app.get("/api/reports/branch-excel", async (req, res) => {
   try {
     const branchId = getBranchIdParam(req, res);
     if (!branchId) return;
-    const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
+    const branch = getEffectiveBranchForReport(branchId);
     if (!branch) return res.status(404).json({ error: "\u0634\u0639\u0628\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
-    const assets = db.prepare("SELECT * FROM assets WHERE branchId = ? ORDER BY assetCode ASC").all(branchId);
-    const nodes = db.prepare("SELECT * FROM network_nodes WHERE branchId = ? ORDER BY patchPanel ASC, portNumber ASC").all(branchId);
+    const assets = db.prepare("SELECT * FROM assets WHERE branchId = ? ORDER BY assetCode ASC").all(branchId).map(normalizeAssetRow);
+    const nodes = db.prepare("SELECT * FROM network_nodes WHERE branchId = ? ORDER BY patchPanel ASC, portNumber ASC").all(branchId).map(enrichNetworkNodeRow);
     const tickets = db.prepare("SELECT * FROM maintenance_tickets WHERE branchId = ? ORDER BY sentDate DESC").all(branchId);
     const consumables = db.prepare("SELECT * FROM consumables WHERE branchId = ? ORDER BY name ASC").all(branchId);
     const consumableIssues = db.prepare("SELECT * FROM consumable_issues WHERE branchId = ? ORDER BY issuedAt DESC, id DESC").all(branchId);
@@ -100427,6 +101688,14 @@ app.post("/api/sync/adb/full-sync", async (req, res) => {
 });
 app.all("/api/*", (_req, res) => {
   res.status(404).json({ error: "\u0645\u0633\u06CC\u0631 API \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
+});
+app.use((err, req, res, next) => {
+  if (!req.path.startsWith("/api")) {
+    return next(err);
+  }
+  const message = err instanceof SyntaxError && "body" in err ? "\u0633\u0627\u062E\u062A\u0627\u0631 \u062F\u0627\u062F\u0647 \u0627\u0631\u0633\u0627\u0644\u06CC (JSON) \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A." : err instanceof Error && err.message ? err.message : "\u062E\u0637\u0627\u06CC \u062F\u0627\u062E\u0644\u06CC \u0633\u0631\u0648\u0631 \u062F\u0631 \u067E\u0631\u062F\u0627\u0632\u0634 \u062F\u0631\u062E\u0648\u0627\u0633\u062A.";
+  if (res.headersSent) return next(err);
+  return res.status(500).json({ error: message });
 });
 async function startServer(requestedPort) {
   await initDatabase();

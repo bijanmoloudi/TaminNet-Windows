@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import {
   Cpu,
   HardDrive,
+  Hash,
+  Layers,
   Package,
   Pencil,
   Plus,
@@ -14,7 +16,7 @@ import { api } from '../api/client';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DesktopModal } from '../components/DesktopModal';
 import { getSubTypesForCategory, resolveBrandItemGroup, resolveModelItemGroup } from '../constants/branchPresets';
-import type { ConfigOption } from '../types/taminnet';
+import { ASSET_CATEGORIES, type ConfigOption } from '../types/taminnet';
 import { toPersianDigits } from '../utils/jalali';
 
 interface PresetsViewProps {
@@ -23,7 +25,7 @@ interface PresetsViewProps {
   onToast: (message: string, type?: 'success' | 'error') => void;
 }
 
-type MainSection = 'equipment' | 'consumables' | 'hardware' | 'operations';
+type MainSection = 'equipment' | 'categories' | 'consumables' | 'hardware' | 'operations' | 'units';
 
 interface EquipmentPresetTab {
   key: string;
@@ -32,6 +34,7 @@ interface EquipmentPresetTab {
   subType?: string;
   brandGroup: string;
   isCaseTab?: boolean;
+  hasSubTypePicker?: boolean;
 }
 
 const EQUIPMENT_TABS: EquipmentPresetTab[] = [
@@ -55,6 +58,13 @@ const EQUIPMENT_TABS: EquipmentPresetTab[] = [
     assetCategory: 'کامپیوتر',
     subType: 'آل‌این‌وان',
     brandGroup: resolveBrandItemGroup('کامپیوتر', 'آل‌این‌وان'),
+  },
+  {
+    key: 'laptop',
+    label: 'لپ‌تاپ',
+    assetCategory: 'کامپیوتر',
+    subType: 'لپ‌تاپ',
+    brandGroup: resolveBrandItemGroup('کامپیوتر', 'لپ‌تاپ'),
   },
   {
     key: 'server',
@@ -88,18 +98,7 @@ const EQUIPMENT_TABS: EquipmentPresetTab[] = [
     label: 'اسکنر',
     assetCategory: 'اسکنر',
     brandGroup: 'اسکنر',
-  },
-  {
-    key: 'voip',
-    label: 'تلفن VoIP',
-    assetCategory: 'تلفن VoIP',
-    brandGroup: 'تلفن VoIP',
-  },
-  {
-    key: 'laptop',
-    label: 'تبلت و لپ‌تاپ',
-    assetCategory: 'تبلت و لپ‌تاپ',
-    brandGroup: 'تبلت و لپ‌تاپ',
+    hasSubTypePicker: true,
   },
   {
     key: 'fax',
@@ -108,22 +107,45 @@ const EQUIPMENT_TABS: EquipmentPresetTab[] = [
     brandGroup: 'فکس',
   },
   {
-    key: 'ups',
-    label: 'UPS',
-    assetCategory: 'UPS',
-    brandGroup: 'UPS',
+    key: 'phone',
+    label: 'تلفن',
+    assetCategory: 'تلفن',
+    brandGroup: 'تلفن',
+    hasSubTypePicker: true,
+  },
+  {
+    key: 'mobile_tablet',
+    label: 'موبایل و تبلت',
+    assetCategory: 'موبایل و تبلت',
+    brandGroup: 'موبایل و تبلت',
+    hasSubTypePicker: true,
+  },
+  {
+    key: 'external_storage',
+    label: 'ذخیره‌ساز',
+    assetCategory: 'ذخیره‌ساز',
+    brandGroup: 'ذخیره‌ساز',
+    hasSubTypePicker: true,
+  },
+  {
+    key: 'av_surveillance',
+    label: 'نظارتی',
+    assetCategory: 'نظارتی',
+    brandGroup: 'نظارتی',
+    hasSubTypePicker: true,
   },
   {
     key: 'network',
     label: 'تجهیزات شبکه',
     assetCategory: 'تجهیزات شبکه',
     brandGroup: 'تجهیزات شبکه',
+    hasSubTypePicker: true,
   },
   {
-    key: 'other',
-    label: 'سایر',
-    assetCategory: 'سایر',
-    brandGroup: 'سایر',
+    key: 'ups',
+    label: 'یو‌پی‌اس',
+    assetCategory: 'یو‌پی‌اس',
+    brandGroup: 'یو‌پی‌اس',
   },
 ];
 
@@ -136,14 +158,21 @@ interface SimpleListPreset {
   placeholder: string;
 }
 
-const CONSUMABLE_LISTS: SimpleListPreset[] = [
+const BASE_CONSUMABLE_LISTS: SimpleListPreset[] = [
+  {
+    key: 'consumable_cat',
+    label: 'انواع کالاهای مصرفی',
+    category: 'CONSUMABLE_CAT',
+    itemGroup: 'ALL',
+    placeholder: 'مثلاً کابل شبکه یا هدست',
+  },
   {
     key: 'cartridge',
     label: 'مدل کارتریج',
     category: 'MODEL',
     itemGroup: 'کارتریج',
     ltr: true,
-    placeholder: 'مثلاً HP 05A (CE505A)',
+    placeholder: 'HP 05A (CE505A)',
   },
   {
     key: 'mouse_brand',
@@ -151,7 +180,7 @@ const CONSUMABLE_LISTS: SimpleListPreset[] = [
     category: 'BRAND',
     itemGroup: 'ماوس',
     ltr: true,
-    placeholder: 'مثلاً Logitech',
+    placeholder: 'Logitech',
   },
   {
     key: 'keyboard_brand',
@@ -159,37 +188,30 @@ const CONSUMABLE_LISTS: SimpleListPreset[] = [
     category: 'BRAND',
     itemGroup: 'کیبورد',
     ltr: true,
-    placeholder: 'مثلاً Farassoo',
+    placeholder: 'Farassoo',
   },
-  {
-    key: 'consumable_cat',
-    label: 'دسته‌های مصرفی',
-    category: 'CONSUMABLE_CAT',
-    itemGroup: 'ALL',
-    placeholder: 'مثلاً کابل شبکه',
-  },
+];
+
+const UNITS_LISTS: SimpleListPreset[] = [
   {
     key: 'consumable_unit',
     label: 'واحدهای شمارش',
     category: 'CONSUMABLE_UNIT',
     itemGroup: 'ALL',
-    placeholder: 'مثلاً عدد',
+    placeholder: 'مثلاً عدد، بسته، حلقه، متر',
   },
 ];
 
 const HARDWARE_LISTS: SimpleListPreset[] = [
-  { key: 'cpu', label: 'پردازنده کاربری', category: 'HARDWARE', itemGroup: 'CPU_TYPE', ltr: true, placeholder: 'مثلاً Intel Core i3-12100' },
-  { key: 'cpu_gen', label: 'نسل پردازنده کاربری', category: 'HARDWARE', itemGroup: 'CPU_SERIES', ltr: true, placeholder: 'مثلاً Gen 12' },
-  { key: 'ram', label: 'حافظه RAM کاربری', category: 'HARDWARE', itemGroup: 'RAM_SIZE', ltr: true, placeholder: 'مثلاً 8 GB' },
-  { key: 'storage', label: 'هارد / SSD کاربری', category: 'HARDWARE', itemGroup: 'STORAGE', ltr: true, placeholder: 'مثلاً 60GB SSD' },
-  { key: 'mb', label: 'مادربورد کاربری', category: 'HARDWARE', itemGroup: 'MOTHERBOARD', ltr: true, placeholder: 'مثلاً ASUS PRIME H610T2-CSM D4' },
-  { key: 'server_cpu', label: 'پردازنده سرور', category: 'HARDWARE', itemGroup: 'SERVER_CPU_TYPE', ltr: true, placeholder: 'مثلاً Intel Xeon E5-2640 v2' },
-  { key: 'server_cpu_gen', label: 'نسل پردازنده سرور', category: 'HARDWARE', itemGroup: 'SERVER_CPU_SERIES', ltr: true, placeholder: 'مثلاً Xeon E5 v2 (G8)' },
-  { key: 'server_ram', label: 'رم سرور (ECC)', category: 'HARDWARE', itemGroup: 'SERVER_RAM_SIZE', ltr: true, placeholder: 'مثلاً 32 GB ECC' },
-  { key: 'server_storage', label: 'ذخیره‌ساز سرور', category: 'HARDWARE', itemGroup: 'SERVER_STORAGE', ltr: true, placeholder: 'مثلاً 600GB SAS' },
-  { key: 'server_mb', label: 'مادربورد سرور', category: 'HARDWARE', itemGroup: 'SERVER_MOTHERBOARD', ltr: true, placeholder: 'مثلاً HP ProLiant G8 System Board' },
-  { key: 'screen', label: 'سایز نمایشگر', category: 'HARDWARE', itemGroup: 'MONITOR_SIZE', ltr: true, placeholder: 'مثلاً 22"' },
-  { key: 'ups', label: 'توان UPS', category: 'HARDWARE', itemGroup: 'UPS_RATING', ltr: true, placeholder: 'مثلاً 2000VA' },
+  { key: 'cpu', label: 'پردازنده', category: 'HARDWARE', itemGroup: 'CPU_TYPE', ltr: true, placeholder: 'Intel Core i3-12100' },
+  { key: 'cpu_gen', label: 'نسل پردازنده', category: 'HARDWARE', itemGroup: 'CPU_SERIES', ltr: true, placeholder: 'Gen 12' },
+  { key: 'ram', label: 'حافظه رم', category: 'HARDWARE', itemGroup: 'RAM_SIZE', ltr: true, placeholder: '8 GB' },
+  { key: 'storage', label: 'حافظه ذخیره‌سازی', category: 'HARDWARE', itemGroup: 'STORAGE', ltr: true, placeholder: '256GB SSD' },
+  { key: 'mb', label: 'مادربورد', category: 'HARDWARE', itemGroup: 'MOTHERBOARD', ltr: true, placeholder: 'ASUS PRIME H610T2-CSM D4' },
+  { key: 'screen', label: 'سایز نمایشگر', category: 'HARDWARE', itemGroup: 'MONITOR_SIZE', ltr: true, placeholder: '22"' },
+  { key: 'tv_size', label: 'سایز تلویزیون', category: 'HARDWARE', itemGroup: 'TV_SIZE', ltr: true, placeholder: '43"' },
+  { key: 'ext_cap', label: 'ظرفیت ذخیره‌ساز', category: 'HARDWARE', itemGroup: 'EXTERNAL_CAPACITY', ltr: true, placeholder: '2 TB' },
+  { key: 'ups', label: 'توان یو‌پی‌اس', category: 'HARDWARE', itemGroup: 'UPS_RATING', ltr: true, placeholder: '2000VA' },
   { key: 'rack', label: 'رک‌های شبکه', category: 'RACK', itemGroup: 'ALL', placeholder: 'مثلاً رک شعبه اصلی' },
 ];
 
@@ -200,17 +222,29 @@ const OPERATIONS_LISTS: SimpleListPreset[] = [
 ];
 
 export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsViewProps) {
-  const [section, setSection] = useState<MainSection>('equipment');
+  const [section, setSection] = useState<MainSection>('categories');
 
   // Equipment Master-Detail state
   const [equipKey, setEquipKey] = useState<string>('printer');
-  const [networkSubType, setNetworkSubType] = useState<string>('سوئیچ');
+  const [selectedSubTypeByTab, setSelectedSubTypeByTab] = useState<Record<string, string>>({
+    network: 'سوئیچ',
+    scanner: 'فیدردار پرسرعت',
+    phone: 'VoIP',
+    mobile_tablet: 'تبلت',
+    external_storage: 'هارد اکسترنال',
+    av_surveillance: 'دوربین مداربسته',
+  });
   const [selectedBrandName, setSelectedBrandName] = useState<string>('');
   const [newBrandValue, setNewBrandValue] = useState('');
   const [newModelValue, setNewModelValue] = useState('');
 
+  // Custom categories & subtypes tab state
+  const [selectedCatName, setSelectedCatName] = useState<string>('کامپیوتر');
+  const [newCategoryValue, setNewCategoryValue] = useState('');
+  const [newSubTypeValue, setNewSubTypeValue] = useState('');
+
   // Simple list tabs state
-  const [consumableKey, setConsumableKey] = useState<string>('cartridge');
+  const [consumableKey, setConsumableKey] = useState<string>('consumable_cat');
   const [hardwareKey, setHardwareKey] = useState<string>('cpu');
   const [operationKey, setOperationKey] = useState<string>('repair_type');
   const [newSimpleValue, setNewSimpleValue] = useState('');
@@ -224,14 +258,46 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
   const [resetConfirmCat, setResetConfirmCat] = useState<string | 'ALL' | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const activeEquipTab = EQUIPMENT_TABS.find((t) => t.key === equipKey) || EQUIPMENT_TABS[0];
-  const isNetworkTab = activeEquipTab.key === 'network';
-  const networkSubTypes = getSubTypesForCategory('تجهیزات شبکه');
-  const effectiveSubType = isNetworkTab ? networkSubType : activeEquipTab.subType;
-  const effectiveBrandGroup = isNetworkTab
-    ? resolveBrandItemGroup('تجهیزات شبکه', networkSubType)
+  const customCategoryOptions = useMemo(
+    () => configOptions.filter((o) => o.category === 'ASSET_CATEGORY'),
+    [configOptions]
+  );
+
+  const allEquipmentTabs = useMemo<EquipmentPresetTab[]>(() => {
+    const dynamicTabs: EquipmentPresetTab[] = customCategoryOptions.map((c) => ({
+      key: `custom_cat_${c.id}`,
+      label: c.optionValue,
+      assetCategory: c.optionValue,
+      brandGroup: c.optionValue,
+    }));
+    return [...EQUIPMENT_TABS, ...dynamicTabs];
+  }, [customCategoryOptions]);
+
+  const activeEquipTab = allEquipmentTabs.find((t) => t.key === equipKey) || allEquipmentTabs[0];
+  const tabSubTypes = useMemo(() => {
+    if (!activeEquipTab.hasSubTypePicker) return [];
+    const defaults = Array.from(getSubTypesForCategory(activeEquipTab.assetCategory));
+    const customs = configOptions
+      .filter(
+        (o) =>
+          o.category === 'ASSET_SUBTYPE' &&
+          o.itemGroup.trim().toLowerCase() === activeEquipTab.assetCategory.toLowerCase()
+      )
+      .map((o) => o.optionValue);
+    return Array.from(new Set([...defaults, ...customs]));
+  }, [activeEquipTab, configOptions]);
+
+  const currentTabSubType = activeEquipTab.hasSubTypePicker
+    ? selectedSubTypeByTab[activeEquipTab.key] && tabSubTypes.includes(selectedSubTypeByTab[activeEquipTab.key])
+      ? selectedSubTypeByTab[activeEquipTab.key]
+      : tabSubTypes[0] || ''
+    : activeEquipTab.subType;
+
+  const effectiveSubType = currentTabSubType;
+  const effectiveBrandGroup = activeEquipTab.hasSubTypePicker
+    ? resolveBrandItemGroup(activeEquipTab.assetCategory, effectiveSubType)
     : activeEquipTab.brandGroup;
-  const effectiveEquipLabel = isNetworkTab ? networkSubType : activeEquipTab.label;
+  const effectiveEquipLabel = activeEquipTab.hasSubTypePicker && effectiveSubType ? effectiveSubType : activeEquipTab.label;
 
   const equipBrands = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -272,15 +338,36 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
     );
   }, [configOptions, activeEquipTab.isCaseTab, activeModelGroup, search]);
 
+  const consumableLists = useMemo<SimpleListPreset[]>(() => {
+    const builtInConsumables = new Set(['ماوس', 'کیبورد', 'کارتریج']);
+    const customBrandTabs: SimpleListPreset[] = configOptions
+      .filter((o) => o.category === 'CONSUMABLE_CAT' && !builtInConsumables.has(o.optionValue.trim()))
+      .map((o) => ({
+        key: `custom_cons_brand_${o.id}`,
+        label: `برند ${o.optionValue}`,
+        category: 'BRAND',
+        itemGroup: o.optionValue,
+        ltr: true,
+        placeholder: 'Brand Name',
+      }));
+    return [
+      ...BASE_CONSUMABLE_LISTS,
+      ...customBrandTabs,
+    ];
+  }, [configOptions]);
+
   const activeSimpleList = useMemo(() => {
     if (section === 'consumables') {
-      return CONSUMABLE_LISTS.find((l) => l.key === consumableKey) || CONSUMABLE_LISTS[0];
+      return consumableLists.find((l) => l.key === consumableKey) || consumableLists[0];
     }
     if (section === 'hardware') {
       return HARDWARE_LISTS.find((l) => l.key === hardwareKey) || HARDWARE_LISTS[0];
     }
+    if (section === 'units') {
+      return UNITS_LISTS[0];
+    }
     return OPERATIONS_LISTS.find((l) => l.key === operationKey) || OPERATIONS_LISTS[0];
-  }, [section, consumableKey, hardwareKey, operationKey]);
+  }, [section, consumableKey, consumableLists, hardwareKey, operationKey]);
 
   const simpleItems = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -415,41 +502,93 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
     }
   };
 
+  const handleAddCustomCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const val = newCategoryValue.trim();
+    if (!val) return;
+    if ((ASSET_CATEGORIES as readonly string[]).some((c) => c.toLowerCase() === val.toLowerCase())) {
+      onToast('این دسته‌بندی جزو دسته‌های استاندارد سامانه است.', 'error');
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.createConfigOption({ category: 'ASSET_CATEGORY', itemGroup: 'ALL', optionValue: val });
+      setNewCategoryValue('');
+      setSelectedCatName(val);
+      onToast(`دسته‌بندی «${val}» به فهرست تجهیزات اضافه شد.`);
+      await onRefreshAll();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در افزودن دسته‌بندی', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAddCustomSubType = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const val = newSubTypeValue.trim();
+    if (!val || !selectedCatName) return;
+    setSaving(true);
+    try {
+      await api.createConfigOption({ category: 'ASSET_SUBTYPE', itemGroup: selectedCatName, optionValue: val });
+      setNewSubTypeValue('');
+      onToast(`زیرگروه «${val}» برای «${selectedCatName}» اضافه شد.`);
+      await onRefreshAll();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در افزودن زیرگروه', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const mainTabs: Array<{ key: MainSection; label: string; icon: React.ReactNode }> = [
+    { key: 'categories', label: 'دسته‌بندی و زیرگروه', icon: <Layers className="h-3.5 w-3.5" /> },
+    { key: 'consumables', label: 'کالاهای مصرفی سریال‌دار', icon: <Package className="h-3.5 w-3.5" /> },
     { key: 'equipment', label: 'برند و مدل تجهیزات', icon: <HardDrive className="h-3.5 w-3.5" /> },
-    { key: 'consumables', label: 'کارتریج و مصرفی', icon: <Package className="h-3.5 w-3.5" /> },
     { key: 'hardware', label: 'سخت‌افزار و رک‌ها', icon: <Cpu className="h-3.5 w-3.5" /> },
     { key: 'operations', label: 'تعمیرات و انتقال', icon: <Wrench className="h-3.5 w-3.5" /> },
+    { key: 'units', label: 'واحدهای شمارش', icon: <Hash className="h-3.5 w-3.5" /> },
   ];
 
   const currentSimpleGroupTabs =
     section === 'consumables'
-      ? CONSUMABLE_LISTS
+      ? consumableLists
       : section === 'hardware'
         ? HARDWARE_LISTS
-        : OPERATIONS_LISTS;
+        : section === 'units'
+          ? UNITS_LISTS
+          : OPERATIONS_LISTS;
   const currentSimpleKey =
-    section === 'consumables' ? consumableKey : section === 'hardware' ? hardwareKey : operationKey;
+    section === 'consumables'
+      ? consumableKey
+      : section === 'hardware'
+        ? hardwareKey
+        : section === 'units'
+          ? UNITS_LISTS[0].key
+          : operationKey;
   const setCurrentSimpleKey =
     section === 'consumables'
       ? setConsumableKey
       : section === 'hardware'
         ? setHardwareKey
-        : setOperationKey;
+        : section === 'units'
+          ? () => {}
+          : setOperationKey;
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4" data-tour="presets-header">
         <div>
-          <h2 className="text-[1.43rem] font-bold">تعاریف و انتخاب‌های سریع</h2>
+          <h2 className="text-[1.43rem] font-bold">تعاریف پایه</h2>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            مدیریت برندها، مدل‌ها، کارتریج‌ها و گزینه‌های پیش‌فرض فرم‌ها
+            مدیریت دسته‌بندی‌ها، کالاهای مصرفی سریال‌دار، برندها، مدل‌ها و گزینه‌های پیش‌فرض فرم‌ها
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setResetConfirmCat('ALL')}
+          data-tour="presets-reset"
           className="btn-secondary inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-xs font-semibold text-amber-700 hover:border-amber-300 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/30 whitespace-nowrap shrink-0"
         >
           <RotateCcw className="h-3.5 w-3.5" />
@@ -457,9 +596,9 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
         </button>
       </div>
 
-      {/* 4 Clear Top Section Tabs */}
+      {/* 5 Ordered Section Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="filter-segment flex flex-wrap items-center gap-1 rounded-xl p-1">
+        <div className="filter-segment flex flex-wrap items-center gap-1 rounded-xl p-1" data-tour="presets-tabs">
           {mainTabs.map((t) => (
             <button
               key={t.key}
@@ -496,7 +635,7 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
         <div className="space-y-4">
           {/* Equipment Category Strip */}
           <div className="surface-panel flex flex-wrap items-center gap-1.5 rounded-xl p-3">
-            {EQUIPMENT_TABS.map((et) => (
+            {allEquipmentTabs.map((et) => (
               <button
                 key={et.key}
                 type="button"
@@ -515,22 +654,22 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
             ))}
           </div>
 
-          {/* Network Equipment SubType Selector */}
-          {isNetworkTab && networkSubTypes.length > 0 && (
+          {/* SubType Selector for multi-subtype equipment categories */}
+          {activeEquipTab.hasSubTypePicker && tabSubTypes.length > 0 && (
             <div className="surface-subtle flex flex-wrap items-center gap-1.5 rounded-xl px-3 py-2.5">
               <span className="ml-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                زیرگروه تجهیزات شبکه:
+                زیرگروه {activeEquipTab.label}:
               </span>
-              {networkSubTypes.map((st) => (
+              {tabSubTypes.map((st) => (
                 <button
                   key={st}
                   type="button"
                   onClick={() => {
-                    setNetworkSubType(st);
+                    setSelectedSubTypeByTab((prev) => ({ ...prev, [activeEquipTab.key]: st }));
                     setSelectedBrandName('');
                   }}
                   className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
-                    networkSubType === st
+                    effectiveSubType === st
                       ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] font-semibold text-[var(--tamin-primary)]'
                       : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:bg-slate-800'
                   }`}
@@ -652,7 +791,7 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
               <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
                 <h3 className="text-sm font-bold">
                   {activeEquipTab.isCaseTab
-                    ? 'مدل‌های کیس (نام کیس)'
+                    ? 'برند و مدل‌های کیس (برند کیس)'
                     : effectiveBrand
                       ? `مدل‌های ${effectiveEquipLabel} (${effectiveBrand})`
                       : `مدل‌های ${effectiveEquipLabel}`}
@@ -671,9 +810,9 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
                   disabled={!activeEquipTab.isCaseTab && !effectiveBrand}
                   placeholder={
                     activeEquipTab.isCaseTab
-                      ? 'مثلاً Green Ava Plus'
+                      ? 'Green Ava Plus'
                       : effectiveBrand
-                        ? `افزودن مدل جدید برای ${effectiveBrand}...`
+                        ? `${effectiveBrand} Model...`
                         : 'ابتدا یک برند انتخاب کنید'
                   }
                   className="input-field font-code h-[36px] flex-1 rounded-lg px-3 text-left text-xs disabled:opacity-60"
@@ -732,32 +871,220 @@ export function PresetsView({ configOptions, onRefreshAll, onToast }: PresetsVie
             </div>
           </div>
         </div>
-      ) : (
-        /* Consumables / Hardware & Racks / Operations — Clean Pill Strip + Direct Grid */
-        <div className="space-y-4">
-          <div className="surface-panel flex flex-wrap items-center gap-1.5 rounded-xl p-3">
-            {currentSimpleGroupTabs.map((item) => {
-              const count = configOptions.filter(
-                (o) =>
-                  o.category === item.category &&
-                  o.itemGroup.trim().toLowerCase() === item.itemGroup.toLowerCase()
-              ).length;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => setCurrentSimpleKey(item.key)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                    currentSimpleKey === item.key
-                      ? 'bg-[var(--tamin-primary)] text-white shadow-xs'
-                      : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/70'
-                  }`}
-                >
-                  {item.label} ({toPersianDigits(count)})
-                </button>
-              );
-            })}
+      ) : section === 'categories' ? (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          {/* Categories Panel */}
+          <div className="surface-panel rounded-xl p-4 lg:col-span-5 space-y-3.5">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
+              <h3 className="text-sm font-bold">دسته‌بندی‌های تجهیزات</h3>
+              <span className="text-xs text-slate-500 tabular-nums">
+                {toPersianDigits(ASSET_CATEGORIES.length + customCategoryOptions.length)} دسته
+              </span>
+            </div>
+
+            <form onSubmit={handleAddCustomCategory} className="flex gap-2">
+              <input
+                type="text"
+                value={newCategoryValue}
+                onChange={(e) => setNewCategoryValue(e.target.value)}
+                placeholder="افزودن دسته جدید (مثلاً دستگاه حضور و غیاب)..."
+                className="input-field h-[36px] flex-1 rounded-lg px-3 text-xs"
+                required
+              />
+              <button
+                type="submit"
+                disabled={saving}
+                className="btn-primary inline-flex h-[36px] items-center gap-1 rounded-lg px-3 text-xs font-semibold whitespace-nowrap shrink-0"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                افزودن
+              </button>
+            </form>
+
+            <div className="space-y-1.5 max-h-[420px] overflow-y-auto pl-1">
+              {(ASSET_CATEGORIES as readonly string[])
+                .filter((c) => !search.trim() || c.toLowerCase().includes(search.trim().toLowerCase()))
+                .map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCatName(cat)}
+                    className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-right text-xs transition-colors ${
+                      selectedCatName === cat
+                        ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] font-bold text-[var(--tamin-primary)]'
+                        : 'border-slate-200/80 bg-white hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900/50 dark:hover:bg-slate-800/70'
+                    }`}
+                  >
+                    <span>{cat}</span>
+                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                      استاندارد
+                    </span>
+                  </button>
+                ))}
+
+              {customCategoryOptions
+                .filter((c) => !search.trim() || c.optionValue.toLowerCase().includes(search.trim().toLowerCase()))
+                .map((opt) => (
+                  <div
+                    key={opt.id}
+                    onClick={() => setSelectedCatName(opt.optionValue)}
+                    className={`flex cursor-pointer items-center justify-between rounded-lg border px-3 py-2 text-xs transition-colors ${
+                      selectedCatName === opt.optionValue
+                        ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] font-bold text-[var(--tamin-primary)]'
+                        : 'border-slate-200/80 bg-white hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900/50 dark:hover:bg-slate-800/70'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span>{opt.optionValue}</span>
+                      <span className="rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-medium text-teal-700 dark:bg-teal-950/40 dark:text-teal-300">
+                        سفارشی
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(opt, false)}
+                        title="ویرایش"
+                        className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteOptTarget(opt)}
+                        title="حذف"
+                        className="rounded-md p-1 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+            </div>
           </div>
+
+          {/* SubTypes Panel for Selected Category */}
+          <div className="surface-panel rounded-xl p-4 lg:col-span-7 space-y-3.5">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
+              <h3 className="text-sm font-bold">زیرگروه‌های دسته «{selectedCatName}»</h3>
+              <span className="text-xs text-slate-500 tabular-nums">
+                {toPersianDigits(
+                  getSubTypesForCategory(selectedCatName).length +
+                    configOptions.filter(
+                      (o) =>
+                        o.category === 'ASSET_SUBTYPE' &&
+                        o.itemGroup.trim().toLowerCase() === selectedCatName.toLowerCase()
+                    ).length
+                )}{' '}
+                زیرگروه
+              </span>
+            </div>
+
+            <form onSubmit={handleAddCustomSubType} className="flex gap-2">
+              <input
+                type="text"
+                value={newSubTypeValue}
+                onChange={(e) => setNewSubTypeValue(e.target.value)}
+                placeholder={`افزودن زیرگروه جدید برای ${selectedCatName}...`}
+                className="input-field h-[36px] flex-1 rounded-lg px-3 text-xs"
+                required
+              />
+              <button
+                type="submit"
+                disabled={saving}
+                className="btn-primary inline-flex h-[36px] items-center gap-1 rounded-lg px-3.5 text-xs font-semibold whitespace-nowrap shrink-0"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                افزودن زیرگروه
+              </button>
+            </form>
+
+            {(() => {
+              const builtInSubs = Array.from(getSubTypesForCategory(selectedCatName));
+              const customSubs = configOptions.filter(
+                (o) =>
+                  o.category === 'ASSET_SUBTYPE' &&
+                  o.itemGroup.trim().toLowerCase() === selectedCatName.toLowerCase()
+              );
+              if (builtInSubs.length === 0 && customSubs.length === 0) {
+                return (
+                  <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                    برای دسته «{selectedCatName}» هنوز زیرگروهی تعریف نشده است. می‌توانید در کادر بالا زیرگروه اضافه کنید.
+                  </div>
+                );
+              }
+              return (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {builtInSubs.map((st) => (
+                    <div
+                      key={st}
+                      className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50/60 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900/40"
+                    >
+                      <span className="font-medium">{st}</span>
+                      <span className="rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                        استاندارد
+                      </span>
+                    </div>
+                  ))}
+                  {customSubs.map((opt) => (
+                    <div
+                      key={opt.id}
+                      className="flex items-center justify-between rounded-lg border border-teal-200/80 bg-teal-50/40 px-3 py-2 text-xs dark:border-teal-900/60 dark:bg-teal-950/20"
+                    >
+                      <span className="font-semibold text-slate-800 dark:text-slate-100">{opt.optionValue}</span>
+                      <div className="flex items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(opt, false)}
+                          title="ویرایش"
+                          className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteOptTarget(opt)}
+                          title="حذف"
+                          className="rounded-md p-1 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      ) : (
+        /* Consumables / Hardware & Racks / Operations / Units — Clean Pill Strip + Direct Grid */
+        <div className="space-y-4">
+          {currentSimpleGroupTabs.length > 1 && (
+            <div className="surface-panel flex flex-wrap items-center gap-1.5 rounded-xl p-3">
+              {currentSimpleGroupTabs.map((item) => {
+                const count = configOptions.filter(
+                  (o) =>
+                    o.category === item.category &&
+                    o.itemGroup.trim().toLowerCase() === item.itemGroup.toLowerCase()
+                ).length;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setCurrentSimpleKey(item.key)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      currentSimpleKey === item.key
+                        ? 'bg-[var(--tamin-primary)] text-white shadow-xs'
+                        : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/70'
+                    }`}
+                  >
+                    {item.label} ({toPersianDigits(count)})
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           <div className="surface-panel rounded-xl p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">

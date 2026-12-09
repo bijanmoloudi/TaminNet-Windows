@@ -154,7 +154,7 @@ export function SettingsView({
       </div>
 
       {/* Card 1: ظاهر و نمایش برنامه */}
-      <section className="surface-panel rounded-xl p-6 space-y-6">
+      <section className="surface-panel rounded-xl p-6 space-y-6" data-tour="settings-appearance">
         <div className="flex items-center gap-2.5 border-b border-slate-200 pb-4 dark:border-slate-800">
           <Palette className="h-5 w-5 text-[var(--tamin-primary)]" />
           <div>

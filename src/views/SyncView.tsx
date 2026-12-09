@@ -166,7 +166,7 @@ export function SyncView({ branch, onRefresh, onToast }: SyncViewProps) {
       </div>
 
       {/* Conflict Policy Selector */}
-      <div className="surface-panel rounded-xl p-5">
+      <div className="surface-panel rounded-xl p-5" data-tour="sync-policy">
         <h3 className="text-sm font-semibold">سیاست رفع تعارض در ادغام هوشمند</h3>
         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
           {POLICIES.map((p) => (
@@ -188,7 +188,7 @@ export function SyncView({ branch, onRefresh, onToast }: SyncViewProps) {
       </div>
 
       {/* Two Methods Side by Side */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2" data-tour="sync-methods">
         {/* Method 1: Direct ADB Loopback Bridge */}
         <div className="surface-panel flex flex-col justify-between rounded-xl p-6">
           <div>

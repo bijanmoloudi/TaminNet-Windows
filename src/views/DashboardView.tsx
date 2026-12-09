@@ -1,8 +1,7 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   AlertTriangle,
   ArrowLeftRight,
-  FileSpreadsheet,
   HardDrive,
   Network,
   Package,
@@ -11,25 +10,44 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
-import type { Branch, DashboardSummary } from '../types/taminnet';
-import { formatBranchTitle } from '../utils/format';
+import { AssetIcon } from '../components/AssetIcon';
+import type { Asset, Branch, DashboardSummary, Employee } from '../types/taminnet';
+import { buildAssetDisplayTitle, formatBranchTitle, resolveBranchItOfficer } from '../utils/format';
 import { formatJalali, toPersianDigits } from '../utils/jalali';
 
 interface DashboardViewProps {
   branch: Branch;
+  assets: Asset[];
+  employees: Employee[];
   summary: DashboardSummary | null;
   loading: boolean;
   onNavigate: (tab: string) => void;
-  onDownloadReport: () => void;
 }
 
 export function DashboardView({
   branch,
+  assets,
+  employees,
   summary,
   loading,
   onNavigate,
-  onDownloadReport,
 }: DashboardViewProps) {
+  const effectiveItOfficer = resolveBranchItOfficer(branch.itOfficerName, employees);
+  const assetLookup = useMemo(() => {
+    const byId = new Map<number, Asset>();
+    const byCode = new Map<string, Asset>();
+    assets.forEach((a) => {
+      byId.set(a.id, a);
+      if (a.assetCode) byCode.set(a.assetCode.trim().toLowerCase(), a);
+    });
+    return { byId, byCode };
+  }, [assets]);
+
+  const resolveAsset = (assetId?: number | null, assetCode?: string | null): Asset | undefined => {
+    if (assetId && assetLookup.byId.has(assetId)) return assetLookup.byId.get(assetId);
+    const code = (assetCode || '').trim().toLowerCase();
+    return code ? assetLookup.byCode.get(code) : undefined;
+  };
   if (loading && !summary) {
     return (
       <div className="space-y-6">
@@ -81,7 +99,7 @@ export function DashboardView({
               branch.orgTitle,
               formatBranchTitle(branch.branchName),
               `کد ${toPersianDigits(branch.branchCode)}`,
-              branch.itOfficerName ? `مسئول IT: ${branch.itOfficerName}` : '',
+              effectiveItOfficer ? `مسئول IT: ${effectiveItOfficer}` : '',
             ]
               .filter(Boolean)
               .join(' | ')}
@@ -96,14 +114,6 @@ export function DashboardView({
           >
             <Plus className="h-4 w-4" />
             ثبت تجهیز جدید
-          </button>
-          <button
-            type="button"
-            onClick={onDownloadReport}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
-          >
-            <FileSpreadsheet className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
-            گزارش جامع اکسل
           </button>
           <button
             type="button"
@@ -220,7 +230,7 @@ export function DashboardView({
       )}
 
       {/* Primary KPI Grid */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" data-tour="dashboard-kpis">
         <button
           type="button"
           onClick={() => onNavigate('assets')}
@@ -285,11 +295,11 @@ export function DashboardView({
         </button>
       </div>
 
-      {/* Category Breakdown + Quick Operational Queues */}
+      {/* Category Breakdown + Quick Operational Queues (Uniform Height Cards with Internal Scroll) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Category Distribution */}
-        <div className="surface-panel rounded-xl p-5">
-          <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
+        <div className="surface-panel flex h-[340px] flex-col rounded-xl p-5">
+          <div className="flex shrink-0 items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
             <h3 className="text-[1.14rem] font-semibold">توزیع تجهیزات بر اساس دسته</h3>
             <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
               {toPersianDigits(s.totalAssets)} قلم
@@ -297,17 +307,20 @@ export function DashboardView({
           </div>
 
           {s.categoryCounts.length === 0 ? (
-            <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            <div className="flex flex-1 items-center justify-center text-center text-sm text-slate-500 dark:text-slate-400">
               هنوز تجهیزی برای این شعبه ثبت نشده است.
             </div>
           ) : (
-            <div className="mt-4 space-y-3.5">
+            <div className="mt-4 flex-1 min-h-0 space-y-3.5 overflow-y-auto pl-1">
               {s.categoryCounts.map((c) => {
                 const pct = s.totalAssets > 0 ? Math.round((c.count / s.totalAssets) * 100) : 0;
                 return (
                   <div key={c.category}>
                     <div className="mb-1 flex items-center justify-between text-xs">
-                      <span className="font-medium">{c.category}</span>
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <AssetIcon category={c.category} className="h-3.5 w-3.5" />
+                        <span>{c.category}</span>
+                      </span>
                       <span className="text-slate-500 dark:text-slate-400 tabular-nums">
                         {toPersianDigits(c.count)} | {toPersianDigits(pct)}٪
                       </span>
@@ -326,57 +339,101 @@ export function DashboardView({
         </div>
 
         {/* Recent Transfers */}
-        <div className="surface-panel rounded-xl p-5">
-          <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
+        <div className="surface-panel flex h-[340px] flex-col rounded-xl p-5">
+          <div className="flex shrink-0 items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
             <h3 className="text-[1.14rem] font-semibold">آخرین نقل‌وانتقال‌های اموال</h3>
             <ArrowLeftRight className="h-4 w-4 text-slate-400" />
           </div>
 
           {s.recentTransfers.length === 0 ? (
-            <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            <div className="flex flex-1 items-center justify-center text-center text-sm text-slate-500 dark:text-slate-400">
               تاریخچه نقل‌وانتقالی ثبت نشده است.
             </div>
           ) : (
-            <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800/80">
-              {s.recentTransfers.map((tr) => (
-                <div key={tr.id} className="py-2.5">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-code font-semibold text-[var(--tamin-primary)]">{tr.assetCode}</span>
-                    <span className="text-slate-500 dark:text-slate-400">{formatJalali(tr.transferDate)}</span>
+            <div className="mt-2 flex-1 min-h-0 divide-y divide-slate-100 overflow-y-auto pl-1 dark:divide-slate-800/80">
+              {s.recentTransfers.map((tr) => {
+                const matched = resolveAsset(tr.assetId, tr.assetCode);
+                const deviceTitle = matched ? buildAssetDisplayTitle(matched) : '';
+                return (
+                  <div key={tr.id} className="py-2.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <AssetIcon
+                          category={matched?.category}
+                          computerType={matched?.computerType}
+                          className="h-3.5 w-3.5"
+                        />
+                        <span className="truncate font-semibold text-slate-800 dark:text-slate-100">
+                          {deviceTitle || tr.assetCode}
+                        </span>
+                      </div>
+                      <span className="shrink-0 text-[11px] text-slate-500 dark:text-slate-400">
+                        {formatJalali(tr.transferDate)}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
+                      <span className="truncate">
+                        {[tr.toEmployeeName || tr.toLocation || 'انبار', tr.transferReason].filter(Boolean).join(' · ')}
+                      </span>
+                      {deviceTitle && (
+                        <span className="font-code shrink-0 text-[10px] font-semibold text-[var(--tamin-primary)]" dir="ltr">
+                          {tr.assetCode}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <div className="mt-1 truncate text-xs text-slate-700 dark:text-slate-300">
-                    {[tr.toEmployeeName || tr.toLocation || 'انبار', tr.transferReason].filter(Boolean).join(' | ')}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
 
         {/* Recent Maintenance Tickets */}
-        <div className="surface-panel rounded-xl p-5">
-          <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
+        <div className="surface-panel flex h-[340px] flex-col rounded-xl p-5">
+          <div className="flex shrink-0 items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
             <h3 className="text-[1.14rem] font-semibold">آخرین تیکت‌های تعمیرات</h3>
-            <Package className="h-4 w-4 text-slate-400" />
+            <Wrench className="h-4 w-4 text-slate-400" />
           </div>
 
           {s.recentTickets.length === 0 ? (
-            <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            <div className="flex flex-1 items-center justify-center text-center text-sm text-slate-500 dark:text-slate-400">
               تیکت تعمیراتی ثبت نشده است.
             </div>
           ) : (
-            <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800/80">
-              {s.recentTickets.map((tk) => (
-                <div key={tk.id} className="py-2.5">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-code font-semibold">{tk.ticketNumber}</span>
-                    <span className="font-medium text-amber-700 dark:text-amber-400">{tk.status}</span>
+            <div className="mt-2 flex-1 min-h-0 divide-y divide-slate-100 overflow-y-auto pl-1 dark:divide-slate-800/80">
+              {s.recentTickets.map((tk) => {
+                const matched = resolveAsset(tk.assetId, tk.assetCode);
+                const deviceTitle = tk.assetTitle || (matched ? buildAssetDisplayTitle(matched) : '');
+                const statusColor =
+                  tk.status === 'تکمیل شده'
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : tk.status === 'در حال تعمیر'
+                    ? 'text-sky-700 dark:text-sky-400'
+                    : 'text-amber-700 dark:text-amber-400';
+                return (
+                  <div key={tk.id} className="py-2.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <AssetIcon
+                          category={matched?.category}
+                          computerType={matched?.computerType}
+                          className="h-3.5 w-3.5"
+                        />
+                        <span className="truncate font-semibold text-slate-800 dark:text-slate-100">
+                          {deviceTitle || tk.assetCode}
+                        </span>
+                      </div>
+                      <span className={`shrink-0 text-[11px] font-semibold ${statusColor}`}>{tk.status}</span>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
+                      <span className="truncate">{tk.issueDescription || '—'}</span>
+                      <span className="font-code shrink-0 text-[10px] font-semibold text-slate-500 dark:text-slate-400" dir="ltr">
+                        {tk.ticketNumber}
+                      </span>
+                    </div>
                   </div>
-                  <div className="mt-1 truncate text-xs text-slate-700 dark:text-slate-300">
-                    {[tk.assetCode, tk.issueDescription].filter(Boolean).join(' | ')}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

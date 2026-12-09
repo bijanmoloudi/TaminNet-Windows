@@ -128,6 +128,7 @@ html {
   background-color: var(--tamin-canvas);
   color: var(--tamin-text);
   direction: rtl;
+  letter-spacing: 0;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -137,10 +138,7 @@ body {
   color: var(--tamin-text);
   font-size: 1rem;
   line-height: 1.6;
-}
-
-.dark body {
-  letter-spacing: 0.005em;
+  letter-spacing: 0;
 }
 
 @layer base {
@@ -179,6 +177,7 @@ body {
 
 .font-persian {
   font-family: 'Vazirmatn', 'Tahoma', system-ui, -apple-system, sans-serif;
+  letter-spacing: 0;
 }
 
 .tabular-nums {
@@ -314,4 +313,55 @@ body {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(100, 116, 139, 0.48);
+}
+
+/* Periodic subtle attention animations for top header Search & Alert Bell icons */
+@keyframes searchAttention {
+  0%, 84%, 100% {
+    transform: scale(1) rotate(0deg);
+  }
+  88% {
+    transform: scale(1.13) rotate(-10deg);
+  }
+  92% {
+    transform: scale(1.08) rotate(8deg);
+  }
+  96% {
+    transform: scale(1.11) rotate(-4deg);
+  }
+}
+
+@keyframes bellRing {
+  0%, 78%, 100% {
+    transform: rotate(0deg);
+  }
+  82% {
+    transform: rotate(16deg);
+  }
+  86% {
+    transform: rotate(-14deg);
+  }
+  90% {
+    transform: rotate(10deg);
+  }
+  94% {
+    transform: rotate(-6deg);
+  }
+}
+
+.animate-search-attention {
+  animation: searchAttention 6.5s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.animate-bell-ring {
+  animation: bellRing 4.5s ease-in-out infinite;
+  transform-origin: top center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-search-attention,
+  .animate-bell-ring {
+    animation: none;
+  }
 }

@@ -178,23 +178,29 @@ class SqlJsAdapter {
 
 export const db = new SqlJsAdapter();
 
-export const STANDARD_LOCATIONS: Array<{ name: string; floor: string; building: string; isStorage: number }> = [
-  { name: 'ریاست شعبه', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0 },
-  { name: 'معاونت شعبه', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0 },
-  { name: 'فناوری اطلاعات', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0 },
-  { name: 'اتاق سرور', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0 },
-  { name: 'وصول حق بیمه', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0 },
-  { name: 'نام‌نویسی و حساب‌های انفرادی', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0 },
-  { name: 'امور فنی بیمه‌شدگان', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0 },
-  { name: 'مستمری‌ها', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0 },
-  { name: 'اجرائیات', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0 },
-  { name: 'بازرسی کارگاه‌ها', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0 },
-  { name: 'مالی و حسابداری', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0 },
-  { name: 'اداری و دبیرخانه', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0 },
-  { name: 'بایگانی و اسناد', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0 },
-  { name: 'اتاق برق', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0 },
-  { name: 'انبار فناوری اطلاعات', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 1 },
-  { name: 'انبار راکد و اسقاط', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 1 },
+export const STANDARD_LOCATIONS: Array<{
+  name: string;
+  floor: string;
+  building: string;
+  isStorage: number;
+  locationType: 'PERSONNEL' | 'TECHNICAL' | 'STORAGE';
+}> = [
+  { name: 'ریاست شعبه', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0, locationType: 'PERSONNEL' },
+  { name: 'معاونت شعبه', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0, locationType: 'PERSONNEL' },
+  { name: 'فناوری اطلاعات', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0, locationType: 'PERSONNEL' },
+  { name: 'اتاق سرور', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0, locationType: 'TECHNICAL' },
+  { name: 'وصول حق بیمه', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0, locationType: 'PERSONNEL' },
+  { name: 'نام‌نویسی و حساب‌های انفرادی', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0, locationType: 'PERSONNEL' },
+  { name: 'امور فنی بیمه‌شدگان', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0, locationType: 'PERSONNEL' },
+  { name: 'مستمری‌ها', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0, locationType: 'PERSONNEL' },
+  { name: 'اجرائیات', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0, locationType: 'PERSONNEL' },
+  { name: 'بازرسی کارگاه‌ها', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0, locationType: 'PERSONNEL' },
+  { name: 'مالی و حسابداری', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0, locationType: 'PERSONNEL' },
+  { name: 'اداری و دبیرخانه', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0, locationType: 'PERSONNEL' },
+  { name: 'بایگانی و اسناد', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0, locationType: 'PERSONNEL' },
+  { name: 'اتاق برق', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 0, locationType: 'TECHNICAL' },
+  { name: 'انبار فناوری اطلاعات', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 1, locationType: 'STORAGE' },
+  { name: 'انبار راکد و اسقاط', floor: 'همکف', building: 'ساختمان مرکزی', isStorage: 1, locationType: 'STORAGE' },
 ];
 
 export const DEFAULT_PATCH_PANELS = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
@@ -236,14 +242,14 @@ function buildDefaultConfigOptions(): Array<{ category: string; itemGroup: strin
     }
   }
 
-  // JOB_ROLE (20 exact organizational roles aligned with the 13 standard unit categories)
+  // JOB_ROLE (22 exact organizational roles aligned with the 13 standard unit categories)
   const jobRoles: Array<[string, string]> = [
     ['مدیریت و سرپرستی', 'رئیس شعبه'],
     ['مدیریت و سرپرستی', 'معاون شعبه'],
     ['فناوری اطلاعات', 'مسئول واحد فناوری اطلاعات'],
     ['فناوری اطلاعات', 'کارشناس فناوری اطلاعات'],
-    ['اداری و پشتیبانی', 'مسئول واحد اداری'],
-    ['اداری و پشتیبانی', 'کارشناس اداری'],
+    ['اداری و دبیرخانه', 'مسئول واحد اداری'],
+    ['اداری و دبیرخانه', 'کارشناس اداری'],
     ['مالی و حسابداری', 'مسئول واحد مالی'],
     ['مالی و حسابداری', 'کارشناس مالی'],
     ['اجرائیات', 'مسئول واحد اجرائیات'],
@@ -254,6 +260,8 @@ function buildDefaultConfigOptions(): Array<{ category: string; itemGroup: strin
     ['امور فنی بیمه‌شدگان', 'مسئول واحد فنی بیمه‌شدگان'],
     ['امور فنی بیمه‌شدگان', 'کارشناس فنی بیمه‌شدگان'],
     ['امور فنی بیمه‌شدگان', 'مسئول تعهدات بیمه‌ای'],
+    ['مستمری ها', 'مسئول واحد مستمری'],
+    ['مستمری ها', 'کارشناس مستمری'],
     ['نام‌نویسی و حساب‌های انفرادی', 'مسئول واحد نام‌نویسی'],
     ['نام‌نویسی و حساب‌های انفرادی', 'کارشناس نام‌نویسی'],
     ['بازرسی کارگاهی', 'مسئول واحد بازرسی'],
@@ -354,6 +362,7 @@ export async function initDatabase(): Promise<void> {
       roomCode TEXT NOT NULL DEFAULT '',
       isStorage INTEGER NOT NULL DEFAULT 0,
       isDefault INTEGER NOT NULL DEFAULT 0,
+      locationType TEXT NOT NULL DEFAULT '',
       FOREIGN KEY (branchId) REFERENCES branches(id) ON DELETE CASCADE
     );
 
@@ -375,6 +384,7 @@ export async function initDatabase(): Promise<void> {
       powerRating TEXT NOT NULL DEFAULT '',
       serialNumber TEXT NOT NULL DEFAULT '',
       networkNode TEXT NOT NULL DEFAULT '',
+      hostName TEXT NOT NULL DEFAULT '',
       ipAddress TEXT NOT NULL DEFAULT '',
       secondaryIpAddress TEXT NOT NULL DEFAULT '',
       macAddress TEXT NOT NULL DEFAULT '',
@@ -457,6 +467,10 @@ export async function initDatabase(): Promise<void> {
       status TEXT NOT NULL DEFAULT 'idle',
       connectedAssetId INTEGER,
       connectedDeviceTitle TEXT NOT NULL DEFAULT '',
+      voipAssetId INTEGER,
+      voipDeviceTitle TEXT NOT NULL DEFAULT '',
+      voipExtension TEXT NOT NULL DEFAULT '',
+      hostName TEXT NOT NULL DEFAULT '',
       ipAddress TEXT NOT NULL DEFAULT '',
       secondaryIpAddress TEXT NOT NULL DEFAULT '',
       vlan TEXT NOT NULL DEFAULT '',
@@ -559,11 +573,22 @@ export async function initDatabase(): Promise<void> {
   ensureColumn('branches', 'secondarySubnetPrefix', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('assets', 'secondaryIpAddress', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('network_nodes', 'secondaryIpAddress', "TEXT NOT NULL DEFAULT ''");
+  ensureColumn('network_nodes', 'voipAssetId', 'INTEGER');
+  ensureColumn('network_nodes', 'voipDeviceTitle', "TEXT NOT NULL DEFAULT ''");
+  ensureColumn('network_nodes', 'voipExtension', "TEXT NOT NULL DEFAULT ''");
+  ensureColumn('network_nodes', 'hostName', "TEXT NOT NULL DEFAULT ''");
 
-  // Safe Schema v8 -> v9 column migration for Unlabeled Equipment (hasAssetTag) & recency (updatedAt)
+  // Safe Schema v8 -> v9 column migration for Unlabeled Equipment (hasAssetTag), hostName, locationType & recency (updatedAt)
+  ensureColumn('assets', 'hostName', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('assets', 'hasAssetTag', 'INTEGER NOT NULL DEFAULT 1');
   ensureColumn('assets', 'updatedAt', 'INTEGER');
+  ensureColumn('locations', 'locationType', "TEXT NOT NULL DEFAULT ''");
   db.prepare("UPDATE assets SET hasAssetTag = 0 WHERE UPPER(TRIM(assetCode)) LIKE 'NT-%'").run();
+  db.prepare("UPDATE locations SET locationType = 'STORAGE' WHERE TRIM(locationType) = '' AND isStorage = 1").run();
+  db.prepare(
+    "UPDATE locations SET locationType = 'TECHNICAL' WHERE TRIM(locationType) = '' AND isStorage = 0 AND (name LIKE '%اتاق برق%' OR name LIKE '%اتاق سرور%' OR name LIKE '%اتاق رک%' OR name LIKE '%موتورخانه%' OR name LIKE '%تأسیسات%' OR name LIKE '%تاسیسات%')"
+  ).run();
+  db.prepare("UPDATE locations SET locationType = 'PERSONNEL' WHERE TRIM(locationType) = ''").run();
 
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_consumables_serial ON consumables(serialNumber);
@@ -580,6 +605,7 @@ export async function initDatabase(): Promise<void> {
       'TRANSFER_REASON',
       'CONSUMABLE_CAT',
       'CONSUMABLE_UNIT',
+      'ASSET_CATEGORY',
     ];
     for (const cat of generalCats) {
       db.prepare(
@@ -630,7 +656,6 @@ export async function initDatabase(): Promise<void> {
     db.prepare("UPDATE assets SET status = 'فعال - تحویل' WHERE status = 'فعال'").run();
     db.prepare("UPDATE assets SET status = 'موجود در انبار' WHERE status = 'در انبار'").run();
     db.prepare("UPDATE assets SET status = 'اسقاطی' WHERE status = 'اسقاط و راکد'").run();
-    db.prepare("UPDATE assets SET category = 'UPS' WHERE category = 'یو‌پی‌اس'").run();
 
     db.prepare(
       "UPDATE maintenance_tickets SET status = 'در انتظار تعمیر' WHERE status IN ('ثبت شده', 'در حال بررسی', 'ارسال به تعمیرگاه', 'در انتظار قطعه')"
@@ -685,7 +710,6 @@ export async function initDatabase(): Promise<void> {
       'رئیس اداره',
       'کارشناس درآمد',
       'کارشناس نامنویسی',
-      'کارشناس مستمری',
       'کارشناس امور بیمه‌شدگان',
       'کارشناس امور فنی',
       'کارشناس IT',
@@ -841,7 +865,8 @@ export async function initDatabase(): Promise<void> {
   if (!v16Roles13Flag) {
     const legacyRoleGroupMap: Array<[string, string]> = [
       ['مدیریت شعبه', 'مدیریت و سرپرستی'],
-      ['اداری', 'اداری و پشتیبانی'],
+      ['اداری', 'اداری و دبیرخانه'],
+      ['اداری و پشتیبانی', 'اداری و دبیرخانه'],
       ['مالی', 'مالی و حسابداری'],
       ['فنی بیمه‌شدگان', 'امور فنی بیمه‌شدگان'],
       ['فنی بیمه شدگان', 'امور فنی بیمه‌شدگان'],
@@ -870,6 +895,193 @@ export async function initDatabase(): Promise<void> {
       db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_roles13_applied', '1')").run();
     });
     migrateRoles13Tx();
+  }
+
+  // One-time v1.6 pension roles + unify 'اداری و پشتیبانی' -> 'اداری و دبیرخانه'
+  const v16RolesPensionFlag = db
+    .prepare("SELECT value FROM app_meta WHERE key = 'presets_v1_6_roles_pension_admin_applied'")
+    .get() as { value: string } | undefined;
+  if (!v16RolesPensionFlag) {
+    const migratePensionAdminTx = db.transaction(() => {
+      db.prepare(
+        "UPDATE OR IGNORE config_options SET itemGroup = 'اداری و دبیرخانه' WHERE category = 'JOB_ROLE' AND itemGroup IN ('اداری و پشتیبانی', 'اداری')"
+      ).run();
+      db.prepare(
+        "DELETE FROM config_options WHERE category = 'JOB_ROLE' AND itemGroup IN ('اداری و پشتیبانی', 'اداری')"
+      ).run();
+      const insertOpt = db.prepare(
+        'INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES (?, ?, ?)'
+      );
+      insertOpt.run('JOB_ROLE', 'مستمری ها', 'مسئول واحد مستمری');
+      insertOpt.run('JOB_ROLE', 'مستمری ها', 'کارشناس مستمری');
+      db.prepare(
+        "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_roles_pension_admin_applied', '1')"
+      ).run();
+    });
+    migratePensionAdminTx();
+  }
+
+  // One-time v1.6 expanded equipment catalog migration (Laptop under Computer, Mobile & Tablet,
+  // Analog Phone, Fingerprint Scanner, External Storage/Drives, AV/Surveillance)
+  const v16DevicesV2Flag = db
+    .prepare("SELECT value FROM app_meta WHERE key = 'presets_v1_6_devices_v2_applied'")
+    .get() as { value: string } | undefined;
+  if (!v16DevicesV2Flag) {
+    const migrateDevicesV2Tx = db.transaction(() => {
+      // Remove deprecated static 'تبلت و لپ‌تاپ' & 'سایر' default BRAND/MODEL presets only if unused
+      db.prepare(
+        "DELETE FROM config_options WHERE category = 'BRAND' AND itemGroup IN ('تبلت و لپ‌تاپ', 'سایر')"
+      ).run();
+      db.prepare(
+        "DELETE FROM config_options WHERE category = 'MODEL' AND itemGroup LIKE 'تبلت و لپ‌تاپ | %'"
+      ).run();
+
+      const insertOpt = db.prepare(
+        'INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES (?, ?, ?)'
+      );
+      for (const opt of DEFAULT_CONFIG_OPTIONS) {
+        if (opt.category === 'BRAND' || opt.category === 'MODEL' || opt.category === 'HARDWARE') {
+          insertOpt.run(opt.category, opt.itemGroup, opt.optionValue);
+        }
+      }
+      db.prepare(
+        "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_devices_v2_applied', '1')"
+      ).run();
+    });
+    migrateDevicesV2Tx();
+  }
+
+  // One-time v1.6 unified hardware & clean Persian/English category catalog migration:
+  // - Merges SERVER_* hardware groups into unified CPU_TYPE/CPU_SERIES/RAM_SIZE/STORAGE/MOTHERBOARD
+  // - Migrates legacy asset categories & subtypes (تلفن VoIP / آنالوگ -> تلفن, ذخیره‌سازی -> ذخیره‌ساز, صوتی/تصویری -> نظارتی, UPS -> یو‌پی‌اس)
+  // - Seeds NVR, میکروفن بی‌سیم, NAS under ذخیره‌ساز, VoIP Gateway, KVM Switch, آفلاین UPS
+  const v16UnifiedV3Flag = db
+    .prepare("SELECT value FROM app_meta WHERE key = 'presets_v1_6_unified_hw_v3_applied'")
+    .get() as { value: string } | undefined;
+  if (!v16UnifiedV3Flag) {
+    const migrateUnifiedV3Tx = db.transaction(() => {
+      // 1. Merge SERVER_* hardware presets into unified groups (preserving any custom user entries)
+      const hwMergePairs: Array<[string, string]> = [
+        ['SERVER_CPU_TYPE', 'CPU_TYPE'],
+        ['SERVER_CPU_SERIES', 'CPU_SERIES'],
+        ['SERVER_RAM_SIZE', 'RAM_SIZE'],
+        ['SERVER_STORAGE', 'STORAGE'],
+        ['SERVER_MOTHERBOARD', 'MOTHERBOARD'],
+      ];
+      for (const [oldGrp, newGrp] of hwMergePairs) {
+        db.prepare(
+          "UPDATE OR IGNORE config_options SET itemGroup = ? WHERE category = 'HARDWARE' AND itemGroup = ?"
+        ).run(newGrp, oldGrp);
+        db.prepare("DELETE FROM config_options WHERE category = 'HARDWARE' AND itemGroup = ?").run(oldGrp);
+      }
+
+      // 2. Migrate existing assets cleanly to the new pure Persian/English category & subtype taxonomy
+      db.prepare("UPDATE assets SET category = 'تلفن', computerType = 'VoIP' WHERE category = 'تلفن VoIP'").run();
+      db.prepare(
+        "UPDATE assets SET category = 'تلفن', computerType = 'آنالوگ بی‌سیم' WHERE category = 'تلفن آنالوگ (رومیزی)' AND computerType LIKE '%بی‌سیم%'"
+      ).run();
+      db.prepare(
+        "UPDATE assets SET category = 'تلفن', computerType = 'آنالوگ باسیم' WHERE category = 'تلفن آنالوگ (رومیزی)'"
+      ).run();
+      db.prepare("UPDATE assets SET category = 'ذخیره‌ساز' WHERE category = 'ذخیره‌سازی و درایو اکسترنال'").run();
+      db.prepare(
+        "UPDATE assets SET category = 'ذخیره‌ساز', computerType = 'NAS' WHERE category = 'تجهیزات شبکه' AND computerType = 'ذخیره‌ساز NAS'"
+      ).run();
+      db.prepare("UPDATE assets SET category = 'نظارتی' WHERE category = 'صوتی، تصویری و نظارتی'").run();
+      db.prepare("UPDATE assets SET category = 'یو‌پی‌اس' WHERE category = 'UPS'").run();
+      db.prepare("UPDATE assets SET computerType = 'VoIP Gateway' WHERE computerType = 'ویپ Gateway'").run();
+      db.prepare("UPDATE assets SET computerType = 'KVM Switch' WHERE computerType = 'KVM سوییچ'").run();
+      db.prepare("UPDATE assets SET computerType = 'لیبل و فیش‌پرینتر' WHERE computerType = 'لیبل/فیش‌پرینتر'").run();
+      db.prepare("UPDATE assets SET computerType = 'پاسپورت و کارت' WHERE computerType = 'پاسپورت/کارت'").run();
+
+      // 3. Clean up legacy BRAND/MODEL itemGroup keys so PresetsView shows zero stale duplicates
+      const legacyBrandGroupMoves: Array<[string, string]> = [
+        ['تلفن VoIP', 'تلفن | VoIP'],
+        ['تلفن آنالوگ (رومیزی)', 'تلفن | آنالوگ باسیم'],
+        ['UPS', 'یو‌پی‌اس'],
+        ['ذخیره‌سازی و درایو اکسترنال', 'ذخیره‌ساز'],
+        ['ذخیره‌سازی و درایو اکسترنال | هارد اکسترنال', 'ذخیره‌ساز | هارد اکسترنال'],
+        ['ذخیره‌سازی و درایو اکسترنال | فلش مموری', 'ذخیره‌ساز | فلش مموری'],
+        ['ذخیره‌سازی و درایو اکسترنال | دی‌وی‌دی رایتر اکسترنال', 'ذخیره‌ساز | دی‌وی‌دی رایتر اکسترنال'],
+        ['تجهیزات شبکه | ذخیره‌ساز NAS', 'ذخیره‌ساز | NAS'],
+        ['صوتی، تصویری و نظارتی', 'نظارتی'],
+        ['صوتی، تصویری و نظارتی | دوربین مداربسته', 'نظارتی | دوربین مداربسته'],
+        ['صوتی، تصویری و نظارتی | تلویزیون', 'نظارتی | تلویزیون'],
+        ['صوتی، تصویری و نظارتی | وب‌کم', 'نظارتی | وب‌کم'],
+        ['تجهیزات شبکه | ویپ Gateway', 'تجهیزات شبکه | VoIP Gateway'],
+        ['تجهیزات شبکه | KVM سوییچ', 'تجهیزات شبکه | KVM Switch'],
+        ['اسکنر | پاسپورت/کارت', 'اسکنر | پاسپورت و کارت'],
+      ];
+      for (const [oldGrp, newGrp] of legacyBrandGroupMoves) {
+        db.prepare(
+          "UPDATE OR IGNORE config_options SET itemGroup = ? WHERE category = 'BRAND' AND itemGroup = ?"
+        ).run(newGrp, oldGrp);
+        db.prepare("DELETE FROM config_options WHERE category = 'BRAND' AND itemGroup = ?").run(oldGrp);
+      }
+
+      const legacyModelPrefixMoves: Array<[string, string]> = [
+        ['تلفن VoIP | ', 'VoIP | '],
+        ['تلفن آنالوگ (رومیزی) | ', 'آنالوگ باسیم | '],
+        ['UPS | ', 'یو‌پی‌اس | '],
+        ['ذخیره‌ساز NAS | ', 'NAS | '],
+        ['ویپ Gateway | ', 'VoIP Gateway | '],
+        ['KVM سوییچ | ', 'KVM Switch | '],
+      ];
+      const modelRows = db
+        .prepare("SELECT id, itemGroup FROM config_options WHERE category = 'MODEL'")
+        .all() as Array<{ id: number; itemGroup: string }>;
+      for (const r of modelRows) {
+        for (const [oldPrefix, newPrefix] of legacyModelPrefixMoves) {
+          if (r.itemGroup.startsWith(oldPrefix)) {
+            const nextGroup = newPrefix + r.itemGroup.slice(oldPrefix.length);
+            const res = db
+              .prepare('UPDATE OR IGNORE config_options SET itemGroup = ? WHERE id = ?')
+              .run(nextGroup, r.id);
+            if (res.changes === 0) {
+              db.prepare('DELETE FROM config_options WHERE id = ?').run(r.id);
+            }
+            break;
+          }
+        }
+      }
+
+      // 4. Seed all fresh v1.6 unified defaults (INSERT OR IGNORE keeps user edits intact)
+      const insertOpt = db.prepare(
+        'INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES (?, ?, ?)'
+      );
+      for (const opt of DEFAULT_CONFIG_OPTIONS) {
+        if (opt.category === 'BRAND' || opt.category === 'MODEL' || opt.category === 'HARDWARE') {
+          insertOpt.run(opt.category, opt.itemGroup, opt.optionValue);
+        }
+      }
+
+      db.prepare(
+        "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_unified_hw_v3_applied', '1')"
+      ).run();
+    });
+    migrateUnifiedV3Tx();
+  }
+
+  // One-time v1.6 cleanup: keep 'سرور' exclusively under 'کامپیوتر' (remove from 'تجهیزات شبکه')
+  const v16RemoveNetServerFlag = db
+    .prepare("SELECT value FROM app_meta WHERE key = 'presets_v1_6_remove_net_server_v1'")
+    .get() as { value: string } | undefined;
+  if (!v16RemoveNetServerFlag) {
+    const migrateNetServerTx = db.transaction(() => {
+      db.prepare(
+        "UPDATE assets SET category = 'کامپیوتر' WHERE category = 'تجهیزات شبکه' AND computerType = 'سرور'"
+      ).run();
+      db.prepare(
+        "DELETE FROM config_options WHERE category = 'ASSET_SUBTYPE' AND itemGroup = 'تجهیزات شبکه' AND optionValue = 'سرور'"
+      ).run();
+      db.prepare(
+        "DELETE FROM config_options WHERE category = 'BRAND' AND itemGroup = 'تجهیزات شبکه | سرور'"
+      ).run();
+      db.prepare(
+        "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_remove_net_server_v1', '1')"
+      ).run();
+    });
+    migrateNetServerTx();
   }
 }
 
@@ -923,7 +1135,7 @@ export function ensureConfigOption(category: string, itemGroup: string, optionVa
  */
 export function seedBranchDefaults(branchId: number, seedStandardLocations = true): void {
   const insertLoc = db.prepare(
-    'INSERT INTO locations (branchId, name, floor, building, roomCode, isStorage, isDefault) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    'INSERT INTO locations (branchId, name, floor, building, roomCode, isStorage, isDefault, locationType) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
   );
   const insertNode = db.prepare(
     'INSERT INTO network_nodes (branchId, patchPanel, portNumber, nodeCode, status, connectedAssetId, connectedDeviceTitle, ipAddress, vlan, switchPort, locationOrUser, rackLocation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
@@ -932,7 +1144,7 @@ export function seedBranchDefaults(branchId: number, seedStandardLocations = tru
   const tx = db.transaction(() => {
     if (seedStandardLocations) {
       for (const loc of STANDARD_LOCATIONS) {
-        insertLoc.run(branchId, loc.name, loc.floor, loc.building, '', loc.isStorage, 1);
+        insertLoc.run(branchId, loc.name, loc.floor, loc.building, '', loc.isStorage, 1, loc.locationType);
       }
     }
     for (const panel of DEFAULT_PATCH_PANELS) {
@@ -961,13 +1173,13 @@ export function seedBranchDefaults(branchId: number, seedStandardLocations = tru
 export function seedStandardLocationsForBranch(branchId: number): number {
   const existing = db.prepare('SELECT id FROM locations WHERE branchId = ? AND TRIM(name) = ?');
   const insertLoc = db.prepare(
-    'INSERT INTO locations (branchId, name, floor, building, roomCode, isStorage, isDefault) VALUES (?, ?, ?, ?, ?, ?, 1)'
+    'INSERT INTO locations (branchId, name, floor, building, roomCode, isStorage, isDefault, locationType) VALUES (?, ?, ?, ?, ?, ?, 1, ?)'
   );
   let added = 0;
   const tx = db.transaction(() => {
     for (const loc of STANDARD_LOCATIONS) {
       if (!existing.get(branchId, loc.name)) {
-        insertLoc.run(branchId, loc.name, loc.floor, loc.building, '', loc.isStorage);
+        insertLoc.run(branchId, loc.name, loc.floor, loc.building, '', loc.isStorage, loc.locationType);
         added++;
       }
     }

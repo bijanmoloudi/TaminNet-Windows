@@ -16,7 +16,19 @@ import type {
   SyncPolicy,
   TaminNetSyncPackage,
 } from '../src/types/taminnet';
-import { normalizeAssetCode, normalizeSubnetPrefix, sanitizeAssetByCategory, supportsDualIp } from '../src/utils/format';
+import {
+  isDhcpIp,
+  isVoipPhoneCategory,
+  normalizeAssetCode,
+  normalizeHostName,
+  normalizeIpValue,
+  normalizeSubnetPrefix,
+  resolveLocationType,
+  sanitizeAssetByCategory,
+  supportsDualIp,
+  supportsHostName,
+  supportsVoipPassThrough,
+} from '../src/utils/format';
 import { toEnglishDigits } from '../src/utils/jalali';
 
 function normalizeStr(s: unknown): string {
@@ -127,12 +139,13 @@ export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | n
   if (!branch) return null;
 
   const rawLocations = db
-    .prepare('SELECT name, floor, building, roomCode, isStorage, isDefault FROM locations WHERE branchId = ? ORDER BY id')
+    .prepare('SELECT name, floor, building, roomCode, isStorage, locationType, isDefault FROM locations WHERE branchId = ? ORDER BY id')
     .all(branchId) as Array<Omit<LocationItem, 'id' | 'branchId'>>;
 
   const locations: BranchBackupSnapshot['locations'] = rawLocations.map((l) => ({
     ...l,
     isStorage: Boolean(l.isStorage),
+    locationType: resolveLocationType(l),
     isDefault: Boolean(l.isDefault),
   }));
 
@@ -145,7 +158,7 @@ export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | n
   const rawAssets = db
     .prepare(
       `SELECT assetCode, category, computerType, brand, model, screenSize, cpuType, cpuSeries, ramSize,
-              storageDetails, motherboard, caseName, powerRating, serialNumber, networkNode, ipAddress,
+              storageDetails, motherboard, caseName, powerRating, serialNumber, networkNode, hostName, ipAddress,
               secondaryIpAddress, macAddress, voipExtension, isNetworkEnabled, hasAssetTag, status, currentEmployeeName,
               currentLocationName, assignedDate, lastMaintenanceDate, updatedAt, notes
        FROM assets WHERE branchId = ? ORDER BY id`
@@ -190,10 +203,16 @@ export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | n
     .prepare(
       `SELECT n.patchPanel, n.portNumber, n.nodeCode, n.status, n.connectedAssetId,
               COALESCE(a.assetCode, '') AS connectedAssetCode,
-              n.connectedDeviceTitle, n.ipAddress, n.secondaryIpAddress,
+              n.connectedDeviceTitle,
+              COALESCE(v.assetCode, '') AS voipAssetCode,
+              COALESCE(n.voipDeviceTitle, '') AS voipDeviceTitle,
+              COALESCE(n.voipExtension, '') AS voipExtension,
+              COALESCE(n.hostName, a.hostName, '') AS hostName,
+              n.ipAddress, n.secondaryIpAddress,
               n.vlan, n.switchPort, n.locationOrUser, n.rackLocation
        FROM network_nodes n
        LEFT JOIN assets a ON a.id = n.connectedAssetId
+       LEFT JOIN assets v ON v.id = n.voipAssetId
        WHERE n.branchId = ?
        ORDER BY n.patchPanel, n.portNumber`
     )
@@ -420,10 +439,16 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
       for (const incLoc of snap.locations || []) {
         const locName = collapseSpaces(incLoc.name);
         if (!locName) continue;
+        const resolvedType = resolveLocationType({
+          name: locName,
+          isStorage: incLoc.isStorage,
+          locationType: incLoc.locationType,
+        });
+        const isStorageInt = resolvedType === 'STORAGE' || incLoc.isStorage ? 1 : 0;
         if (!locByName.has(locName)) {
           const res = db
             .prepare(
-              'INSERT INTO locations (branchId, name, floor, building, roomCode, isStorage, isDefault) VALUES (?, ?, ?, ?, ?, ?, ?)'
+              'INSERT INTO locations (branchId, name, floor, building, roomCode, isStorage, locationType, isDefault) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
             )
             .run(
               branchId,
@@ -431,7 +456,8 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
               normalizeStr(incLoc.floor) || 'همکف',
               normalizeStr(incLoc.building),
               normalizeStr(incLoc.roomCode),
-              incLoc.isStorage ? 1 : 0,
+              isStorageInt,
+              resolvedType,
               incLoc.isDefault ? 1 : 0
             );
           locByName.set(locName, {
@@ -441,10 +467,20 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             floor: normalizeStr(incLoc.floor) || 'همکف',
             building: normalizeStr(incLoc.building),
             roomCode: normalizeStr(incLoc.roomCode),
-            isStorage: incLoc.isStorage ? 1 : 0,
+            isStorage: isStorageInt,
+            locationType: resolvedType,
             isDefault: incLoc.isDefault ? 1 : 0,
           });
           report.locationsAdded++;
+        } else if (incLoc.locationType) {
+          const existingLoc = locByName.get(locName)!;
+          if (!existingLoc.locationType || incomingAlwaysWins) {
+            db.prepare('UPDATE locations SET locationType = ?, isStorage = ? WHERE id = ?').run(
+              resolvedType,
+              isStorageInt,
+              existingLoc.id
+            );
+          }
         }
       }
 
@@ -606,15 +642,16 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             Number(incAsset.updatedAt || 0) ||
             Math.max(Number(incAsset.assignedDate || 0), Number(incAsset.lastMaintenanceDate || 0)) ||
             Date.now();
+          const incHostName = supportsHostName(incCat, incSub) ? normalizeHostName(incAsset.hostName) : '';
           const res = db
             .prepare(
               `INSERT INTO assets (
                 branchId, assetCode, category, computerType, brand, model, screenSize,
                 cpuType, cpuSeries, ramSize, storageDetails, motherboard, caseName, powerRating,
-                serialNumber, networkNode, ipAddress, secondaryIpAddress, macAddress, voipExtension, isNetworkEnabled, hasAssetTag,
+                serialNumber, networkNode, hostName, ipAddress, secondaryIpAddress, macAddress, voipExtension, isNetworkEnabled, hasAssetTag,
                 status, currentEmployeeId, currentEmployeeName, currentLocationName,
                 assignedDate, lastMaintenanceDate, updatedAt, notes
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
             )
             .run(
               branchId,
@@ -633,7 +670,8 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
               normalizeStr(incAsset.powerRating),
               normalizeStr(incAsset.serialNumber),
               normalizeStr(incAsset.networkNode),
-              normalizeStr(incAsset.ipAddress),
+              incHostName,
+              normalizeIpValue(incAsset.ipAddress),
               incSecIp,
               normalizeStr(incAsset.macAddress),
               normalizeStr(incAsset.voipExtension),
@@ -710,6 +748,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             powerRating: chooseValue(existing.powerRating, normalizeStr(incAsset.powerRating), preferInc),
             serialNumber: chooseValue(existing.serialNumber, normalizeStr(incAsset.serialNumber), preferInc),
             networkNode: resolvedNode,
+            hostName: chooseValue(existing.hostName || '', normalizeHostName(incAsset.hostName), preferInc),
             ipAddress: resolvedIp,
             secondaryIpAddress: resolvedSecIp,
             macAddress: chooseValue(existing.macAddress, normalizeStr(incAsset.macAddress), preferInc),
@@ -730,6 +769,9 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
           const nextSecIp = supportsDualIp(merged.category || 'کامپیوتر', merged.computerType || '')
             ? (merged.secondaryIpAddress || '')
             : '';
+          const nextHostName = supportsHostName(merged.category || 'کامپیوتر', merged.computerType || '')
+            ? normalizeHostName(merged.hostName)
+            : '';
 
           const nextUpdatedAt = Math.max(Number(existing.updatedAt || 0), Number(incAsset.updatedAt || 0)) || Date.now();
 
@@ -748,6 +790,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             merged.powerRating !== existing.powerRating ||
             merged.serialNumber !== existing.serialNumber ||
             merged.networkNode !== existing.networkNode ||
+            nextHostName !== (existing.hostName || '') ||
             merged.ipAddress !== existing.ipAddress ||
             nextSecIp !== (existing.secondaryIpAddress || '') ||
             merged.macAddress !== existing.macAddress ||
@@ -766,7 +809,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
               `UPDATE assets SET
                 category=?, computerType=?, brand=?, model=?, screenSize=?,
                 cpuType=?, cpuSeries=?, ramSize=?, storageDetails=?, motherboard=?, caseName=?, powerRating=?,
-                serialNumber=?, networkNode=?, ipAddress=?, secondaryIpAddress=?, macAddress=?, voipExtension=?, isNetworkEnabled=?, hasAssetTag=?,
+                serialNumber=?, networkNode=?, hostName=?, ipAddress=?, secondaryIpAddress=?, macAddress=?, voipExtension=?, isNetworkEnabled=?, hasAssetTag=?,
                 status=?, currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?,
                 assignedDate=?, lastMaintenanceDate=?, updatedAt=?, notes=?
                WHERE id=?`
@@ -785,6 +828,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
               merged.powerRating || '',
               merged.serialNumber || '',
               merged.networkNode || '',
+              nextHostName,
               merged.ipAddress || '',
               nextSecIp,
               merged.macAddress || '',
@@ -813,16 +857,22 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
         nodeByCode.set(n.nodeCode.toUpperCase(), n);
       }
 
-      // Build reverse map from asset.networkNode -> asset for automatic re-linking
+      // Build reverse maps from asset.networkNode -> Data asset & VoIP asset (supporting Voice+Data pass-through)
       const latestAssets = db.prepare('SELECT * FROM assets WHERE branchId = ?').all(branchId) as Asset[];
-      const assetByNodeCode = new Map<string, Asset>();
+      const dataAssetByNodeCode = new Map<string, Asset>();
+      const voipAssetByNodeCode = new Map<string, Asset>();
       for (const a of latestAssets) {
         assetByCode.set(normalizeAssetCode(a.assetCode), a);
         const nCode = normalizeStr(a.networkNode).toUpperCase();
-        if (nCode && !assetByNodeCode.has(nCode)) {
-          assetByNodeCode.set(nCode, a);
+        if (!nCode) continue;
+        if (isVoipPhoneCategory(a.category, a.computerType)) {
+          if (!voipAssetByNodeCode.has(nCode)) voipAssetByNodeCode.set(nCode, a);
+        } else {
+          if (!dataAssetByNodeCode.has(nCode)) dataAssetByNodeCode.set(nCode, a);
         }
       }
+      const primaryAssetForNode = (code: string): Asset | undefined =>
+        dataAssetByNodeCode.get(code) || voipAssetByNodeCode.get(code);
 
       const rankNodeStatus = (st: string) =>
         st === 'active' ? 4 : st === 'faulty' ? 3 : st === 'reserved' ? 2 : 1;
@@ -836,16 +886,48 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             : 'idle'
         ) as NetworkNode['status'];
         const incConnectedCode = normalizeAssetCode(incNode.connectedAssetCode || '');
+        const incVoipCode = normalizeAssetCode(incNode.voipAssetCode || '');
         const resolvedLinkedAsset =
+          dataAssetByNodeCode.get(code) ||
           (incConnectedCode ? assetByCode.get(incConnectedCode) : undefined) ||
-          assetByNodeCode.get(code);
+          voipAssetByNodeCode.get(code);
+        const resolvedVoipAsset =
+          voipAssetByNodeCode.get(code) ||
+          (incVoipCode ? assetByCode.get(incVoipCode) : undefined) ||
+          (resolvedLinkedAsset && isVoipPhoneCategory(resolvedLinkedAsset.category, resolvedLinkedAsset.computerType)
+            ? resolvedLinkedAsset
+            : undefined);
+        const canAttachVoip =
+          Boolean(resolvedVoipAsset) &&
+          (!resolvedLinkedAsset ||
+            isVoipPhoneCategory(resolvedLinkedAsset.category, resolvedLinkedAsset.computerType) ||
+            supportsVoipPassThrough(resolvedLinkedAsset.category));
         const resolvedAssetId = incStatus === 'idle' ? null : (resolvedLinkedAsset?.id ?? null);
+        const resolvedVoipId = incStatus === 'idle' || !canAttachVoip ? null : (resolvedVoipAsset?.id ?? null);
+        const resolvedVoipTitle =
+          resolvedVoipId && resolvedVoipAsset
+            ? normalizeStr(incNode.voipDeviceTitle) ||
+              [resolvedVoipAsset.category, resolvedVoipAsset.brand, resolvedVoipAsset.model].filter(Boolean).join(' ')
+            : '';
+        const resolvedVoipExt =
+          resolvedVoipId && resolvedVoipAsset
+            ? normalizeStr(incNode.voipExtension) || normalizeStr(resolvedVoipAsset.voipExtension)
+            : '';
+        const cleanIncIp = normalizeIpValue(incNode.ipAddress);
+        const cleanIncSecIp = isDhcpIp(cleanIncIp) ? '' : normalizeStr(incNode.secondaryIpAddress);
+        const cleanIncHost =
+          incStatus === 'idle'
+            ? ''
+            : normalizeHostName(incNode.hostName) ||
+              (resolvedLinkedAsset && supportsHostName(resolvedLinkedAsset.category, resolvedLinkedAsset.computerType)
+                ? normalizeHostName(resolvedLinkedAsset.hostName)
+                : '');
 
         const existing = nodeByCode.get(code);
         if (!existing) {
           db.prepare(
-            `INSERT INTO network_nodes (branchId, patchPanel, portNumber, nodeCode, status, connectedAssetId, connectedDeviceTitle, ipAddress, secondaryIpAddress, vlan, switchPort, locationOrUser, rackLocation)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, ?)`
+            `INSERT INTO network_nodes (branchId, patchPanel, portNumber, nodeCode, status, connectedAssetId, connectedDeviceTitle, voipAssetId, voipDeviceTitle, voipExtension, hostName, ipAddress, secondaryIpAddress, vlan, switchPort, locationOrUser, rackLocation)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, ?)`
           ).run(
             branchId,
             normalizeStr(incNode.patchPanel).toUpperCase() || code.slice(0, 1),
@@ -854,15 +936,21 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             incStatus,
             resolvedAssetId,
             normalizeStr(incNode.connectedDeviceTitle),
-            normalizeStr(incNode.ipAddress),
-            normalizeStr(incNode.secondaryIpAddress),
+            resolvedVoipId,
+            resolvedVoipTitle,
+            resolvedVoipExt,
+            cleanIncHost,
+            cleanIncIp,
+            cleanIncSecIp,
             normalizeStr(incNode.locationOrUser),
             normalizeStr(incNode.rackLocation) || 'رک سوئیچ‌ها'
           );
           report.nodesUpdated++;
         } else {
           const assetDetached =
-            incStatus === 'idle' && existing.connectedAssetId !== null && !assetByNodeCode.has(code);
+            incStatus === 'idle' &&
+            (existing.connectedAssetId !== null || existing.voipAssetId != null) &&
+            !primaryAssetForNode(code);
           const preferInc =
             incomingAlwaysWins ||
             (!localAlwaysWins && (rankNodeStatus(incStatus) > rankNodeStatus(existing.status) || assetDetached));
@@ -873,10 +961,14 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             : chooseValue(existing.connectedDeviceTitle, normalizeStr(incNode.connectedDeviceTitle), preferInc);
           const nextIp = clearIdleFields
             ? ''
-            : chooseValue(existing.ipAddress, normalizeStr(incNode.ipAddress), preferInc);
-          const nextSecIp = clearIdleFields
+            : chooseValue(existing.ipAddress, cleanIncIp, preferInc);
+          const nextSecIp =
+            clearIdleFields || isDhcpIp(nextIp)
+              ? ''
+              : chooseValue(existing.secondaryIpAddress || '', cleanIncSecIp, preferInc);
+          const nextHost = clearIdleFields
             ? ''
-            : chooseValue(existing.secondaryIpAddress || '', normalizeStr(incNode.secondaryIpAddress), preferInc);
+            : chooseValue(existing.hostName || '', cleanIncHost, preferInc);
           const nextLoc = clearIdleFields
             ? ''
             : chooseValue(existing.locationOrUser, normalizeStr(incNode.locationOrUser), preferInc);
@@ -888,10 +980,26 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
               : preferInc
                 ? (resolvedAssetId ?? existing.connectedAssetId ?? null)
                 : (existing.connectedAssetId ?? resolvedAssetId ?? null);
+          const nextVoipId =
+            nextStatus === 'idle'
+              ? null
+              : resolvedVoipId ?? existing.voipAssetId ?? null;
+          const nextVoipTitle =
+            nextStatus === 'idle'
+              ? ''
+              : resolvedVoipTitle || existing.voipDeviceTitle || '';
+          const nextVoipExt =
+            nextStatus === 'idle'
+              ? ''
+              : resolvedVoipExt || existing.voipExtension || '';
 
           if (
             nextStatus !== existing.status ||
             nextAssetId !== existing.connectedAssetId ||
+            nextVoipId !== (existing.voipAssetId ?? null) ||
+            nextVoipTitle !== (existing.voipDeviceTitle || '') ||
+            nextVoipExt !== (existing.voipExtension || '') ||
+            nextHost !== (existing.hostName || '') ||
             nextTitle !== existing.connectedDeviceTitle ||
             nextIp !== existing.ipAddress ||
             nextSecIp !== (existing.secondaryIpAddress || '') ||
@@ -899,9 +1007,71 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             nextRack !== existing.rackLocation
           ) {
             db.prepare(
-              `UPDATE network_nodes SET status=?, connectedAssetId=?, connectedDeviceTitle=?, ipAddress=?, secondaryIpAddress=?, locationOrUser=?, rackLocation=? WHERE id=?`
-            ).run(nextStatus, nextAssetId, nextTitle, nextIp, nextSecIp, nextLoc, nextRack, existing.id);
+              `UPDATE network_nodes SET status=?, connectedAssetId=?, connectedDeviceTitle=?, voipAssetId=?, voipDeviceTitle=?, voipExtension=?, hostName=?, ipAddress=?, secondaryIpAddress=?, locationOrUser=?, rackLocation=? WHERE id=?`
+            ).run(
+              nextStatus,
+              nextAssetId,
+              nextTitle,
+              nextVoipId,
+              nextVoipTitle,
+              nextVoipExt,
+              nextHost,
+              nextIp,
+              nextSecIp,
+              nextLoc,
+              nextRack,
+              existing.id
+            );
             report.nodesUpdated++;
+          }
+        }
+      }
+
+      // Auto-reconcile Voice+Data pass-through pairs and hostNames from merged assets onto branch nodes
+      const refreshedNodes = db.prepare('SELECT * FROM network_nodes WHERE branchId = ?').all(branchId) as NetworkNode[];
+      for (const n of refreshedNodes) {
+        const code = n.nodeCode.trim().toUpperCase();
+        const dAsset = dataAssetByNodeCode.get(code);
+        const vAsset = voipAssetByNodeCode.get(code);
+        if (!dAsset && !vAsset) continue;
+        if (dAsset && vAsset && supportsVoipPassThrough(dAsset.category)) {
+          const dTitle =
+            dAsset.category === 'کامپیوتر' && dAsset.computerType === 'کیس'
+              ? `کیس ${dAsset.caseName || dAsset.assetCode}`
+              : [dAsset.category, dAsset.brand, dAsset.model].filter(Boolean).join(' ') || dAsset.assetCode;
+          const vTitle = [vAsset.category, vAsset.brand, vAsset.model].filter(Boolean).join(' ') || vAsset.assetCode;
+          const vExt = normalizeStr(vAsset.voipExtension);
+          const primaryIp = normalizeIpValue(dAsset.ipAddress);
+          const secIp =
+            !isDhcpIp(primaryIp) && supportsDualIp(dAsset.category, dAsset.computerType)
+              ? normalizeStr(dAsset.secondaryIpAddress)
+              : '';
+          const dHost = supportsHostName(dAsset.category, dAsset.computerType)
+            ? normalizeHostName(dAsset.hostName)
+            : '';
+          const locUser =
+            [dAsset.currentEmployeeName, dAsset.currentLocationName].filter(Boolean).join(' | ') ||
+            [vAsset.currentEmployeeName, vAsset.currentLocationName].filter(Boolean).join(' | ');
+          if (
+            n.connectedAssetId !== dAsset.id ||
+            (n.voipAssetId ?? null) !== vAsset.id ||
+            (n.voipExtension || '') !== vExt ||
+            (n.hostName || '') !== dHost ||
+            n.ipAddress !== primaryIp ||
+            (n.secondaryIpAddress || '') !== secIp
+          ) {
+            db.prepare(
+              `UPDATE network_nodes
+               SET status='active', connectedAssetId=?, connectedDeviceTitle=?,
+                   voipAssetId=?, voipDeviceTitle=?, voipExtension=?, hostName=?,
+                   ipAddress=?, secondaryIpAddress=?, locationOrUser=?
+               WHERE id=?`
+            ).run(dAsset.id, dTitle, vAsset.id, vTitle, vExt, dHost, primaryIp, secIp, locUser, n.id);
+          }
+        } else if (dAsset && supportsHostName(dAsset.category, dAsset.computerType)) {
+          const dHost = normalizeHostName(dAsset.hostName);
+          if (dHost && (n.hostName || '') !== dHost) {
+            db.prepare('UPDATE network_nodes SET hostName=? WHERE id=?').run(dHost, n.id);
           }
         }
       }

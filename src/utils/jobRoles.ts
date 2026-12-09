@@ -12,7 +12,7 @@ export const JOB_ROLE_CATEGORIES: readonly string[] = [
   'مدیریت و سرپرستی',
   'فناوری اطلاعات',
   'مالی و حسابداری',
-  'اداری و پشتیبانی',
+  'اداری و دبیرخانه',
   'امور فنی بیمه‌شدگان',
   'مستمری ها',
   'وصول حق بیمه',
@@ -26,7 +26,8 @@ export const JOB_ROLE_CATEGORIES: readonly string[] = [
 
 export const LEGACY_JOB_ROLE_CATEGORY_MAP: Record<string, string> = {
   'مدیریت شعبه': 'مدیریت و سرپرستی',
-  'اداری': 'اداری و پشتیبانی',
+  'اداری': 'اداری و دبیرخانه',
+  'اداری و پشتیبانی': 'اداری و دبیرخانه',
   'مالی': 'مالی و حسابداری',
   'فنی بیمه‌شدگان': 'امور فنی بیمه‌شدگان',
   'فنی بیمه شدگان': 'امور فنی بیمه‌شدگان',
@@ -52,9 +53,10 @@ const UNIT_ALIAS_MAP: Record<string, { parentUnit: string; subRank: number }> = 
   'حسابداری': { parentUnit: 'مالی و حسابداری', subRank: 0 },
   'مالی': { parentUnit: 'مالی و حسابداری', subRank: 0 },
   'مالی و حسابداری': { parentUnit: 'مالی و حسابداری', subRank: 0 },
-  'اداری': { parentUnit: 'اداری و پشتیبانی', subRank: 0 },
-  'اداری و پشتیبانی': { parentUnit: 'اداری و پشتیبانی', subRank: 0 },
-  'پشتیبانی': { parentUnit: 'اداری و پشتیبانی', subRank: 1 },
+  'اداری': { parentUnit: 'اداری و دبیرخانه', subRank: 0 },
+  'اداری و دبیرخانه': { parentUnit: 'اداری و دبیرخانه', subRank: 0 },
+  'اداری و پشتیبانی': { parentUnit: 'اداری و دبیرخانه', subRank: 0 },
+  'پشتیبانی': { parentUnit: 'اداری و دبیرخانه', subRank: 1 },
   'تعهدات بیمه‌ای': { parentUnit: 'امور فنی بیمه‌شدگان', subRank: 1 },
   'تعهدات بیمه ای': { parentUnit: 'امور فنی بیمه‌شدگان', subRank: 1 },
   'فنی بیمه شدگان': { parentUnit: 'امور فنی بیمه‌شدگان', subRank: 0 },
@@ -198,9 +200,9 @@ export function matchLocationToRoleCategory(locationName?: string | null): strin
   if (loc.includes('ریاست') || loc.includes('معاونت') || loc.includes('مدیریت')) return 'مدیریت و سرپرستی';
   if (loc.includes('فناوری') || loc.includes('سرور') || loc.includes('IT')) return 'فناوری اطلاعات';
   if (loc.includes('مالی') || loc.includes('حسابداری')) return 'مالی و حسابداری';
+  if (loc.includes('اداری') || loc.includes('پشتیبانی')) return 'اداری و دبیرخانه';
   if (loc.includes('دبیرخانه') || loc.includes('بایگانی') || loc.includes('اسناد')) return 'دبیرخانه و بایگانی';
   if (loc.includes('حراست') || loc.includes('نگهبانی')) return 'حراست و نگهبانی';
-  if (loc.includes('اداری') || loc.includes('پشتیبانی')) return 'اداری و پشتیبانی';
   if (loc.includes('اجرائیات') || loc.includes('اجراییات')) return 'اجرائیات';
   if (loc.includes('وصول') || loc.includes('درآمد') || loc.includes('مطالبات')) return 'وصول حق بیمه';
   if (loc.includes('فنی') || loc.includes('بیمه‌شدگان') || loc.includes('بیمه شدگان')) return 'امور فنی بیمه‌شدگان';
