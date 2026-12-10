@@ -1,4 +1,5 @@
 import type {
+  AppSettings,
   Asset,
   AssetTransfer,
   Branch,
@@ -15,6 +16,11 @@ import type {
   SyncPolicy,
   TaminNetSyncPackage,
 } from '../types/taminnet';
+
+export interface PersistedUiSettings extends AppSettings {
+  activeBranchId: number | null;
+  sidebarCollapsed: boolean;
+}
 
 async function request<T>(url: string, options?: RequestInit, attempt = 0): Promise<T> {
   const resp = await fetch(url, {
@@ -387,6 +393,14 @@ export const api = {
   },
   downloadBranchReport: (branchId: number, branchCode: string) =>
     downloadFile(`/api/reports/branch-excel?branchId=${branchId}`, `TaminNet_Report_${branchCode}.xlsx`),
+
+  // Persistent UI & Appearance Settings (SQLite app_meta)
+  getUiSettings: () => request<PersistedUiSettings>('/api/ui-settings'),
+  updateUiSettings: (patch: Partial<PersistedUiSettings>) =>
+    request<PersistedUiSettings>('/api/ui-settings', {
+      method: 'PUT',
+      body: JSON.stringify(patch),
+    }),
 
   // Admin Reset / Cleanup
   clearBranchData: (branchId: number) =>

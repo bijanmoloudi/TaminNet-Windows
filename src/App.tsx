@@ -99,6 +99,7 @@ function TaminNetShell() {
     setSidebarCollapsed((prev) => {
       const next = !prev;
       localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE, next ? '1' : '0');
+      api.updateUiSettings({ sidebarCollapsed: next }).catch(() => {});
       return next;
     });
   }, []);
@@ -156,16 +157,25 @@ function TaminNetShell() {
   }, [toast]);
 
   const loadBranchesAndOptions = useCallback(async () => {
-    const [bList, opts] = await Promise.all([api.getBranches(), api.getConfigOptions()]);
+    const [bList, opts, uiSettings] = await Promise.all([
+      api.getBranches(),
+      api.getConfigOptions(),
+      api.getUiSettings().catch(() => null),
+    ]);
     setBranches(bList);
     setConfigOptions(opts);
+    if (uiSettings && typeof uiSettings.sidebarCollapsed === 'boolean') {
+      setSidebarCollapsed(uiSettings.sidebarCollapsed);
+      localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE, uiSettings.sidebarCollapsed ? '1' : '0');
+    }
     if (bList.length === 0) {
       setActiveBranchId(null);
       localStorage.removeItem(ACTIVE_BRANCH_STORAGE);
     } else {
       setActiveBranchId((prev) => {
-        const exists = prev && bList.some((b) => b.id === prev);
-        const chosen = exists ? prev : bList[0].id;
+        const preferred = uiSettings?.activeBranchId ?? prev;
+        const exists = preferred && bList.some((b) => b.id === preferred);
+        const chosen = exists ? preferred : bList[0].id;
         localStorage.setItem(ACTIVE_BRANCH_STORAGE, String(chosen));
         return chosen;
       });
@@ -218,6 +228,7 @@ function TaminNetShell() {
   const handleSwitchBranch = (id: number) => {
     setActiveBranchId(id);
     localStorage.setItem(ACTIVE_BRANCH_STORAGE, String(id));
+    api.updateUiSettings({ activeBranchId: id }).catch(() => {});
   };
 
   const refreshActiveBranch = async () => {

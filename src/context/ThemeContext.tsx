@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { api } from '../api/client';
 import type { AppSettings, ColorThemeKey, FontScaleKey, ThemeMode } from '../types/taminnet';
 
 const STORAGE_KEY = 'taminnet_app_settings_v5';
@@ -39,20 +40,24 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+function normalizeSettings(parsed: Partial<AppSettings> | null | undefined): AppSettings {
+  if (!parsed) return DEFAULT_SETTINGS;
+  return {
+    themeMode: parsed.themeMode === 'DARK' || parsed.themeMode === 'SYSTEM' ? parsed.themeMode : 'LIGHT',
+    colorTheme: COLOR_THEMES.some((t) => t.key === parsed.colorTheme)
+      ? (parsed.colorTheme as ColorThemeKey)
+      : 'TAMIN_BLUE',
+    fontScale: FONT_SCALES.some((f) => f.key === parsed.fontScale)
+      ? (parsed.fontScale as FontScaleKey)
+      : 'STANDARD',
+  };
+}
+
 function loadInitialSettings(): AppSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    const parsed = JSON.parse(raw) as Partial<AppSettings>;
-    return {
-      themeMode: parsed.themeMode === 'DARK' || parsed.themeMode === 'SYSTEM' ? parsed.themeMode : 'LIGHT',
-      colorTheme: COLOR_THEMES.some((t) => t.key === parsed.colorTheme)
-        ? (parsed.colorTheme as ColorThemeKey)
-        : 'TAMIN_BLUE',
-      fontScale: FONT_SCALES.some((f) => f.key === parsed.fontScale)
-        ? (parsed.fontScale as FontScaleKey)
-        : 'STANDARD',
-    };
+    return normalizeSettings(JSON.parse(raw) as Partial<AppSettings>);
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -63,12 +68,31 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [systemDark, setSystemDark] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
   );
+  const userModifiedRef = useRef(false);
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const handler = (e: MediaQueryListEvent) => setSystemDark(e.matches);
     mq.addEventListener('change', handler);
     return () => mq.removeEventListener('change', handler);
+  }, []);
+
+  // Hydrate persisted appearance settings from SQLite on app launch (survives Electron ephemeral ports)
+  useEffect(() => {
+    let active = true;
+    api
+      .getUiSettings()
+      .then((serverSettings) => {
+        if (!active || userModifiedRef.current) return;
+        const normalized = normalizeSettings(serverSettings);
+        setSettings(normalized);
+      })
+      .catch(() => {
+        // Fallback silently to local cache / defaults if offline
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const isDark = settings.themeMode === 'DARK' || (settings.themeMode === 'SYSTEM' && systemDark);
@@ -86,9 +110,23 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, [settings, isDark]);
 
-  const setThemeMode = (themeMode: ThemeMode) => setSettings((s) => ({ ...s, themeMode }));
-  const setColorTheme = (colorTheme: ColorThemeKey) => setSettings((s) => ({ ...s, colorTheme }));
-  const setFontScale = (fontScale: FontScaleKey) => setSettings((s) => ({ ...s, fontScale }));
+  const setThemeMode = (themeMode: ThemeMode) => {
+    userModifiedRef.current = true;
+    setSettings((s) => ({ ...s, themeMode }));
+    api.updateUiSettings({ themeMode }).catch(() => {});
+  };
+
+  const setColorTheme = (colorTheme: ColorThemeKey) => {
+    userModifiedRef.current = true;
+    setSettings((s) => ({ ...s, colorTheme }));
+    api.updateUiSettings({ colorTheme }).catch(() => {});
+  };
+
+  const setFontScale = (fontScale: FontScaleKey) => {
+    userModifiedRef.current = true;
+    setSettings((s) => ({ ...s, fontScale }));
+    api.updateUiSettings({ fontScale }).catch(() => {});
+  };
 
   return (
     <ThemeContext.Provider value={{ settings, isDark, setThemeMode, setColorTheme, setFontScale }}>

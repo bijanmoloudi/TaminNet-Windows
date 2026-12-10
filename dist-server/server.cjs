@@ -101327,7 +101327,59 @@ app.post("/api/admin/clear-branch-data", (req, res) => {
   tx();
   res.json({ ok: true });
 });
+var VALID_THEME_MODES = /* @__PURE__ */ new Set(["LIGHT", "DARK", "SYSTEM"]);
+var VALID_COLOR_THEMES = /* @__PURE__ */ new Set([
+  "TAMIN_BLUE",
+  "EMERALD_GREEN",
+  "ROYAL_INDIGO",
+  "WARM_AMBER",
+  "GRAPHITE_SLATE"
+]);
+var VALID_FONT_SCALES = /* @__PURE__ */ new Set(["SMALL", "STANDARD", "LARGE", "EXTRA_LARGE"]);
+var DEFAULT_UI_SETTINGS = {
+  themeMode: "LIGHT",
+  colorTheme: "TAMIN_BLUE",
+  fontScale: "STANDARD",
+  activeBranchId: null,
+  sidebarCollapsed: false
+};
+function readUiSettings() {
+  try {
+    const row = db.prepare("SELECT value FROM app_meta WHERE key = 'ui_settings_json'").get();
+    if (!row?.value) return { ...DEFAULT_UI_SETTINGS };
+    const parsed = JSON.parse(row.value);
+    return {
+      themeMode: typeof parsed.themeMode === "string" && VALID_THEME_MODES.has(parsed.themeMode) ? parsed.themeMode : DEFAULT_UI_SETTINGS.themeMode,
+      colorTheme: typeof parsed.colorTheme === "string" && VALID_COLOR_THEMES.has(parsed.colorTheme) ? parsed.colorTheme : DEFAULT_UI_SETTINGS.colorTheme,
+      fontScale: typeof parsed.fontScale === "string" && VALID_FONT_SCALES.has(parsed.fontScale) ? parsed.fontScale : DEFAULT_UI_SETTINGS.fontScale,
+      activeBranchId: typeof parsed.activeBranchId === "number" && Number.isInteger(parsed.activeBranchId) && parsed.activeBranchId > 0 ? parsed.activeBranchId : null,
+      sidebarCollapsed: Boolean(parsed.sidebarCollapsed)
+    };
+  } catch {
+    return { ...DEFAULT_UI_SETTINGS };
+  }
+}
+app.get("/api/ui-settings", (_req, res) => {
+  res.json(readUiSettings());
+});
+app.put("/api/ui-settings", (req, res) => {
+  const body = req.body || {};
+  const current = readUiSettings();
+  const next = {
+    themeMode: typeof body.themeMode === "string" && VALID_THEME_MODES.has(body.themeMode) ? body.themeMode : current.themeMode,
+    colorTheme: typeof body.colorTheme === "string" && VALID_COLOR_THEMES.has(body.colorTheme) ? body.colorTheme : current.colorTheme,
+    fontScale: typeof body.fontScale === "string" && VALID_FONT_SCALES.has(body.fontScale) ? body.fontScale : current.fontScale,
+    activeBranchId: body.activeBranchId === null ? null : typeof body.activeBranchId === "number" && Number.isInteger(body.activeBranchId) && body.activeBranchId > 0 ? body.activeBranchId : current.activeBranchId,
+    sidebarCollapsed: typeof body.sidebarCollapsed === "boolean" ? body.sidebarCollapsed : current.sidebarCollapsed
+  };
+  db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)").run(
+    "ui_settings_json",
+    JSON.stringify(next)
+  );
+  res.json(next);
+});
 app.post("/api/admin/factory-reset", (_req, res) => {
+  const savedUiSettings = db.prepare("SELECT value FROM app_meta WHERE key = 'ui_settings_json'").get();
   const tx = db.transaction(() => {
     db.prepare("DELETE FROM asset_transfers").run();
     db.prepare("DELETE FROM maintenance_logs").run();
@@ -101346,6 +101398,17 @@ app.post("/api/admin/factory-reset", (_req, res) => {
   db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)").run("presets_v1_6_applied", "1");
   db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)").run("presets_v1_6_hw_applied", "1");
   db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)").run("presets_v1_6_roles13_applied", "1");
+  if (savedUiSettings?.value) {
+    try {
+      const parsed = JSON.parse(savedUiSettings.value);
+      parsed.activeBranchId = null;
+      db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)").run(
+        "ui_settings_json",
+        JSON.stringify(parsed)
+      );
+    } catch {
+    }
+  }
   res.json({ ok: true });
 });
 function getLocalSyncStatus() {

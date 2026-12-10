@@ -2713,7 +2713,106 @@ app.post('/api/admin/clear-branch-data', (req, res) => {
   res.json({ ok: true });
 });
 
+// Persistent UI & Appearance settings stored in SQLite app_meta (survives Electron random ports & restarts)
+const VALID_THEME_MODES = new Set(['LIGHT', 'DARK', 'SYSTEM']);
+const VALID_COLOR_THEMES = new Set([
+  'TAMIN_BLUE',
+  'EMERALD_GREEN',
+  'ROYAL_INDIGO',
+  'WARM_AMBER',
+  'GRAPHITE_SLATE',
+]);
+const VALID_FONT_SCALES = new Set(['SMALL', 'STANDARD', 'LARGE', 'EXTRA_LARGE']);
+
+interface PersistedUiSettings {
+  themeMode: 'LIGHT' | 'DARK' | 'SYSTEM';
+  colorTheme: 'TAMIN_BLUE' | 'EMERALD_GREEN' | 'ROYAL_INDIGO' | 'WARM_AMBER' | 'GRAPHITE_SLATE';
+  fontScale: 'SMALL' | 'STANDARD' | 'LARGE' | 'EXTRA_LARGE';
+  activeBranchId: number | null;
+  sidebarCollapsed: boolean;
+}
+
+const DEFAULT_UI_SETTINGS: PersistedUiSettings = {
+  themeMode: 'LIGHT',
+  colorTheme: 'TAMIN_BLUE',
+  fontScale: 'STANDARD',
+  activeBranchId: null,
+  sidebarCollapsed: false,
+};
+
+function readUiSettings(): PersistedUiSettings {
+  try {
+    const row = db.prepare("SELECT value FROM app_meta WHERE key = 'ui_settings_json'").get() as
+      | { value?: string }
+      | undefined;
+    if (!row?.value) return { ...DEFAULT_UI_SETTINGS };
+    const parsed = JSON.parse(row.value) as Partial<PersistedUiSettings>;
+    return {
+      themeMode:
+        typeof parsed.themeMode === 'string' && VALID_THEME_MODES.has(parsed.themeMode)
+          ? (parsed.themeMode as PersistedUiSettings['themeMode'])
+          : DEFAULT_UI_SETTINGS.themeMode,
+      colorTheme:
+        typeof parsed.colorTheme === 'string' && VALID_COLOR_THEMES.has(parsed.colorTheme)
+          ? (parsed.colorTheme as PersistedUiSettings['colorTheme'])
+          : DEFAULT_UI_SETTINGS.colorTheme,
+      fontScale:
+        typeof parsed.fontScale === 'string' && VALID_FONT_SCALES.has(parsed.fontScale)
+          ? (parsed.fontScale as PersistedUiSettings['fontScale'])
+          : DEFAULT_UI_SETTINGS.fontScale,
+      activeBranchId:
+        typeof parsed.activeBranchId === 'number' && Number.isInteger(parsed.activeBranchId) && parsed.activeBranchId > 0
+          ? parsed.activeBranchId
+          : null,
+      sidebarCollapsed: Boolean(parsed.sidebarCollapsed),
+    };
+  } catch {
+    return { ...DEFAULT_UI_SETTINGS };
+  }
+}
+
+app.get('/api/ui-settings', (_req, res) => {
+  res.json(readUiSettings());
+});
+
+app.put('/api/ui-settings', (req, res) => {
+  const body = (req.body || {}) as Record<string, unknown>;
+  const current = readUiSettings();
+  const next: PersistedUiSettings = {
+    themeMode:
+      typeof body.themeMode === 'string' && VALID_THEME_MODES.has(body.themeMode)
+        ? (body.themeMode as PersistedUiSettings['themeMode'])
+        : current.themeMode,
+    colorTheme:
+      typeof body.colorTheme === 'string' && VALID_COLOR_THEMES.has(body.colorTheme)
+        ? (body.colorTheme as PersistedUiSettings['colorTheme'])
+        : current.colorTheme,
+    fontScale:
+      typeof body.fontScale === 'string' && VALID_FONT_SCALES.has(body.fontScale)
+        ? (body.fontScale as PersistedUiSettings['fontScale'])
+        : current.fontScale,
+    activeBranchId:
+      body.activeBranchId === null
+        ? null
+        : typeof body.activeBranchId === 'number' &&
+            Number.isInteger(body.activeBranchId) &&
+            body.activeBranchId > 0
+          ? body.activeBranchId
+          : current.activeBranchId,
+    sidebarCollapsed:
+      typeof body.sidebarCollapsed === 'boolean' ? body.sidebarCollapsed : current.sidebarCollapsed,
+  };
+  db.prepare('INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)').run(
+    'ui_settings_json',
+    JSON.stringify(next)
+  );
+  res.json(next);
+});
+
 app.post('/api/admin/factory-reset', (_req, res) => {
+  const savedUiSettings = db.prepare("SELECT value FROM app_meta WHERE key = 'ui_settings_json'").get() as
+    | { value?: string }
+    | undefined;
   const tx = db.transaction(() => {
     db.prepare('DELETE FROM asset_transfers').run();
     db.prepare('DELETE FROM maintenance_logs').run();
@@ -2732,6 +2831,18 @@ app.post('/api/admin/factory-reset', (_req, res) => {
   db.prepare('INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)').run('presets_v1_6_applied', '1');
   db.prepare('INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)').run('presets_v1_6_hw_applied', '1');
   db.prepare('INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)').run('presets_v1_6_roles13_applied', '1');
+  if (savedUiSettings?.value) {
+    try {
+      const parsed = JSON.parse(savedUiSettings.value) as Partial<PersistedUiSettings>;
+      parsed.activeBranchId = null;
+      db.prepare('INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)').run(
+        'ui_settings_json',
+        JSON.stringify(parsed)
+      );
+    } catch {
+      // ignore invalid legacy JSON
+    }
+  }
   res.json({ ok: true });
 });
 
