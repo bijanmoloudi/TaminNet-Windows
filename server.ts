@@ -144,14 +144,20 @@ app.post('/api/branches', (req, res) => {
   const subnetPrefix = normalizeSubnetPrefix(String(req.body?.subnetPrefix ?? ''));
   const rawSecondarySubnet = String(req.body?.secondarySubnetPrefix ?? '').trim();
   const secondarySubnetPrefix = rawSecondarySubnet ? normalizeSubnetPrefix(rawSecondarySubnet) : '';
+  const secondaryBranchCode = secondarySubnetPrefix
+    ? normalizeBranchCode(String(req.body?.secondaryBranchCode ?? ''))
+    : '';
+  if (secondarySubnetPrefix && secondaryBranchCode && secondaryBranchCode.length !== 4) {
+    return res.status(400).json({ error: 'کد شعبه ادغامی باید دقیقاً ۴ رقم عددی باشد.' });
+  }
   const seedStandardLocations = req.body?.seedStandardLocations !== false;
   const createdAt = Date.now();
 
   const tx = db.transaction(() => {
     const info = db
       .prepare(
-        `INSERT INTO branches (branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, secondarySubnetPrefix, createdAt)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO branches (branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, secondarySubnetPrefix, secondaryBranchCode, createdAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         branchCode,
@@ -162,6 +168,7 @@ app.post('/api/branches', (req, res) => {
         itOfficerName,
         subnetPrefix,
         secondarySubnetPrefix,
+        secondaryBranchCode,
         createdAt
       );
     const branchId = Number(info.lastInsertRowid);
@@ -189,8 +196,14 @@ app.put('/api/branches/:id', (req, res) => {
   }
   const rawSecondarySubnet = String(req.body?.secondarySubnetPrefix ?? '').trim();
   const secondarySubnetPrefix = rawSecondarySubnet ? normalizeSubnetPrefix(rawSecondarySubnet) : '';
+  const secondaryBranchCode = secondarySubnetPrefix
+    ? normalizeBranchCode(String(req.body?.secondaryBranchCode ?? ''))
+    : '';
+  if (secondarySubnetPrefix && secondaryBranchCode && secondaryBranchCode.length !== 4) {
+    return res.status(400).json({ error: 'کد شعبه ادغامی باید دقیقاً ۴ رقم عددی باشد.' });
+  }
   db.prepare(
-    `UPDATE branches SET branchCode=?, branchName=?, province=?, city=?, orgTitle=?, itOfficerName=?, subnetPrefix=?, secondarySubnetPrefix=? WHERE id=?`
+    `UPDATE branches SET branchCode=?, branchName=?, province=?, city=?, orgTitle=?, itOfficerName=?, subnetPrefix=?, secondarySubnetPrefix=?, secondaryBranchCode=? WHERE id=?`
   ).run(
     branchCode,
     branchName,
@@ -200,6 +213,7 @@ app.put('/api/branches/:id', (req, res) => {
     String(req.body?.itOfficerName ?? '').trim(),
     normalizeSubnetPrefix(String(req.body?.subnetPrefix ?? '')),
     secondarySubnetPrefix,
+    secondaryBranchCode,
     id
   );
   const updated = db.prepare('SELECT * FROM branches WHERE id = ?').get(id);

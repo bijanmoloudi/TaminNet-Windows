@@ -141,9 +141,9 @@ const EQUIPMENT_TABS: EquipmentPresetTab[] = [
   },
   {
     key: 'network',
-    label: 'تجهیزات شبکه',
-    assetCategory: 'تجهیزات شبکه',
-    brandGroup: 'تجهیزات شبکه',
+    label: 'شبکه',
+    assetCategory: 'شبکه',
+    brandGroup: 'شبکه',
     hasSubTypePicker: true,
   },
   {

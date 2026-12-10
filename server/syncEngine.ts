@@ -67,6 +67,15 @@ function normalizeSyncConfigGroup(category: string, rawGroup: string): string {
     }
     return grp;
   }
+  if (cat === 'ASSET_SUBTYPE' && grp === 'تجهیزات شبکه') {
+    return 'شبکه';
+  }
+  if (cat === 'BRAND') {
+    if (grp === 'تجهیزات شبکه') return 'شبکه';
+    if (grp.startsWith('تجهیزات شبکه | ')) {
+      return `شبکه | ${grp.slice('تجهیزات شبکه | '.length)}`;
+    }
+  }
   if (cat === 'MODEL' && grp.includes('|')) {
     return grp
       .split('|')
@@ -253,6 +262,7 @@ export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | n
       itOfficerName: branch.itOfficerName,
       subnetPrefix: branch.subnetPrefix,
       secondarySubnetPrefix: branch.secondarySubnetPrefix || '',
+      secondaryBranchCode: branch.secondaryBranchCode || '',
       createdAt: branch.createdAt,
     },
     locations,
@@ -353,7 +363,8 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
       if (opt && opt.category && opt.optionValue) {
         const cleanCat = normalizeStr(opt.category);
         const cleanGroup = normalizeSyncConfigGroup(cleanCat, normalizeStr(opt.itemGroup || 'ALL'));
-        const cleanVal = normalizeStr(opt.optionValue);
+        const rawVal = normalizeStr(opt.optionValue);
+        const cleanVal = cleanCat === 'ASSET_CATEGORY' && rawVal === 'تجهیزات شبکه' ? 'شبکه' : rawVal;
         if (ensureConfigOption(cleanCat, cleanGroup, cleanVal)) {
           report.optionsAdded++;
         }
@@ -389,8 +400,8 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
       if (!existingBranch) {
         const res = db
           .prepare(
-            `INSERT INTO branches (branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, secondarySubnetPrefix, createdAt)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            `INSERT INTO branches (branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, secondarySubnetPrefix, secondaryBranchCode, createdAt)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
             code,
@@ -401,6 +412,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             normalizeStr(b.itOfficerName),
             normalizeStr(b.subnetPrefix) || '172.31.',
             normalizeOptionalSubnet(b.secondarySubnetPrefix),
+            normalizeStr((b as { secondaryBranchCode?: string }).secondaryBranchCode),
             Number(b.createdAt) || Date.now()
           );
         branchId = Number(res.lastInsertRowid);
@@ -411,7 +423,7 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
         report.branchesMatched++;
         const preferInc = incomingAlwaysWins;
         db.prepare(
-          `UPDATE branches SET branchCode = ?, branchName = ?, province = ?, city = ?, orgTitle = ?, itOfficerName = ?, subnetPrefix = ?, secondarySubnetPrefix = ?
+          `UPDATE branches SET branchCode = ?, branchName = ?, province = ?, city = ?, orgTitle = ?, itOfficerName = ?, subnetPrefix = ?, secondarySubnetPrefix = ?, secondaryBranchCode = ?
            WHERE id = ?`
         ).run(
           chooseValue(existingBranch.branchCode, code, preferInc),
@@ -424,6 +436,11 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
           chooseValue(
             existingBranch.secondarySubnetPrefix || '',
             normalizeOptionalSubnet(b.secondarySubnetPrefix),
+            preferInc
+          ),
+          chooseValue(
+            existingBranch.secondaryBranchCode || '',
+            normalizeStr((b as { secondaryBranchCode?: string }).secondaryBranchCode),
             preferInc
           ),
           branchId

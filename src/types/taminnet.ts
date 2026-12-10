@@ -27,6 +27,7 @@ export interface Branch {
   itOfficerName: string;
   subnetPrefix: string;
   secondarySubnetPrefix: string;
+  secondaryBranchCode?: string;
   createdAt: number;
 }
 
@@ -317,7 +318,7 @@ export const ASSET_CATEGORIES = [
   'موبایل و تبلت',
   'ذخیره‌ساز',
   'نظارتی',
-  'تجهیزات شبکه',
+  'شبکه',
   'یو‌پی‌اس',
 ] as const;
 

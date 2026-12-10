@@ -336,6 +336,7 @@ export async function initDatabase(): Promise<void> {
       itOfficerName TEXT NOT NULL DEFAULT '',
       subnetPrefix TEXT NOT NULL DEFAULT '172.31.',
       secondarySubnetPrefix TEXT NOT NULL DEFAULT '',
+      secondaryBranchCode TEXT NOT NULL DEFAULT '',
       createdAt INTEGER NOT NULL
     );
 
@@ -571,6 +572,7 @@ export async function initDatabase(): Promise<void> {
 
   // Safe Schema v7 -> v8 column migrations for Dual Static IP (Merged Branches)
   ensureColumn('branches', 'secondarySubnetPrefix', "TEXT NOT NULL DEFAULT ''");
+  ensureColumn('branches', 'secondaryBranchCode', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('assets', 'secondaryIpAddress', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('network_nodes', 'secondaryIpAddress', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('network_nodes', 'voipAssetId', 'INTEGER');
@@ -1107,6 +1109,56 @@ export async function initDatabase(): Promise<void> {
       ).run();
     });
     migrateMonitorScannerTx();
+  }
+
+  // One-time v1.6 cleanup: rename asset category 'تجهیزات شبکه' -> 'شبکه'
+  const v16RenameNetworkCatFlag = db
+    .prepare("SELECT value FROM app_meta WHERE key = 'presets_v1_6_rename_network_cat_v1'")
+    .get() as { value: string } | undefined;
+  if (!v16RenameNetworkCatFlag) {
+    const renameNetworkCatTx = db.transaction(() => {
+      db.prepare("UPDATE assets SET category = 'شبکه' WHERE category = 'تجهیزات شبکه'").run();
+
+      // Migrate ASSET_SUBTYPE itemGroup
+      db.prepare(
+        "UPDATE OR IGNORE config_options SET itemGroup = 'شبکه' WHERE category = 'ASSET_SUBTYPE' AND itemGroup = 'تجهیزات شبکه'"
+      ).run();
+      db.prepare(
+        "DELETE FROM config_options WHERE category = 'ASSET_SUBTYPE' AND itemGroup = 'تجهیزات شبکه'"
+      ).run();
+
+      // Migrate BRAND itemGroup ('تجهیزات شبکه' and 'تجهیزات شبکه | <subtype>')
+      db.prepare(
+        "UPDATE OR IGNORE config_options SET itemGroup = 'شبکه' WHERE category = 'BRAND' AND itemGroup = 'تجهیزات شبکه'"
+      ).run();
+      db.prepare("DELETE FROM config_options WHERE category = 'BRAND' AND itemGroup = 'تجهیزات شبکه'").run();
+
+      const legacyNetBrands = db
+        .prepare("SELECT id, itemGroup FROM config_options WHERE category = 'BRAND' AND itemGroup LIKE 'تجهیزات شبکه | %'")
+        .all() as Array<{ id: number; itemGroup: string }>;
+      for (const row of legacyNetBrands) {
+        const nextGroup = 'شبکه | ' + row.itemGroup.slice('تجهیزات شبکه | '.length);
+        const res = db
+          .prepare('UPDATE OR IGNORE config_options SET itemGroup = ? WHERE id = ?')
+          .run(nextGroup, row.id);
+        if (res.changes === 0) {
+          db.prepare('DELETE FROM config_options WHERE id = ?').run(row.id);
+        }
+      }
+
+      // Migrate any stored ASSET_CATEGORY entry
+      db.prepare(
+        "UPDATE OR IGNORE config_options SET optionValue = 'شبکه' WHERE category = 'ASSET_CATEGORY' AND optionValue = 'تجهیزات شبکه'"
+      ).run();
+      db.prepare(
+        "DELETE FROM config_options WHERE category = 'ASSET_CATEGORY' AND optionValue = 'تجهیزات شبکه'"
+      ).run();
+
+      db.prepare(
+        "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_rename_network_cat_v1', '1')"
+      ).run();
+    });
+    renameNetworkCatTx();
   }
 }
 

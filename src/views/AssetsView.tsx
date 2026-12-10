@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   Check,
@@ -16,9 +16,11 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Sparkles,
   Tag,
   Trash2,
   UserCheck,
+  UserPlus,
   UserSearch,
   Wrench,
   X,
@@ -64,9 +66,11 @@ import {
   formatIpDisplay,
   isDhcpIp,
   isNetworkDefaultCategory,
+  isolateLtr,
   isUnlabeledAsset,
   isVoipPhoneCategory,
   normalizeAssetCode,
+  normalizeBranchCode,
   normalizeHostName,
   normalizeLastOctet,
   normalizeSubnetPrefix,
@@ -182,6 +186,7 @@ export function AssetsView({
   const [fullSecondaryIpMode, setFullSecondaryIpMode] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formStep, setFormStep] = useState<1 | 2 | 3 | 4>(1);
+  const tagSuffixInputRef = useRef<HTMLInputElement | null>(null);
 
   const [empPickerTarget, setEmpPickerTarget] = useState<'form' | 'transfer' | null>(null);
 
@@ -391,14 +396,67 @@ export function AssetsView({
     );
   };
 
+  const openAssignNewForm = (asset: Asset) => {
+    const emp = asset.currentEmployeeId ? employeeById.get(asset.currentEmployeeId) : undefined;
+    const empName = (emp?.fullName || asset.currentEmployeeName || '').trim();
+    if (!asset.currentEmployeeId && !empName) {
+      onToast('برای این تجهیز همکار تحویل‌گیرنده‌ای ثبت نشده است.', 'error');
+      return;
+    }
+    setEditingId(null);
+    const draft = emptyAssetForm(branch.branchCode);
+    setForm({
+      ...draft,
+      status: 'فعال - تحویل',
+      currentEmployeeId: emp?.id ?? asset.currentEmployeeId ?? null,
+      currentEmployeeName: empName,
+      currentLocationName: asset.currentLocationName || emp?.defaultLocation || '',
+    });
+    setIpMode(
+      defaultIpModeForAsset(draft.category || 'کامپیوتر', Boolean(secondarySubnetPrefix), draft.computerType || '')
+    );
+    setLastOctet('');
+    setFullIpMode(false);
+    setSecondaryLastOctet('');
+    setFullSecondaryIpMode(false);
+    setFormStep(1);
+    setFormOpen(true);
+    onToast(`فرم ثبت تجهیز جدید با تحویل‌گیرنده «${empName}» آماده شد.`);
+  };
+
+  const handleAutoFillHostName = () => {
+    const emp =
+      (form.currentEmployeeId ? employeeById.get(form.currentEmployeeId) : undefined) ||
+      employees.find((e) => e.fullName.trim() === (form.currentEmployeeName || '').trim());
+    if (!emp) {
+      onToast('ابتدا در مرحله ۴ همکار تحویل‌گیرنده را انتخاب کنید.', 'error');
+      return;
+    }
+    const cleanNationalCode = toEnglishDigits(emp.nationalCode || '').replace(/[^0-9]/g, '');
+    if (!cleanNationalCode) {
+      onToast(`برای «${emp.fullName}» کد ملی ثبت نشده است.`, 'error');
+      return;
+    }
+    const generatedHost = `WS-${cleanNationalCode}`;
+    setForm((prev) => ({ ...prev, hostName: generatedHost }));
+    onToast(`نام سیستم به ${generatedHost} تکمیل شد.`);
+  };
+
   const handleSaveAsset = async (e: React.FormEvent) => {
     e.preventDefault();
     const code = normalizeAssetCode(form.assetCode || '');
     const effectiveHasTag = form.hasAssetTag !== false;
-    if (effectiveHasTag && (!code || code.endsWith('/'))) {
-      setFormStep(1);
-      onToast('کد اموال را کامل وارد کنید یا تیک «فاقد برچسب اموال» را بزنید.', 'error');
-      return;
+    if (effectiveHasTag) {
+      const slashIdx = code.indexOf('/');
+      const invalidStructured =
+        slashIdx >= 0
+          ? code.slice(0, slashIdx).replace(/[^0-9]/g, '').length !== 4 || !code.slice(slashIdx + 1).trim()
+          : !code;
+      if (!code || code.endsWith('/') || invalidStructured) {
+        setFormStep(1);
+        onToast('کد اموال باید شامل پیشوند ۴ رقمی و شماره پس از «/» باشد یا تیک «فاقد برچسب اموال» را بزنید.', 'error');
+        return;
+      }
     }
     if (
       form.status === 'فعال - تحویل' &&
@@ -643,7 +701,8 @@ export function AssetsView({
   const isComputer = currentCategory === 'کامپیوتر';
   const isLaptopTablet = currentCategory === 'تبلت و لپ‌تاپ';
   const isCase = isComputer && form.computerType === 'کیس';
-  const isServer = (isComputer || currentCategory === 'تجهیزات شبکه') && form.computerType === 'سرور';
+  const isServer =
+    (isComputer || currentCategory === 'شبکه' || currentCategory === 'تجهیزات شبکه') && form.computerType === 'سرور';
   const isMonitor = currentCategory === 'مانیتور';
   const isTv =
     (currentCategory === 'نظارتی' || currentCategory === 'صوتی، تصویری و نظارتی') &&
@@ -678,6 +737,7 @@ export function AssetsView({
       (form.computerType === 'سرور' || form.computerType === 'کیس' || form.computerType === 'لپ‌تاپ')) ||
     (currentCategory === 'اسکنر' && form.computerType === 'اسکنر اثر انگشت') ||
     currentCategory === 'تلفن' ||
+    currentCategory === 'شبکه' ||
     currentCategory === 'تجهیزات شبکه' ||
     currentCategory === 'موبایل و تبلت' ||
     currentCategory === 'ذخیره‌ساز' ||
@@ -1072,9 +1132,15 @@ export function AssetsView({
                           },
                           {
                             key: 'duplicate',
-                            label: 'تکثیر سریع تجهیز',
+                            label: 'کپی و ثبت تجهیز',
                             icon: <Copy className="h-3.5 w-3.5" />,
                             onClick: () => openDuplicateForm(asset),
+                          },
+                          {
+                            key: 'assign-new',
+                            label: 'تخصیص و ثبت تجهیز',
+                            icon: <UserPlus className="h-3.5 w-3.5" />,
+                            onClick: () => openAssignNewForm(asset),
                           },
                           {
                             key: 'receipt',
@@ -1309,67 +1375,189 @@ export function AssetsView({
                 {/* STAGE 1: Identification & Category */}
                 {formStep === 1 && (
                   <div className="space-y-6">
-                    {/* Asset Tag + Unlabeled Toggle on One Balanced Row */}
-                    <div>
-                      <label className="mb-2 block text-xs font-bold text-slate-800 dark:text-slate-100">
-                        کد برچسب اموال
-                        {form.hasAssetTag !== false && <span className="mr-1 text-red-600">*</span>}
-                      </label>
-                      <div className="flex flex-wrap items-center gap-3">
-                        {form.hasAssetTag === false ? (
-                          <div className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 text-xs font-medium text-amber-800 sm:w-64 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
-                            {editingId && (form.assetCode || '').toUpperCase().startsWith('NT-') ? (
-                              <>
-                                <span className="truncate">شناسه موقت</span>
-                                <span className="font-code shrink-0 font-bold" dir="ltr">
-                                  {form.assetCode}
-                                </span>
-                              </>
-                            ) : (
-                              <span className="truncate">شناسه NT- خودکار صادر می‌شود</span>
-                            )}
-                          </div>
-                        ) : (
-                          <input
-                            type="text"
-                            dir="ltr"
-                            value={form.assetCode || ''}
-                            onChange={(e) => setForm({ ...form, assetCode: normalizeAssetCode(e.target.value) })}
-                            placeholder={`${branch.branchCode}/1234`}
-                            className="input-field font-code h-10 w-full rounded-lg bg-white px-3.5 text-left text-sm font-bold sm:w-64 dark:bg-slate-950"
-                          />
-                        )}
+                    {/* Asset Tag (4-Digit Prefix + / + Number) + Quick Suggestions + Unlabeled Toggle */}
+                    {(() => {
+                      const rawTag = normalizeAssetCode(form.assetCode || '');
+                      const isTempNt = rawTag.toUpperCase().startsWith('NT-');
+                      const slashIndex = rawTag.indexOf('/');
+                      const tagPrefix = isTempNt
+                        ? ''
+                        : slashIndex >= 0
+                          ? normalizeBranchCode(rawTag.slice(0, slashIndex))
+                          : '';
+                      const tagSuffix = isTempNt
+                        ? ''
+                        : slashIndex >= 0
+                          ? rawTag.slice(slashIndex + 1)
+                          : rawTag;
 
-                        <label
-                          className={`inline-flex h-10 cursor-pointer items-center gap-2.5 rounded-lg border px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                            form.hasAssetTag === false
-                              ? 'border-amber-300 bg-amber-50/80 text-amber-900 dark:border-amber-800 dark:bg-amber-950/35 dark:text-amber-200'
-                              : 'border-slate-200 bg-slate-50/70 text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={form.hasAssetTag === false}
-                            onChange={(e) => {
-                              const isUnlabeled = e.target.checked;
-                              setForm((prev) => {
-                                const prevCode = (prev.assetCode || '').trim();
-                                const nextCode = isUnlabeled
-                                  ? prevCode
-                                  : prevCode.toUpperCase().startsWith('NT-') || !prevCode
-                                    ? branch.branchCode
-                                      ? `${branch.branchCode}/`
-                                      : ''
-                                    : prevCode;
-                                return { ...prev, hasAssetTag: !isUnlabeled, assetCode: nextCode };
-                              });
-                            }}
-                            className="h-4 w-4 rounded accent-amber-600"
-                          />
-                          <span>فاقد برچسب اموال</span>
-                        </label>
-                      </div>
-                    </div>
+                      const updateTagParts = (nextPrefix: string, nextSuffix: string) => {
+                        const cleanPre = normalizeBranchCode(nextPrefix);
+                        const cleanSuf = toEnglishDigits(nextSuffix).replace(/\s+/g, '').replace(/\//g, '');
+                        setForm((prev) => ({ ...prev, assetCode: `${cleanPre}/${cleanSuf}` }));
+                      };
+
+                      const prefixSuggestions: Array<{ code: string; label: string }> = [];
+                      const addSuggestion = (codeRaw: string | undefined, label: string) => {
+                        const clean = normalizeBranchCode(codeRaw || '');
+                        if (clean.length === 4 && !prefixSuggestions.some((s) => s.code === clean)) {
+                          prefixSuggestions.push({ code: clean, label });
+                        }
+                      };
+                      addSuggestion(branch.branchCode, 'شعبه اصلی');
+                      addSuggestion(branch.secondaryBranchCode, 'شعبه ادغامی');
+                      addSuggestion('8670', 'اداره کل');
+
+                      return (
+                        <div className="space-y-2.5">
+                          <label className="block text-xs font-bold text-slate-800 dark:text-slate-100">
+                            کد برچسب اموال
+                            {form.hasAssetTag !== false && <span className="mr-1 text-red-600">*</span>}
+                          </label>
+                          <div className="flex flex-wrap items-center gap-3">
+                            {form.hasAssetTag === false ? (
+                              <div className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 text-xs font-medium text-amber-800 sm:w-64 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
+                                {editingId && (form.assetCode || '').toUpperCase().startsWith('NT-') ? (
+                                  <>
+                                    <span className="truncate">شناسه موقت</span>
+                                    <span className="font-code shrink-0 font-bold" dir="ltr">
+                                      {form.assetCode}
+                                    </span>
+                                  </>
+                                ) : (
+                                  <span className="truncate">شناسه NT- خودکار صادر می‌شود</span>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="flex h-10 w-full items-stretch sm:w-64" dir="ltr">
+                                <input
+                                  type="text"
+                                  dir="ltr"
+                                  inputMode="numeric"
+                                  maxLength={4}
+                                  value={tagPrefix}
+                                  onChange={(e) => {
+                                    const val = toEnglishDigits(e.target.value);
+                                    if (val.includes('/')) {
+                                      const [left, right] = val.split('/', 2);
+                                      updateTagParts(left, right || tagSuffix);
+                                      tagSuffixInputRef.current?.focus();
+                                      return;
+                                    }
+                                    const cleanPre = normalizeBranchCode(val);
+                                    updateTagParts(cleanPre, tagSuffix);
+                                    if (cleanPre.length === 4) {
+                                      tagSuffixInputRef.current?.focus();
+                                    }
+                                  }}
+                                  onPaste={(e) => {
+                                    const pasted = toEnglishDigits(e.clipboardData.getData('text')).trim();
+                                    if (pasted.includes('/')) {
+                                      e.preventDefault();
+                                      const [left, right] = pasted.split('/', 2);
+                                      updateTagParts(left, right || '');
+                                      tagSuffixInputRef.current?.focus();
+                                    }
+                                  }}
+                                  placeholder={branch.branchCode || '6810'}
+                                  aria-label="پیشوند ۴ رقمی کد اموال"
+                                  className="input-field font-code w-[74px] shrink-0 rounded-l-lg rounded-r-none border-r-0 bg-white px-2 text-center text-sm font-bold dark:bg-slate-950"
+                                />
+                                <span className="font-code flex items-center justify-center border-y border-slate-300 bg-slate-100 px-2.5 text-sm font-bold text-slate-500 select-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+                                  /
+                                </span>
+                                <input
+                                  ref={tagSuffixInputRef}
+                                  type="text"
+                                  dir="ltr"
+                                  value={tagSuffix}
+                                  onChange={(e) => {
+                                    const val = toEnglishDigits(e.target.value);
+                                    if (val.includes('/')) {
+                                      const [left, right] = val.split('/', 2);
+                                      updateTagParts(left || tagPrefix, right || '');
+                                      return;
+                                    }
+                                    updateTagParts(tagPrefix, val);
+                                  }}
+                                  onPaste={(e) => {
+                                    const pasted = toEnglishDigits(e.clipboardData.getData('text')).trim();
+                                    if (pasted.includes('/')) {
+                                      e.preventDefault();
+                                      const [left, right] = pasted.split('/', 2);
+                                      updateTagParts(left, right || '');
+                                    }
+                                  }}
+                                  placeholder="0189"
+                                  aria-label="شماره برچسب اموال"
+                                  className="input-field font-code min-w-0 flex-1 rounded-l-none rounded-r-lg border-l-0 bg-white px-3 text-left text-sm font-bold dark:bg-slate-950"
+                                />
+                              </div>
+                            )}
+
+                            <label
+                              className={`inline-flex h-10 cursor-pointer items-center gap-2.5 rounded-lg border px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                                form.hasAssetTag === false
+                                  ? 'border-amber-300 bg-amber-50/80 text-amber-900 dark:border-amber-800 dark:bg-amber-950/35 dark:text-amber-200'
+                                  : 'border-slate-200 bg-slate-50/70 text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={form.hasAssetTag === false}
+                                onChange={(e) => {
+                                  const isUnlabeled = e.target.checked;
+                                  setForm((prev) => {
+                                    const prevCode = (prev.assetCode || '').trim();
+                                    const nextCode = isUnlabeled
+                                      ? prevCode
+                                      : prevCode.toUpperCase().startsWith('NT-') || !prevCode
+                                        ? branch.branchCode
+                                          ? `${branch.branchCode}/`
+                                          : ''
+                                        : prevCode;
+                                    return { ...prev, hasAssetTag: !isUnlabeled, assetCode: nextCode };
+                                  });
+                                }}
+                                className="h-4 w-4 rounded accent-amber-600"
+                              />
+                              <span>فاقد برچسب اموال</span>
+                            </label>
+                          </div>
+
+                          {form.hasAssetTag !== false && prefixSuggestions.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                پیشوند پیشنهادی:
+                              </span>
+                              {prefixSuggestions.map((item) => {
+                                const selected = tagPrefix === item.code;
+                                return (
+                                  <button
+                                    key={item.code}
+                                    type="button"
+                                    onClick={() => {
+                                      updateTagParts(item.code, tagSuffix);
+                                      tagSuffixInputRef.current?.focus();
+                                    }}
+                                    className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                                      selected
+                                        ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
+                                        : 'border-slate-200 bg-slate-50/70 text-slate-600 hover:border-slate-300 hover:bg-slate-100/70 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:bg-slate-800'
+                                    }`}
+                                  >
+                                    <span className="font-code font-bold" dir="ltr">
+                                      {item.code}
+                                    </span>
+                                    <span className="text-[10px] opacity-80">{item.label}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     {/* Asset Status */}
                     <div className="border-t border-slate-100 pt-5 dark:border-slate-800/80">
@@ -1977,23 +2165,33 @@ export function AssetsView({
                               {canHaveHostName && (
                                 <div>
                                   <div className="mb-2 flex h-5 items-center justify-between gap-2">
-                                    <label className="text-xs font-semibold leading-none text-slate-700 dark:text-slate-200">
-                                      نام سیستم در شبکه / دامنه (Hostname — اختیاری)
+                                    <label className="text-xs font-semibold leading-none text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                                      نام کامپیوتر در دامنه
                                     </label>
-                                    {form.hostName && (
+                                    <div className="flex items-center gap-2.5">
                                       <button
                                         type="button"
-                                        onClick={() => {
-                                          const cleanHost = normalizeHostName(form.hostName);
-                                          navigator.clipboard?.writeText(cleanHost);
-                                          onToast(`نام سیستم ${cleanHost} کپی شد.`);
-                                        }}
+                                        onClick={handleAutoFillHostName}
                                         className="inline-flex items-center gap-1 text-[11px] font-semibold leading-none text-[var(--tamin-primary)] hover:underline whitespace-nowrap"
                                       >
-                                        <Copy className="h-3 w-3" />
-                                        کپی
+                                        <Sparkles className="h-3 w-3" />
+                                        تکمیل با کد ملی
                                       </button>
-                                    )}
+                                      {form.hostName && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const cleanHost = normalizeHostName(form.hostName);
+                                            navigator.clipboard?.writeText(cleanHost);
+                                            onToast(`نام سیستم ${cleanHost} کپی شد.`);
+                                          }}
+                                          className="inline-flex items-center gap-1 text-[11px] font-semibold leading-none text-slate-600 hover:text-[var(--tamin-primary)] hover:underline dark:text-slate-300 whitespace-nowrap"
+                                        >
+                                          <Copy className="h-3 w-3" />
+                                          کپی
+                                        </button>
+                                      )}
+                                    </div>
                                   </div>
                                   <input
                                     type="text"
@@ -2780,7 +2978,7 @@ export function AssetsView({
               : []),
             ...(viewingAsset.ramSize ? [{ label: 'حافظه رم', value: viewingAsset.ramSize, mono: true }] : []),
             ...(viewingAsset.storageDetails ? [{ label: 'حافظه ذخیره‌سازی', value: viewingAsset.storageDetails, mono: true }] : []),
-            ...(viewingAsset.screenSize ? [{ label: 'سایز نمایشگر', value: viewingAsset.screenSize, mono: true }] : []),
+            ...(viewingAsset.screenSize ? [{ label: 'سایز نمایشگر', value: isolateLtr(viewingAsset.screenSize), mono: true }] : []),
             ...(viewingAsset.powerRating ? [{ label: 'توان یو‌پی‌اس', value: viewingAsset.powerRating, mono: true }] : []),
             ...(viewingAsset.serialNumber ? [{ label: 'شماره سریال', value: viewingAsset.serialNumber, mono: true }] : []),
             ...(isVoipPhoneCategory(viewingAsset.category, viewingAsset.computerType) && effectiveExt

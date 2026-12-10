@@ -71,7 +71,7 @@ export function getAssetCategoryColor(category?: string | null, computerType?: s
     if (sub.includes('میکروفن')) return 'text-orange-600 dark:text-orange-400';
     return 'text-violet-600 dark:text-violet-400';
   }
-  if (cat === 'تجهیزات شبکه' || cat.includes('شبکه') || cat.includes('سوئیچ') || cat.includes('روتر')) {
+  if (cat === 'شبکه' || cat === 'تجهیزات شبکه' || cat.includes('شبکه') || cat.includes('سوئیچ') || cat.includes('روتر')) {
     return 'text-blue-600 dark:text-blue-400';
   }
   if (cat === 'یو‌پی‌اس' || cat === 'UPS' || cat === 'UPS و برق' || cat.toUpperCase().includes('UPS') || cat.includes('برق')) {
@@ -134,7 +134,7 @@ export const AssetIcon: React.FC<AssetIconProps> = ({
     if (sub.includes('میکروفن')) return <Mic className={combined} />;
     return <Camera className={combined} />;
   }
-  if (cat === 'تجهیزات شبکه' || cat.includes('شبکه') || cat.includes('سوئیچ') || cat.includes('روتر')) {
+  if (cat === 'شبکه' || cat === 'تجهیزات شبکه' || cat.includes('شبکه') || cat.includes('سوئیچ') || cat.includes('روتر')) {
     if (sub === 'سرور') return <Server className={combined} />;
     return <Router className={combined} />;
   }

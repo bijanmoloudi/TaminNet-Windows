@@ -23,6 +23,7 @@ import { api } from './api/client';
 import { DesktopModal } from './components/DesktopModal';
 import { DesktopTour } from './components/DesktopTour';
 import { InitialSetupView } from './components/InitialSetupView';
+import { TruncatedTooltipLayer } from './components/TruncatedTooltipLayer';
 import { ThemeProvider } from './context/ThemeContext';
 import type {
   Asset,
@@ -1098,6 +1099,7 @@ export default function App() {
   return (
     <ThemeProvider>
       <TaminNetShell />
+      <TruncatedTooltipLayer />
     </ThemeProvider>
   );
 }

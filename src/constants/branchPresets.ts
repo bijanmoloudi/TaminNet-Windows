@@ -53,7 +53,7 @@ export const SUBTYPES_BY_CATEGORY: Record<string, readonly string[]> = {
   'موبایل و تبلت': ['تبلت', 'گوشی موبایل'],
   'ذخیره‌ساز': ['هارد اکسترنال', 'فلش مموری', 'دی‌وی‌دی رایتر اکسترنال', 'NAS'],
   'نظارتی': ['دوربین مداربسته', 'NVR', 'تلویزیون', 'وب‌کم', 'میکروفن بی‌سیم'],
-  'تجهیزات شبکه': [
+  'شبکه': [
     'سوئیچ',
     'روتر',
     'مودم',
@@ -63,6 +63,7 @@ export const SUBTYPES_BY_CATEGORY: Record<string, readonly string[]> = {
   ],
   'یو‌پی‌اس': ['آنلاین', 'لاین‌اینترکتیو', 'آفلاین', 'کابینت باتری'],
   // Backward compatibility for legacy records imported from older backups
+  'تجهیزات شبکه': ['سوئیچ', 'روتر', 'مودم', 'VoIP Gateway', 'KVM Switch', 'رک'],
   'تبلت و لپ‌تاپ': ['لپ‌تاپ', 'تبلت'],
   'UPS': ['آنلاین', 'لاین‌اینترکتیو', 'آفلاین', 'کابینت باتری'],
 };
@@ -72,6 +73,7 @@ export function getSubTypesForCategory(category: string): readonly string[] {
   if (category === 'ذخیره‌سازی و درایو اکسترنال') return SUBTYPES_BY_CATEGORY['ذخیره‌ساز'];
   if (category === 'صوتی، تصویری و نظارتی') return SUBTYPES_BY_CATEGORY['نظارتی'];
   if (category === 'تلفن آنالوگ (رومیزی)' || category === 'تلفن VoIP') return SUBTYPES_BY_CATEGORY['تلفن'];
+  if (category === 'تجهیزات شبکه') return SUBTYPES_BY_CATEGORY['شبکه'];
   return SUBTYPES_BY_CATEGORY[category] || [];
 }
 
@@ -128,7 +130,7 @@ export const BRANDS_BY_CATEGORY: Record<string, readonly string[]> = {
     'Shure',
     'DJI',
   ],
-  'تجهیزات شبکه': [
+  'شبکه': [
     'Cisco',
     'HP Aruba',
     'MikroTik',
@@ -187,12 +189,12 @@ export const BRANDS_BY_SUBTYPE: Record<string, readonly string[]> = {
   'نظارتی | تلویزیون': ['LG', 'Samsung', 'GPlus', 'Snowa', 'TCL', 'Sony'],
   'نظارتی | وب‌کم': ['Logitech', 'A4Tech', 'Rapoo', 'Genius', 'Microsoft'],
   'نظارتی | میکروفن بی‌سیم': ['Boya', 'Rode', 'Saramonic', 'Shure', 'DJI'],
-  'تجهیزات شبکه | سوئیچ': ['Cisco', 'HP Aruba', 'MikroTik', 'D-Link', 'TP-Link', 'Ubiquiti'],
-  'تجهیزات شبکه | روتر': ['MikroTik', 'Cisco', 'Ubiquiti', 'TP-Link', 'D-Link'],
-  'تجهیزات شبکه | مودم': ['D-Link', 'TP-Link', 'Huawei', 'UTel', 'Cisco', 'Zyxel'],
-  'تجهیزات شبکه | VoIP Gateway': ['Grandstream', 'NewRock', 'Dinstar', 'Yeastar', 'Cisco', 'Sangoma'],
-  'تجهیزات شبکه | KVM Switch': ['ATEN', 'D-Link', 'TP-Link', 'TRENDnet', 'UGREEN'],
-  'تجهیزات شبکه | رک': ['HPix', 'Kaveh', 'Nexans'],
+  'شبکه | سوئیچ': ['Cisco', 'HP Aruba', 'MikroTik', 'D-Link', 'TP-Link', 'Ubiquiti'],
+  'شبکه | روتر': ['MikroTik', 'Cisco', 'Ubiquiti', 'TP-Link', 'D-Link'],
+  'شبکه | مودم': ['D-Link', 'TP-Link', 'Huawei', 'UTel', 'Cisco', 'Zyxel'],
+  'شبکه | VoIP Gateway': ['Grandstream', 'NewRock', 'Dinstar', 'Yeastar', 'Cisco', 'Sangoma'],
+  'شبکه | KVM Switch': ['ATEN', 'D-Link', 'TP-Link', 'TRENDnet', 'UGREEN'],
+  'شبکه | رک': ['HPix', 'Kaveh', 'Nexans'],
 };
 
 /**
@@ -636,6 +638,7 @@ export function normalizeCategoryKey(category: string): string {
   if (category === 'ذخیره‌سازی و درایو اکسترنال') return 'ذخیره‌ساز';
   if (category === 'صوتی، تصویری و نظارتی') return 'نظارتی';
   if (category === 'تلفن VoIP' || category === 'تلفن آنالوگ (رومیزی)') return 'تلفن';
+  if (category === 'تجهیزات شبکه') return 'شبکه';
   return category;
 }
 
@@ -645,7 +648,7 @@ export function resolveBrandItemGroup(category: string, subType?: string): strin
     category === 'تلفن VoIP' && !subType
       ? 'VoIP'
       : subType;
-  if ((normCat === 'کامپیوتر' || normCat === 'تجهیزات شبکه') && effectiveSub === 'سرور') {
+  if ((normCat === 'کامپیوتر' || normCat === 'شبکه') && effectiveSub === 'سرور') {
     return 'کامپیوتر | سرور';
   }
   if (effectiveSub) {
@@ -661,7 +664,7 @@ export function resolveModelItemGroup(category: string, brand: string, subType?:
     category === 'تلفن VoIP' && !subType
       ? 'VoIP'
       : subType;
-  if ((normCat === 'کامپیوتر' || normCat === 'تجهیزات شبکه') && effectiveSub === 'سرور') {
+  if ((normCat === 'کامپیوتر' || normCat === 'شبکه') && effectiveSub === 'سرور') {
     return `سرور | ${brand}`;
   }
   if (normCat === 'کامپیوتر' && (effectiveSub === 'کیس' || effectiveSub === 'لپ‌تاپ')) {
@@ -672,7 +675,7 @@ export function resolveModelItemGroup(category: string, brand: string, subType?:
   }
   if (
     effectiveSub &&
-    (normCat === 'تجهیزات شبکه' ||
+    (normCat === 'شبکه' ||
       normCat === 'تلفن' ||
       normCat === 'موبایل و تبلت' ||
       normCat === 'ذخیره‌ساز' ||

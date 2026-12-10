@@ -151,7 +151,7 @@ export function supportsHostName(category: string, subType = ''): boolean {
   return (
     category === 'کامپیوتر' ||
     category === 'تبلت و لپ‌تاپ' ||
-    (category === 'تجهیزات شبکه' && subType === 'سرور')
+    ((category === 'شبکه' || category === 'تجهیزات شبکه') && subType === 'سرور')
   );
 }
 
@@ -239,7 +239,7 @@ export function supportsDualIp(category: string, subType = ''): boolean {
   return (
     category === 'کامپیوتر' ||
     category === 'تبلت و لپ‌تاپ' ||
-    (category === 'تجهیزات شبکه' && subType === 'سرور')
+    ((category === 'شبکه' || category === 'تجهیزات شبکه') && subType === 'سرور')
   );
 }
 
@@ -249,6 +249,7 @@ export function isNetworkDefaultCategory(category: string, subType = ''): boolea
     category === 'تبلت و لپ‌تاپ' ||
     category === 'چاپگر' ||
     isVoipPhoneCategory(category, subType) ||
+    category === 'شبکه' ||
     category === 'تجهیزات شبکه' ||
     (category === 'ذخیره‌ساز' && subType === 'NAS') ||
     ((category === 'نظارتی' || category === 'صوتی، تصویری و نظارتی') &&
@@ -275,6 +276,17 @@ export function formatCurrencyRial(amount: number | null | undefined): string {
   return `${toPersianDigits(Math.round(amount).toLocaleString('en-US'))} تومان`;
 }
 
+/**
+ * Wraps an LTR technical token (e.g. `20"`, `Samsung S20H315B Plus`, `1 TB`, `RAM 16 GB`)
+ * with Unicode Left-to-Right Isolate (U+2066..U+2069) so trailing punctuation such as `"`
+ * stays glued to the number/text inside RTL Persian tables and cards.
+ */
+export function isolateLtr(raw?: string | null): string {
+  const clean = (raw || '').trim();
+  if (!clean) return '';
+  return `\u2066${clean}\u2069`;
+}
+
 export function buildAssetDisplayTitle(asset: Pick<
   Asset,
   | 'category'
@@ -291,13 +303,14 @@ export function buildAssetDisplayTitle(asset: Pick<
   if (isCase) {
     const parts = [
       'کیس کامپیوتر',
-      asset.caseName || '',
-      asset.cpuType || '',
+      asset.caseName ? isolateLtr(asset.caseName) : '',
+      asset.cpuType ? isolateLtr(asset.cpuType) : '',
     ].filter(Boolean);
     return parts.join(' | ');
   }
   const isServer =
-    (asset.category === 'کامپیوتر' || asset.category === 'تجهیزات شبکه') && asset.computerType === 'سرور';
+    (asset.category === 'کامپیوتر' || asset.category === 'شبکه' || asset.category === 'تجهیزات شبکه') &&
+    asset.computerType === 'سرور';
   const selfDescriptiveSubTypes = new Set([
     'هارد اکسترنال',
     'فلش مموری',
@@ -327,11 +340,11 @@ export function buildAssetDisplayTitle(asset: Pick<
     ((asset.category === 'نظارتی' || asset.category === 'صوتی، تصویری و نظارتی') && asset.computerType === 'NVR');
   const parts = [
     typeLabel,
-    brandModel,
-    isServer && !brandModel && asset.cpuType ? asset.cpuType : '',
-    (asset.category === 'مانیتور' || isTv) && asset.screenSize ? asset.screenSize : '',
-    isExternalStorage && asset.storageDetails ? asset.storageDetails : '',
-    (asset.category === 'UPS' || asset.category === 'یو‌پی‌اس') && asset.powerRating ? asset.powerRating : '',
+    brandModel ? isolateLtr(brandModel) : '',
+    isServer && !brandModel && asset.cpuType ? isolateLtr(asset.cpuType) : '',
+    (asset.category === 'مانیتور' || isTv) && asset.screenSize ? isolateLtr(asset.screenSize) : '',
+    isExternalStorage && asset.storageDetails ? isolateLtr(asset.storageDetails) : '',
+    (asset.category === 'UPS' || asset.category === 'یو‌پی‌اس') && asset.powerRating ? isolateLtr(asset.powerRating) : '',
   ].filter(Boolean);
   return parts.join(' | ');
 }
@@ -343,33 +356,36 @@ export function buildAssetDisplayTitle(asset: Pick<
 export function buildAssetSpecSummary(asset: Asset): string {
   const isComputer = asset.category === 'کامپیوتر';
   const isCase = isComputer && asset.computerType === 'کیس';
-  const isServer = (isComputer || asset.category === 'تجهیزات شبکه') && asset.computerType === 'سرور';
+  const isServer = (isComputer || asset.category === 'شبکه' || asset.category === 'تجهیزات شبکه') && asset.computerType === 'سرور';
   if (isComputer || asset.category === 'تبلت و لپ‌تاپ' || isServer) {
     // For Case, title already contains caseName + cpuType; for others, title already contains brand + model.
     const cpuPart = isCase
       ? (asset.cpuSeries || '').trim()
       : [asset.cpuType, asset.cpuSeries].filter(Boolean).join(' ').trim();
     const parts = [
-      cpuPart,
-      asset.ramSize ? `RAM ${asset.ramSize}` : '',
-      asset.storageDetails ? asset.storageDetails : '',
-      asset.motherboard ? `مادربورد ${asset.motherboard}` : '',
-      asset.serialNumber ? `سریال ${asset.serialNumber}` : '',
+      cpuPart ? isolateLtr(cpuPart) : '',
+      asset.ramSize ? isolateLtr(`RAM ${asset.ramSize}`) : '',
+      asset.storageDetails ? isolateLtr(asset.storageDetails) : '',
+      asset.motherboard ? `مادربورد ${isolateLtr(asset.motherboard)}` : '',
+      asset.serialNumber ? `سریال ${isolateLtr(asset.serialNumber)}` : '',
     ].filter(Boolean);
     return parts.join(' | ');
   }
   if (asset.serialNumber) {
-    return `سریال ${asset.serialNumber}`;
+    return `سریال ${isolateLtr(asset.serialNumber)}`;
   }
   return '';
 }
 
 export function sanitizeAssetByCategory<T extends Partial<Asset>>(input: T): T {
   const out = { ...input };
+  if (out.category === 'تجهیزات شبکه') {
+    out.category = 'شبکه';
+  }
   const category = out.category || '';
   const isComputer = category === 'کامپیوتر';
   const isCase = isComputer && out.computerType === 'کیس';
-  const isServer = (isComputer || category === 'تجهیزات شبکه') && out.computerType === 'سرور';
+  const isServer = (isComputer || category === 'شبکه') && out.computerType === 'سرور';
   const isUps = category === 'UPS' || category === 'یو‌پی‌اس';
 
   if (out.assetCode !== undefined) {

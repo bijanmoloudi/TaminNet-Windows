@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Plus, X } from 'lucide-react';
 
 interface ComboInputProps {
@@ -15,10 +16,19 @@ interface ComboInputProps {
 
 const HAS_PERSIAN_RE = /[\u0600-\u06FF]/;
 
+interface MenuPosition {
+  left: number;
+  width: number;
+  top?: number;
+  bottom?: number;
+  maxHeight: number;
+  openUpward: boolean;
+}
+
 /**
  * Editable Windows-style Combobox for desktop forms:
- * Allows browsing/filtering predefined options AND typing/saving custom values to SQLite.
- * Automatically preserves crisp Persian typography for RTL placeholders even in LTR code fields.
+ * Renders its popup via a viewport-aware portal (`position: fixed`) so options are NEVER
+ * clipped by modal scroll containers or sticky footers, and flips upward automatically when near the bottom.
  */
 export function ComboInput({
   value,
@@ -35,8 +45,10 @@ export function ComboInput({
   const [isFiltering, setIsFiltering] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState(0);
   const [savingNew, setSavingNew] = useState(false);
+  const [menuPos, setMenuPos] = useState<MenuPosition | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
 
   const uniqueOptions = useMemo(() => {
     const seen = new Set<string>();
@@ -65,17 +77,65 @@ export function ComboInput({
     return !uniqueOptions.some((o) => o.toLowerCase() === clean.toLowerCase());
   }, [uniqueOptions, value]);
 
+  const updateMenuPosition = useCallback(() => {
+    const anchor = containerRef.current;
+    if (!anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    const viewportH = window.innerHeight;
+    const viewportW = window.innerWidth;
+    const gap = 4;
+    const margin = 12;
+
+    const spaceBelow = Math.max(0, viewportH - rect.bottom - margin);
+    const spaceAbove = Math.max(0, rect.top - margin);
+    const desiredHeight = 250;
+    const openUpward = spaceBelow < 180 && spaceAbove > spaceBelow;
+    const maxHeight = Math.max(120, Math.min(desiredHeight, openUpward ? spaceAbove : spaceBelow));
+
+    const width = Math.min(rect.width, viewportW - margin * 2);
+    const left = Math.max(margin, Math.min(rect.left, viewportW - width - margin));
+
+    setMenuPos({
+      left,
+      width,
+      maxHeight,
+      openUpward,
+      ...(openUpward
+        ? { bottom: viewportH - rect.top + gap }
+        : { top: rect.bottom + gap }),
+    });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setMenuPos(null);
+      return;
+    }
+    updateMenuPosition();
+  }, [open, updateMenuPosition, filtered.length]);
+
   useEffect(() => {
     if (!open) return;
     const handleOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const insideTrigger = containerRef.current?.contains(target);
+      const insideMenu = dropdownRef.current?.contains(target);
+      if (!insideTrigger && !insideMenu) {
         setOpen(false);
         setIsFiltering(false);
       }
     };
+    const handleReposition = () => updateMenuPosition();
+
     document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
-  }, [open]);
+    window.addEventListener('resize', handleReposition);
+    window.addEventListener('scroll', handleReposition, true);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('scroll', handleReposition, true);
+    };
+  }, [open, updateMenuPosition]);
 
   useEffect(() => {
     if (open) {
@@ -144,6 +204,75 @@ export function ComboInput({
   const placeholderIsPersian = !hasValue && HAS_PERSIAN_RE.test(placeholder);
   const useLtrInput = ltr && !valueIsPersian && !placeholderIsPersian;
 
+  const portalMenu =
+    open && menuPos && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            ref={dropdownRef}
+            style={{
+              position: 'fixed',
+              left: menuPos.left,
+              width: menuPos.width,
+              maxHeight: menuPos.maxHeight,
+              ...(menuPos.openUpward ? { bottom: menuPos.bottom } : { top: menuPos.top }),
+              zIndex: 9999,
+            }}
+            className="surface-dialog overflow-y-auto rounded-lg border border-slate-200/90 py-1 shadow-xl dark:border-slate-700"
+          >
+            {filtered.length > 0 ? (
+              filtered.map((opt, idx) => {
+                const selected = opt.toLowerCase() === value.trim().toLowerCase();
+                const highlighted = idx === highlightIndex;
+                const optIsLtr = ltr && !HAS_PERSIAN_RE.test(opt);
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      selectValue(opt);
+                    }}
+                    onMouseEnter={() => setHighlightIndex(idx)}
+                    className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-xs transition-colors ${
+                      optIsLtr ? 'font-code text-left' : 'font-persian text-right'
+                    } ${
+                      highlighted
+                        ? 'bg-[var(--tamin-primary-soft)] font-semibold text-[var(--tamin-primary)]'
+                        : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800/70'
+                    }`}
+                  >
+                    <span className="truncate">{opt}</span>
+                    {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[var(--tamin-primary)]" />}
+                  </button>
+                );
+              })
+            ) : (
+              !isCustomNewValue && (
+                <div className="px-3 py-2.5 text-xs text-slate-500 dark:text-slate-400">{emptyText}</div>
+              )
+            )}
+
+            {isCustomNewValue && (
+              <button
+                type="button"
+                disabled={savingNew}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  void commitNewOption();
+                }}
+                className="flex w-full items-center gap-2 border-t border-slate-100 bg-slate-50/70 px-3 py-2 text-right text-xs font-semibold text-[var(--tamin-primary)] hover:bg-[var(--tamin-primary-soft)] dark:border-slate-800 dark:bg-slate-900/50"
+              >
+                <Plus className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">
+                  {savingNew ? 'در حال ذخیره...' : `ثبت و ذخیره مقدار جدید: ${value.trim()}`}
+                </span>
+              </button>
+            )}
+          </div>,
+          document.body
+        )
+      : null;
+
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <div className="relative flex items-center">
@@ -169,9 +298,7 @@ export function ComboInput({
           }}
           onKeyDown={handleKeyDown}
           className={`input-field h-[38px] w-full rounded-lg text-sm ${
-            useLtrInput
-              ? 'font-code pl-14 pr-3 text-left'
-              : 'font-persian pl-14 pr-3 text-right'
+            useLtrInput ? 'font-code pl-14 pr-3 text-left' : 'font-persian pl-14 pr-3 text-right'
           }`}
         />
 
@@ -209,59 +336,7 @@ export function ComboInput({
         </div>
       </div>
 
-      {open && (
-        <div className="surface-dialog absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-lg py-1">
-          {filtered.length > 0 ? (
-            filtered.map((opt, idx) => {
-              const selected = opt.toLowerCase() === value.trim().toLowerCase();
-              const highlighted = idx === highlightIndex;
-              const optIsLtr = ltr && !HAS_PERSIAN_RE.test(opt);
-              return (
-                <button
-                  key={opt}
-                  type="button"
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    selectValue(opt);
-                  }}
-                  onMouseEnter={() => setHighlightIndex(idx)}
-                  className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-xs transition-colors ${
-                    optIsLtr ? 'font-code text-left' : 'font-persian text-right'
-                  } ${
-                    highlighted
-                      ? 'bg-[var(--tamin-primary-soft)] font-semibold text-[var(--tamin-primary)]'
-                      : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800/70'
-                  }`}
-                >
-                  <span className="truncate">{opt}</span>
-                  {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[var(--tamin-primary)]" />}
-                </button>
-              );
-            })
-          ) : (
-            !isCustomNewValue && (
-              <div className="px-3 py-2.5 text-xs text-slate-500 dark:text-slate-400">{emptyText}</div>
-            )
-          )}
-
-          {isCustomNewValue && (
-            <button
-              type="button"
-              disabled={savingNew}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                void commitNewOption();
-              }}
-              className="flex w-full items-center gap-2 border-t border-slate-100 bg-slate-50/70 px-3 py-2 text-right text-xs font-semibold text-[var(--tamin-primary)] hover:bg-[var(--tamin-primary-soft)] dark:border-slate-800 dark:bg-slate-900/50"
-            >
-              <Plus className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">
-                {savingNew ? 'در حال ذخیره...' : `ثبت و ذخیره مقدار جدید: ${value.trim()}`}
-              </span>
-            </button>
-          )}
-        </div>
-      )}
+      {portalMenu}
     </div>
   );
 }

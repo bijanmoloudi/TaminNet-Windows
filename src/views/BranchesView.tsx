@@ -45,6 +45,7 @@ export function BranchesView({
     subnetPrefix: activeBranch.subnetPrefix,
     isMergedBranch: Boolean((activeBranch.secondarySubnetPrefix || '').trim()),
     secondarySubnetPrefix: activeBranch.secondarySubnetPrefix || '',
+    secondaryBranchCode: activeBranch.secondaryBranchCode || '',
   });
 
   useEffect(() => {
@@ -59,6 +60,7 @@ export function BranchesView({
       subnetPrefix: activeBranch.subnetPrefix,
       isMergedBranch: Boolean(sec),
       secondarySubnetPrefix: sec,
+      secondaryBranchCode: (activeBranch.secondaryBranchCode || '').trim(),
     });
   }, [activeBranch]);
 
@@ -75,6 +77,7 @@ export function BranchesView({
     subnetPrefix: '172.31.',
     isMergedBranch: false,
     secondarySubnetPrefix: '',
+    secondaryBranchCode: '',
     seedStandardLocations: true,
   });
 
@@ -89,8 +92,13 @@ export function BranchesView({
       return;
     }
     const cleanSecondary = activeForm.isMergedBranch ? normalizeSubnetPrefix(activeForm.secondarySubnetPrefix) : '';
+    const cleanSecondaryCode = activeForm.isMergedBranch ? normalizeBranchCode(activeForm.secondaryBranchCode) : '';
     if (activeForm.isMergedBranch && !cleanSecondary) {
       onToast('وارد کردن رنج IP شعبه ادغامی الزامی است.', 'error');
+      return;
+    }
+    if (activeForm.isMergedBranch && cleanSecondaryCode.length !== 4) {
+      onToast('کد شعبه ادغامی باید دقیقاً ۴ رقم عددی باشد.', 'error');
       return;
     }
     setSaving(true);
@@ -104,6 +112,7 @@ export function BranchesView({
         itOfficerName: activeForm.itOfficerName,
         subnetPrefix: normalizeSubnetPrefix(activeForm.subnetPrefix),
         secondarySubnetPrefix: cleanSecondary,
+        secondaryBranchCode: cleanSecondaryCode,
       });
       onToast('مشخصات شعبه فعال ذخیره شد.');
       await onRefreshAll();
@@ -126,6 +135,7 @@ export function BranchesView({
       subnetPrefix: '172.31.',
       isMergedBranch: false,
       secondarySubnetPrefix: '',
+      secondaryBranchCode: '',
       seedStandardLocations: true,
     });
     setModalOpen(true);
@@ -144,6 +154,7 @@ export function BranchesView({
       subnetPrefix: b.subnetPrefix,
       isMergedBranch: Boolean(sec),
       secondarySubnetPrefix: sec,
+      secondaryBranchCode: (b.secondaryBranchCode || '').trim(),
       seedStandardLocations: true,
     });
     setModalOpen(true);
@@ -157,8 +168,13 @@ export function BranchesView({
       return;
     }
     const cleanSecondary = modalForm.isMergedBranch ? normalizeSubnetPrefix(modalForm.secondarySubnetPrefix) : '';
+    const cleanSecondaryCode = modalForm.isMergedBranch ? normalizeBranchCode(modalForm.secondaryBranchCode) : '';
     if (modalForm.isMergedBranch && !cleanSecondary) {
       onToast('وارد کردن رنج IP شعبه ادغامی الزامی است.', 'error');
+      return;
+    }
+    if (modalForm.isMergedBranch && cleanSecondaryCode.length !== 4) {
+      onToast('کد شعبه ادغامی باید دقیقاً ۴ رقم عددی باشد.', 'error');
       return;
     }
     setSaving(true);
@@ -172,6 +188,7 @@ export function BranchesView({
         itOfficerName: modalForm.itOfficerName,
         subnetPrefix: normalizeSubnetPrefix(modalForm.subnetPrefix),
         secondarySubnetPrefix: cleanSecondary,
+        secondaryBranchCode: cleanSecondaryCode,
       };
       if (editingBranch) {
         await api.updateBranch(editingBranch.id, payload);
@@ -342,18 +359,36 @@ export function BranchesView({
             </label>
 
             {activeForm.isMergedBranch && (
-              <div className="flex flex-wrap items-center gap-2.5 sm:min-w-[280px]">
-                <label className="text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                  رنج IP شعبه ادغامی
-                </label>
-                <div className="w-48">
-                  <ComboInput
-                    value={activeForm.secondarySubnetPrefix}
-                    onChange={(val) => setActiveForm({ ...activeForm, secondarySubnetPrefix: val })}
-                    options={IP_PREFIX_PRESETS}
-                    placeholder="172.31.14."
-                    ltr
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                    کد ۴ رقمی شعبه ادغامی <span className="text-red-600">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    maxLength={4}
+                    value={activeForm.secondaryBranchCode}
+                    onChange={(e) =>
+                      setActiveForm({ ...activeForm, secondaryBranchCode: normalizeBranchCode(e.target.value) })
+                    }
+                    placeholder="6814"
+                    className="input-field font-code h-[38px] w-28 rounded-lg px-3 text-center text-sm font-bold"
                   />
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                    رنج IP شعبه ادغامی <span className="text-red-600">*</span>
+                  </label>
+                  <div className="w-48">
+                    <ComboInput
+                      value={activeForm.secondarySubnetPrefix}
+                      onChange={(val) => setActiveForm({ ...activeForm, secondarySubnetPrefix: val })}
+                      options={IP_PREFIX_PRESETS}
+                      placeholder="172.31.14."
+                      ltr
+                    />
+                  </div>
                 </div>
               </div>
             )}
@@ -396,6 +431,7 @@ export function BranchesView({
                     <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       {[
                         `کد ${toPersianDigits(b.branchCode)}`,
+                        b.secondaryBranchCode ? `ادغامی ${toPersianDigits(b.secondaryBranchCode)}` : '',
                         (isActive ? resolveBranchItOfficer(b.itOfficerName, employees) : b.itOfficerName)
                           ? `مسئول IT: ${isActive ? resolveBranchItOfficer(b.itOfficerName, employees) : b.itOfficerName}`
                           : '',
@@ -580,17 +616,35 @@ export function BranchesView({
               </label>
             </div>
             {modalForm.isMergedBranch && (
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-200">
-                  رنج IP شعبه ادغامی
-                </label>
-                <ComboInput
-                  value={modalForm.secondarySubnetPrefix}
-                  onChange={(val) => setModalForm({ ...modalForm, secondarySubnetPrefix: val })}
-                  options={IP_PREFIX_PRESETS}
-                  placeholder="172.31.14."
-                  ltr
-                />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-200">
+                    کد ۴ رقمی شعبه ادغامی <span className="text-red-600">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    maxLength={4}
+                    value={modalForm.secondaryBranchCode}
+                    onChange={(e) =>
+                      setModalForm({ ...modalForm, secondaryBranchCode: normalizeBranchCode(e.target.value) })
+                    }
+                    placeholder="6814"
+                    className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-200">
+                    رنج IP شعبه ادغامی <span className="text-red-600">*</span>
+                  </label>
+                  <ComboInput
+                    value={modalForm.secondarySubnetPrefix}
+                    onChange={(val) => setModalForm({ ...modalForm, secondarySubnetPrefix: val })}
+                    options={IP_PREFIX_PRESETS}
+                    placeholder="172.31.14."
+                    ltr
+                  />
+                </div>
               </div>
             )}
           </div>

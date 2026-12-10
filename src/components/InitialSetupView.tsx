@@ -19,6 +19,7 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
   const [subnetPrefix, setSubnetPrefix] = useState('172.31.');
   const [isMergedBranch, setIsMergedBranch] = useState(false);
   const [secondarySubnetPrefix, setSecondarySubnetPrefix] = useState('');
+  const [secondaryBranchCode, setSecondaryBranchCode] = useState('');
   const [seedStandardLocations, setSeedStandardLocations] = useState(true);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -37,8 +38,13 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
       return;
     }
     const cleanSecondary = isMergedBranch ? normalizeSubnetPrefix(secondarySubnetPrefix) : '';
+    const cleanSecondaryCode = isMergedBranch ? normalizeBranchCode(secondaryBranchCode) : '';
     if (isMergedBranch && !cleanSecondary) {
       setError('وارد کردن رنج IP شعبه ادغامی الزامی است.');
+      return;
+    }
+    if (isMergedBranch && cleanSecondaryCode.length !== 4) {
+      setError('کد شعبه ادغامی باید دقیقاً ۴ رقم عددی باشد.');
       return;
     }
     setSaving(true);
@@ -52,6 +58,7 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
         itOfficerName: '',
         subnetPrefix: normalizeSubnetPrefix(subnetPrefix),
         secondarySubnetPrefix: cleanSecondary,
+        secondaryBranchCode: cleanSecondaryCode,
         seedStandardLocations,
       });
       onBranchCreated(created);
@@ -210,17 +217,33 @@ export function InitialSetupView({ onBranchCreated, onSyncImported }: InitialSet
               </label>
 
               {isMergedBranch && (
-                <div className="min-w-[220px] flex-1 sm:max-w-xs">
-                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">
-                    رنج IP شعبه ادغامی
-                  </label>
-                  <ComboInput
-                    value={secondarySubnetPrefix}
-                    onChange={setSecondarySubnetPrefix}
-                    options={IP_PREFIX_PRESETS}
-                    placeholder="172.31.14."
-                    ltr
-                  />
+                <div className="grid w-full grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">
+                      کد ۴ رقمی شعبه ادغامی <span className="text-red-600">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      maxLength={4}
+                      value={secondaryBranchCode}
+                      onChange={(e) => setSecondaryBranchCode(normalizeBranchCode(e.target.value))}
+                      placeholder="6814"
+                      className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">
+                      رنج IP شعبه ادغامی <span className="text-red-600">*</span>
+                    </label>
+                    <ComboInput
+                      value={secondarySubnetPrefix}
+                      onChange={setSecondarySubnetPrefix}
+                      options={IP_PREFIX_PRESETS}
+                      placeholder="172.31.14."
+                      ltr
+                    />
+                  </div>
                 </div>
               )}
             </div>
