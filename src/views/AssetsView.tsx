@@ -46,6 +46,7 @@ import {
   ASSET_STATUSES,
   type Asset,
   type AssetTransfer,
+  type AssetTransferPayload,
   type Branch,
   type ConfigOption,
   type Employee,
@@ -53,9 +54,11 @@ import {
   type MaintenanceLog,
   type MaintenanceTicket,
   type NetworkNode,
+  type TransferNodeAction,
 } from '../types/taminnet';
 import {
   buildAssetDisplayTitle,
+  buildAssetShortModelTitle,
   buildAssetSpecSummary,
   composeDhcpIp,
   composeIpAddress,
@@ -115,7 +118,7 @@ const emptyAssetForm = (branchCode: string): Partial<Asset> => ({
   secondaryIpAddress: '',
   macAddress: '',
   voipExtension: '',
-  isNetworkEnabled: 1,
+  isNetworkEnabled: 0,
   hasAssetTag: true,
   status: 'موجود در انبار',
   currentEmployeeId: null,
@@ -198,6 +201,14 @@ export function AssetsView({
     transferReason: 'تخصیص به همکار',
     documentNumber: '',
     status: 'فعال - تحویل',
+    nodeAction: 'KEEP' as TransferNodeAction,
+    newNetworkNode: '',
+    ipMode: 'STATIC' as 'DHCP' | 'STATIC',
+    ipAddress: '',
+    secondaryIpAddress: '',
+    hostName: '',
+    voipExtension: '',
+    clearNetworkOnStorage: true,
   });
 
   const [historyAsset, setHistoryAsset] = useState<Asset | null>(null);
@@ -408,6 +419,7 @@ export function AssetsView({
     setForm({
       ...draft,
       status: 'فعال - تحویل',
+      isNetworkEnabled: isNetworkDefaultCategory(draft.category || 'کامپیوتر', draft.computerType || '') ? 1 : 0,
       currentEmployeeId: emp?.id ?? asset.currentEmployeeId ?? null,
       currentEmployeeName: empName,
       currentLocationName: asset.currentLocationName || emp?.defaultLocation || '',
@@ -467,16 +479,13 @@ export function AssetsView({
       onToast('برای وضعیت «فعال - تحویل»، انتخاب همکار تحویل‌گیرنده الزامی است.', 'error');
       return;
     }
-    const targetNodeCode = form.isNetworkEnabled ? (form.networkNode || '').trim().toUpperCase() : '';
+    const isStorageOrScrap = form.status === 'موجود در انبار' || form.status === 'اسقاطی';
+    const effectiveIsNetworkEnabled = isStorageOrScrap ? 0 : form.isNetworkEnabled ? 1 : 0;
+    const targetNodeCode = effectiveIsNetworkEnabled ? (form.networkNode || '').trim().toUpperCase() : '';
     if (targetNodeCode) {
       if (!form.currentEmployeeId && !(form.currentEmployeeName || '').trim()) {
         setFormStep(4);
         onToast('تجهیزی که به نود شبکه متصل است حتماً باید دارای همکار تحویل‌گیرنده باشد.', 'error');
-        return;
-      }
-      if (form.status === 'موجود در انبار' || form.status === 'اسقاطی') {
-        setFormStep(1);
-        onToast('تجهیز موجود در انبار یا اسقاطی نمی‌تواند به نود شبکه متصل باشد.', 'error');
         return;
       }
     }
@@ -485,31 +494,33 @@ export function AssetsView({
     try {
       const cat = form.category || 'کامپیوتر';
       const sub = form.computerType || '';
-      const isDhcp = Boolean(form.isNetworkEnabled) && ipMode === 'DHCP';
+      const isDhcp = Boolean(effectiveIsNetworkEnabled) && ipMode === 'DHCP';
       const enteredIp = fullIpMode
         ? extractDhcpOptionalIp(form.ipAddress || '')
         : composeIpAddress(subnetPrefix, lastOctet);
-      const ipAddress = !form.isNetworkEnabled
+      const ipAddress = !effectiveIsNetworkEnabled
         ? ''
         : isDhcp
         ? composeDhcpIp(enteredIp)
         : enteredIp;
-      const canHaveDualIp = Boolean(form.isNetworkEnabled) && !isDhcp && supportsDualIp(cat, sub);
+      const canHaveDualIp = Boolean(effectiveIsNetworkEnabled) && !isDhcp && supportsDualIp(cat, sub);
       const secondaryIpAddress = canHaveDualIp
         ? fullSecondaryIpMode || !secondarySubnetPrefix
           ? toEnglishDigits(form.secondaryIpAddress || '').trim()
           : composeIpAddress(secondarySubnetPrefix, secondaryLastOctet)
         : '';
-      const hostName = supportsHostName(cat, sub) ? normalizeHostName(form.hostName) : '';
+      const hostName =
+        effectiveIsNetworkEnabled && supportsHostName(cat, sub) ? normalizeHostName(form.hostName) : '';
 
       const payload: Partial<Asset> = {
         ...form,
+        isNetworkEnabled: effectiveIsNetworkEnabled,
         hasAssetTag: effectiveHasTag,
         assetCode: effectiveHasTag ? code : editingId && code.toUpperCase().startsWith('NT-') ? code : '',
         hostName,
         ipAddress,
         secondaryIpAddress,
-        networkNode: form.isNetworkEnabled ? (form.networkNode || '').trim().toUpperCase() : '',
+        networkNode: effectiveIsNetworkEnabled ? (form.networkNode || '').trim().toUpperCase() : '',
       };
       if (editingId) {
         await api.updateAsset(editingId, payload);
@@ -531,7 +542,26 @@ export function AssetsView({
     }
   };
 
+  const TRANSFER_STATUSES = ['فعال - تحویل', 'موجود در انبار', 'اسقاطی'] as const;
+  const TRANSFER_REASONS_BY_STATUS: Record<string, readonly string[]> = {
+    'فعال - تحویل': ['تخصیص به همکار', 'جابجایی بین واحدها', 'جایگزینی تجهیز معیوب', 'تخصیص اولیه'],
+    'موجود در انبار': [
+      'عودت به انبار فناوری اطلاعات',
+      'تحویل موقت به انبار',
+      'آزادسازی پس از انتقال یا بازنشستگی همکار',
+    ],
+    'اسقاطی': ['ارسال به انبار راکد و اسقاط', 'خارج از رده و غیرقابل تعمیر'],
+  };
+
   const openTransferModal = (asset: Asset) => {
+    const dhcp = isDhcpIp(asset.ipAddress);
+    const defaultIpMode = asset.ipAddress
+      ? dhcp
+        ? 'DHCP'
+        : 'STATIC'
+      : defaultIpModeForAsset(asset.category, Boolean(secondarySubnetPrefix), asset.computerType);
+    const resolvedIp = dhcp ? extractDhcpOptionalIp(asset.ipAddress) : asset.ipAddress || '';
+    const initialStatus = 'فعال - تحویل';
     setTransferAsset(asset);
     setTransferForm({
       toEmployeeId: asset.currentEmployeeId,
@@ -539,17 +569,99 @@ export function AssetsView({
       toLocation: asset.currentLocationName,
       transferReason: asset.currentEmployeeName ? 'جابجایی بین واحدها' : 'تخصیص به همکار',
       documentNumber: '',
-      status: asset.currentEmployeeName ? asset.status : 'فعال - تحویل',
+      status: initialStatus,
+      nodeAction: asset.networkNode ? 'KEEP' : 'RELEASE',
+      newNetworkNode: '',
+      ipMode: defaultIpMode,
+      ipAddress: resolvedIp,
+      secondaryIpAddress: asset.secondaryIpAddress || '',
+      hostName: asset.hostName || '',
+      voipExtension: resolveAssetVoipExt(asset),
+      clearNetworkOnStorage: true,
     });
   };
+
+  const transferSelectableNodes = useMemo(() => {
+    if (!transferAsset) return [];
+    const assetIsVoip = isVoipPhoneCategory(transferAsset.category, transferAsset.computerType);
+    return nodes
+      .filter((n) => {
+        if (transferAsset.networkNode && n.nodeCode.toLowerCase() === transferAsset.networkNode.toLowerCase()) {
+          return false;
+        }
+        const isFreeOrReserved = !n.connectedAssetId && (n.status === 'idle' || n.status === 'reserved');
+        if (isFreeOrReserved) return true;
+        if (assetIsVoip && n.connectedAssetId) {
+          const hostAsset = assets.find((a) => a.id === n.connectedAssetId);
+          if (
+            hostAsset &&
+            supportsVoipPassThrough(hostAsset.category) &&
+            (!n.voipAssetId || n.voipAssetId === transferAsset.id)
+          ) {
+            return true;
+          }
+        }
+        return false;
+      })
+      .sort((a, b) => a.nodeCode.localeCompare(b.nodeCode, 'en', { numeric: true }));
+  }, [transferAsset, nodes, assets]);
 
   const handleConfirmTransfer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!transferAsset) return;
+    const isStorageDest = transferForm.status === 'موجود در انبار' || transferForm.status === 'اسقاطی';
+    const isNetworked = transferAsset.isNetworkEnabled === 1;
+
+    if (isNetworked && !isStorageDest && transferForm.nodeAction === 'MOVE' && !transferForm.newNetworkNode.trim()) {
+      onToast('برای انتقال به نود جدید، انتخاب شماره نود شبکه الزامی است.', 'error');
+      return;
+    }
+
+    const composedIp =
+      transferForm.ipMode === 'DHCP'
+        ? composeDhcpIp(toEnglishDigits(transferForm.ipAddress).trim())
+        : toEnglishDigits(transferForm.ipAddress).trim();
+
+    const payload: AssetTransferPayload = {
+      toEmployeeId: isStorageDest ? null : transferForm.toEmployeeId,
+      toEmployeeName: isStorageDest ? '' : transferForm.toEmployeeName,
+      toLocation: transferForm.toLocation,
+      transferReason: transferForm.transferReason,
+      documentNumber: transferForm.documentNumber,
+      status: transferForm.status,
+      ...(isNetworked
+        ? {
+            updateNetworkFields: true,
+            nodeAction: isStorageDest ? 'RELEASE' : transferForm.nodeAction,
+            newNetworkNode: !isStorageDest && transferForm.nodeAction === 'MOVE' ? transferForm.newNetworkNode : '',
+            ipAddress: isStorageDest && transferForm.clearNetworkOnStorage ? '' : composedIp,
+            secondaryIpAddress:
+              isStorageDest && transferForm.clearNetworkOnStorage
+                ? ''
+                : supportsDualIp(transferAsset.category, transferAsset.computerType)
+                ? toEnglishDigits(transferForm.secondaryIpAddress).trim()
+                : transferAsset.secondaryIpAddress || '',
+            hostName:
+              isStorageDest && transferForm.clearNetworkOnStorage
+                ? ''
+                : supportsHostName(transferAsset.category, transferAsset.computerType)
+                ? normalizeHostName(transferForm.hostName)
+                : transferAsset.hostName || '',
+            voipExtension:
+              isStorageDest && transferForm.clearNetworkOnStorage
+                ? ''
+                : isVoipPhoneCategory(transferAsset.category, transferAsset.computerType)
+                ? toEnglishDigits(transferForm.voipExtension).trim()
+                : transferAsset.voipExtension || '',
+            clearNetworkCredentials: isStorageDest ? transferForm.clearNetworkOnStorage : false,
+          }
+        : {}),
+    };
+
     setSaving(true);
     try {
-      await api.transferAsset(transferAsset.id, transferForm);
-      onToast('انتقال تجهیز ثبت و در تاریخچه ذخیره شد.');
+      await api.transferAsset(transferAsset.id, payload);
+      onToast('انتقال تجهیز و تنظیمات شبکه با موفقیت ثبت شد.');
       setTransferAsset(null);
       await onRefresh();
     } catch (err) {
@@ -811,7 +923,7 @@ export function AssetsView({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="جستجو با کد اموال، برند، مدل، IP، نود، همکار یا واحد..."
+              placeholder="جستجو با کد اموال، برند، مدل، IP، نود، همکار یا واحد و اتاق..."
               className="input-field h-[38px] w-full rounded-lg pl-3 pr-9 text-xs"
             />
           </div>
@@ -821,7 +933,7 @@ export function AssetsView({
             onChange={(e) => setLocationFilter(e.target.value)}
             className="input-field h-[38px] rounded-lg px-3 text-xs font-medium"
           >
-            <option value="ALL">همه واحدها</option>
+            <option value="ALL">همه واحدها و اتاق‌ها</option>
             {locations.map((loc) => (
               <option key={loc.id} value={loc.name}>
                 {loc.name}
@@ -850,7 +962,7 @@ export function AssetsView({
             <option value="newest">جدیدترین</option>
             <option value="code">کد اموال</option>
             <option value="category">دسته‌بندی</option>
-            <option value="location">واحد</option>
+            <option value="location">واحد و اتاق</option>
             <option value="status">وضعیت</option>
           </select>
 
@@ -966,10 +1078,12 @@ export function AssetsView({
                   const showAssetSecIp =
                     Boolean(asset.secondaryIpAddress) && supportsDualIp(asset.category, asset.computerType);
                   const displayTitle = buildAssetDisplayTitle(asset);
+                  const shortModelTitle = buildAssetShortModelTitle(asset);
                   const specSummary = buildAssetSpecSummary(asset);
-                  const showSubInCol1 =
-                    Boolean(asset.computerType) &&
-                    !displayTitle.toLowerCase().includes((asset.computerType || '').toLowerCase());
+                  const col1CategoryLine =
+                    asset.computerType && asset.computerType.trim() !== asset.category.trim()
+                      ? `${asset.category} · ${asset.computerType}`
+                      : asset.category;
                   return (
                   <tr
                     key={asset.id}
@@ -996,7 +1110,7 @@ export function AssetsView({
                             )}
                           </div>
                           <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                            {showSubInCol1 ? `${asset.category} | ${asset.computerType}` : asset.category}
+                            {col1CategoryLine}
                           </div>
                         </div>
                       </div>
@@ -1006,15 +1120,16 @@ export function AssetsView({
                         <button
                           type="button"
                           onClick={() => setViewingAsset(asset)}
+                          data-overflow-tooltip={displayTitle}
                           className="block max-w-full truncate text-right font-medium hover:text-[var(--tamin-primary)]"
                         >
-                          {displayTitle}
+                          {shortModelTitle}
                         </button>
                         {specSummary && (
-                              <div className="mt-0.5 truncate pr-5 text-xs text-slate-500 dark:text-slate-400">
-                                {specSummary}
-                              </div>
-                            )}
+                          <div className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                            {specSummary}
+                          </div>
+                        )}
                       </>
                     </td>
                     <td className="px-4 py-3 align-top text-xs">
@@ -1027,10 +1142,10 @@ export function AssetsView({
                               </span>
                               <button
                                 type="button"
-                                title={`کپی نام سیستم (${asset.hostName})`}
+                                title={`کپی نام کامپیوتر در دامنه (${asset.hostName})`}
                                 onClick={() => {
                                   navigator.clipboard?.writeText(asset.hostName || '');
-                                  onToast(`نام سیستم ${asset.hostName} کپی شد.`);
+                                  onToast(`نام کامپیوتر ${asset.hostName} کپی شد.`);
                                 }}
                                 className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-[var(--tamin-primary)] dark:hover:bg-slate-800"
                               >
@@ -1570,13 +1685,34 @@ export function AssetsView({
                             key={st}
                             type="button"
                             onClick={() =>
-                              setForm((prev) => ({
-                                ...prev,
-                                status: st,
-                                ...(st === 'موجود در انبار' || st === 'اسقاطی'
-                                  ? { currentEmployeeId: null, currentEmployeeName: '' }
-                                  : {}),
-                              }))
+                              setForm((prev) => {
+                                const nextIsStorage = st === 'موجود در انبار' || st === 'اسقاطی';
+                                const prevWasStorage = prev.status === 'موجود در انبار' || prev.status === 'اسقاطی';
+                                return {
+                                  ...prev,
+                                  status: st,
+                                  ...(nextIsStorage
+                                    ? {
+                                        currentEmployeeId: null,
+                                        currentEmployeeName: '',
+                                        isNetworkEnabled: 0,
+                                        networkNode: '',
+                                        ipAddress: '',
+                                        secondaryIpAddress: '',
+                                        hostName: '',
+                                      }
+                                    : prevWasStorage
+                                      ? {
+                                          isNetworkEnabled: isNetworkDefaultCategory(
+                                            prev.category || 'کامپیوتر',
+                                            prev.computerType || ''
+                                          )
+                                            ? 1
+                                            : 0,
+                                        }
+                                      : {}),
+                                };
+                              })
                             }
                             className={`h-9 rounded-lg border px-2.5 text-xs font-semibold transition-colors whitespace-nowrap truncate ${
                               form.status === st
@@ -1619,6 +1755,7 @@ export function AssetsView({
                               if (editingId === null && cat !== form.category) {
                                 setIpMode(defaultIpModeForAsset(cat, Boolean(secondarySubnetPrefix), nextSub));
                               }
+                              const isFormInStorage = form.status === 'موجود در انبار' || form.status === 'اسقاطی';
                               setForm({
                                 ...form,
                                 category: cat,
@@ -1626,8 +1763,9 @@ export function AssetsView({
                                 brand: cat === form.category ? form.brand : '',
                                 model: cat === form.category ? form.model : '',
                                 secondaryIpAddress: nextSupportsDual ? form.secondaryIpAddress : '',
-                                isNetworkEnabled:
-                                  editingId === null && cat !== form.category
+                                isNetworkEnabled: isFormInStorage
+                                  ? 0
+                                  : editingId === null && cat !== form.category
                                     ? isNetworkDefaultCategory(cat, nextSub)
                                       ? 1
                                       : 0
@@ -1934,7 +2072,7 @@ export function AssetsView({
                             HARDWARE_PRESETS.UPS_RATING,
                             getOptions('HARDWARE', 'UPS_RATING')
                           )}
-                          placeholder="1500VA"
+                          placeholder="2 kVA"
                           ltr
                         />
                       </div>
@@ -1945,41 +2083,19 @@ export function AssetsView({
                         const assignedEmpExt = form.currentEmployeeId
                           ? employeeById.get(form.currentEmployeeId)?.extensionNumber?.trim()
                           : '';
+                        if (!assignedEmpExt) return null;
                         return (
                           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200/80 bg-teal-50/60 px-4 py-3 text-xs text-slate-700 dark:border-teal-900/50 dark:bg-teal-950/25 dark:text-slate-200">
-                            {assignedEmpExt ? (
-                              <>
-                                <div className="flex items-center gap-2 font-persian">
-                                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-teal-100 text-teal-700 dark:bg-teal-900/60 dark:text-teal-300">
-                                    <Phone className="h-3.5 w-3.5" />
-                                  </span>
-                                  <span>شماره داخلی به‌صورت خودکار از پروفایل همکار تحویل‌گیرنده خوانده می‌شود</span>
-                                </div>
-                                <span className="font-persian inline-flex items-center gap-1 rounded-lg border border-teal-300/80 bg-white px-2.5 py-1 text-xs font-bold text-teal-700 shadow-2xs dark:border-teal-800 dark:bg-slate-900 dark:text-teal-300">
-                                  <span>داخلی</span>
-                                  <span className="tabular-nums">{toPersianDigits(assignedEmpExt)}</span>
-                                </span>
-                              </>
-                            ) : (
-                              <>
-                                <div className="flex items-center gap-2 font-persian">
-                                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-teal-100 text-teal-700 dark:bg-teal-900/60 dark:text-teal-300">
-                                    <Phone className="h-3.5 w-3.5" />
-                                  </span>
-                                  <span>
-                                    شماره داخلی به پروفایل همکار وابسته است (برای تلفن عمومی می‌توانید اختیاری وارد کنید):
-                                  </span>
-                                </div>
-                                <input
-                                  type="text"
-                                  dir="ltr"
-                                  value={form.voipExtension || ''}
-                                  onChange={(e) => setForm({ ...form, voipExtension: toEnglishDigits(e.target.value) })}
-                                  placeholder="210"
-                                  className="input-field font-code h-9 w-32 rounded-lg px-2.5 text-center text-xs"
-                                />
-                              </>
-                            )}
+                            <div className="flex items-center gap-2 font-persian">
+                              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-teal-100 text-teal-700 dark:bg-teal-900/60 dark:text-teal-300">
+                                <Phone className="h-3.5 w-3.5" />
+                              </span>
+                              <span>شماره داخلی به‌صورت خودکار از پروفایل همکار تحویل‌گیرنده خوانده می‌شود</span>
+                            </div>
+                            <span className="font-persian inline-flex items-center gap-1 rounded-lg border border-teal-300/80 bg-white px-2.5 py-1 text-xs font-bold text-teal-700 shadow-2xs dark:border-teal-800 dark:bg-slate-900 dark:text-teal-300">
+                              <span>داخلی</span>
+                              <span className="tabular-nums">{toPersianDigits(assignedEmpExt)}</span>
+                            </span>
                           </div>
                         );
                       })()}
@@ -1987,7 +2103,9 @@ export function AssetsView({
                 )}
 
                 {/* STAGE 3: Serial & Network */}
-                {formStep === 3 && (
+                {formStep === 3 && (() => {
+                  const isFormInStorage = form.status === 'موجود در انبار' || form.status === 'اسقاطی';
+                  return (
                   <div className="space-y-6">
                     <div className="grid grid-cols-1 items-end gap-5 sm:grid-cols-2">
                       <div>
@@ -2006,34 +2124,41 @@ export function AssetsView({
 
                       <div>
                         <label className="mb-2 block text-xs font-bold text-slate-800 dark:text-slate-100">
-                          اتصال شبکه داخلی شعبه
+                          اتصال شبکه داخلی
                         </label>
                         <label
-                          className={`flex h-10 cursor-pointer items-center justify-between gap-3 rounded-lg border px-3.5 text-xs font-semibold transition-colors ${
-                            form.isNetworkEnabled
-                              ? 'border-[var(--tamin-primary)]/45 bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
-                              : 'border-slate-200 bg-slate-50/70 text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                          className={`flex h-10 items-center justify-between gap-3 rounded-lg border px-3.5 text-xs font-semibold transition-colors ${
+                            isFormInStorage
+                              ? 'cursor-not-allowed border-slate-200 bg-slate-100/80 text-slate-400 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-500'
+                              : form.isNetworkEnabled
+                                ? 'cursor-pointer border-[var(--tamin-primary)]/45 bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
+                                : 'cursor-pointer border-slate-200 bg-slate-50/70 text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
                           }`}
                         >
                           <span className="inline-flex items-center gap-2">
                             <input
                               type="checkbox"
-                              checked={Boolean(form.isNetworkEnabled)}
+                              disabled={isFormInStorage}
+                              checked={!isFormInStorage && Boolean(form.isNetworkEnabled)}
                               onChange={(e) => setForm({ ...form, isNetworkEnabled: e.target.checked ? 1 : 0 })}
-                              className="h-4 w-4 rounded accent-[var(--tamin-primary)]"
+                              className="h-4 w-4 rounded accent-[var(--tamin-primary)] disabled:opacity-50"
                             />
-                            متصل به شبکه داخلی شعبه
+                            متصل به شبکه داخلی
                           </span>
                           <span className="text-[11px] font-bold">
-                            {form.isNetworkEnabled ? 'فعال' : 'غیرفعال'}
+                            {isFormInStorage ? 'غیرمجاز در انبار' : form.isNetworkEnabled ? 'فعال' : 'غیرفعال'}
                           </span>
                         </label>
                       </div>
                     </div>
 
-                    {!form.isNetworkEnabled ? (
+                    {isFormInStorage ? (
+                      <div className="rounded-lg border border-dashed border-amber-200 bg-amber-50/50 px-4 py-5 text-center text-xs leading-6 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-200">
+                        تجهیزات با وضعیت «{form.status}» به شبکه داخلی متصل نیستند. برای تنظیم آدرس IP و نود شبکه، ابتدا در مرحله اول وضعیت تجهیز را به «فعال - تحویل» تغییر دهید.
+                      </div>
+                    ) : !form.isNetworkEnabled ? (
                       <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/50 px-4 py-6 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900/30 dark:text-slate-400">
-                        در صورت اتصال این تجهیز به شبکه داخلی، گزینه «متصل به شبکه داخلی شعبه» را فعال کنید تا فیلدهای آدرس IP، نام سیستم و نود پچ‌پنل نمایش داده شوند.
+                        در صورت اتصال این تجهیز به شبکه داخلی، گزینه «متصل به شبکه داخلی» را فعال کنید تا فیلدهای آدرس IP، نام کامپیوتر در دامنه و نود پچ‌پنل نمایش داده شوند.
                       </div>
                     ) : (
                       (() => {
@@ -2412,7 +2537,8 @@ export function AssetsView({
                       })()
                     )}
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* STAGE 4: Assignment, Location & Notes */}
                 {formStep === 4 && (
@@ -2455,14 +2581,14 @@ export function AssetsView({
 
                       <div>
                         <label className="mb-2 block text-xs font-bold text-slate-800 dark:text-slate-100">
-                          واحد محل استقرار
+                          واحد / اتاق محل استقرار
                         </label>
                         <select
                           value={form.currentLocationName || ''}
                           onChange={(e) => setForm({ ...form, currentLocationName: e.target.value })}
                           className="input-field h-10 w-full rounded-lg px-3 text-sm"
                         >
-                          <option value="">— انتخاب واحد —</option>
+                          <option value="">— انتخاب واحد یا اتاق —</option>
                           {locations.map((loc) => (
                             <option key={loc.id} value={loc.name}>
                               {loc.name}
@@ -2492,7 +2618,7 @@ export function AssetsView({
         })()}
       </DesktopModal>
 
-      {/* Transfer Modal */}
+      {/* Transfer Modal (Exhaustive Network / Node / IP / Hostname / VoIP Management) */}
       <DesktopModal
         open={Boolean(transferAsset)}
         title="تحویل و جابجایی تجهیز"
@@ -2504,7 +2630,7 @@ export function AssetsView({
           ) : undefined
         }
         onClose={() => setTransferAsset(null)}
-        maxWidthClass="max-w-lg"
+        maxWidthClass="max-w-2xl"
         onSubmit={handleConfirmTransfer}
         footer={
           <>
@@ -2516,102 +2642,475 @@ export function AssetsView({
               انصراف
             </button>
             <button type="submit" disabled={saving} className="btn-primary h-9 rounded-lg px-5 text-xs font-semibold">
-              {saving ? 'در حال ثبت...' : 'ثبت انتقال'}
+              {saving ? 'در حال ثبت...' : 'ثبت انتقال و به‌روزرسانی'}
             </button>
           </>
         }
       >
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 dark:border-amber-900/60 dark:bg-amber-950/30">
-            <span className="text-xs font-medium text-amber-900 dark:text-amber-200">
-              آیا تجهیز به انبار فناوری اطلاعات برمی‌گردد؟
-            </span>
-            <button
-              type="button"
-              onClick={() =>
-                setTransferForm((prev) => ({
-                  ...prev,
-                  toEmployeeId: null,
-                  toEmployeeName: '',
-                  toLocation: 'انبار فناوری اطلاعات',
-                  transferReason: 'عودت به انبار فناوری اطلاعات',
-                  status: 'موجود در انبار',
-                }))
-              }
-              className="inline-flex items-center gap-1 rounded-md bg-amber-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 whitespace-nowrap"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              عودت به انبار فناوری اطلاعات
-            </button>
-          </div>
+        {transferAsset && (() => {
+          const isNetworked = transferAsset.isNetworkEnabled === 1;
+          const isStorageDest = transferForm.status === 'موجود در انبار' || transferForm.status === 'اسقاطی';
+          const showHostField = supportsHostName(transferAsset.category, transferAsset.computerType);
+          const showVoipField = isVoipPhoneCategory(transferAsset.category, transferAsset.computerType);
+          const showSecondaryIp =
+            supportsDualIp(transferAsset.category, transferAsset.computerType) && Boolean(secondarySubnetPrefix);
+          const selectedDestEmp = transferForm.toEmployeeId ? employeeById.get(transferForm.toEmployeeId) : undefined;
+          const statusSpecificReasons =
+            TRANSFER_REASONS_BY_STATUS[transferForm.status] || TRANSFER_REASONS_BY_STATUS['فعال - تحویل'];
+          const allOtherStatusReasons = new Set(
+            Object.entries(TRANSFER_REASONS_BY_STATUS)
+              .filter(([st]) => st !== transferForm.status)
+              .flatMap(([, list]) => list)
+          );
+          const customReasons = transferReasons.filter(
+            (r) => !allOtherStatusReasons.has(r) && !statusSpecificReasons.includes(r) && r !== 'ارسال جهت تعمیر'
+          );
+          const filteredTransferReasons = mergeUniqueCaseInsensitive(statusSpecificReasons, customReasons);
 
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">تحویل‌گیرنده جدید</label>
-            <button
-              type="button"
-              onClick={() => setEmpPickerTarget('transfer')}
-              className="input-field flex h-[38px] w-full items-center justify-between rounded-lg px-3.5 text-right text-sm"
-            >
-              <span className={transferForm.toEmployeeName ? 'font-medium' : 'text-slate-400'}>
-                {transferForm.toEmployeeName || 'انتخاب همکار با جستجو...'}
-              </span>
-              <UserSearch className="h-4 w-4 text-slate-400" />
-            </button>
-          </div>
+          return (
+            <div className="space-y-4">
+              {/* Current Asset Snapshot */}
+              <div className="surface-subtle grid grid-cols-2 gap-3 rounded-xl px-4 py-3 text-right text-xs sm:grid-cols-4">
+                <div className="min-w-0 text-right">
+                  <div className="text-[11px] text-slate-500">تحویل‌گیرنده فعلی</div>
+                  <div className="mt-1 truncate font-semibold text-slate-800 dark:text-slate-100">
+                    {transferAsset.currentEmployeeName || 'انبار فناوری اطلاعات'}
+                  </div>
+                </div>
+                <div className="min-w-0 text-right">
+                  <div className="text-[11px] text-slate-500">واحد / اتاق فعلی</div>
+                  <div className="mt-1 truncate font-semibold text-slate-800 dark:text-slate-100">
+                    {transferAsset.currentLocationName || '—'}
+                  </div>
+                </div>
+                <div className="min-w-0 text-right">
+                  <div className="text-[11px] text-slate-500">نود شبکه فعلی</div>
+                  <div className="mt-1 truncate font-bold text-[var(--tamin-primary)]">
+                    <span className="font-code inline-block" dir="ltr">
+                      {transferAsset.networkNode || '—'}
+                    </span>
+                  </div>
+                </div>
+                <div className="min-w-0 text-right">
+                  <div className="text-[11px] text-slate-500">IP فعلی</div>
+                  <div className="mt-1 truncate font-semibold text-slate-800 dark:text-slate-100">
+                    <span className="font-code inline-block" dir="ltr">
+                      {transferAsset.ipAddress ? formatIpDisplay(transferAsset.ipAddress) : '—'}
+                    </span>
+                  </div>
+                </div>
+              </div>
 
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">واحد مقصد</label>
-            <select
-              value={transferForm.toLocation}
-              onChange={(e) => setTransferForm({ ...transferForm, toLocation: e.target.value })}
-              className="input-field h-[38px] w-full rounded-lg px-3 text-sm"
-            >
-              <option value="">— انتخاب واحد —</option>
-              {locations.map((l) => (
-                <option key={l.id} value={l.name}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          </div>
+              {/* Quick Return to Storage Banner */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 dark:border-amber-900/60 dark:bg-amber-950/30">
+                <span className="text-xs font-medium text-amber-900 dark:text-amber-200">
+                  آیا تجهیز به انبار فناوری اطلاعات برمی‌گردد؟
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTransferForm((prev) => ({
+                      ...prev,
+                      toEmployeeId: null,
+                      toEmployeeName: '',
+                      toLocation: 'انبار فناوری اطلاعات',
+                      transferReason: 'عودت به انبار فناوری اطلاعات',
+                      status: 'موجود در انبار',
+                      nodeAction: 'RELEASE',
+                      newNetworkNode: '',
+                      clearNetworkOnStorage: true,
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 rounded-md bg-amber-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 whitespace-nowrap"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  عودت به انبار فناوری اطلاعات
+                </button>
+              </div>
 
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">علت انتقال</label>
-            <ComboInput
-              value={transferForm.transferReason}
-              onChange={(val) => setTransferForm({ ...transferForm, transferReason: val })}
-              onCreateOption={(val) => persistCustomOption('TRANSFER_REASON', 'ALL', val, 'علل انتقال')}
-              options={transferReasons}
-            />
-          </div>
+              {/* Section 1: Destination Custodian & Status */}
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    تحویل‌گیرنده جدید
+                  </label>
+                  <button
+                    type="button"
+                    disabled={isStorageDest}
+                    onClick={() => setEmpPickerTarget('transfer')}
+                    className="input-field flex h-[38px] w-full items-center justify-between rounded-lg px-3.5 text-right text-sm disabled:opacity-55"
+                  >
+                    <span className={transferForm.toEmployeeName && !isStorageDest ? 'font-medium' : 'text-slate-400'}>
+                      {isStorageDest
+                        ? 'انبار / بدون تحویل‌گیرنده'
+                        : transferForm.toEmployeeName || 'انتخاب همکار با جستجو...'}
+                    </span>
+                    <UserSearch className="h-4 w-4 text-slate-400" />
+                  </button>
+                </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">شماره سند یا صورتجلسه</label>
-              <input
-                type="text"
-                dir="ltr"
-                value={transferForm.documentNumber}
-                onChange={(e) => setTransferForm({ ...transferForm, documentNumber: toEnglishDigits(e.target.value) })}
-                className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm"
-              />
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    واحد / اتاق مقصد
+                  </label>
+                  <select
+                    value={transferForm.toLocation}
+                    onChange={(e) => setTransferForm({ ...transferForm, toLocation: e.target.value })}
+                    className="input-field h-[38px] w-full rounded-lg px-3 text-sm"
+                  >
+                    <option value="">— انتخاب واحد یا اتاق —</option>
+                    {locations.map((l) => (
+                      <option key={l.id} value={l.name}>
+                        {l.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">وضعیت جدید</label>
+                  <select
+                    value={
+                      TRANSFER_STATUSES.includes(transferForm.status as (typeof TRANSFER_STATUSES)[number])
+                        ? transferForm.status
+                        : 'فعال - تحویل'
+                    }
+                    onChange={(e) => {
+                      const nextStatus = e.target.value;
+                      const nextIsStorage = nextStatus === 'موجود در انبار' || nextStatus === 'اسقاطی';
+                      const defaultReason =
+                        (TRANSFER_REASONS_BY_STATUS[nextStatus] && TRANSFER_REASONS_BY_STATUS[nextStatus][0]) ||
+                        'جابجایی بین واحدها';
+                      setTransferForm((prev) => ({
+                        ...prev,
+                        status: nextStatus,
+                        transferReason: defaultReason,
+                        ...(nextIsStorage
+                          ? {
+                              toEmployeeId: null,
+                              toEmployeeName: '',
+                              toLocation: prev.toLocation || 'انبار فناوری اطلاعات',
+                              nodeAction: 'RELEASE' as TransferNodeAction,
+                              newNetworkNode: '',
+                              clearNetworkOnStorage: true,
+                            }
+                          : {
+                              nodeAction: transferAsset.networkNode ? prev.nodeAction : 'RELEASE',
+                            }),
+                      }));
+                    }}
+                    className="input-field h-[38px] w-full rounded-lg px-3 text-sm"
+                  >
+                    {TRANSFER_STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    شماره سند یا صورتجلسه
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={transferForm.documentNumber}
+                    onChange={(e) => setTransferForm({ ...transferForm, documentNumber: toEnglishDigits(e.target.value) })}
+                    placeholder="اختیاری"
+                    className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">علت انتقال</label>
+                  <ComboInput
+                    value={transferForm.transferReason}
+                    onChange={(val) => setTransferForm({ ...transferForm, transferReason: val })}
+                    onCreateOption={(val) => persistCustomOption('TRANSFER_REASON', 'ALL', val, 'علل انتقال')}
+                    options={filteredTransferReasons}
+                  />
+                </div>
+              </div>
+
+              {/* Section 2: Exhaustive Network & Connection Lifecycle */}
+              {isNetworked && (
+                <div className="space-y-3.5 border-t border-slate-200 pt-4 dark:border-slate-800">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100">
+                      <Network className="h-4 w-4 text-[var(--tamin-primary)]" />
+                      <span>وضعیت نود شبکه، آدرس IP و شناسه پس از انتقال</span>
+                    </div>
+                    {transferAsset.networkNode && (
+                      <span className="font-code text-[11px] text-slate-500" dir="ltr">
+                        نود فعلی: {transferAsset.networkNode}
+                      </span>
+                    )}
+                  </div>
+
+                  {isStorageDest ? (
+                    <div className="space-y-3 rounded-xl border border-amber-200/80 bg-amber-50/50 p-3.5 text-xs dark:border-amber-900/50 dark:bg-amber-950/20">
+                      <p className="leading-6 text-amber-900 dark:text-amber-200">
+                        {transferAsset.networkNode
+                          ? `با انتقال به «${transferForm.status}»، اتصال این تجهیز از نود ${transferAsset.networkNode} به‌صورت خودکار آزاد می‌شود. در صورت وجود تجهیز عبوری (Pass-Through) روی همین پورت، اتصال دستگاه دیگر دست‌نخورده باقی می‌ماند.`
+                          : `این تجهیز در حال حاضر به نود شبکه متصل نیست و در وضعیت «${transferForm.status}» قرار می‌گیرد.`}
+                      </p>
+                      <label className="flex cursor-pointer items-center gap-2 font-medium text-slate-700 dark:text-slate-200">
+                        <input
+                          type="checkbox"
+                          checked={transferForm.clearNetworkOnStorage}
+                          onChange={(e) =>
+                            setTransferForm((prev) => ({ ...prev, clearNetworkOnStorage: e.target.checked }))
+                          }
+                          className="h-4 w-4 rounded border-slate-300 text-[var(--tamin-primary)]"
+                        />
+                        <span>پاکسازی آدرس IP، نام کامپیوتر در دامنه و شماره داخلی برای جلوگیری از تداخل شبکه</span>
+                      </label>
+                    </div>
+                  ) : (
+                    <div className="space-y-3.5">
+
+                      {/* Node Action 3-Way Choice */}
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                          تعیین تکلیف نود شبکه (پچ‌پنل)
+                        </label>
+                        <div className="grid grid-cols-3 gap-2">
+                          {(
+                            [
+                              {
+                                value: 'KEEP' as TransferNodeAction,
+                                label: 'حفظ نود فعلی',
+                                desc: transferAsset.networkNode ? `ماندگار روی ${transferAsset.networkNode}` : 'نود فعلی ندارد',
+                                disabled: !transferAsset.networkNode,
+                              },
+                              {
+                                value: 'MOVE' as TransferNodeAction,
+                                label: 'انتقال به نود جدید',
+                                desc: 'آزادسازی قبلی و اتصال جدید',
+                                disabled: false,
+                              },
+                              {
+                                value: 'RELEASE' as TransferNodeAction,
+                                label: 'آزادسازی نود قبلی',
+                                desc: 'بدون اتصال به پورت پچ‌پنل',
+                                disabled: false,
+                              },
+                            ] as const
+                          ).map((opt) => {
+                            const active = transferForm.nodeAction === opt.value;
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                disabled={opt.disabled}
+                                onClick={() =>
+                                  setTransferForm((prev) => ({
+                                    ...prev,
+                                    nodeAction: opt.value,
+                                    newNetworkNode: opt.value === 'MOVE' ? prev.newNetworkNode : '',
+                                  }))
+                                }
+                                className={`rounded-lg border px-2.5 py-2 text-right transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                                  active
+                                    ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
+                                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-200'
+                                }`}
+                              >
+                                <div className="text-xs font-bold">{opt.label}</div>
+                                <div className="mt-0.5 truncate text-[10px] opacity-80">{opt.desc}</div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {transferForm.nodeAction === 'MOVE' && (
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                            انتخاب نود شبکه مقصد <span className="text-red-600">*</span>
+                          </label>
+                          <select
+                            value={transferForm.newNetworkNode}
+                            onChange={(e) => setTransferForm((prev) => ({ ...prev, newNetworkNode: e.target.value }))}
+                            className="input-field font-persian h-[38px] w-full rounded-lg px-3 text-sm"
+                            required
+                          >
+                            <option value="">— انتخاب پورت آزاد یا عبوری —</option>
+                            {transferSelectableNodes.map((n) => {
+                              const isPassThroughCandidate = Boolean(n.connectedAssetId);
+                              return (
+                                <option key={n.id} value={n.nodeCode}>
+                                  {n.nodeCode}
+                                  {n.rackLocation ? ` (${n.rackLocation})` : ''}
+                                  {isPassThroughCandidate
+                                    ? ` · عبوری از کامپیوتر (${n.connectedDeviceTitle || 'فعال'})`
+                                    : ` · ${n.status}`}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        </div>
+                      )}
+
+                      {/* IP Configuration */}
+                      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+                        <div>
+                          <div className="mb-1.5 flex min-h-[26px] items-center justify-between gap-2">
+                            <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                              آدرس IP جدید
+                            </label>
+                            <div className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5 text-[11px] dark:border-slate-700 dark:bg-slate-800">
+                              <button
+                                type="button"
+                                onClick={() => setTransferForm((prev) => ({ ...prev, ipMode: 'STATIC' }))}
+                                className={`rounded px-2 py-0.5 font-semibold ${
+                                  transferForm.ipMode === 'STATIC'
+                                    ? 'bg-white text-[var(--tamin-primary)] shadow-xs dark:bg-slate-900'
+                                    : 'text-slate-500'
+                                }`}
+                              >
+                                Static
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setTransferForm((prev) => ({ ...prev, ipMode: 'DHCP' }))}
+                                className={`rounded px-2 py-0.5 font-semibold ${
+                                  transferForm.ipMode === 'DHCP'
+                                    ? 'bg-white text-[var(--tamin-primary)] shadow-xs dark:bg-slate-900'
+                                    : 'text-slate-500'
+                                }`}
+                              >
+                                DHCP
+                              </button>
+                            </div>
+                          </div>
+                          <input
+                            type="text"
+                            dir="ltr"
+                            value={transferForm.ipAddress}
+                            onChange={(e) =>
+                              setTransferForm((prev) => ({
+                                ...prev,
+                                ipAddress: toEnglishDigits(e.target.value),
+                              }))
+                            }
+                            placeholder={
+                              transferForm.ipMode === 'DHCP'
+                                ? `اختیاری (مثلاً ${subnetPrefix}67)`
+                                : `${subnetPrefix}120`
+                            }
+                            className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm"
+                          />
+                        </div>
+
+                        {showSecondaryIp && (
+                          <div>
+                            <div className="mb-1.5 flex min-h-[26px] items-center justify-between gap-2">
+                              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                                آدرس IP دوم (شعبه ادغامی)
+                              </label>
+                            </div>
+                            <input
+                              type="text"
+                              dir="ltr"
+                              value={transferForm.secondaryIpAddress}
+                              onChange={(e) =>
+                                setTransferForm((prev) => ({
+                                  ...prev,
+                                  secondaryIpAddress: toEnglishDigits(e.target.value),
+                                }))
+                              }
+                              placeholder={`${secondarySubnetPrefix}120`}
+                              className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm"
+                            />
+                          </div>
+                        )}
+
+                        {showHostField && (
+                          <div className={showSecondaryIp ? 'sm:col-span-2' : ''}>
+                            <div className="mb-1.5 flex min-h-[26px] items-center justify-between gap-2">
+                              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                                نام کامپیوتر در دامنه
+                              </label>
+                              {selectedDestEmp?.nationalCode && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setTransferForm((prev) => ({
+                                      ...prev,
+                                      hostName: normalizeHostName(`WS-${selectedDestEmp.nationalCode}`),
+                                    }))
+                                  }
+                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--tamin-primary)] hover:underline"
+                                >
+                                  <Sparkles className="h-3 w-3" />
+                                  تکمیل با کد ملی
+                                </button>
+                              )}
+                            </div>
+                            <input
+                              type="text"
+                              dir="ltr"
+                              value={transferForm.hostName}
+                              onChange={(e) =>
+                                setTransferForm((prev) => ({
+                                  ...prev,
+                                  hostName: toEnglishDigits(e.target.value).toUpperCase(),
+                                }))
+                              }
+                              placeholder="WS-کدملی"
+                              className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm"
+                            />
+                          </div>
+                        )}
+
+                        {showVoipField && (
+                          <div>
+                            <div className="mb-1.5 flex min-h-[26px] items-center justify-between gap-2">
+                              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                                شماره داخلی تلفن (VoIP)
+                              </label>
+                              {selectedDestEmp?.extensionNumber && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setTransferForm((prev) => ({
+                                      ...prev,
+                                      voipExtension: toEnglishDigits(selectedDestEmp.extensionNumber),
+                                    }))
+                                  }
+                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--tamin-primary)] hover:underline"
+                                >
+                                  <Phone className="h-3 w-3" />
+                                  تکمیل از پروفایل همکار
+                                </button>
+                              )}
+                            </div>
+                            <input
+                              type="text"
+                              dir="ltr"
+                              value={transferForm.voipExtension}
+                              onChange={(e) =>
+                                setTransferForm((prev) => ({
+                                  ...prev,
+                                  voipExtension: toEnglishDigits(e.target.value),
+                                }))
+                              }
+                              placeholder="مثلاً 104"
+                              className="input-field font-code h-[38px] w-full rounded-lg px-3 text-left text-sm"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">وضعیت جدید</label>
-              <select
-                value={transferForm.status}
-                onChange={(e) => setTransferForm({ ...transferForm, status: e.target.value })}
-                className="input-field h-[38px] w-full rounded-lg px-3 text-sm"
-              >
-                {ASSET_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </div>
+          );
+        })()}
       </DesktopModal>
 
       {/* Unified Asset Timeline Modal (Transfers + Maintenance Logs) */}
@@ -2644,64 +3143,78 @@ export function AssetsView({
         }
       >
         {historyAsset && (
-          <div className="surface-subtle mb-4 grid grid-cols-1 gap-2.5 rounded-xl p-3.5 text-xs sm:grid-cols-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-slate-400">وضعیت برچسب اموال</span>
-              {isUnlabeledAsset(historyAsset) ? (
-                <span className="rounded bg-amber-100 px-2 py-0.5 font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                  فاقد برچسب اموال
-                </span>
-              ) : (
-                <span className="rounded bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                  دارای برچسب اموال
-                </span>
-              )}
+          <div className="surface-subtle mb-4 grid grid-cols-2 gap-3.5 rounded-xl px-4 py-3 text-right text-xs sm:grid-cols-4">
+            <div className="min-w-0 text-right">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">وضعیت برچسب اموال</div>
+              <div className="mt-1">
+                {isUnlabeledAsset(historyAsset) ? (
+                  <span className="inline-block rounded bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                    فاقد برچسب
+                  </span>
+                ) : (
+                  <span className="inline-block rounded bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                    دارای برچسب
+                  </span>
+                )}
+              </div>
             </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-slate-400">
-                {isUnlabeledAsset(historyAsset) ? 'شناسه پیگیری داخلی' : 'کد اموال'}
-              </span>
-              <span className="font-code font-bold text-slate-800 dark:text-slate-100">
-                {historyAsset.assetCode}
-              </span>
+            <div className="min-w-0 text-right">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                {isUnlabeledAsset(historyAsset) ? 'شناسه داخلی' : 'کد اموال'}
+              </div>
+              <div className="mt-1 truncate font-bold text-slate-800 dark:text-slate-100">
+                <span className="font-code inline-block" dir="ltr">
+                  {historyAsset.assetCode}
+                </span>
+              </div>
             </div>
             {historyAsset.secondaryIpAddress && supportsDualIp(historyAsset.category, historyAsset.computerType) ? (
               <>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-500 dark:text-slate-400">آدرس IP شعبه اصلی</span>
-                  <span className="font-code font-bold text-slate-800 dark:text-slate-100" dir="ltr">
-                    {historyAsset.ipAddress || '—'}
-                  </span>
+                <div className="min-w-0 text-right">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">IP شعبه اصلی</div>
+                  <div className="mt-1 truncate font-bold text-slate-800 dark:text-slate-100">
+                    <span className="font-code inline-block" dir="ltr">
+                      {historyAsset.ipAddress ? formatIpDisplay(historyAsset.ipAddress) : '—'}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-500 dark:text-slate-400">آدرس IP شعبه ادغامی</span>
-                  <span className="font-code font-bold text-[var(--tamin-primary)]" dir="ltr">
-                    {historyAsset.secondaryIpAddress}
-                  </span>
+                <div className="min-w-0 text-right">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">IP شعبه ادغامی</div>
+                  <div className="mt-1 truncate font-bold text-[var(--tamin-primary)]">
+                    <span className="font-code inline-block" dir="ltr">
+                      {historyAsset.secondaryIpAddress}
+                    </span>
+                  </div>
                 </div>
               </>
             ) : historyAsset.ipAddress ? (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-500 dark:text-slate-400">آدرس IP</span>
-                <span className="font-code font-bold text-slate-800 dark:text-slate-100">
-                  {historyAsset.ipAddress}
-                </span>
+              <div className="min-w-0 text-right">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">آدرس IP</div>
+                <div className="mt-1 truncate font-bold text-slate-800 dark:text-slate-100">
+                  <span className="font-code inline-block" dir="ltr">
+                    {formatIpDisplay(historyAsset.ipAddress)}
+                  </span>
+                </div>
               </div>
             ) : null}
             {historyAsset.networkNode && (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-500 dark:text-slate-400">نود شبکه</span>
-                <span className="font-code font-bold text-slate-800 dark:text-slate-100">
-                  {historyAsset.networkNode}
-                </span>
+              <div className="min-w-0 text-right">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">نود شبکه</div>
+                <div className="mt-1 truncate font-bold text-[var(--tamin-primary)]">
+                  <span className="font-code inline-block" dir="ltr">
+                    {historyAsset.networkNode}
+                  </span>
+                </div>
               </div>
             )}
             {historyAsset.voipExtension && (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-500 dark:text-slate-400">شماره داخلی VoIP</span>
-                <span className="font-code font-bold text-slate-800 dark:text-slate-100">
-                  {historyAsset.voipExtension}
-                </span>
+              <div className="min-w-0 text-right">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">داخلی VoIP</div>
+                <div className="mt-1 truncate font-bold text-slate-800 dark:text-slate-100">
+                  <span className="font-code inline-block" dir="ltr">
+                    {historyAsset.voipExtension}
+                  </span>
+                </div>
               </div>
             )}
           </div>
@@ -2781,6 +3294,18 @@ export function AssetsView({
                 (tk) => tk.assetId === historyAsset.id || (tk.assetCode && tk.assetCode === historyAsset.assetCode)
               )
             : [];
+          const ticketIdSet = new Set(assetTickets.map((tk) => tk.id));
+          const ticketNumberSet = new Set(
+            assetTickets.map((tk) => tk.ticketNumber.trim().toLowerCase()).filter(Boolean)
+          );
+          // Only render standalone periodic service logs in timeline; ticket-linked audit logs are merged inside each ticket row so no ticket appears twice!
+          const standaloneServiceLogs = assetMaintLogs.filter((lg) => {
+            if (lg.ticketId && ticketIdSet.has(lg.ticketId)) return false;
+            if (lg.ticketNumber && ticketNumberSet.has(lg.ticketNumber.trim().toLowerCase())) return false;
+            if (lg.ticketId != null) return false;
+            return true;
+          });
+
           const timelineEvents = [
             ...assetTransfers.map((tr) => ({
               key: `tr-${tr.id}`,
@@ -2792,23 +3317,39 @@ export function AssetsView({
                 .filter(Boolean)
                 .join(' · '),
             })),
-            ...assetTickets.map((tk) => ({
-              key: `tk-${tk.id}`,
-              type: 'ticket' as const,
-              date: tk.sentDate,
-              badge: `تیکت تعمیرات (${tk.status})`,
-              title: `${tk.ticketNumber} — ${tk.issueDescription}`,
-              sub: [tk.repairType, tk.repairLocation, tk.vendorOrServiceCenter, tk.solutionNotes]
-                .filter(Boolean)
-                .join(' · '),
-            })),
-            ...assetMaintLogs.map((lg) => ({
+            ...assetTickets.map((tk) => {
+              const linkedLogs = assetMaintLogs
+                .filter(
+                  (lg) =>
+                    lg.ticketId === tk.id ||
+                    (lg.ticketNumber && lg.ticketNumber.trim().toLowerCase() === tk.ticketNumber.trim().toLowerCase())
+                )
+                .sort((a, b) => b.loggedAt - a.loggedAt);
+              const latestLog = linkedLogs[0];
+              return {
+                key: `tk-${tk.id}`,
+                type: 'ticket' as const,
+                date: tk.returnDate || latestLog?.loggedAt || tk.sentDate,
+                badge: `تیکت تعمیرات (${tk.status})`,
+                title: `${tk.ticketNumber} — ${tk.issueDescription}`,
+                sub: [
+                  tk.repairType,
+                  tk.repairLocation,
+                  tk.vendorOrServiceCenter,
+                  latestLog?.technicianName ? `کارشناس: ${latestLog.technicianName}` : '',
+                  tk.solutionNotes ? `نتیجه: ${tk.solutionNotes}` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+              };
+            }),
+            ...standaloneServiceLogs.map((lg) => ({
               key: `lg-${lg.id}`,
               type: 'maintenance' as const,
               date: lg.loggedAt,
-              badge: 'سرویس و نگهداری',
+              badge: 'سرویس دوره‌ای',
               title: lg.actionTitle,
-              sub: [lg.ticketNumber, lg.statusSnapshot, lg.technicianName, lg.notes]
+              sub: [lg.technicianName, lg.partsUsed ? `قطعه: ${lg.partsUsed}` : '', lg.notes]
                 .filter(Boolean)
                 .join(' · '),
             })),
@@ -2874,13 +3415,37 @@ export function AssetsView({
                   : prev.status,
             }));
           } else if (empPickerTarget === 'transfer') {
-            setTransferForm((prev) => ({
-              ...prev,
-              toEmployeeId: emp ? emp.id : null,
-              toEmployeeName: emp ? emp.fullName : '',
-              toLocation: emp?.defaultLocation || prev.toLocation,
-              status: emp ? 'فعال - تحویل' : 'موجود در انبار',
-            }));
+            setTransferForm((prev) => {
+              const changedEmp = emp && transferAsset && emp.id !== transferAsset.currentEmployeeId;
+              const nextHostName =
+                emp &&
+                transferAsset &&
+                supportsHostName(transferAsset.category, transferAsset.computerType) &&
+                emp.nationalCode
+                  ? normalizeHostName(`WS-${emp.nationalCode}`)
+                  : prev.hostName;
+              const nextVoipExt =
+                emp &&
+                transferAsset &&
+                isVoipPhoneCategory(transferAsset.category, transferAsset.computerType) &&
+                emp.extensionNumber
+                  ? toEnglishDigits(emp.extensionNumber)
+                  : prev.voipExtension;
+              return {
+                ...prev,
+                toEmployeeId: emp ? emp.id : null,
+                toEmployeeName: emp ? emp.fullName : '',
+                toLocation: emp?.defaultLocation || prev.toLocation,
+                status: emp ? 'فعال - تحویل' : 'موجود در انبار',
+                hostName: nextHostName,
+                voipExtension: nextVoipExt,
+                nodeAction: !emp
+                  ? 'RELEASE'
+                  : changedEmp && transferAsset?.networkNode
+                  ? 'MOVE'
+                  : prev.nodeAction,
+              };
+            });
           }
         }}
         onClose={() => setEmpPickerTarget(null)}
@@ -2962,8 +3527,7 @@ export function AssetsView({
           const optIp = extractDhcpOptionalIp(viewingAsset.ipAddress);
 
           const specItems: Array<{ label: string; value: string; mono?: boolean }> = [
-            { label: 'دسته‌بندی', value: viewingAsset.computerType ? `${viewingAsset.category} | ${viewingAsset.computerType}` : viewingAsset.category },
-            { label: 'وضعیت', value: viewingAsset.status },
+            { label: 'دسته‌بندی', value: viewingAsset.computerType ? `${viewingAsset.category} · ${viewingAsset.computerType}` : viewingAsset.category },
             ...(isCaseView
               ? [
                   { label: 'برند کیس', value: viewingAsset.caseName || '—', mono: true },
@@ -3022,14 +3586,14 @@ export function AssetsView({
                     )}
                     {viewingAsset.hostName && (
                       <div className="flex items-center justify-between rounded-lg bg-white px-3 py-2 dark:bg-slate-900">
-                        <span className="text-slate-500">نام سیستم (Hostname)</span>
+                        <span className="text-slate-500">نام کامپیوتر در دامنه</span>
                         <div className="flex items-center gap-1.5" dir="ltr">
                           <span className="font-code font-bold">{viewingAsset.hostName}</span>
                           <button
                             type="button"
                             onClick={() => {
                               navigator.clipboard?.writeText(viewingAsset.hostName || '');
-                              onToast(`نام سیستم ${viewingAsset.hostName} کپی شد.`);
+                              onToast(`نام کامپیوتر ${viewingAsset.hostName} کپی شد.`);
                             }}
                             className="rounded p-0.5 text-slate-400 hover:text-[var(--tamin-primary)]"
                             title="کپی"
@@ -3075,7 +3639,7 @@ export function AssetsView({
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-teal-200/80 bg-teal-50/70 px-3 py-2 text-xs text-teal-900 dark:border-teal-900/60 dark:bg-teal-950/30 dark:text-teal-200">
                       <span className="inline-flex items-center gap-1.5 font-semibold">
                         <Phone className="h-3.5 w-3.5" />
-                        تلفن VoIP هم‌نود (Pass-Through): {buildAssetDisplayTitle(sharedVoip)}
+                        تلفن VoIP هم‌نود: {buildAssetShortModelTitle(sharedVoip)}
                       </span>
                       <span className="font-code font-bold" dir="ltr">
                         {formatIpDisplay(sharedVoip.ipAddress || 'DHCP')}
@@ -3085,7 +3649,7 @@ export function AssetsView({
                   {sharedPc && (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200/80 bg-sky-50/70 px-3 py-2 text-xs text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-200">
                       <span className="font-semibold">
-                        تجهیز دیتای متصل به پورت PC این تلفن: {buildAssetDisplayTitle(sharedPc)}
+                        تجهیز متصل به پورت PC این تلفن: {buildAssetDisplayTitle(sharedPc)}
                       </span>
                       <span className="font-code font-bold" dir="ltr">
                         {sharedPc.hostName || formatIpDisplay(sharedPc.ipAddress)}

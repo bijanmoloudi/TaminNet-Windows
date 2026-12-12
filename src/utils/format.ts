@@ -15,7 +15,8 @@ export function normalizeBranchCode(raw: string): string {
 export function formatBranchTitle(name?: string | null): string {
   const clean = (name || '').trim();
   if (!clean) return '';
-  return /^شعبه(\s|$)/.test(clean) ? clean : `شعبه ${clean}`;
+  if (/^(شعبه|اداره\s*کل|اداره‌کل|ستاد)(\s|$)/.test(clean)) return clean;
+  return `شعبه ${clean}`;
 }
 
 export function formatSubnetDisplay(prefix?: string | null): string {
@@ -347,6 +348,53 @@ export function buildAssetDisplayTitle(asset: Pick<
     (asset.category === 'UPS' || asset.category === 'یو‌پی‌اس') && asset.powerRating ? isolateLtr(asset.powerRating) : '',
   ].filter(Boolean);
   return parts.join(' | ');
+}
+
+/**
+ * Concise model/hardware title WITHOUT repeating the category or subtype prefix
+ * (e.g. `Yealink T21P E2`, `Samsung S20H315B Plus | 20"`, `Green | Intel Core i5`).
+ * Use wherever the category/role is already displayed in an adjacent column or card header.
+ */
+export function buildAssetShortModelTitle(asset: Pick<
+  Asset,
+  | 'category'
+  | 'computerType'
+  | 'brand'
+  | 'model'
+  | 'caseName'
+  | 'motherboard'
+  | 'cpuType'
+  | 'screenSize'
+  | 'powerRating'
+> & { storageDetails?: string }): string {
+  const isCase = asset.category === 'کامپیوتر' && asset.computerType === 'کیس';
+  if (isCase) {
+    const parts = [
+      asset.caseName ? isolateLtr(asset.caseName) : '',
+      asset.cpuType ? isolateLtr(asset.cpuType) : '',
+      !asset.caseName && !asset.cpuType && asset.motherboard ? isolateLtr(asset.motherboard) : '',
+    ].filter(Boolean);
+    return parts.length > 0 ? parts.join(' | ') : 'کیس کامپیوتر';
+  }
+  const isServer =
+    (asset.category === 'کامپیوتر' || asset.category === 'شبکه' || asset.category === 'تجهیزات شبکه') &&
+    asset.computerType === 'سرور';
+  const brandModel = [asset.brand, asset.model].filter(Boolean).join(' ').trim();
+  const isTv =
+    (asset.category === 'نظارتی' || asset.category === 'صوتی، تصویری و نظارتی') &&
+    asset.computerType === 'تلویزیون';
+  const isExternalStorage =
+    asset.category === 'ذخیره‌ساز' ||
+    asset.category === 'ذخیره‌سازی و درایو اکسترنال' ||
+    ((asset.category === 'نظارتی' || asset.category === 'صوتی، تصویری و نظارتی') && asset.computerType === 'NVR');
+  const parts = [
+    brandModel ? isolateLtr(brandModel) : '',
+    isServer && !brandModel && asset.cpuType ? isolateLtr(asset.cpuType) : '',
+    (asset.category === 'مانیتور' || isTv) && asset.screenSize ? isolateLtr(asset.screenSize) : '',
+    isExternalStorage && asset.storageDetails ? isolateLtr(asset.storageDetails) : '',
+    (asset.category === 'UPS' || asset.category === 'یو‌پی‌اس') && asset.powerRating ? isolateLtr(asset.powerRating) : '',
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(' | ') : buildAssetDisplayTitle(asset);
 }
 
 /**

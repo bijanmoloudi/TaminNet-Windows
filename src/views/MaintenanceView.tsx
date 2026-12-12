@@ -222,7 +222,10 @@ export function MaintenanceView({
   const [saving, setSaving] = useState(false);
 
   const repairTypes = useMemo(
-    () => configOptions.filter((o) => o.category === 'REPAIR_TYPE').map((o) => o.optionValue),
+    () =>
+      configOptions
+        .filter((o) => o.category === 'REPAIR_TYPE' && o.optionValue.trim() !== 'سرویس دوره‌ای')
+        .map((o) => o.optionValue),
     [configOptions]
   );
   const vendors = useMemo(
@@ -323,7 +326,9 @@ export function MaintenanceView({
     return enrichedLogs.filter(({ log: l, assetTitle, custodian, unit }) => {
       if (logTypeFilter !== 'ALL') {
         const snap = `${l.statusSnapshot} ${l.actionTitle}`;
-        if (logTypeFilter === 'PERIODIC' && !snap.includes('سرویس')) return false;
+        const isStandalonePeriodic = !l.ticketId && !l.ticketNumber;
+        if (logTypeFilter === 'PERIODIC' && !isStandalonePeriodic) return false;
+        if (logTypeFilter === 'TICKET_AUDIT' && isStandalonePeriodic) return false;
         if (logTypeFilter === 'PENDING' && !snap.includes('انتظار') && !snap.includes('خرابی')) return false;
         if (logTypeFilter === 'IN_PROGRESS' && !snap.includes('در حال تعمیر') && !snap.includes('شروع')) return false;
         if (logTypeFilter === 'COMPLETED' && !snap.includes('تکمیل')) return false;
@@ -775,8 +780,9 @@ export function MaintenanceView({
               onChange={(e) => setLogTypeFilter(e.target.value)}
               className="input-field h-[38px] rounded-lg px-3 text-xs font-medium"
             >
-              <option value="ALL">همه نوع اقدامات</option>
-              <option value="PERIODIC">سرویس دوره‌ای</option>
+              <option value="ALL">همه سوابق (سرویس + تیکت)</option>
+              <option value="PERIODIC">فقط سرویس دوره‌ای مستقل</option>
+              <option value="TICKET_AUDIT">فقط رخدادهای تیکت تعمیر</option>
               <option value="PENDING">ثبت خرابی</option>
               <option value="IN_PROGRESS">شروع / در حال تعمیر</option>
               <option value="COMPLETED">تکمیل تعمیر</option>
@@ -1087,7 +1093,7 @@ export function MaintenanceView({
                               l.actionTitle
                             )}`}
                           >
-                            {l.statusSnapshot || 'سرویس'}
+                            {!l.ticketId && !l.ticketNumber ? 'سرویس دوره‌ای' : l.statusSnapshot || 'رخداد تیکت'}
                           </span>
                           {l.ticketNumber && (
                             linkedTicket ? (
@@ -1191,7 +1197,7 @@ export function MaintenanceView({
         subtitle={
           editingTicket
             ? [editingTicket.assetCode, editingTicket.assetTitle].filter(Boolean).join(' · ')
-            : 'مرحله ۱ از ۳: ثبت مشخصات خرابی و ارجاع اولیه'
+            : 'مخصوص ثبت خرابی و نقص فنی · وضعیت تجهیز به «در انتظار تعمیر» تغییر می‌کند'
         }
         onClose={() => setFormOpen(false)}
         maxWidthClass="max-w-2xl"
@@ -1675,8 +1681,8 @@ export function MaintenanceView({
       {/* Periodic Service Log Modal */}
       <DesktopModal
         open={logModalOpen}
-        title="ثبت سرویس دوره‌ای و نگهداری"
-        subtitle="ثبت گزارش گردگیری، سرویس پیشگیرانه یا بررسی تجهیزات شعبه"
+        title="ثبت سرویس دوره‌ای و نگهداری پیشگیرانه"
+        subtitle="ثبت گردگیری، بازدید و سرویس پیشگیرانه · بدون تغییر وضعیت تجهیز و بدون باز کردن تیکت خرابی"
         onClose={() => setLogModalOpen(false)}
         maxWidthClass="max-w-lg"
         onSubmit={handleSaveLog}

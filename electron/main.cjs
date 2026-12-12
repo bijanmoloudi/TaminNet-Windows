@@ -1,7 +1,9 @@
 /**
  * Windows Desktop Entry Point (Electron)
- * Boots the embedded Express server inside Electron
- * and stores data safely inside Windows %APPDATA%\TaminNet\data.
+ * Supports:
+ * - True Portable Mode (data folder next to Portable EXE when PORTABLE_EXECUTABLE_DIR is present)
+ * - Shared SMB Folder Mode (via taminnet-storage.json next to executable or in %APPDATA%)
+ * - Build-locked Edition Separation (BRANCH vs HQ via electron/edition.json)
  */
 const { app, BrowserWindow, dialog, nativeImage } = require('electron');
 const fs = require('fs');
@@ -35,79 +37,253 @@ function resolveAppIconPath() {
   return path.join(__dirname, 'icon.ico');
 }
 
-let mainWindow = null;
-
-const gotLock = app.requestSingleInstanceLock();
-if (!gotLock) {
-  app.quit();
-} else {
-  app.on('second-instance', () => {
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.focus();
+function resolveBuildEdition() {
+  const unpackedDir = __dirname.replace('app.asar', 'app.asar.unpacked');
+  const candidates = [
+    path.join(process.resourcesPath || '', 'edition.json'),
+    path.join(unpackedDir, 'edition.json'),
+    path.join(__dirname, 'edition.json'),
+  ];
+  for (const p of candidates) {
+    if (p && fs.existsSync(p)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(p, 'utf8'));
+        const ed = String(parsed.edition || '').trim().toUpperCase();
+        if (ed === 'BRANCH' || ed === 'HQ') {
+          return { edition: ed, locked: Boolean(parsed.locked !== false) };
+        }
+      } catch {
+        // ignore invalid edition file
+      }
     }
-  });
+  }
+  const envEd = String(process.env.TAMINNET_EDITION || '').trim().toUpperCase();
+  if (envEd === 'BRANCH' || envEd === 'HQ') {
+    return { edition: envEd, locked: true };
+  }
+  return { edition: 'DEV', locked: false };
 }
 
-async function bootDesktopApp() {
+function resolveStoragePaths() {
+  // electron-builder sets PORTABLE_EXECUTABLE_DIR when launched from Portable EXE
+  const portableDir = process.env.PORTABLE_EXECUTABLE_DIR
+    ? path.resolve(process.env.PORTABLE_EXECUTABLE_DIR)
+    : '';
+  const exeDir = path.dirname(process.execPath);
+  const localPortableMarker =
+    Boolean(portableDir) ||
+    fs.existsSync(path.join(exeDir, 'taminnet-storage.json')) ||
+    fs.existsSync(path.join(exeDir, 'portable.flag'));
+
+  const isPortable = localPortableMarker;
+  const configDir = portableDir || (isPortable ? exeDir : app.getPath('userData'));
+  const defaultDataDir = path.join(configDir, 'data');
+
+  return { isPortable, configDir, defaultDataDir };
+}
+
+function parseCliFlagValue(prefix) {
+  const exact = process.argv.find((a) => a === prefix || a.startsWith(prefix + '='));
+  if (!exact) return null;
+  if (exact.includes('=')) {
+    return exact.slice(exact.indexOf('=') + 1).trim().replace(/^"(.*)"$/, '$1');
+  }
+  const idx = process.argv.indexOf(exact);
+  const next = idx >= 0 ? process.argv[idx + 1] : '';
+  if (next && !next.startsWith('--')) {
+    return next.trim().replace(/^"(.*)"$/, '$1');
+  }
+  return '';
+}
+
+function appendWorkerLog(logFile, level, message) {
+  const line = `[${new Date().toISOString()}] [${level}] ${message}\n`;
+  try {
+    if (logFile) {
+      fs.mkdirSync(path.dirname(logFile), { recursive: true });
+      fs.appendFileSync(logFile, line, 'utf8');
+    }
+  } catch {
+    // ignore log write errors
+  }
+  if (level === 'ERROR') {
+    console.error(line.trim());
+  } else {
+    console.log(line.trim());
+  }
+}
+
+const syncWorkerFlag = parseCliFlagValue('--sync-worker');
+const isHeadlessSyncWorker = syncWorkerFlag !== null;
+
+let mainWindow = null;
+
+async function runHeadlessWorkerFromElectron() {
+  const { isPortable, configDir, defaultDataDir } = resolveStoragePaths();
+  const { edition, locked } = resolveBuildEdition();
+
+  const forcedDataDir = parseCliFlagValue('--data-dir') || '';
+  const effectiveDataDir = forcedDataDir || defaultDataDir;
+  const requestedLogFile = parseCliFlagValue('--log-file') || '';
+
+  let requestedMode = String(syncWorkerFlag || '').trim().toLowerCase();
+  if (!requestedMode) {
+    requestedMode = edition === 'HQ' ? 'hq' : 'branch';
+  }
+
+  const logFile =
+    requestedLogFile ||
+    path.join(effectiveDataDir || configDir, `sync-${requestedMode || 'worker'}.log`);
+
+  if (requestedMode !== 'branch' && requestedMode !== 'hq') {
+    appendWorkerLog(logFile, 'ERROR', 'Invalid --sync-worker value. Use --sync-worker=branch or --sync-worker=hq');
+    app.exit(1);
+    return;
+  }
+
+  // Strictly enforce build-locked edition so a Branch EXE can never pull HQ data
+  if (locked && edition === 'BRANCH' && requestedMode !== 'branch') {
+    appendWorkerLog(logFile, 'ERROR', 'Edition mismatch: BRANCH executable cannot run HQ sync worker.');
+    app.exit(1);
+    return;
+  }
+  if (locked && edition === 'HQ' && requestedMode !== 'hq') {
+    appendWorkerLog(logFile, 'ERROR', 'Edition mismatch: HQ executable cannot run Branch sync worker.');
+    app.exit(1);
+    return;
+  }
+
+  if (forcedDataDir && (forcedDataDir.includes('..') || /[\0\r\n<>|"?*]/.test(forcedDataDir))) {
+    appendWorkerLog(logFile, 'ERROR', 'Invalid --data-dir path specified.');
+    app.exit(1);
+    return;
+  }
+
   process.env.NODE_ENV = 'production';
   process.env.TAMINNET_EMBEDDED = '1';
-  process.env.TAMINNET_DATA_DIR = path.join(app.getPath('userData'), 'data');
+  process.env.TAMINNET_IS_PORTABLE = isPortable ? '1' : '0';
+  process.env.TAMINNET_CONFIG_DIR = configDir;
+  process.env.TAMINNET_DEFAULT_DATA_DIR = defaultDataDir;
+  process.env.TAMINNET_DATA_DIR = effectiveDataDir;
+  if (forcedDataDir) {
+    process.env.TAMINNET_FORCE_DATA_DIR = forcedDataDir;
+  }
+  process.env.TAMINNET_EDITION = locked ? edition : requestedMode === 'hq' ? 'HQ' : 'BRANCH';
+  process.env.TAMINNET_EDITION_LOCKED = locked ? '1' : '0';
   process.env.TAMINNET_DIST_DIR = path.join(__dirname, '..', 'dist');
+
+  appendWorkerLog(
+    logFile,
+    'INFO',
+    `Starting silent FTP sync worker (mode=${requestedMode}, edition=${process.env.TAMINNET_EDITION}, dataDir=${effectiveDataDir})`
+  );
 
   try {
     const serverModule = require(path.join(__dirname, '..', 'dist-server', 'server.cjs'));
-    const { port } = await serverModule.startServer(0);
-
-    const iconPath = resolveAppIconPath();
-    const iconImg = nativeImage.createFromPath(iconPath);
-    const windowIcon = process.platform === 'win32' && iconPath.endsWith('.ico')
-      ? iconPath
-      : !iconImg.isEmpty()
-      ? iconImg
-      : iconPath;
-
-    mainWindow = new BrowserWindow({
-      width: 1400,
-      height: 880,
-      minWidth: 1080,
-      minHeight: 680,
-      show: false,
-      title: 'تأمین نت — سامانه مدیریت فناوری اطلاعات شعبه',
-      icon: windowIcon,
-      autoHideMenuBar: true,
-      backgroundColor: '#f4f6f9',
-      webPreferences: {
-        contextIsolation: true,
-        nodeIntegration: false,
-      },
-    });
-
-    mainWindow.setIcon(windowIcon);
-
-    mainWindow.once('ready-to-show', () => {
-      if (!mainWindow) return;
-      mainWindow.setIcon(windowIcon);
-      mainWindow.show();
-    });
-
-    await mainWindow.loadURL(`http://127.0.0.1:${port}`);
-    mainWindow.on('closed', () => {
-      mainWindow = null;
-    });
+    await serverModule.runSyncWorker(requestedMode);
+    appendWorkerLog(logFile, 'INFO', `Silent FTP sync worker completed successfully (mode=${requestedMode}).`);
+    app.exit(0);
   } catch (err) {
-    dialog.showErrorBox(
-      'خطا در اجرای تأمین نت',
-      err && err.message ? String(err.message) : 'اجرای برنامه با خطا مواجه شد.'
+    appendWorkerLog(
+      logFile,
+      'ERROR',
+      err && err.message ? String(err.message) : 'Headless FTP sync worker failed.'
     );
-    app.quit();
+    app.exit(1);
   }
 }
 
-app.whenReady().then(bootDesktopApp);
-
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
+if (isHeadlessSyncWorker) {
+  app.whenReady().then(runHeadlessWorkerFromElectron);
+} else {
+  const gotLock = app.requestSingleInstanceLock();
+  if (!gotLock) {
     app.quit();
+  } else {
+    app.on('second-instance', () => {
+      if (mainWindow) {
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.focus();
+      }
+    });
   }
-});
+
+  async function bootDesktopApp() {
+    const { isPortable, configDir, defaultDataDir } = resolveStoragePaths();
+    const { edition, locked } = resolveBuildEdition();
+
+    process.env.NODE_ENV = 'production';
+    process.env.TAMINNET_EMBEDDED = '1';
+    process.env.TAMINNET_IS_PORTABLE = isPortable ? '1' : '0';
+    process.env.TAMINNET_CONFIG_DIR = configDir;
+    process.env.TAMINNET_DEFAULT_DATA_DIR = defaultDataDir;
+    process.env.TAMINNET_DATA_DIR = defaultDataDir;
+    process.env.TAMINNET_EDITION = edition;
+    process.env.TAMINNET_EDITION_LOCKED = locked ? '1' : '0';
+    process.env.TAMINNET_DIST_DIR = path.join(__dirname, '..', 'dist');
+
+    try {
+      const serverModule = require(path.join(__dirname, '..', 'dist-server', 'server.cjs'));
+      const { port } = await serverModule.startServer(0);
+
+      const iconPath = resolveAppIconPath();
+      const iconImg = nativeImage.createFromPath(iconPath);
+      const windowIcon =
+        process.platform === 'win32' && iconPath.endsWith('.ico')
+          ? iconPath
+          : !iconImg.isEmpty()
+          ? iconImg
+          : iconPath;
+
+      const editionTitle =
+        edition === 'HQ'
+          ? 'تأمین نت — نسخه اداره کل استان'
+          : edition === 'BRANCH'
+          ? 'تأمین نت — نسخه فناوری اطلاعات شعبه'
+          : 'تأمین نت — سامانه مدیریت فناوری اطلاعات شعبه';
+
+      mainWindow = new BrowserWindow({
+        width: 1400,
+        height: 880,
+        minWidth: 1080,
+        minHeight: 680,
+        show: false,
+        title: editionTitle,
+        icon: windowIcon,
+        autoHideMenuBar: true,
+        backgroundColor: '#f4f6f9',
+        webPreferences: {
+          contextIsolation: true,
+          nodeIntegration: false,
+        },
+      });
+
+      mainWindow.setIcon(windowIcon);
+
+      mainWindow.once('ready-to-show', () => {
+        if (!mainWindow) return;
+        mainWindow.setIcon(windowIcon);
+        mainWindow.show();
+      });
+
+      await mainWindow.loadURL(`http://127.0.0.1:${port}`);
+      mainWindow.on('closed', () => {
+        mainWindow = null;
+      });
+    } catch (err) {
+      dialog.showErrorBox(
+        'خطا در اجرای تأمین نت',
+        err && err.message ? String(err.message) : 'اجرای برنامه با خطا مواجه شد.'
+      );
+      app.quit();
+    }
+  }
+
+  app.whenReady().then(bootDesktopApp);
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') {
+      app.quit();
+    }
+  });
+}

@@ -1,17 +1,27 @@
 import type {
+  AppEdition,
   AppSettings,
+  AppUpdateCheckResult,
   Asset,
   AssetTransfer,
+  AssetTransferPayload,
   Branch,
   ConfigOption,
   Consumable,
   ConsumableIssue,
   DashboardSummary,
   Employee,
+  FtpRemoteBranchFile,
+  FtpSyncSettings,
   LocationItem,
   MaintenanceLog,
   MaintenanceTicket,
   NetworkNode,
+  ProvincialGlobalAssetHit,
+  ProvincialOverviewData,
+  StorageConfigInfo,
+  StorageMode,
+  SyncAgentStatusInfo,
   SyncMergeReport,
   SyncPolicy,
   TaminNetSyncPackage,
@@ -125,6 +135,7 @@ async function downloadFile(url: string, fallbackName: string, options?: Request
 export const api = {
   // Branches
   getBranches: () => request<Branch[]>('/api/branches'),
+  bootstrapHqBranch: () => request<Branch>('/api/branches/bootstrap-hq', { method: 'POST' }),
   createBranch: (payload: Omit<Branch, 'id' | 'createdAt'> & { seedStandardLocations?: boolean }) =>
     request<Branch>('/api/branches', { method: 'POST', body: JSON.stringify(payload) }),
   updateBranch: (id: number, payload: Omit<Branch, 'id' | 'createdAt'>) =>
@@ -180,18 +191,8 @@ export const api = {
   updateAsset: (id: number, payload: Partial<Asset>) =>
     request<Asset>(`/api/assets/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteAsset: (id: number) => request<{ ok: boolean }>(`/api/assets/${id}`, { method: 'DELETE' }),
-  transferAsset: (
-    id: number,
-    payload: {
-      toEmployeeId: number | null;
-      toEmployeeName: string;
-      toLocation: string;
-      transferReason: string;
-      documentNumber: string;
-      status: string;
-      transferDate?: number;
-    }
-  ) => request<Asset>(`/api/assets/${id}/transfer`, { method: 'POST', body: JSON.stringify(payload) }),
+  transferAsset: (id: number, payload: AssetTransferPayload) =>
+    request<Asset>(`/api/assets/${id}/transfer`, { method: 'POST', body: JSON.stringify(payload) }),
   getTransfers: (branchId: number, assetId?: number) =>
     request<AssetTransfer[]>(`/api/transfers?branchId=${branchId}${assetId ? `&assetId=${assetId}` : ''}`),
 
@@ -449,4 +450,134 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ pin, policy }),
     }),
+
+  // Storage & Shared SMB Folder Configuration
+  getStorageConfig: () => request<StorageConfigInfo>('/api/storage/config'),
+  testStorageDir: (dataDir: string) =>
+    request<{
+      valid: boolean;
+      normalizedPath: string;
+      writable: boolean;
+      hasExistingDb: boolean;
+      isShared: boolean;
+      error?: string;
+    }>('/api/storage/test', {
+      method: 'POST',
+      body: JSON.stringify({ dataDir }),
+    }),
+  switchStorageDir: (payload: { dataDir: string; mode?: StorageMode; copyCurrentIfMissing?: boolean }) =>
+    request<StorageConfigInfo>('/api/storage/switch', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getStorageHeartbeat: () =>
+    request<{ changed: boolean; lastDbMtime: number; isShared: boolean; branchCount: number }>(
+      '/api/storage/heartbeat'
+    ),
+
+  // Provincial FTP Sync (One-Way Branch Push / HQ Pull)
+  getFtpSettings: () =>
+    request<{
+      settings: FtpSyncSettings;
+      agentStatus?: SyncAgentStatusInfo;
+      edition: AppEdition;
+      editionLocked: boolean;
+      canPush: boolean;
+      canPull: boolean;
+    }>('/api/ftp/settings'),
+  getSyncAgentStatus: () => request<SyncAgentStatusInfo>('/api/ftp/agent-status'),
+  updateFtpSettings: (payload: {
+    host?: string;
+    port?: number;
+    username?: string;
+    password?: string;
+    clearPassword?: boolean;
+    remoteDir?: string;
+    updateRemoteDir?: string;
+    secure?: boolean;
+    autoSyncEnabled?: boolean;
+    autoSyncIntervalMinutes?: number;
+    hqNativeBranchCode?: string;
+  }) =>
+    request<{
+      settings: FtpSyncSettings;
+      agentStatus?: SyncAgentStatusInfo;
+      edition: AppEdition;
+      editionLocked: boolean;
+      canPush: boolean;
+      canPull: boolean;
+    }>('/api/ftp/settings', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  testFtpConnection: (payload?: {
+    host?: string;
+    port?: number;
+    username?: string;
+    password?: string;
+    remoteDir?: string;
+    secure?: boolean;
+  }) =>
+    request<{ ok: boolean; message: string }>('/api/ftp/test', {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    }),
+  pushBranchToFtp: (branchId: number) =>
+    request<{
+      ok: boolean;
+      fileName: string;
+      branchCode: string;
+      branchName: string;
+      bytes: number;
+      syncedAt: number;
+    }>('/api/ftp/push', {
+      method: 'POST',
+      body: JSON.stringify({ branchId }),
+    }),
+  listRemoteFtpBranchFiles: () => request<{ files: FtpRemoteBranchFile[] }>('/api/ftp/remote-files'),
+  pullBranchesFromFtp: (fileNames?: string[]) =>
+    request<{
+      ok: boolean;
+      filesProcessed: number;
+      skippedNativeFiles: string[];
+      errors: Array<{ fileName: string; error: string }>;
+      report: SyncMergeReport;
+      syncedAt: number;
+    }>('/api/ftp/pull', {
+      method: 'POST',
+      body: JSON.stringify({ fileNames }),
+    }),
+
+  // FTP App Update Checker & Downloader
+  checkFtpUpdate: () => request<AppUpdateCheckResult>('/api/updates/check'),
+  downloadFtpUpdate: () =>
+    request<{
+      ok: boolean;
+      version: string;
+      fileName: string;
+      savedPath: string;
+      bytes: number;
+      sha256Verified: boolean;
+    }>('/api/updates/download', { method: 'POST' }),
+
+  // Provincial HQ Overview & Global Search (supports multi-branch selection)
+  getProvincialOverview: (scope: 'ALL' | 'SUBORDINATE' = 'ALL', branchIds?: number[]) => {
+    const qs = new URLSearchParams({ scope });
+    if (branchIds && branchIds.length > 0) qs.set('branchIds', branchIds.join(','));
+    return request<ProvincialOverviewData>(`/api/provincial/overview?${qs.toString()}`);
+  },
+  searchProvincialAssets: (query: string, branchIds?: number[]) => {
+    const qs = new URLSearchParams({ q: query });
+    if (branchIds && branchIds.length > 0) qs.set('branchIds', branchIds.join(','));
+    return request<{ results: ProvincialGlobalAssetHit[] }>(`/api/provincial/search?${qs.toString()}`);
+  },
+  downloadProvincialReport: (scope: 'ALL' | 'SUBORDINATE' = 'ALL', branchIds?: number[]) => {
+    const qs = new URLSearchParams({ scope });
+    if (branchIds && branchIds.length > 0) qs.set('branchIds', branchIds.join(','));
+    const suffix = branchIds && branchIds.length > 0 ? `SELECTED_${branchIds.length}` : scope;
+    return downloadFile(
+      `/api/reports/provincial-excel?${qs.toString()}`,
+      `TaminNet_Provincial_Summary_${suffix}.xlsx`
+    );
+  },
 };

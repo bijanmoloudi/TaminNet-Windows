@@ -1,4 +1,5 @@
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import initSqlJs, { type BindParams, type Database as SqlJsDatabase, type SqlValue } from 'sql.js';
@@ -9,20 +10,182 @@ import {
   HARDWARE_PRESETS,
   MODELS_BY_GROUP,
 } from '../src/constants/branchPresets';
+import type { AppEdition, StorageConfigInfo, StorageMode } from '../src/types/taminnet';
 
 const CURRENT_DIR =
   typeof __dirname !== 'undefined'
     ? __dirname
     : path.dirname(fileURLToPath(import.meta.url));
 
-const DATA_DIR = process.env.TAMINNET_DATA_DIR
-  ? path.resolve(process.env.TAMINNET_DATA_DIR)
-  : path.resolve(process.cwd(), 'data');
-if (!fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+export const APP_VERSION = '1.6.0';
+
+const dbWriteListeners: Array<() => void> = [];
+export function registerDbWriteListener(listener: () => void): void {
+  dbWriteListeners.push(listener);
 }
 
-const DB_PATH = path.join(DATA_DIR, 'taminnet.db');
+const CONFIG_DIR = process.env.TAMINNET_CONFIG_DIR
+  ? path.resolve(process.env.TAMINNET_CONFIG_DIR)
+  : process.cwd();
+const STORAGE_CONFIG_FILE = path.join(CONFIG_DIR, 'taminnet-storage.json');
+
+const DEFAULT_DATA_DIR = process.env.TAMINNET_DEFAULT_DATA_DIR
+  ? path.resolve(process.env.TAMINNET_DEFAULT_DATA_DIR)
+  : process.env.TAMINNET_DATA_DIR
+    ? path.resolve(process.env.TAMINNET_DATA_DIR)
+    : path.resolve(process.cwd(), 'data');
+
+interface StoredStorageFile {
+  dataDir?: string;
+  mode?: StorageMode;
+  updatedAt?: number;
+}
+
+function isUncOrSharedPath(dirPath: string): boolean {
+  const trimmed = dirPath.trim();
+  return trimmed.startsWith('\\\\') || trimmed.startsWith('//');
+}
+
+function readStoredStorageConfig(): StoredStorageFile | null {
+  try {
+    if (!fs.existsSync(STORAGE_CONFIG_FILE)) return null;
+    const raw = JSON.parse(fs.readFileSync(STORAGE_CONFIG_FILE, 'utf8')) as StoredStorageFile;
+    if (raw && typeof raw.dataDir === 'string' && raw.dataDir.trim()) {
+      return raw;
+    }
+  } catch {
+    // ignore corrupted config file and fall back to default
+  }
+  return null;
+}
+
+function resolveInitialDataDir(): { dataDir: string; mode: StorageMode } {
+  const forcedRaw = String(process.env.TAMINNET_FORCE_DATA_DIR || '').trim();
+  if (forcedRaw) {
+    const clean = validateStorageDirInput(forcedRaw);
+    const mode: StorageMode = isUncOrSharedPath(clean) ? 'SHARED_SMB' : 'PORTABLE';
+    return { dataDir: clean, mode };
+  }
+  const stored = readStoredStorageConfig();
+  if (stored?.dataDir) {
+    const clean = stored.dataDir.trim();
+    const mode: StorageMode =
+      stored.mode ||
+      (isUncOrSharedPath(clean)
+        ? 'SHARED_SMB'
+        : process.env.TAMINNET_IS_PORTABLE === '1'
+          ? 'PORTABLE'
+          : 'APPDATA');
+    return { dataDir: clean, mode };
+  }
+  const initialDir = process.env.TAMINNET_DATA_DIR
+    ? path.resolve(process.env.TAMINNET_DATA_DIR)
+    : DEFAULT_DATA_DIR;
+  const mode: StorageMode = isUncOrSharedPath(initialDir)
+    ? 'SHARED_SMB'
+    : process.env.TAMINNET_IS_PORTABLE === '1'
+      ? 'PORTABLE'
+      : 'PORTABLE';
+  return { dataDir: initialDir, mode };
+}
+
+const initialStorage = resolveInitialDataDir();
+let activeDataDir = initialStorage.dataDir;
+let activeStorageMode: StorageMode = initialStorage.mode;
+
+function getActiveDbPath(): string {
+  return path.join(activeDataDir, 'taminnet.db');
+}
+
+function getActiveLockPath(): string {
+  return path.join(activeDataDir, 'taminnet.db.lock');
+}
+
+function ensureDirExists(dirPath: string): void {
+  if (!fs.existsSync(dirPath)) {
+    fs.mkdirSync(dirPath, { recursive: true });
+  }
+}
+
+try {
+  ensureDirExists(activeDataDir);
+} catch {
+  // Fallback to default local data dir if configured network share is temporarily offline on startup
+  activeDataDir = DEFAULT_DATA_DIR;
+  activeStorageMode = 'PORTABLE';
+  ensureDirExists(activeDataDir);
+}
+
+export function getAppEdition(): { edition: AppEdition; locked: boolean } {
+  const raw = String(process.env.TAMINNET_EDITION || '').trim().toUpperCase();
+  const locked = process.env.TAMINNET_EDITION_LOCKED === '1';
+  if (raw === 'BRANCH') return { edition: 'BRANCH', locked: true };
+  if (raw === 'HQ') return { edition: 'HQ', locked };
+  return { edition: 'DEV', locked: false };
+}
+
+export function validateStorageDirInput(rawPath: string): string {
+  const trimmed = String(rawPath || '').trim();
+  if (!trimmed) {
+    throw new Error('مسیر پوشه ذخیره‌سازی نمی‌تواند خالی باشد.');
+  }
+  if (/[\0\r\n<>|"?*]/.test(trimmed)) {
+    throw new Error('مسیر واردشده دارای کاراکترهای غیرمجاز است.');
+  }
+  if (trimmed.includes('..')) {
+    throw new Error('استفاده از مسیر نسبی (..) در آدرس ذخیره‌سازی مجاز نیست.');
+  }
+  // Allow Windows UNC paths (\\server\share\...), Windows drive paths (D:\...), or POSIX absolute paths (/...)
+  const isUnc = /^\\\\[^\\]+\\[^\\]+/.test(trimmed) || /^\/\/[^/]+\/[^/]+/.test(trimmed);
+  const isWinDrive = /^[A-Za-z]:[\\/]/.test(trimmed);
+  const isPosixAbs = trimmed.startsWith('/') && !trimmed.startsWith('//');
+  if (!isUnc && !isWinDrive && !isPosixAbs) {
+    throw new Error('لطفاً مسیر کامل پوشه را وارد کنید (مثلاً \\\\172.31.11.16\\IT\\TaminNet-Data یا D:\\TaminNet\\data).');
+  }
+  return isUnc ? trimmed.replace(/[\\/]+$/, '') : path.resolve(trimmed);
+}
+
+export function probeStorageDirectory(rawPath: string): {
+  valid: boolean;
+  normalizedPath: string;
+  writable: boolean;
+  hasExistingDb: boolean;
+  isShared: boolean;
+  error?: string;
+} {
+  let normalized = '';
+  try {
+    normalized = validateStorageDirInput(rawPath);
+    ensureDirExists(normalized);
+    const probeFile = path.join(normalized, `.taminnet-probe-${process.pid}-${Date.now()}.tmp`);
+    fs.writeFileSync(probeFile, 'ok', 'utf8');
+    fs.unlinkSync(probeFile);
+    const hasExistingDb = fs.existsSync(path.join(normalized, 'taminnet.db'));
+    return {
+      valid: true,
+      normalizedPath: normalized,
+      writable: true,
+      hasExistingDb,
+      isShared: isUncOrSharedPath(normalized),
+    };
+  } catch (err) {
+    return {
+      valid: false,
+      normalizedPath: normalized || String(rawPath || '').trim(),
+      writable: false,
+      hasExistingDb: false,
+      isShared: isUncOrSharedPath(String(rawPath || '')),
+      error: err instanceof Error ? err.message : 'دسترسی خواندن و نوشتن در این پوشه برقرار نشد.',
+    };
+  }
+}
+
+function sleepSync(ms: number): void {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    // short spin wait for atomic file lock contention (typically < 30ms)
+  }
+}
 
 function normalizeParams(params: unknown[]): SqlValue[] {
   return params.map((p) => {
@@ -34,8 +197,12 @@ function normalizeParams(params: unknown[]): SqlValue[] {
 }
 
 class SqlJsAdapter {
+  private sqlModule: Awaited<ReturnType<typeof initSqlJs>> | null = null;
   private raw: SqlJsDatabase | null = null;
   private txDepth = 0;
+  private lockHeld = false;
+  private lastKnownMtimeMs = 0;
+  private lastStatCheckAt = 0;
 
   private ensureRaw(): SqlJsDatabase {
     if (!this.raw) {
@@ -44,9 +211,8 @@ class SqlJsAdapter {
     return this.raw;
   }
 
-  async open(): Promise<void> {
-    if (this.raw) return;
-
+  private async ensureSqlModule(): Promise<Awaited<ReturnType<typeof initSqlJs>>> {
+    if (this.sqlModule) return this.sqlModule;
     const wasmCandidates = [
       path.join(CURRENT_DIR, 'sql-wasm.wasm'),
       path.resolve(process.cwd(), 'dist-server', 'sql-wasm.wasm'),
@@ -59,34 +225,198 @@ class SqlJsAdapter {
       const buf = fs.readFileSync(foundWasm);
       wasmBinary = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
     }
+    this.sqlModule = await initSqlJs(wasmBinary ? { wasmBinary } : undefined);
+    return this.sqlModule;
+  }
 
-    const SQL = await initSqlJs(wasmBinary ? { wasmBinary } : undefined);
-    if (fs.existsSync(DB_PATH)) {
-      const fileData = fs.readFileSync(DB_PATH);
-      this.raw = new SQL.Database(fileData);
+  private loadFromDiskSync(): void {
+    if (!this.sqlModule) {
+      throw new Error('SQL.js module not loaded.');
+    }
+    const dbPath = getActiveDbPath();
+    if (this.raw) {
+      try {
+        this.raw.close();
+      } catch {
+        // ignore close error
+      }
+    }
+    if (fs.existsSync(dbPath)) {
+      const fileData = fs.readFileSync(dbPath);
+      const stat = fs.statSync(dbPath);
+      this.raw = new this.sqlModule.Database(fileData);
+      this.lastKnownMtimeMs = stat.mtimeMs;
     } else {
-      this.raw = new SQL.Database();
+      this.raw = new this.sqlModule.Database();
+      this.lastKnownMtimeMs = 0;
     }
     this.raw.run('PRAGMA foreign_keys = ON;');
+    this.lastStatCheckAt = Date.now();
+  }
+
+  async open(): Promise<void> {
+    if (this.raw) return;
+    await this.ensureSqlModule();
+    ensureDirExists(activeDataDir);
+    this.loadFromDiskSync();
+  }
+
+  async reopenAtCurrentPath(): Promise<void> {
+    await this.ensureSqlModule();
+    ensureDirExists(activeDataDir);
+    this.loadFromDiskSync();
+  }
+
+  getLastKnownMtime(): number {
+    return Math.round(this.lastKnownMtimeMs);
+  }
+
+  /**
+   * Checks if another colleague on the shared folder modified taminnet.db and reloads safely.
+   */
+  syncFromDiskIfChanged(force = false): boolean {
+    if (!this.raw || !this.sqlModule || this.txDepth > 0 || this.lockHeld) return false;
+    const now = Date.now();
+    if (!force && now - this.lastStatCheckAt < 1500) return false;
+    this.lastStatCheckAt = now;
+    try {
+      const dbPath = getActiveDbPath();
+      if (!fs.existsSync(dbPath)) return false;
+      const stat = fs.statSync(dbPath);
+      if (stat.mtimeMs > this.lastKnownMtimeMs + 1) {
+        this.loadFromDiskSync();
+        return true;
+      }
+    } catch {
+      // Transient SMB hiccup — keep current in-memory copy
+    }
+    return false;
+  }
+
+  /**
+   * Acquires an exclusive atomic file lock (taminnet.db.lock) to guarantee safe concurrent
+   * writes across multiple IT experts sharing a Windows SMB folder (e.g. \\172.31.x.16\...).
+   */
+  private withFileLock<T>(fn: () => T): T {
+    if (this.lockHeld) {
+      return fn();
+    }
+    const lockPath = getActiveLockPath();
+    const maxWaitMs = 6000;
+    const staleLockMs = 20_000;
+    const deadline = Date.now() + maxWaitMs;
+    let fd: number | null = null;
+
+    while (fd === null) {
+      try {
+        fd = fs.openSync(lockPath, 'wx');
+        const payload = JSON.stringify({ host: os.hostname(), pid: process.pid, ts: Date.now() });
+        fs.writeFileSync(fd, payload, 'utf8');
+        fs.closeSync(fd);
+        break;
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException)?.code;
+        if (code !== 'EEXIST') {
+          // If filesystem cannot create lock file (e.g., read-only), surface clear error
+          throw new Error('عدم امکان قفل‌گذاری روی پوشه دیتابیس. دسترسی نوشتن در پوشه اشتراکی را بررسی کنید.');
+        }
+        // Check stale lock (e.g. colleague's PC lost power mid-save)
+        try {
+          const stat = fs.statSync(lockPath);
+          if (Date.now() - stat.mtimeMs > staleLockMs) {
+            fs.unlinkSync(lockPath);
+            continue;
+          }
+        } catch {
+          // Lock disappeared in the meantime; retry immediately
+          continue;
+        }
+        if (Date.now() >= deadline) {
+          throw new Error('کاربر دیگری در همین لحظه در حال ذخیره اطلاعات است. لطفاً چند ثانیه بعد مجدداً تلاش کنید.');
+        }
+        sleepSync(25 + Math.floor(Math.random() * 35));
+      }
+    }
+
+    this.lockHeld = true;
+    try {
+      // Reload latest file from shared folder BEFORE mutating so we never overwrite a colleague's save
+      const dbPath = getActiveDbPath();
+      if (this.sqlModule && fs.existsSync(dbPath)) {
+        try {
+          const stat = fs.statSync(dbPath);
+          if (stat.mtimeMs > this.lastKnownMtimeMs + 1) {
+            this.loadFromDiskSync();
+          }
+        } catch {
+          // ignore transient stat read
+        }
+      }
+      return fn();
+    } finally {
+      this.lockHeld = false;
+      try {
+        if (fs.existsSync(lockPath)) {
+          fs.unlinkSync(lockPath);
+        }
+      } catch {
+        // ignore lock cleanup error
+      }
+    }
+  }
+
+  private persistUnlocked(): void {
+    const raw = this.ensureRaw();
+    const dbPath = getActiveDbPath();
+    const data = Buffer.from(raw.export());
+    const tmpPath = `${dbPath}.${process.pid}.${Date.now()}.tmp`;
+    try {
+      fs.writeFileSync(tmpPath, data);
+      fs.renameSync(tmpPath, dbPath);
+    } catch {
+      try {
+        fs.writeFileSync(dbPath, data);
+      } finally {
+        try {
+          if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+        } catch {
+          // ignore
+        }
+      }
+    }
+    try {
+      this.lastKnownMtimeMs = fs.statSync(dbPath).mtimeMs;
+      this.lastStatCheckAt = Date.now();
+    } catch {
+      this.lastKnownMtimeMs = Date.now();
+    }
+    for (const listener of dbWriteListeners) {
+      try {
+        listener();
+      } catch {
+        // non-fatal listener error
+      }
+    }
   }
 
   persist(): void {
-    const raw = this.ensureRaw();
-    const data = Buffer.from(raw.export());
-    const tmpPath = `${DB_PATH}.tmp`;
-    try {
-      fs.writeFileSync(tmpPath, data);
-      fs.renameSync(tmpPath, DB_PATH);
-    } catch {
-      fs.writeFileSync(DB_PATH, data);
-    }
+    this.withFileLock(() => {
+      this.persistUnlocked();
+    });
   }
 
   exec(sql: string): void {
-    const raw = this.ensureRaw();
-    raw.exec(sql);
+    const execute = () => {
+      const raw = this.ensureRaw();
+      raw.exec(sql);
+      if (this.txDepth === 0) {
+        this.persistUnlocked();
+      }
+    };
     if (this.txDepth === 0) {
-      this.persist();
+      this.withFileLock(execute);
+    } else {
+      execute();
     }
   }
 
@@ -94,6 +424,7 @@ class SqlJsAdapter {
     const self = this;
     return {
       get(...params: unknown[]): unknown {
+        self.syncFromDiskIfChanged();
         const raw = self.ensureRaw();
         const stmt = raw.prepare(sql);
         try {
@@ -105,6 +436,7 @@ class SqlJsAdapter {
         }
       },
       all(...params: unknown[]): unknown[] {
+        self.syncFromDiskIfChanged();
         const raw = self.ensureRaw();
         const stmt = raw.prepare(sql);
         const rows: unknown[] = [];
@@ -119,64 +451,147 @@ class SqlJsAdapter {
         }
       },
       run(...params: unknown[]): { lastInsertRowid: number; changes: number } {
-        const raw = self.ensureRaw();
-        const stmt = raw.prepare(sql);
-        try {
-          if (params.length > 0) stmt.bind(normalizeParams(params) as BindParams);
-          stmt.step();
-        } finally {
-          stmt.free();
-        }
-        const metaStmt = raw.prepare('SELECT last_insert_rowid() AS id, changes() AS c');
-        let lastInsertRowid = 0;
-        let changes = 0;
-        try {
-          if (metaStmt.step()) {
-            const row = metaStmt.getAsObject() as { id?: number; c?: number };
-            lastInsertRowid = Number(row.id ?? 0);
-            changes = Number(row.c ?? 0);
+        const executeRun = () => {
+          const raw = self.ensureRaw();
+          const stmt = raw.prepare(sql);
+          try {
+            if (params.length > 0) stmt.bind(normalizeParams(params) as BindParams);
+            stmt.step();
+          } finally {
+            stmt.free();
           }
-        } finally {
-          metaStmt.free();
-        }
+          const metaStmt = raw.prepare('SELECT last_insert_rowid() AS id, changes() AS c');
+          let lastInsertRowid = 0;
+          let changes = 0;
+          try {
+            if (metaStmt.step()) {
+              const row = metaStmt.getAsObject() as { id?: number; c?: number };
+              lastInsertRowid = Number(row.id ?? 0);
+              changes = Number(row.c ?? 0);
+            }
+          } finally {
+            metaStmt.free();
+          }
+          if (self.txDepth === 0) {
+            self.persistUnlocked();
+          }
+          return { lastInsertRowid, changes };
+        };
+
         if (self.txDepth === 0) {
-          self.persist();
+          return self.withFileLock(executeRun);
         }
-        return { lastInsertRowid, changes };
+        return executeRun();
       },
     };
   }
 
   transaction<T>(fn: () => T): () => T {
     return () => {
-      const raw = this.ensureRaw();
-      const isOuter = this.txDepth === 0;
-      if (isOuter) raw.run('BEGIN TRANSACTION;');
-      this.txDepth++;
-      try {
-        const result = fn();
-        this.txDepth--;
-        if (isOuter) {
-          raw.run('COMMIT;');
-          this.persist();
-        }
-        return result;
-      } catch (err) {
-        this.txDepth--;
-        if (isOuter) {
-          try {
-            raw.run('ROLLBACK;');
-          } catch {
-            // ignore rollback error
+      const runTx = () => {
+        const raw = this.ensureRaw();
+        const isOuter = this.txDepth === 0;
+        if (isOuter) raw.run('BEGIN TRANSACTION;');
+        this.txDepth++;
+        try {
+          const result = fn();
+          this.txDepth--;
+          if (isOuter) {
+            raw.run('COMMIT;');
+            this.persistUnlocked();
           }
+          return result;
+        } catch (err) {
+          this.txDepth--;
+          if (isOuter) {
+            try {
+              raw.run('ROLLBACK;');
+            } catch {
+              // ignore rollback error
+            }
+          }
+          throw err;
         }
-        throw err;
+      };
+
+      if (this.txDepth === 0) {
+        return this.withFileLock(runTx);
       }
+      return runTx();
     };
   }
 }
 
 export const db = new SqlJsAdapter();
+
+export function getStorageConfigInfo(): StorageConfigInfo {
+  const { edition, locked } = getAppEdition();
+  const dbPath = getActiveDbPath();
+  let branchCount = 0;
+  try {
+    const row = db.prepare('SELECT COUNT(*) as c FROM branches').get() as { c?: number } | undefined;
+    branchCount = Number(row?.c ?? 0);
+  } catch {
+    branchCount = 0;
+  }
+  return {
+    dataDir: activeDataDir,
+    dbPath,
+    configFilePath: STORAGE_CONFIG_FILE,
+    mode: activeStorageMode,
+    isPortable: process.env.TAMINNET_IS_PORTABLE === '1' || activeStorageMode === 'PORTABLE',
+    isShared: activeStorageMode === 'SHARED_SMB' || isUncOrSharedPath(activeDataDir),
+    hasExistingDb: fs.existsSync(dbPath),
+    branchCount,
+    lastDbMtime: db.getLastKnownMtime(),
+    edition,
+    editionLocked: locked,
+    portableDefaultDir: DEFAULT_DATA_DIR,
+  };
+}
+
+export async function switchStorageDirectory(
+  targetDirRaw: string,
+  options?: { mode?: StorageMode; copyCurrentIfMissing?: boolean }
+): Promise<StorageConfigInfo> {
+  const probe = probeStorageDirectory(targetDirRaw);
+  if (!probe.valid || !probe.writable) {
+    throw new Error(probe.error || 'مسیر انتخاب‌شده قابل نوشتن نیست.');
+  }
+  const nextDir = probe.normalizedPath;
+  const prevDbPath = getActiveDbPath();
+  const nextDbPath = path.join(nextDir, 'taminnet.db');
+
+  if (
+    options?.copyCurrentIfMissing &&
+    !fs.existsSync(nextDbPath) &&
+    fs.existsSync(prevDbPath) &&
+    path.resolve(prevDbPath) !== path.resolve(nextDbPath)
+  ) {
+    fs.copyFileSync(prevDbPath, nextDbPath);
+  }
+
+  const nextMode: StorageMode =
+    options?.mode || (isUncOrSharedPath(nextDir) ? 'SHARED_SMB' : 'PORTABLE');
+
+  activeDataDir = nextDir;
+  activeStorageMode = nextMode;
+
+  try {
+    ensureDirExists(CONFIG_DIR);
+    fs.writeFileSync(
+      STORAGE_CONFIG_FILE,
+      JSON.stringify({ dataDir: nextDir, mode: nextMode, updatedAt: Date.now() }, null, 2),
+      'utf8'
+    );
+  } catch {
+    // Non-fatal if config dir is read-only
+  }
+
+  await db.reopenAtCurrentPath();
+  await initDatabase();
+  return getStorageConfigInfo();
+}
 
 export const STANDARD_LOCATIONS: Array<{
   name: string;
@@ -274,8 +689,8 @@ function buildDefaultConfigOptions(): Array<{ category: string; itemGroup: strin
     add('RACK', 'ALL', r);
   }
 
-  // REPAIR_TYPE (v1.2)
-  for (const r of ['سخت‌افزاری', 'نرم‌افزاری', 'شبکه', 'سرویس دوره‌ای', 'تعویض قطعه / کارتریج']) {
+  // REPAIR_TYPE (v1.6 — strictly fault repairs, separate from periodic service)
+  for (const r of ['سخت‌افزاری', 'نرم‌افزاری', 'شبکه', 'تعویض قطعه / کارتریج']) {
     add('REPAIR_TYPE', 'ALL', r);
   }
 
@@ -323,8 +738,66 @@ function ensureColumn(table: string, column: string, definition: string): void {
   }
 }
 
+export function backupDatabaseBeforeUpgrade(tag: string): string | null {
+  try {
+    const dbPath = getActiveDbPath();
+    if (!fs.existsSync(dbPath)) return null;
+    const stat = fs.statSync(dbPath);
+    if (stat.size < 4096) return null;
+    const backupsDir = path.join(activeDataDir, 'backups');
+    ensureDirExists(backupsDir);
+    const safeTag = tag.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 48);
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const dest = path.join(backupsDir, `pre-upgrade-${safeTag}-${stamp}.db`);
+    fs.copyFileSync(dbPath, dest);
+    // Prune older automatic pre-upgrade backups (keep latest 10)
+    const files = fs
+      .readdirSync(backupsDir)
+      .filter((f) => f.startsWith('pre-upgrade-') && f.endsWith('.db'))
+      .map((f) => ({ name: f, full: path.join(backupsDir, f), mtime: fs.statSync(path.join(backupsDir, f)).mtimeMs }))
+      .sort((a, b) => b.mtime - a.mtime);
+    for (const stale of files.slice(10)) {
+      try {
+        fs.unlinkSync(stale.full);
+      } catch {
+        // ignore prune error
+      }
+    }
+    return dest;
+  } catch {
+    return null;
+  }
+}
+
 export async function initDatabase(): Promise<void> {
   await db.open();
+  try {
+    const hasMeta = db
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='app_meta'")
+      .get() as { name?: string } | undefined;
+    if (hasMeta?.name) {
+      const prevVer = (
+        db.prepare("SELECT value FROM app_meta WHERE key = 'app_schema_version'").get() as { value?: string } | undefined
+      )?.value;
+      if (prevVer && prevVer !== APP_VERSION) {
+        backupDatabaseBeforeUpgrade(`${prevVer}-to-${APP_VERSION}`);
+      } else if (!prevVer) {
+        const hasBranches = db
+          .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='branches'")
+          .get() as { name?: string } | undefined;
+        if (hasBranches?.name) {
+          const count = Number(
+            (db.prepare('SELECT COUNT(*) as c FROM branches').get() as { c?: number } | undefined)?.c ?? 0
+          );
+          if (count > 0) {
+            backupDatabaseBeforeUpgrade(`legacy-to-${APP_VERSION}`);
+          }
+        }
+      }
+    }
+  } catch {
+    // Non-fatal pre-upgrade check
+  }
   db.exec(`
     CREATE TABLE IF NOT EXISTS branches (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1160,6 +1633,102 @@ export async function initDatabase(): Promise<void> {
     });
     renameNetworkCatTx();
   }
+
+  // One-time v1.6 cleanup: standardize UPS_RATING to kVA (including 3 kVA & 20 kVA) and remove 'سرویس دوره‌ای' from REPAIR_TYPE
+  const v16UpsKvaFlag = db
+    .prepare("SELECT value FROM app_meta WHERE key = 'presets_v1_6_ups_kva_and_repair_v1'")
+    .get() as { value: string } | undefined;
+  if (!v16UpsKvaFlag) {
+    const migrateUpsRepairTx = db.transaction(() => {
+      const upsMap: Array<[string, string]> = [
+        ['650VA', '0.65 kVA'],
+        ['1000VA', '1 kVA'],
+        ['1500VA', '1.5 kVA'],
+        ['2000VA', '2 kVA'],
+        ['3000VA', '3 kVA'],
+        ['6KVA', '6 kVA'],
+        ['10KVA', '10 kVA'],
+      ];
+      for (const [oldVal, newVal] of upsMap) {
+        db.prepare(
+          "UPDATE OR IGNORE config_options SET optionValue = ? WHERE category = 'HARDWARE' AND itemGroup = 'UPS_RATING' AND optionValue = ?"
+        ).run(newVal, oldVal);
+        db.prepare(
+          "DELETE FROM config_options WHERE category = 'HARDWARE' AND itemGroup = 'UPS_RATING' AND optionValue = ?"
+        ).run(oldVal);
+      }
+      const insertUps = db.prepare(
+        "INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES ('HARDWARE', 'UPS_RATING', ?)"
+      );
+      for (const v of HARDWARE_PRESETS.UPS_RATING) {
+        insertUps.run(v);
+      }
+      db.prepare(
+        "DELETE FROM config_options WHERE category = 'REPAIR_TYPE' AND optionValue = 'سرویس دوره‌ای'"
+      ).run();
+      db.prepare(
+        "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_ups_kva_and_repair_v1', '1')"
+      ).run();
+    });
+    migrateUpsRepairTx();
+  }
+
+  // One-time v1.6 cleanup: keep only 2 kVA, 3 kVA, 20 kVA as default UPS_RATING presets (preserve any rating in use)
+  const v16UpsTrimFlag = db
+    .prepare("SELECT value FROM app_meta WHERE key = 'presets_v1_6_ups_trimmed_v1'")
+    .get() as { value: string } | undefined;
+  if (!v16UpsTrimFlag) {
+    const trimUpsTx = db.transaction(() => {
+      const removedDefaults = ['0.65 kVA', '1 kVA', '1.5 kVA', '6 kVA', '10 kVA', '15 kVA', '30 kVA'];
+      const usedRows = db
+        .prepare("SELECT DISTINCT TRIM(powerRating) as val FROM assets WHERE TRIM(powerRating) != ''")
+        .all() as Array<{ val: string }>;
+      const usedSet = new Set(usedRows.map((r) => r.val.toLowerCase()));
+      const delStmt = db.prepare(
+        "DELETE FROM config_options WHERE category = 'HARDWARE' AND itemGroup = 'UPS_RATING' AND optionValue = ?"
+      );
+      for (const oldDef of removedDefaults) {
+        if (!usedSet.has(oldDef.toLowerCase())) {
+          delStmt.run(oldDef);
+        }
+      }
+      const insStmt = db.prepare(
+        "INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES ('HARDWARE', 'UPS_RATING', ?)"
+      );
+      for (const keepDef of HARDWARE_PRESETS.UPS_RATING) {
+        insStmt.run(keepDef);
+      }
+      db.prepare(
+        "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_ups_trimmed_v1', '1')"
+      ).run();
+    });
+    trimUpsTx();
+  }
+
+  db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('app_schema_version', ?)").run(APP_VERSION);
+}
+
+/**
+ * Automatically ensures the HQ native unit record (اداره کل · 8670 · یزد · 172.31.0.) exists.
+ * Used exclusively during first-run setup in HQ edition so admins never fill branch fields manually.
+ */
+export function ensureHqNativeBranchExists(): { id: number; branchCode: string; branchName: string; created: boolean } {
+  const existing = db
+    .prepare("SELECT id, branchCode, branchName FROM branches WHERE branchCode = '8670' ORDER BY id ASC LIMIT 1")
+    .get() as { id: number; branchCode: string; branchName: string } | undefined;
+  if (existing) {
+    return { ...existing, created: false };
+  }
+  const now = Date.now();
+  const info = db
+    .prepare(
+      `INSERT INTO branches (branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, secondarySubnetPrefix, secondaryBranchCode, createdAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run('8670', 'اداره کل', 'یزد', 'یزد', 'سازمان تأمین اجتماعی', '', '172.31.0.', '', '', now);
+  const branchId = Number(info.lastInsertRowid);
+  seedBranchDefaults(branchId, true);
+  return { id: branchId, branchCode: '8670', branchName: 'اداره کل', created: true };
 }
 
 export function seedDefaultConfigOptions(): void {

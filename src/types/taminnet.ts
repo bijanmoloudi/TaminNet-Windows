@@ -251,6 +251,7 @@ export interface BranchBackupSnapshot {
 export interface TaminNetSyncPackage {
   packageType: 'TAMIN_NET_USB_SYNC' | 'taminnet_sync';
   schemaVersion: 9 | 8 | 7;
+  appVersion?: string;
   exportedAt: number;
   sourcePlatform: 'WINDOWS' | 'ANDROID';
   sourceDevice: string;
@@ -361,5 +362,152 @@ export const TICKET_STATUSES = [
 ] as const;
 
 export const TICKET_PRIORITIES = ['عادی', 'فوری', 'حیاتی'] as const;
+
+export type AppEdition = 'BRANCH' | 'HQ' | 'DEV';
+export type StorageMode = 'PORTABLE' | 'SHARED_SMB' | 'APPDATA';
+
+export interface StorageConfigInfo {
+  dataDir: string;
+  dbPath: string;
+  configFilePath: string;
+  mode: StorageMode;
+  isPortable: boolean;
+  isShared: boolean;
+  hasExistingDb: boolean;
+  branchCount: number;
+  lastDbMtime: number;
+  edition: AppEdition;
+  editionLocked: boolean;
+  portableDefaultDir: string;
+}
+
+export interface FtpSyncSettings {
+  host: string;
+  port: number;
+  username: string;
+  hasPassword: boolean;
+  remoteDir: string;
+  updateRemoteDir: string;
+  secure: boolean;
+  autoSyncEnabled: boolean;
+  autoSyncIntervalMinutes: number;
+  hqNativeBranchCode: string;
+  lastSyncAt: number | null;
+  lastSyncStatus: 'idle' | 'success' | 'error';
+  lastSyncMessage: string;
+  lastSyncByBranch: Record<
+    string,
+    { syncedAt: number; fileName: string; status: 'success' | 'error'; appVersion?: string }
+  >;
+}
+
+export interface AppUpdateCheckResult {
+  currentVersion: string;
+  edition: AppEdition;
+  updateAvailable: boolean;
+  latestVersion: string;
+  fileName: string;
+  releaseDate?: string;
+  notes?: string;
+  sha256?: string;
+  updateRemoteDir: string;
+}
+
+export interface SyncAgentStatusInfo {
+  configured: boolean;
+  lastRunAt: number | null;
+  status: 'never' | 'success' | 'skipped' | 'error';
+  mode: '' | 'branch' | 'hq';
+  message: string;
+  filesCount: number;
+}
+
+export interface FtpRemoteBranchFile {
+  fileName: string;
+  branchCode: string;
+  size: number;
+  modifiedAt: number | null;
+  isNativeHqBranch: boolean;
+}
+
+export interface ProvincialBranchStat {
+  branchId: number;
+  branchCode: string;
+  branchName: string;
+  city: string;
+  subnetPrefix: string;
+  secondaryBranchCode?: string;
+  secondarySubnetPrefix?: string;
+  isNativeHq: boolean;
+  totalAssets: number;
+  activeAssets: number;
+  repairAssets: number;
+  storageAssets: number;
+  totalEmployees: number;
+  totalNodes: number;
+  activeNodes: number;
+  openTickets: number;
+  lowStockConsumables: number;
+  lastFtpSyncAt: number | null;
+  appVersion?: string;
+}
+
+export interface ProvincialGlobalAssetHit {
+  branchId: number;
+  branchCode: string;
+  branchName: string;
+  assetId: number;
+  assetCode: string;
+  category: string;
+  computerType: string;
+  brand: string;
+  model: string;
+  serialNumber: string;
+  ipAddress: string;
+  hostName: string;
+  status: string;
+  currentEmployeeName: string;
+  currentLocationName: string;
+}
+
+export interface ProvincialOverviewData {
+  hqNativeBranchCode: string;
+  totals: {
+    branchCount: number;
+    subordinateBranchCount: number;
+    totalAssets: number;
+    activeAssets: number;
+    repairAssets: number;
+    storageAssets: number;
+    totalEmployees: number;
+    totalNodes: number;
+    activeNodes: number;
+    openTickets: number;
+    lowStockConsumables: number;
+  };
+  categoryTotals: Array<{ category: string; count: number }>;
+  branches: ProvincialBranchStat[];
+}
+
+export type TransferNodeAction = 'KEEP' | 'RELEASE' | 'MOVE';
+
+export interface AssetTransferPayload {
+  toEmployeeId: number | null;
+  toEmployeeName: string;
+  toLocation: string;
+  transferReason: string;
+  documentNumber: string;
+  status: string;
+  transferDate?: number;
+  nodeAction?: TransferNodeAction;
+  newNetworkNode?: string;
+  updateNetworkFields?: boolean;
+  ipAddress?: string;
+  secondaryIpAddress?: string;
+  hostName?: string;
+  voipExtension?: string;
+  clearNetworkCredentials?: boolean;
+}
+
 
 export const REPAIR_LOCATIONS = ['درون‌سازمانی', 'برون‌سپاری'] as const;

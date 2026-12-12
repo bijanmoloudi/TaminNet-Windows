@@ -182,7 +182,7 @@ const HARDWARE_LISTS: SimpleListPreset[] = [
   { key: 'screen', label: 'سایز نمایشگر', category: 'HARDWARE', itemGroup: 'MONITOR_SIZE', ltr: true, placeholder: '22"' },
   { key: 'tv_size', label: 'سایز تلویزیون', category: 'HARDWARE', itemGroup: 'TV_SIZE', ltr: true, placeholder: '43"' },
   { key: 'ext_cap', label: 'ظرفیت ذخیره‌ساز', category: 'HARDWARE', itemGroup: 'EXTERNAL_CAPACITY', ltr: true, placeholder: '2 TB' },
-  { key: 'ups', label: 'توان یو‌پی‌اس', category: 'HARDWARE', itemGroup: 'UPS_RATING', ltr: true, placeholder: '2000VA' },
+  { key: 'ups', label: 'توان یو‌پی‌اس', category: 'HARDWARE', itemGroup: 'UPS_RATING', ltr: true, placeholder: '2 kVA' },
   { key: 'rack', label: 'رک‌های شبکه', category: 'RACK', itemGroup: 'ALL', placeholder: 'مثلاً رک شعبه اصلی' },
 ];
 

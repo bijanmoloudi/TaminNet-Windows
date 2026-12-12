@@ -534,7 +534,7 @@ export const HARDWARE_PRESETS: Record<string, readonly string[]> = {
   MONITOR_SIZE: ['17"', '19"', '20"', '22"', '24"'],
   TV_SIZE: ['32"', '40"', '43"', '50"', '55"', '65"', '75"'],
   EXTERNAL_CAPACITY: ['32 GB', '64 GB', '128 GB', '256 GB', '512 GB', '1 TB', '2 TB', '4 TB', '5 TB', '8 TB', '12 TB', '16 TB'],
-  UPS_RATING: ['650VA', '1000VA', '1500VA', '2000VA', '3000VA', '6KVA', '10KVA'],
+  UPS_RATING: ['2 kVA', '3 kVA', '20 kVA'],
 };
 
 export const COMMON_FAULTS_BY_CATEGORY: Record<string, readonly string[]> = {
@@ -544,7 +544,6 @@ export const COMMON_FAULTS_BY_CATEGORY: Record<string, readonly string[]> = {
     'صفحه آبی و خطای رم/هارد',
     'عدم نمایش تصویر و خرابی مادربورد/گرافیک',
     'قطعی ارتباط شبکه و سامانه متمرکز',
-    'سرویس دوره‌ای، گردگیری و تعویض خمیر سیلیکون',
   ],
   'تبلت و لپ‌تاپ': [
     'روشن نمی‌شود / خرابی پاور',
@@ -570,7 +569,7 @@ export const COMMON_FAULTS_BY_CATEGORY: Record<string, readonly string[]> = {
     'خرابی فیدر و نکشیدن سند',
     'ایجاد خط رنگی روی تصویر اسکن‌شده',
     'عدم اتصال به درایور و سامانه',
-    'تمیزکاری لنز و رولرهای فیدر',
+    'خرابی کشنده کاغذ (فیدر) یا اسکن ناقص',
   ],
   'مانیتور': [
     'تصویر نمی‌دهد / چراغ پاور چشمک می‌زند',
@@ -611,7 +610,7 @@ export const COMMON_FAULTS_BY_CATEGORY: Record<string, readonly string[]> = {
   'سایر': [
     'قطع ارتباط و عدم عملکرد صحیح',
     'خرابی تغذیه / آداپتور',
-    'نیاز به بررسی و سرویس دوره‌ای',
+    'خرابی قطعه یا از کار افتادن کامل دستگاه',
   ],
 };
 

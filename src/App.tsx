@@ -5,6 +5,7 @@ import {
   Building2,
   CheckCircle2,
   FileSpreadsheet,
+  Globe2,
   HardDrive,
   HelpCircle,
   LayoutDashboard,
@@ -37,6 +38,7 @@ import type {
   MaintenanceLog,
   MaintenanceTicket,
   NetworkNode,
+  StorageConfigInfo,
 } from './types/taminnet';
 import { buildAssetDisplayTitle, formatBranchTitle, isUnlabeledAsset } from './utils/format';
 import { formatJalaliLong, toEnglishDigits, toPersianDigits } from './utils/jalali';
@@ -48,6 +50,7 @@ import { MaintenanceView } from './views/MaintenanceView';
 import { NetworkView } from './views/NetworkView';
 import { PeopleUnitsView } from './views/PeopleUnitsView';
 import { PresetsView } from './views/PresetsView';
+import { ProvincialOverviewView } from './views/ProvincialOverviewView';
 import { SettingsView } from './views/SettingsView';
 import { SyncView } from './views/SyncView';
 
@@ -56,6 +59,7 @@ const SIDEBAR_COLLAPSED_STORAGE = 'taminnet_sidebar_collapsed';
 
 type NavKey =
   | 'dashboard'
+  | 'provincial'
   | 'assets'
   | 'network'
   | 'maintenance'
@@ -69,18 +73,22 @@ type NavKey =
 const NAV_ITEMS: Array<{
   key: NavKey;
   label: string;
+  hqLabel?: string;
   icon: React.ComponentType<{ className?: string }>;
   section?: 'ops' | 'admin';
+  hqOnly?: boolean;
+  hideInHq?: boolean;
 }> = [
-  { key: 'dashboard', label: 'پیشخوان شعبه', icon: LayoutDashboard, section: 'ops' },
+  { key: 'dashboard', label: 'پیشخوان شعبه', hqLabel: 'پیشخوان اداره کل', icon: LayoutDashboard, section: 'ops' },
+  { key: 'provincial', label: 'تجمیعی استان', icon: Globe2, section: 'ops', hqOnly: true },
   { key: 'assets', label: 'تجهیزات', icon: HardDrive, section: 'ops' },
   { key: 'consumables', label: 'انبارداری قطعات مصرفی', icon: Package, section: 'ops' },
   { key: 'network', label: 'پچ‌پنل و شبکه', icon: Network, section: 'ops' },
   { key: 'maintenance', label: 'تعمیرات و سرویس', icon: Wrench, section: 'ops' },
-  { key: 'sync', label: 'همگام‌سازی USB', icon: Usb, section: 'ops' },
+  { key: 'sync', label: 'همگام‌سازی و FTP', icon: Usb, section: 'ops' },
   { key: 'presets', label: 'تعاریف پایه', icon: ListChecks, section: 'admin' },
   { key: 'people', label: 'پرسنل، واحدها و سمت‌ها', icon: Users, section: 'admin' },
-  { key: 'branches', label: 'مدیریت شعبات', icon: Building2, section: 'admin' },
+  { key: 'branches', label: 'مدیریت شعبات', icon: Building2, section: 'admin', hideInHq: true },
   { key: 'settings', label: 'تنظیمات اپلیکیشن', icon: Settings, section: 'admin' },
 ];
 
@@ -115,6 +123,7 @@ function TaminNetShell() {
   const [consumables, setConsumables] = useState<Consumable[]>([]);
   const [consumableIssues, setConsumableIssues] = useState<ConsumableIssue[]>([]);
   const [configOptions, setConfigOptions] = useState<ConfigOption[]>([]);
+  const [storageConfig, setStorageConfig] = useState<StorageConfigInfo | null>(null);
   const [loadingBranchData, setLoadingBranchData] = useState(false);
 
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
@@ -158,13 +167,15 @@ function TaminNetShell() {
   }, [toast]);
 
   const loadBranchesAndOptions = useCallback(async () => {
-    const [bList, opts, uiSettings] = await Promise.all([
+    const [bList, opts, uiSettings, storageCfg] = await Promise.all([
       api.getBranches(),
       api.getConfigOptions(),
       api.getUiSettings().catch(() => null),
+      api.getStorageConfig().catch(() => null),
     ]);
     setBranches(bList);
     setConfigOptions(opts);
+    if (storageCfg) setStorageConfig(storageCfg);
     if (uiSettings && typeof uiSettings.sidebarCollapsed === 'boolean') {
       setSidebarCollapsed(uiSettings.sidebarCollapsed);
       localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE, uiSettings.sidebarCollapsed ? '1' : '0');
@@ -232,13 +243,60 @@ function TaminNetShell() {
     api.updateUiSettings({ activeBranchId: id }).catch(() => {});
   };
 
-  const refreshActiveBranch = async () => {
+  const refreshActiveBranch = useCallback(async () => {
     const bList = await loadBranchesAndOptions();
     const targetId = activeBranchId && bList.some((b) => b.id === activeBranchId) ? activeBranchId : bList[0]?.id;
     if (targetId) {
       await loadBranchData(targetId);
     }
-  };
+  }, [activeBranchId, loadBranchesAndOptions, loadBranchData]);
+
+  // Multi-user SMB (.16) live auto-refresh heartbeat when colleagues save changes
+  useEffect(() => {
+    if (!storageConfig?.isShared || !activeBranchId) return;
+    let cancelled = false;
+    const timer = setInterval(async () => {
+      try {
+        const hb = await api.getStorageHeartbeat();
+        if (!cancelled && hb.changed) {
+          await refreshActiveBranch();
+        }
+      } catch {
+        // Ignore transient SMB network hiccups during background poll
+      }
+    }, 8000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [storageConfig?.isShared, activeBranchId, refreshActiveBranch]);
+
+  const isHqEdition = storageConfig?.edition === 'HQ';
+  const isHqCapable = isHqEdition || storageConfig?.edition === 'DEV';
+  const brandSubtitle = isHqEdition ? 'فناوری اطلاعات اداره کل' : 'فناوری اطلاعات شعبه';
+
+  useEffect(() => {
+    document.title = `تأمین نت | ${brandSubtitle}`;
+  }, [brandSubtitle]);
+
+  const visibleNavItems = useMemo(
+    () =>
+      NAV_ITEMS.filter((item) => {
+        if (item.hqOnly && !isHqCapable) return false;
+        if (item.hideInHq && isHqEdition) return false;
+        return true;
+      }).map((item) => ({
+        ...item,
+        label: isHqEdition && item.hqLabel ? item.hqLabel : item.label,
+      })),
+    [isHqCapable, isHqEdition]
+  );
+
+  useEffect(() => {
+    if (isHqEdition && activeTab === 'branches') {
+      setActiveTab('dashboard');
+    }
+  }, [isHqEdition, activeTab]);
 
   const activeBranch = branches.find((b) => b.id === activeBranchId) || null;
 
@@ -373,6 +431,7 @@ function TaminNetShell() {
     return (
       <>
         <InitialSetupView
+          storageConfig={storageConfig}
           onBranchCreated={(created) => {
             setBranches([created]);
             handleSwitchBranch(created.id);
@@ -380,7 +439,10 @@ function TaminNetShell() {
           }}
           onSyncImported={async () => {
             await loadBranchesAndOptions();
-            showToast('بسته همگام‌سازی USB با موفقیت بازیابی شد.');
+            showToast('اطلاعات سامانه با موفقیت بارگذاری شد.');
+          }}
+          onStorageSwitched={async () => {
+            await loadBranchesAndOptions();
           }}
         />
         {toast && (
@@ -431,7 +493,7 @@ function TaminNetShell() {
                 <div className="min-w-0">
                   <div className="truncate text-base font-bold tracking-tight">تأمین نت</div>
                   <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                    فناوری اطلاعات شعبه
+                    {brandSubtitle}
                   </div>
                 </div>
               )}
@@ -467,11 +529,11 @@ function TaminNetShell() {
         <nav className={`flex-1 overflow-y-auto py-3.5 ${sidebarCollapsed ? 'px-2' : 'px-3'}`}>
           {!sidebarCollapsed && (
             <div className="mb-1.5 px-3 text-[11px] font-semibold text-slate-400 dark:text-slate-500">
-              عملیات شعبه
+              {isHqEdition ? 'عملیات اداره کل' : 'عملیات شعبه'}
             </div>
           )}
           <div className="space-y-0.5">
-            {NAV_ITEMS.filter((i) => i.section === 'ops').map((item) => {
+            {visibleNavItems.filter((i) => i.section === 'ops').map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.key;
               return (
@@ -504,7 +566,7 @@ function TaminNetShell() {
             </div>
           )}
           <div className="space-y-0.5">
-            {NAV_ITEMS.filter((i) => i.section === 'admin').map((item) => {
+            {visibleNavItems.filter((i) => i.section === 'admin').map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.key;
               return (
@@ -533,11 +595,13 @@ function TaminNetShell() {
         {/* Quiet Jalali Date & Version Footer */}
         <div
           className={`dialog-chrome flex items-center border-t border-slate-200/80 py-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 ${
-            sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-5'
+            sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-4'
           }`}
         >
-          {!sidebarCollapsed && <span className="truncate">{formatJalaliLong(Date.now())}</span>}
-          <span className="font-code text-[11px]">v1.6</span>
+          {!sidebarCollapsed && <span className="truncate text-[11px]">{formatJalaliLong(Date.now())}</span>}
+          <span className="shrink-0 text-[11px] font-semibold text-[var(--tamin-primary)]">
+            {sidebarCollapsed ? '۱.۶' : `نسخه ۱.۶ · ${isHqEdition ? 'اداره کل' : 'شعبه'}`}
+          </span>
         </div>
       </aside>
 
@@ -547,7 +611,7 @@ function TaminNetShell() {
         <header className="surface-panel sticky top-0 z-20 flex items-center justify-between gap-4 rounded-none border-x-0 border-t-0 px-6 py-3">
           <div className="flex min-w-0 items-center gap-2.5 text-sm">
             <span className="truncate font-bold text-slate-900 dark:text-white">
-              {NAV_ITEMS.find((n) => n.key === activeTab)?.label}
+              {visibleNavItems.find((n) => n.key === activeTab)?.label || NAV_ITEMS.find((n) => n.key === activeTab)?.label}
             </span>
             <span className="text-slate-300 dark:text-slate-600">/</span>
             <span className="truncate text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -641,6 +705,17 @@ function TaminNetShell() {
             />
           )}
 
+          {activeTab === 'provincial' && isHqCapable && (
+            <ProvincialOverviewView
+              onSwitchToBranch={(branchId) => {
+                handleSwitchBranch(branchId);
+                setActiveTab('dashboard');
+              }}
+              onNavigateSync={() => setActiveTab('sync')}
+              onToast={showToast}
+            />
+          )}
+
           {activeTab === 'assets' && (
             <AssetsView
               branch={activeBranch}
@@ -716,12 +791,14 @@ function TaminNetShell() {
           {activeTab === 'sync' && (
             <SyncView
               branch={activeBranch}
+              storageConfig={storageConfig}
+              onNavigateSettings={() => setActiveTab('settings')}
               onRefresh={refreshActiveBranch}
               onToast={showToast}
             />
           )}
 
-          {activeTab === 'branches' && (
+          {activeTab === 'branches' && !isHqEdition && (
             <BranchesView
               branches={branches}
               activeBranch={activeBranch}
@@ -743,6 +820,10 @@ function TaminNetShell() {
           {activeTab === 'settings' && (
             <SettingsView
               activeBranch={activeBranch}
+              storageConfig={storageConfig}
+              onStorageSwitched={async () => {
+                await loadBranchesAndOptions();
+              }}
               onNavigateSync={() => setActiveTab('sync')}
               onRefreshAll={refreshActiveBranch}
               onToast={showToast}

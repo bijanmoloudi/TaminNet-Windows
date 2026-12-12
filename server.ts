@@ -8,12 +8,39 @@ import {
   createPatchPanelPorts,
   db,
   ensureConfigOption,
+  ensureHqNativeBranchExists,
+  getAppEdition,
+  getStorageConfigInfo,
   initDatabase,
+  probeStorageDirectory,
   resetConfigOptionsToDefaults,
   seedBranchDefaults,
   seedStandardLocationsForBranch,
   STANDARD_LOCATIONS,
+  switchStorageDirectory,
 } from './server/database';
+import {
+  canEditionPullFtp,
+  canEditionPushFtp,
+  checkFtpAppUpdate,
+  downloadFtpAppUpdate,
+  getSanitizedFtpSettings,
+  getSyncAgentStatus,
+  ingestPendingSyncInbox,
+  initSyncAgentBridge,
+  listRemoteFtpBranchFiles,
+  pullBranchesFromFtp,
+  pushBranchToFtp,
+  runHeadlessFtpSyncWorker,
+  startFtpAutoSyncScheduler,
+  testFtpConnection,
+  updateFtpSettings,
+} from './server/ftpSyncService';
+import {
+  buildProvincialOverview,
+  generateProvincialSummaryExcel,
+  searchProvincialAssets,
+} from './server/provincialService';
 import { resolveBrandItemGroup, resolveModelItemGroup } from './src/constants/branchPresets';
 import { exportFullSyncPackage, mergeSyncPayload } from './server/syncEngine';
 import {
@@ -121,6 +148,16 @@ function getBranchIdParam(req: Request, res: Response): number | null {
 app.get('/api/branches', (_req, res) => {
   const rows = db.prepare('SELECT * FROM branches ORDER BY id ASC').all();
   res.json(rows);
+});
+
+app.post('/api/branches/bootstrap-hq', (_req, res) => {
+  const { edition } = getAppEdition();
+  if (edition !== 'HQ' && edition !== 'DEV') {
+    return res.status(403).json({ error: 'ایجاد خودکار اطلاعات اداره کل فقط در نسخه اداره کل مجاز است.' });
+  }
+  const branch = ensureHqNativeBranchExists();
+  initSyncAgentBridge();
+  return res.status(201).json(branch);
 });
 
 app.post('/api/branches', (req, res) => {
@@ -1216,12 +1253,123 @@ app.post('/api/assets/:id/transfer', (req, res) => {
   const toEmployeeId = req.body?.toEmployeeId ? Number(req.body.toEmployeeId) : null;
   const toEmployeeName = String(req.body?.toEmployeeName ?? '').trim();
   const toLocation = String(req.body?.toLocation ?? '').trim();
-  const transferReason = String(req.body?.transferReason ?? '').trim() || 'جابجایی بین واحدها';
+  const baseTransferReason = String(req.body?.transferReason ?? '').trim() || 'جابجایی بین واحدها';
   const documentNumber = toEnglishDigits(String(req.body?.documentNumber ?? '')).trim();
   const newStatus = String(req.body?.status ?? asset.status).trim();
   const transferDate = Number(req.body?.transferDate) || Date.now();
-  const returningToStorage = !toEmployeeId && !toEmployeeName && (newStatus === 'موجود در انبار' || newStatus === 'اسقاطی');
-  const nextSecondaryIp = supportsDualIp(asset.category, asset.computerType) ? (asset.secondaryIpAddress || '') : '';
+  const returningToStorage = newStatus === 'موجود در انبار' || newStatus === 'اسقاطی';
+  const isRepairTransfer = newStatus === 'در انتظار تعمیر' || newStatus === 'در حال تعمیر';
+
+  const isNetAsset = Boolean(asset.isNetworkEnabled);
+  const canHost = supportsHostName(asset.category, asset.computerType);
+  const canDual = supportsDualIp(asset.category, asset.computerType);
+  const isVoip = isVoipPhoneCategory(asset.category, asset.computerType);
+
+  const rawNodeAction = String(req.body?.nodeAction ?? '').trim().toUpperCase();
+  const nodeAction: 'KEEP' | 'RELEASE' | 'MOVE' = returningToStorage
+    ? 'RELEASE'
+    : rawNodeAction === 'RELEASE' || rawNodeAction === 'MOVE' || rawNodeAction === 'KEEP'
+      ? (rawNodeAction as 'KEEP' | 'RELEASE' | 'MOVE')
+      : isRepairTransfer
+        ? 'KEEP'
+        : 'KEEP';
+
+  let nextNetworkNode = asset.networkNode || '';
+  if (isNetAsset) {
+    if (nodeAction === 'RELEASE') {
+      nextNetworkNode = '';
+    } else if (nodeAction === 'MOVE') {
+      nextNetworkNode = String(req.body?.newNetworkNode ?? '').trim().toUpperCase();
+    }
+  } else {
+    nextNetworkNode = '';
+  }
+
+  if (nextNetworkNode) {
+    if (returningToStorage) {
+      return res.status(400).json({ error: 'تجهیز موجود در انبار یا اسقاطی نمی‌تواند به نود شبکه متصل باشد.' });
+    }
+    if (!toEmployeeId && !toEmployeeName && !isRepairTransfer) {
+      return res.status(400).json({ error: 'تجهیز متصل به نود شبکه باید دارای همکار تحویل‌گیرنده باشد.' });
+    }
+  }
+
+  const clearNetCreds =
+    returningToStorage && req.body?.clearNetworkCredentials !== false;
+  const updateNetFields = Boolean(req.body?.updateNetworkFields);
+
+  let nextIp = asset.ipAddress || '';
+  let nextSecondaryIp = canDual ? (asset.secondaryIpAddress || '') : '';
+  let nextHostName = canHost ? (asset.hostName || '') : '';
+  let nextVoipExt = isVoip ? (asset.voipExtension || '') : '';
+
+  if (clearNetCreds) {
+    nextIp = '';
+    nextSecondaryIp = '';
+    nextHostName = '';
+    nextVoipExt = '';
+  } else if (updateNetFields && isNetAsset) {
+    if (req.body?.ipAddress !== undefined) {
+      nextIp = normalizeIpValue(String(req.body.ipAddress));
+    }
+    if (canDual && req.body?.secondaryIpAddress !== undefined) {
+      const cleanSec = toEnglishDigits(String(req.body.secondaryIpAddress)).trim();
+      nextSecondaryIp = isDhcpIp(nextIp) || isDhcpIp(cleanSec) ? '' : cleanSec;
+    } else if (isDhcpIp(nextIp)) {
+      nextSecondaryIp = '';
+    }
+    if (canHost && req.body?.hostName !== undefined) {
+      nextHostName = normalizeHostName(String(req.body.hostName));
+    }
+    if (isVoip && req.body?.voipExtension !== undefined) {
+      nextVoipExt = toEnglishDigits(String(req.body.voipExtension)).trim();
+    }
+  }
+
+  // Validate static IP conflicts against other assets in the same branch
+  const checkStaticConflict = (ipVal: string): string | null => {
+    const clean = ipVal.trim();
+    if (!clean || isDhcpIp(clean)) return null;
+    const conflict = db
+      .prepare(
+        'SELECT assetCode, currentEmployeeName FROM assets WHERE branchId = ? AND id != ? AND (TRIM(ipAddress) = ? OR TRIM(secondaryIpAddress) = ?)'
+      )
+      .get(asset.branchId, asset.id, clean, clean) as { assetCode: string; currentEmployeeName: string } | undefined;
+    if (conflict) {
+      return `آدرس IP ${clean} قبلاً به تجهیز ${conflict.assetCode}${conflict.currentEmployeeName ? ` (${conflict.currentEmployeeName})` : ''} اختصاص یافته است.`;
+    }
+    return null;
+  };
+
+  if (isNetAsset && !returningToStorage) {
+    const ipErr = checkStaticConflict(nextIp) || checkStaticConflict(nextSecondaryIp);
+    if (ipErr) {
+      return res.status(409).json({ error: ipErr });
+    }
+  }
+
+  // Build transparent audit summary of any network/node/hostname changes made during transfer
+  const netNotes: string[] = [];
+  if ((asset.networkNode || '') !== nextNetworkNode) {
+    if (!nextNetworkNode) {
+      netNotes.push(`آزادسازی نود ${asset.networkNode}`);
+    } else if (!asset.networkNode) {
+      netNotes.push(`اتصال به نود ${nextNetworkNode}`);
+    } else {
+      netNotes.push(`نود ${asset.networkNode} ← ${nextNetworkNode}`);
+    }
+  }
+  if ((asset.ipAddress || '') !== nextIp) {
+    netNotes.push(nextIp ? `IP: ${nextIp}` : 'پاکسازی IP');
+  }
+  if (canHost && (asset.hostName || '') !== nextHostName) {
+    netNotes.push(nextHostName ? `نام سیستم: ${nextHostName}` : 'پاکسازی نام سیستم');
+  }
+  if (isVoip && (asset.voipExtension || '') !== nextVoipExt) {
+    netNotes.push(nextVoipExt ? `داخلی: ${nextVoipExt}` : 'پاکسازی داخلی');
+  }
+  const fullReason =
+    netNotes.length > 0 ? `${baseTransferReason} (${netNotes.join(' · ')})` : baseTransferReason;
 
   const tx = db.transaction(() => {
     db.prepare(
@@ -1233,23 +1381,52 @@ app.post('/api/assets/:id/transfer', (req, res) => {
       asset.assetCode,
       asset.currentEmployeeId,
       asset.currentEmployeeName,
-      toEmployeeId,
-      toEmployeeName,
+      returningToStorage ? null : toEmployeeId,
+      returningToStorage ? '' : toEmployeeName,
       asset.currentLocationName,
-      toLocation,
+      returningToStorage ? toLocation || 'انبار فناوری اطلاعات' : toLocation,
       transferDate,
-      transferReason,
+      fullReason,
       documentNumber
     );
 
     if (returningToStorage) {
       db.prepare(
-        `UPDATE assets SET currentEmployeeId=NULL, currentEmployeeName='', currentLocationName=?, assignedDate=?, updatedAt=?, status=?, networkNode='', secondaryIpAddress='' WHERE id=?`
-      ).run(toLocation || 'انبار فناوری اطلاعات', transferDate, Date.now(), newStatus, asset.id);
+        `UPDATE assets
+         SET currentEmployeeId=NULL, currentEmployeeName='', currentLocationName=?, assignedDate=?, updatedAt=?, status=?,
+             networkNode='', ipAddress=?, secondaryIpAddress=?, hostName=?, voipExtension=?
+         WHERE id=?`
+      ).run(
+        toLocation || 'انبار فناوری اطلاعات',
+        transferDate,
+        Date.now(),
+        newStatus,
+        nextIp,
+        nextSecondaryIp,
+        nextHostName,
+        nextVoipExt,
+        asset.id
+      );
     } else {
       db.prepare(
-        `UPDATE assets SET currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?, assignedDate=?, updatedAt=?, status=?, secondaryIpAddress=? WHERE id=?`
-      ).run(toEmployeeId, toEmployeeName, toLocation, transferDate, Date.now(), newStatus, nextSecondaryIp, asset.id);
+        `UPDATE assets
+         SET currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?, assignedDate=?, updatedAt=?, status=?,
+             networkNode=?, ipAddress=?, secondaryIpAddress=?, hostName=?, voipExtension=?
+         WHERE id=?`
+      ).run(
+        toEmployeeId,
+        toEmployeeName,
+        toLocation,
+        transferDate,
+        Date.now(),
+        newStatus,
+        nextNetworkNode,
+        nextIp,
+        nextSecondaryIp,
+        nextHostName,
+        nextVoipExt,
+        asset.id
+      );
     }
   });
 
@@ -3327,6 +3504,272 @@ app.post('/api/sync/adb/full-sync', async (req, res) => {
   }
 });
 
+// ---------------------------------------------------------------------------
+// 12. Portable / Shared SMB Storage Management & External Change Heartbeat
+// ---------------------------------------------------------------------------
+app.get('/api/storage/config', (_req, res) => {
+  res.json(getStorageConfigInfo());
+});
+
+app.post('/api/storage/test', (req, res) => {
+  const dataDir = String(req.body?.dataDir ?? '').trim();
+  const result = probeStorageDirectory(dataDir);
+  if (!result.valid) {
+    return res.status(400).json(result);
+  }
+  return res.json(result);
+});
+
+app.post('/api/storage/switch', async (req, res) => {
+  try {
+    const dataDir = String(req.body?.dataDir ?? '').trim();
+    const mode = req.body?.mode === 'SHARED_SMB' || req.body?.mode === 'PORTABLE' || req.body?.mode === 'APPDATA'
+      ? req.body.mode
+      : undefined;
+    const copyCurrentIfMissing = req.body?.copyCurrentIfMissing !== false;
+    const info = await switchStorageDirectory(dataDir, { mode, copyCurrentIfMissing });
+    initSyncAgentBridge();
+    return res.json(info);
+  } catch (err) {
+    return res.status(400).json({
+      error: err instanceof Error ? err.message : 'تغییر مسیر ذخیره‌سازی ناموفق بود.',
+    });
+  }
+});
+
+app.get('/api/storage/heartbeat', (_req, res) => {
+  const changed = db.syncFromDiskIfChanged(true);
+  const info = getStorageConfigInfo();
+  res.json({
+    changed,
+    lastDbMtime: info.lastDbMtime,
+    isShared: info.isShared,
+    branchCount: info.branchCount,
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 13. One-Way Provincial FTP Sync (Branch Push Only / HQ Pull Only)
+// ---------------------------------------------------------------------------
+app.get('/api/ftp/settings', (_req, res) => {
+  const { edition, locked } = getAppEdition();
+  if (canEditionPullFtp(edition)) {
+    ingestPendingSyncInbox();
+  }
+  res.json({
+    settings: getSanitizedFtpSettings(),
+    agentStatus: getSyncAgentStatus(),
+    edition,
+    editionLocked: locked,
+    canPush: canEditionPushFtp(edition),
+    canPull: canEditionPullFtp(edition),
+  });
+});
+
+app.get('/api/ftp/agent-status', (_req, res) => {
+  const { edition } = getAppEdition();
+  if (canEditionPullFtp(edition)) {
+    ingestPendingSyncInbox();
+  }
+  res.json(getSyncAgentStatus());
+});
+
+app.put('/api/ftp/settings', (req, res) => {
+  try {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const updated = updateFtpSettings({
+      host: typeof body.host === 'string' ? body.host : undefined,
+      port: body.port !== undefined ? Number(body.port) : undefined,
+      username: typeof body.username === 'string' ? body.username : undefined,
+      password: typeof body.password === 'string' ? body.password : undefined,
+      clearPassword: Boolean(body.clearPassword),
+      remoteDir: typeof body.remoteDir === 'string' ? body.remoteDir : undefined,
+      updateRemoteDir: typeof body.updateRemoteDir === 'string' ? body.updateRemoteDir : undefined,
+      secure: typeof body.secure === 'boolean' ? body.secure : undefined,
+      autoSyncEnabled: typeof body.autoSyncEnabled === 'boolean' ? body.autoSyncEnabled : undefined,
+      autoSyncIntervalMinutes:
+        body.autoSyncIntervalMinutes !== undefined ? Number(body.autoSyncIntervalMinutes) : undefined,
+      hqNativeBranchCode: typeof body.hqNativeBranchCode === 'string' ? body.hqNativeBranchCode : undefined,
+    });
+    const { edition, locked } = getAppEdition();
+    return res.json({
+      settings: updated,
+      agentStatus: getSyncAgentStatus(),
+      edition,
+      editionLocked: locked,
+      canPush: canEditionPushFtp(edition),
+      canPull: canEditionPullFtp(edition),
+    });
+  } catch (err) {
+    return res.status(400).json({ error: err instanceof Error ? err.message : 'خطا در ذخیره تنظیمات FTP' });
+  }
+});
+
+app.post('/api/ftp/test', async (req, res) => {
+  try {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const result = await testFtpConnection({
+      host: typeof body.host === 'string' ? body.host : undefined,
+      port: body.port !== undefined ? Number(body.port) : undefined,
+      username: typeof body.username === 'string' ? body.username : undefined,
+      password: typeof body.password === 'string' ? body.password : undefined,
+      remoteDir: typeof body.remoteDir === 'string' ? body.remoteDir : undefined,
+      secure: typeof body.secure === 'boolean' ? body.secure : undefined,
+    });
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'اتصال به سرور FTP برقرار نشد.',
+    });
+  }
+});
+
+app.post('/api/ftp/push', async (req, res) => {
+  const { edition } = getAppEdition();
+  if (!canEditionPushFtp(edition)) {
+    return res.status(403).json({
+      error: 'در نسخه اداره کل استان، ارسال اطلاعات به FTP شعب مجاز نیست.',
+    });
+  }
+  const branchId = getBranchIdParam(req, res);
+  if (!branchId) return;
+  try {
+    const result = await pushBranchToFtp(branchId);
+    return res.json(result);
+  } catch (err) {
+    return res.status(502).json({
+      error: err instanceof Error ? err.message : 'ارسال به سرور FTP ناموفق بود.',
+    });
+  }
+});
+
+app.get('/api/ftp/remote-files', async (_req, res) => {
+  const { edition } = getAppEdition();
+  if (!canEditionPullFtp(edition)) {
+    return res.status(403).json({
+      error: 'دسترسی مشاهده فایل‌های شعب در سرور FTP فقط در نسخه اداره کل استان مجاز است.',
+    });
+  }
+  try {
+    const files = await listRemoteFtpBranchFiles();
+    return res.json({ files });
+  } catch (err) {
+    return res.status(502).json({
+      error: err instanceof Error ? err.message : 'خواندن فهرست فایل‌های FTP ناموفق بود.',
+    });
+  }
+});
+
+app.post('/api/ftp/pull', async (req, res) => {
+  const { edition } = getAppEdition();
+  if (!canEditionPullFtp(edition)) {
+    return res.status(403).json({
+      error: 'دریافت و ادغام اطلاعات شعب فقط در نسخه اداره کل استان مجاز است.',
+    });
+  }
+  try {
+    const fileNames = Array.isArray(req.body?.fileNames)
+      ? req.body.fileNames.map((f: unknown) => String(f))
+      : undefined;
+    const result = await pullBranchesFromFtp(fileNames);
+    return res.json(result);
+  } catch (err) {
+    return res.status(502).json({
+      error: err instanceof Error ? err.message : 'دریافت از سرور FTP ناموفق بود.',
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 13b. FTP Application Update Checker & Downloader (Option 2)
+// ---------------------------------------------------------------------------
+app.get('/api/updates/check', async (_req, res) => {
+  try {
+    const result = await checkFtpAppUpdate();
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      error: err instanceof Error ? err.message : 'بررسی نسخه جدید از سرور FTP ناموفق بود.',
+    });
+  }
+});
+
+app.post('/api/updates/download', async (_req, res) => {
+  try {
+    const result = await downloadFtpAppUpdate();
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      error: err instanceof Error ? err.message : 'دانلود نسخه جدید از سرور FTP ناموفق بود.',
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 14. Provincial HQ Overview, Cross-Branch Search & Aggregated Excel (HQ Only)
+// ---------------------------------------------------------------------------
+function parseSelectedBranchIdsParam(raw: unknown): number[] | undefined {
+  const str = String(raw || '').trim();
+  if (!str) return undefined;
+  const ids = str
+    .split(',')
+    .map((part) => parsePositiveInt(part.trim()))
+    .filter((id): id is number => id !== null);
+  return ids.length > 0 ? Array.from(new Set(ids)) : undefined;
+}
+
+app.get('/api/provincial/overview', (req, res) => {
+  const { edition } = getAppEdition();
+  if (!canEditionPullFtp(edition)) {
+    return res.status(403).json({
+      error: 'گزارش تجمیعی استان فقط در نسخه اداره کل استان فعال است.',
+    });
+  }
+  ingestPendingSyncInbox();
+  const rawScope = String(req.query.scope || 'ALL').toUpperCase();
+  const scope = rawScope === 'SUBORDINATE' ? 'SUBORDINATE' : 'ALL';
+  const branchIds = parseSelectedBranchIdsParam(req.query.branchIds);
+  res.json(buildProvincialOverview(scope, branchIds));
+});
+
+app.get('/api/provincial/search', (req, res) => {
+  const { edition } = getAppEdition();
+  if (!canEditionPullFtp(edition)) {
+    return res.status(403).json({
+      error: 'جستجوی سراسری استان فقط در نسخه اداره کل استان فعال است.',
+    });
+  }
+  const q = String(req.query.q || '').trim();
+  const limit = Number(req.query.limit) || 60;
+  const branchIds = parseSelectedBranchIdsParam(req.query.branchIds);
+  res.json({ results: searchProvincialAssets(q, limit, branchIds) });
+});
+
+app.get('/api/reports/provincial-excel', async (req, res) => {
+  const { edition } = getAppEdition();
+  if (!canEditionPullFtp(edition)) {
+    return res.status(403).json({
+      error: 'خروجی اکسل تجمیعی استان فقط در نسخه اداره کل استان فعال است.',
+    });
+  }
+  try {
+    const rawScope = String(req.query.scope || 'ALL').toUpperCase();
+    const scope = rawScope === 'SUBORDINATE' ? 'SUBORDINATE' : 'ALL';
+    const branchIds = parseSelectedBranchIdsParam(req.query.branchIds);
+    const buf = await generateProvincialSummaryExcel(scope, branchIds);
+    const suffix = branchIds && branchIds.length > 0 ? `SELECTED_${branchIds.length}` : scope;
+    const filename = `TaminNet_Provincial_Summary_${suffix}.xlsx`;
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    return res.send(buf);
+  } catch (err) {
+    return res.status(500).json({
+      error: err instanceof Error ? err.message : 'خطا در تولید گزارش اکسل تجمیعی استان.',
+    });
+  }
+});
+
 // JSON 404 guard for unknown API routes (prevents SPA HTML fallback on bad /api/* calls)
 app.all('/api/*', (_req, res) => {
   res.status(404).json({ error: 'مسیر API یافت نشد.' });
@@ -3348,10 +3791,12 @@ app.use((err: unknown, req: express.Request, res: express.Response, next: expres
 });
 
 // ---------------------------------------------------------------------------
-// Vite Dev Middleware / Production Static Serving
+// Vite Dev Middleware / Production Static Serving / Headless .16 Sync Worker
 // ---------------------------------------------------------------------------
 export async function startServer(requestedPort?: number): Promise<{ port: number }> {
   await initDatabase();
+  initSyncAgentBridge();
+  startFtpAutoSyncScheduler();
   const port = requestedPort ?? (Number(process.env.PORT) || 3000);
 
   if (process.env.NODE_ENV !== 'production' && process.env.TAMINNET_EMBEDDED !== '1') {
@@ -3383,6 +3828,27 @@ export async function startServer(requestedPort?: number): Promise<{ port: numbe
   });
 }
 
-if (process.env.TAMINNET_EMBEDDED !== '1') {
+export async function runSyncWorker(mode: 'branch' | 'hq'): Promise<void> {
+  await initDatabase();
+  await runHeadlessFtpSyncWorker(mode);
+}
+
+const syncWorkerArg = process.argv.find((a) => a.startsWith('--sync-worker='));
+if (syncWorkerArg && process.env.TAMINNET_EMBEDDED !== '1') {
+  const modeVal = syncWorkerArg.split('=')[1]?.trim().toLowerCase();
+  if (modeVal === 'branch' || modeVal === 'hq') {
+    process.env.TAMINNET_EDITION = modeVal === 'hq' ? 'HQ' : 'BRANCH';
+    process.env.TAMINNET_EDITION_LOCKED = '1';
+    runSyncWorker(modeVal)
+      .then(() => process.exit(0))
+      .catch((err) => {
+        console.error('[TaminNet Sync Worker] Error:', err instanceof Error ? err.message : err);
+        process.exit(1);
+      });
+  } else {
+    console.error('Invalid --sync-worker mode. Use --sync-worker=branch or --sync-worker=hq');
+    process.exit(1);
+  }
+} else if (process.env.TAMINNET_EMBEDDED !== '1') {
   startServer();
 }

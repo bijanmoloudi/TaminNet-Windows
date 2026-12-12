@@ -1,14 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Copy, FileSpreadsheet, Pencil, Phone, Plus, Search, Trash2, User, UserSearch, X } from 'lucide-react';
+import { AlertTriangle, Copy, FileSpreadsheet, Pencil, Phone, Plus, Search, Sparkles, Trash2, User, UserSearch, X } from 'lucide-react';
 import { api } from '../api/client';
 import { AssetIcon } from '../components/AssetIcon';
 import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DesktopModal } from '../components/DesktopModal';
 import { EmployeePickerModal } from '../components/EmployeePickerModal';
+import { RichAssetSelect } from '../components/RichAssetSelect';
 import type { Asset, Branch, ConfigOption, Employee, NetworkNode } from '../types/taminnet';
 import {
   buildAssetDisplayTitle,
+  buildAssetShortModelTitle,
   composeDhcpIp,
   composeIpAddress,
   defaultIpModeForAsset,
@@ -83,6 +85,7 @@ export function NetworkView({
     connectedAssetId: null as number | null,
     connectedDeviceTitle: '',
     voipAssetId: null as number | null,
+    passThroughEnabled: false,
     hostName: '',
     ipMode: 'STATIC' as 'DHCP' | 'STATIC',
     lastOctet: '',
@@ -283,12 +286,15 @@ export function NetworkView({
     const customIp2 = Boolean(ip2) && (!secondarySubnetPrefix || !ip2.startsWith(secondarySubnetPrefix));
     const linked = node.connectedAssetId ? assets.find((a) => a.id === node.connectedAssetId) : undefined;
 
+    const existingVoipId =
+      node.voipAssetId && node.voipAssetId !== node.connectedAssetId ? node.voipAssetId : null;
+
     setNodeForm({
       status: node.status,
       connectedAssetId: node.connectedAssetId,
       connectedDeviceTitle: node.connectedDeviceTitle,
-      voipAssetId:
-        node.voipAssetId && node.voipAssetId !== node.connectedAssetId ? node.voipAssetId : null,
+      voipAssetId: existingVoipId,
+      passThroughEnabled: Boolean(existingVoipId),
       hostName: node.hostName || linked?.hostName || '',
       ipMode: nodeIsDhcp ? 'DHCP' : 'STATIC',
       lastOctet: extractLastOctet(baseIp1, subnetPrefix),
@@ -663,8 +669,8 @@ export function NetworkView({
           const hasPassThroughVoip = Boolean(node.voipAssetId && node.voipAssetId !== node.connectedAssetId);
           const voipAsset = hasPassThroughVoip && node.voipAssetId ? assetById.get(node.voipAssetId) : undefined;
           const voipTitle = voipAsset
-            ? `تلفن ${[voipAsset.brand, voipAsset.model].filter(Boolean).join(' ') || 'VoIP'}`
-            : node.voipDeviceTitle || 'تلفن VoIP';
+            ? buildAssetShortModelTitle(voipAsset)
+            : (node.voipDeviceTitle || 'VoIP').replace(/^تلفن\s*(\(VoIP\)|VoIP)?\s*\|?\s*/i, '').trim() || 'VoIP';
           const voipIpRaw = (node.voipIpAddress || voipAsset?.ipAddress || 'DHCP').trim();
           const voipIsDhcp = isDhcpIp(voipIpRaw);
           const primaryTypeLabel = primaryAsset
@@ -680,17 +686,6 @@ export function NetworkView({
               key={node.id}
               type="button"
               onClick={() => setInspectingNode(node)}
-              title={
-                [
-                  primaryTitle,
-                  node.locationOrUser,
-                  dhcp ? formatIpDisplay(ip) : hasBothIps ? formatDualIpPair(ip, ip2) : ip || ip2,
-                  node.hostName,
-                  hasPassThroughVoip ? `${voipTitle} (${formatIpDisplay(voipIpRaw)})` : '',
-                ]
-                  .filter(Boolean)
-                  .join(' · ') || node.rackLocation
-              }
               className={`flex flex-col justify-between rounded-xl border p-3.5 text-right transition-colors hover:border-[var(--tamin-primary)] ${portVisualStyle(
                 node.status,
                 hasConflict
@@ -823,7 +818,7 @@ export function NetworkView({
             : undefined
         }
         onClose={() => setEditingNode(null)}
-        maxWidthClass="max-w-lg"
+        maxWidthClass="max-w-2xl"
         onSubmit={handleSaveNode}
         footer={
           <>
@@ -839,215 +834,150 @@ export function NetworkView({
               disabled={saving}
               className="btn-primary rounded-lg px-5 py-2 text-xs font-semibold"
             >
-              {saving ? 'در حال ذخیره...' : 'ذخیره پورت'}
+              {saving ? 'در حال ذخیره...' : 'ذخیره تنظیمات پورت'}
             </button>
           </>
         }
       >
-        <div className="space-y-4">
-          <div>
-            <label className="mb-1.5 block text-xs font-medium">
-              وضعیت پورت <span className="text-red-600">*</span>
-            </label>
-            <div className="grid grid-cols-4 gap-2">
-              {(['idle', 'active', 'reserved', 'faulty'] as const).map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setNodeForm({ ...nodeForm, status: st })}
-                  className={`h-[38px] rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
-                    nodeForm.status === st
-                      ? st === 'faulty'
-                        ? 'border-red-600 bg-red-600 text-white'
-                        : 'border-[var(--tamin-primary)] bg-[var(--tamin-primary)] text-white'
-                      : 'border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  {statusText(st)}
-                </button>
-              ))}
-            </div>
-            <div className="mt-2.5 grid grid-cols-1 gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 text-[11px] dark:border-slate-800 dark:bg-slate-900/40 sm:grid-cols-2">
-              <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
-                <span>
-                  <strong className="font-semibold text-slate-800 dark:text-slate-100">فعال:</strong> تجهیز متصل و در حال کار
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-                <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" />
-                <span>
-                  <strong className="font-semibold text-slate-800 dark:text-slate-100">رزرو:</strong> کنار گذاشته‌شده برای استفاده آتی
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-                <span className="h-2 w-2 shrink-0 rounded-full bg-slate-400" />
-                <span>
-                  <strong className="font-semibold text-slate-800 dark:text-slate-100">آزاد:</strong> بدون تخصیص و آماده اتصال
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-                <span className="h-2 w-2 shrink-0 rounded-full bg-red-500" />
-                <span>
-                  <strong className="font-semibold text-slate-800 dark:text-slate-100">معیوب:</strong> پورت خراب یا قطع‌شده
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {editingNode &&
-            (editingNode.connectedAssetId || editingNode.voipAssetId) &&
-            (nodeForm.status === 'idle' || nodeForm.status === 'faulty') && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50/90 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                <div className="space-y-1">
-                  <div className="font-bold">
-                    قطع خودکار اتصال شبکه تجهیزات متصل به این نود
-                  </div>
-                  <p className="leading-5">
-                    با ذخیره وضعیت «{statusText(nodeForm.status)}»، اتصال شبکه (نود، آدرس IP و تیک متصل به شبکه) برای{' '}
-                    <span className="font-semibold">
-                      {[editingNode.connectedDeviceTitle, editingNode.voipDeviceTitle].filter(Boolean).join(' و ') ||
-                        'تجهیز متصل'}
-                    </span>{' '}
-                    به‌صورت دوطرفه پاک خواهد شد.
-                  </p>
+        <div className="space-y-5">
+          {/* Section 1: Port Status & Rack */}
+          <div className="space-y-3.5">
+            <div className="text-xs font-bold text-slate-800 dark:text-slate-100">۱. وضعیت پورت و رک محل استقرار</div>
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-12">
+              <div className="sm:col-span-7">
+                <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                  وضعیت پورت <span className="text-red-600">*</span>
+                </label>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(['idle', 'active', 'reserved', 'faulty'] as const).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setNodeForm({ ...nodeForm, status: st })}
+                      className={`h-[38px] rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
+                        nodeForm.status === st
+                          ? st === 'faulty'
+                            ? 'border-red-600 bg-red-600 text-white'
+                            : 'border-[var(--tamin-primary)] bg-[var(--tamin-primary)] text-white'
+                          : 'border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {statusText(st)}
+                    </button>
+                  ))}
                 </div>
+                <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  {nodeForm.status === 'active'
+                    ? 'فعال: تجهیز متصل و در حال استفاده است.'
+                    : nodeForm.status === 'reserved'
+                    ? 'رزرو: پورت برای استفاده یا توسعه آتی کنار گذاشته شده است.'
+                    : nodeForm.status === 'faulty'
+                    ? 'معیوب: پورت قطع یا خراب است و قابل تخصیص نیست.'
+                    : 'آزاد: پورت بدون اتصال و آماده تخصیص به تجهیز جدید است.'}
+                </p>
               </div>
-            )}
 
-          <div>
-            <label className="mb-1.5 block text-xs font-medium">رک محل استقرار</label>
-            <ComboInput
-              value={nodeForm.rackLocation}
-              onChange={(val) => setNodeForm({ ...nodeForm, rackLocation: val })}
-              onCreateOption={handleSaveRackOption}
-              options={racks}
-              placeholder="انتخاب یا تایپ نام رک"
-            />
+              <div className="sm:col-span-5">
+                <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                  رک محل استقرار
+                </label>
+                <ComboInput
+                  value={nodeForm.rackLocation}
+                  onChange={(val) => setNodeForm({ ...nodeForm, rackLocation: val })}
+                  onCreateOption={handleSaveRackOption}
+                  options={racks}
+                  placeholder="انتخاب یا تایپ نام رک"
+                />
+              </div>
+            </div>
+
+            {editingNode &&
+              (editingNode.connectedAssetId || editingNode.voipAssetId) &&
+              (nodeForm.status === 'idle' || nodeForm.status === 'faulty') && (
+                <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50/90 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <div className="space-y-0.5">
+                    <div className="font-bold">قطع خودکار اتصال شبکه تجهیزات متصل به این نود</div>
+                    <p className="leading-5">
+                      با ذخیره وضعیت «{statusText(nodeForm.status)}»، اتصال نود برای{' '}
+                      <span className="font-semibold">
+                        {[editingNode.connectedDeviceTitle, editingNode.voipDeviceTitle].filter(Boolean).join(' و ') ||
+                          'تجهیز متصل'}
+                      </span>{' '}
+                      به‌صورت دوطرفه پاک می‌شود.
+                    </p>
+                  </div>
+                </div>
+              )}
           </div>
 
-          {editingNode &&
-            (editingNode.hostName ||
-              editingNode.ipAddress ||
-              editingNode.secondaryIpAddress ||
-              (editingNode.voipAssetId && editingNode.voipAssetId !== editingNode.connectedAssetId)) && (
-              <div className="surface-subtle space-y-2 rounded-xl px-3.5 py-2.5 text-xs">
-                {editingNode.hostName && (
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-500 dark:text-slate-400">نام سیستم (Hostname)</span>
-                    <div className="flex items-center gap-1.5" dir="ltr">
-                      <span className="font-code font-bold">{editingNode.hostName}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard?.writeText(editingNode.hostName || '');
-                          onToast(`نام سیستم ${editingNode.hostName} کپی شد.`);
-                        }}
-                        title="کپی نام سیستم"
-                        className="rounded p-1 text-slate-500 hover:bg-slate-200/70 hover:text-[var(--tamin-primary)] dark:hover:bg-slate-800"
-                      >
-                        <Copy className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                )}
-                {editingNode.secondaryIpAddress ? (
-                  <>
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-500 dark:text-slate-400">آدرس IP شعبه اصلی</span>
-                      <span className="font-code font-bold" dir="ltr">{formatIpDisplay(editingNode.ipAddress) || '—'}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-500 dark:text-slate-400">آدرس IP شعبه ادغامی</span>
-                      <span className="font-code font-bold text-[var(--tamin-primary)]" dir="ltr">
-                        {editingNode.secondaryIpAddress}
-                      </span>
-                    </div>
-                  </>
-                ) : editingNode.ipAddress ? (
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-500 dark:text-slate-400">آدرس IP تجهیز اصلی</span>
-                    <div className="flex items-center gap-1.5" dir="ltr">
-                      <span className="font-code font-bold">{formatIpDisplay(editingNode.ipAddress)}</span>
-                      {extractDhcpOptionalIp(editingNode.ipAddress) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const raw = extractDhcpOptionalIp(editingNode.ipAddress);
-                            navigator.clipboard?.writeText(raw);
-                            onToast(`آدرس ${raw} کپی شد.`);
-                          }}
-                          title="کپی IP"
-                          className="rounded p-1 text-slate-500 hover:bg-slate-200/70 hover:text-[var(--tamin-primary)] dark:hover:bg-slate-800"
-                        >
-                          <Copy className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ) : null}
-                {editingNode.voipAssetId && editingNode.voipAssetId !== editingNode.connectedAssetId && (
-                  <div className="flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2 dark:border-slate-700/70">
-                    <span className="inline-flex items-center gap-1 text-teal-700 dark:text-teal-400 font-medium">
-                      <Phone className="h-3.5 w-3.5" />
-                      IP تلفن VoIP عبوری{editingNode.voipExtension ? ` (داخلی ${toPersianDigits(editingNode.voipExtension)})` : ''}
-                    </span>
-                    <div className="flex items-center gap-1.5" dir="ltr">
-                      <span className="font-code font-bold text-teal-700 dark:text-teal-400">
-                        {formatIpDisplay(editingNode.voipIpAddress || 'DHCP')}
-                      </span>
-                      {extractDhcpOptionalIp(editingNode.voipIpAddress) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const raw = extractDhcpOptionalIp(editingNode.voipIpAddress);
-                            navigator.clipboard?.writeText(raw);
-                            onToast(`آدرس تلفن ${raw} کپی شد.`);
-                          }}
-                          title="کپی IP تلفن"
-                          className="rounded p-1 text-slate-500 hover:bg-slate-200/70 hover:text-[var(--tamin-primary)] dark:hover:bg-slate-800"
-                        >
-                          <Copy className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
+          {/* Section 2: Primary Attached Asset & Network Identity */}
           {nodeForm.status !== 'idle' && nodeForm.status !== 'faulty' && (
-            <>
+            <div className="space-y-4 border-t border-slate-200 pt-4 dark:border-slate-800">
+              <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                ۲. تجهیز اصلی متصل به پورت و تنظیمات شبکه
+              </div>
+
               <div>
-                <label className="mb-1.5 block text-xs font-medium">اتصال به تجهیز ثبت‌شده (اصلی)</label>
-                <select
-                  value={nodeForm.connectedAssetId ?? ''}
-                  onChange={(e) => {
-                    const id = e.target.value ? Number(e.target.value) : null;
-                    const found = assets.find((a) => a.id === id);
+                <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                  انتخاب تجهیز از لیست اموال شعبه
+                </label>
+                <RichAssetSelect
+                  value={nodeForm.connectedAssetId}
+                  emptyLabel="بدون لینک اموال (دستگاه متفرقه / مهمان)"
+                  emptySublabel="در صورت انتخاب این گزینه، عنوان دستگاه و نام کاربر را دستی وارد کنید"
+                  options={assets.map((a) => {
+                    const hasCustodian = Boolean(a.currentEmployeeId || (a.currentEmployeeName || '').trim());
+                    const isSharedCategory =
+                      a.category === 'شبکه' ||
+                      a.category === 'تجهیزات شبکه' ||
+                      a.category === 'نظارتی' ||
+                      a.category === 'ذخیره‌ساز' ||
+                      a.category === 'چاپگر';
+                    const isAlreadyBound = nodeForm.connectedAssetId === a.id;
+                    return {
+                      asset: a,
+                      disabled: !hasCustodian && !isSharedCategory && !isAlreadyBound,
+                      subtitle: a.currentEmployeeName
+                        ? [a.currentEmployeeName, a.currentLocationName].filter(Boolean).join(' · ')
+                        : isSharedCategory
+                        ? a.currentLocationName || 'تجهیز اشتراکی'
+                        : 'فاقد تحویل‌گیرنده',
+                    };
+                  })}
+                  onChange={(id) => {
+                    const found = id ? assets.find((a) => a.id === id) : undefined;
                     setNodeForm((prev) => {
                       if (!found) {
-                        return { ...prev, connectedAssetId: id };
+                        return {
+                          ...prev,
+                          connectedAssetId: null,
+                          connectedDeviceTitle: '',
+                          voipAssetId: null,
+                          passThroughEnabled: false,
+                        };
                       }
                       const foundIp1 = (found.ipAddress || '').trim();
                       const foundDhcp =
                         isDhcpIp(foundIp1) ||
                         (!foundIp1 &&
                           !(found.secondaryIpAddress || '').trim() &&
-                          defaultIpModeForAsset(found.category, Boolean(secondarySubnetPrefix), found.computerType) === 'DHCP');
+                          defaultIpModeForAsset(found.category, Boolean(secondarySubnetPrefix), found.computerType) ===
+                            'DHCP');
                       const canDual = !foundDhcp && supportsDualIp(found.category, found.computerType);
                       const baseIp1 = extractDhcpOptionalIp(foundIp1);
                       const foundIp2 = canDual ? (found.secondaryIpAddress || '').trim() : '';
                       const custom1 = Boolean(baseIp1) && !baseIp1.startsWith(subnetPrefix);
                       const custom2 =
                         Boolean(foundIp2) && (!secondarySubnetPrefix || !foundIp2.startsWith(secondarySubnetPrefix));
+                      const allowPassThrough = supportsVoipPassThrough(found.category);
                       return {
                         ...prev,
                         connectedAssetId: id,
                         connectedDeviceTitle: buildAssetDisplayTitle(found),
-                        voipAssetId: supportsVoipPassThrough(found.category) ? prev.voipAssetId : null,
-                        hostName: supportsHostName(found.category, found.computerType) ? (found.hostName || '') : '',
+                        voipAssetId: allowPassThrough ? prev.voipAssetId : null,
+                        passThroughEnabled: allowPassThrough ? prev.passThroughEnabled : false,
+                        hostName: supportsHostName(found.category, found.computerType) ? found.hostName || '' : '',
                         ipMode: foundDhcp ? 'DHCP' : 'STATIC',
                         fullIpMode: custom1,
                         fullIpAddress: baseIp1,
@@ -1065,77 +995,62 @@ export function NetworkView({
                       };
                     });
                   }}
-                  className="input-field font-persian h-[38px] w-full rounded-lg px-3 text-sm"
-                >
-                  <option value="">— انتخاب تجهیز —</option>
-                  {assets.map((a) => {
-                    const hasCustodian = Boolean(a.currentEmployeeId || (a.currentEmployeeName || '').trim());
-                    const isAlreadyBound = nodeForm.connectedAssetId === a.id;
-                    return (
-                      <option key={a.id} value={a.id} disabled={!hasCustodian && !isAlreadyBound}>
-                        {a.assetCode} | {buildAssetDisplayTitle(a)}
-                        {a.currentEmployeeName ? ` — ${a.currentEmployeeName}` : ' — (فاقد تحویل‌گیرنده)'}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-
-              {canAttachPassThroughVoip && voipAssets.length > 0 && (
-                <div>
-                  <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium">
-                    <Phone className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
-                    تلفن VoIP عبوری روی همین نود (Pass-Through — اختیاری)
-                  </label>
-                  <select
-                    value={nodeForm.voipAssetId ?? ''}
-                    onChange={(e) =>
-                      setNodeForm({
-                        ...nodeForm,
-                        voipAssetId: e.target.value ? Number(e.target.value) : null,
-                      })
-                    }
-                    className="input-field font-persian h-[38px] w-full rounded-lg px-3 text-sm"
-                  >
-                    <option value="">— بدون تلفن VoIP عبوری (اتصال مستقیم) —</option>
-                    {voipAssets.map((v) => {
-                      const hasCustodian = Boolean(v.currentEmployeeId || (v.currentEmployeeName || '').trim());
-                      const isAlreadyBound = nodeForm.voipAssetId === v.id;
-                      const empExt = v.currentEmployeeId
-                        ? employees.find((emp) => emp.id === v.currentEmployeeId)?.extensionNumber?.trim()
-                        : '';
-                      const ext = empExt || v.voipExtension;
-                      return (
-                        <option key={v.id} value={v.id} disabled={!hasCustodian && !isAlreadyBound}>
-                          {v.assetCode} | {buildAssetDisplayTitle(v)}
-                          {ext ? ` (داخلی ${ext})` : ''}
-                          {v.currentEmployeeName ? ` — ${v.currentEmployeeName}` : ' — (فاقد تحویل‌گیرنده)'}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-              )}
-
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">عنوان تجهیز متصل</label>
-                <input
-                  type="text"
-                  value={nodeForm.connectedDeviceTitle}
-                  onChange={(e) => setNodeForm({ ...nodeForm, connectedDeviceTitle: e.target.value })}
-                  className="input-field h-[38px] w-full rounded-lg px-3 text-sm"
                 />
               </div>
 
+              {/* Free-text inputs ONLY for non-inventory / guest devices */}
+              {!selectedLinkedAsset && (
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                      عنوان دستگاه متفرقه (اختیاری)
+                    </label>
+                    <input
+                      type="text"
+                      value={nodeForm.connectedDeviceTitle}
+                      onChange={(e) => setNodeForm({ ...nodeForm, connectedDeviceTitle: e.target.value })}
+                      placeholder="مثلاً لپ‌تاپ مهمان یا دستگاه تست..."
+                      className="input-field h-[38px] w-full rounded-lg px-3 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                      کاربر یا واحد محل اتصال
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={nodeForm.locationOrUser}
+                        onChange={(e) => setNodeForm({ ...nodeForm, locationOrUser: e.target.value })}
+                        placeholder="نام همکار یا واحد..."
+                        className="input-field h-[38px] flex-1 rounded-lg px-3 text-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setEmpPickerOpen(true)}
+                        title="جستجوی همکار"
+                        className="btn-secondary flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-lg"
+                      >
+                        <UserSearch className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* IP Mode & Domain Computer Name */}
               {(() => {
                 const canNodeHost =
                   !selectedLinkedAsset ||
                   supportsHostName(selectedLinkedAsset.category, selectedLinkedAsset.computerType);
+                const linkedEmployee = selectedLinkedAsset?.currentEmployeeId
+                  ? employees.find((emp) => emp.id === selectedLinkedAsset.currentEmployeeId)
+                  : undefined;
                 return (
                   <div className={`grid grid-cols-1 items-end gap-3.5 ${canNodeHost ? 'sm:grid-cols-2' : ''}`}>
                     <div>
                       <div className="mb-1.5 flex h-5 items-center justify-between gap-2">
-                        <label className="text-xs font-medium">نحوه دریافت IP</label>
+                        <label className="text-xs font-medium text-slate-600 dark:text-slate-300">نحوه دریافت IP</label>
                       </div>
                       <div className="grid h-[38px] grid-cols-2 rounded-lg border border-slate-200 bg-slate-50/80 p-0.5 dark:border-slate-700 dark:bg-slate-900">
                         <button
@@ -1166,21 +1081,40 @@ export function NetworkView({
                     {canNodeHost && (
                       <div>
                         <div className="mb-1.5 flex h-5 items-center justify-between gap-2">
-                          <label className="block text-xs font-medium">نام سیستم (Hostname)</label>
-                          {nodeForm.hostName && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const clean = normalizeHostName(nodeForm.hostName);
-                                navigator.clipboard?.writeText(clean);
-                                onToast(`نام سیستم ${clean} کپی شد.`);
-                              }}
-                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--tamin-primary)] hover:underline"
-                            >
-                              <Copy className="h-3 w-3" />
-                              کپی
-                            </button>
-                          )}
+                          <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+                            نام کامپیوتر در دامنه
+                          </label>
+                          <div className="flex items-center gap-2">
+                            {linkedEmployee?.nationalCode && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setNodeForm((prev) => ({
+                                    ...prev,
+                                    hostName: normalizeHostName(`WS-${linkedEmployee.nationalCode}`),
+                                  }))
+                                }
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--tamin-primary)] hover:underline"
+                              >
+                                <Sparkles className="h-3 w-3" />
+                                تکمیل با کد ملی
+                              </button>
+                            )}
+                            {nodeForm.hostName && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const clean = normalizeHostName(nodeForm.hostName);
+                                  navigator.clipboard?.writeText(clean);
+                                  onToast(`نام کامپیوتر ${clean} کپی شد.`);
+                                }}
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-[var(--tamin-primary)]"
+                              >
+                                <Copy className="h-3 w-3" />
+                                کپی
+                              </button>
+                            )}
+                          </div>
                         </div>
                         <input
                           type="text"
@@ -1198,10 +1132,13 @@ export function NetworkView({
                 );
               })()}
 
+              {/* IP Fields */}
               {nodeForm.ipMode === 'DHCP' ? (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <label className="block text-xs font-medium">آخرین IP فعلی / رزرو DHCP (اختیاری)</label>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+                      آخرین IP فعلی / رزرو DHCP (اختیاری)
+                    </label>
                     <button
                       type="button"
                       onClick={() =>
@@ -1247,15 +1184,12 @@ export function NetworkView({
                       />
                     </div>
                   )}
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    اختیاری — در صورت تمایل برای دسترسی از راه دور، آخرین IP فعلی یا رزروشده را ثبت کنید.
-                  </p>
                 </div>
               ) : (
                 <div className={`grid grid-cols-1 gap-3.5 ${showNodeSecondaryIp ? 'sm:grid-cols-2' : ''}`}>
                   <div>
                     <div className="mb-1.5 flex items-center justify-between gap-2">
-                      <label className="block text-xs font-medium">
+                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
                         {showNodeSecondaryIp ? 'آدرس IP شعبه اصلی' : 'آدرس IP'}
                       </label>
                       <button
@@ -1308,7 +1242,9 @@ export function NetworkView({
                   {showNodeSecondaryIp && (
                     <div>
                       <div className="mb-1.5 flex items-center justify-between gap-2">
-                        <label className="block text-xs font-medium">آدرس IP شعبه ادغامی</label>
+                        <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+                          آدرس IP شعبه ادغامی
+                        </label>
                         {secondarySubnetPrefix && (
                           <button
                             type="button"
@@ -1364,28 +1300,86 @@ export function NetworkView({
                   )}
                 </div>
               )}
+            </div>
+          )}
 
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">کاربر یا واحد</label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={nodeForm.locationOrUser}
-                    onChange={(e) => setNodeForm({ ...nodeForm, locationOrUser: e.target.value })}
-                    className="input-field h-[38px] flex-1 rounded-lg px-3 text-sm"
-                  />
+          {/* Section 3: Separate Optional VoIP Pass-Through Section (only for Computers/Servers) */}
+          {nodeForm.status !== 'idle' &&
+            nodeForm.status !== 'faulty' &&
+            selectedLinkedAsset &&
+            canAttachPassThroughVoip &&
+            voipAssets.length > 0 && (
+              <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
+                      <Phone className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                      <span>۳. اتصال هم‌زمان تلفن VoIP روی همین پورت (اختیاری)</span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+                      تنها زمانی فعال کنید که کابل شبکه از دیوار به تلفن VoIP و از پورت دوم تلفن به این کامپیوتر وصل شده باشد.
+                    </p>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setEmpPickerOpen(true)}
-                    title="جستجوی همکار"
-                    className="btn-secondary flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-lg"
+                    role="switch"
+                    aria-checked={nodeForm.passThroughEnabled}
+                    onClick={() =>
+                      setNodeForm((prev) => ({
+                        ...prev,
+                        passThroughEnabled: !prev.passThroughEnabled,
+                        voipAssetId: prev.passThroughEnabled ? null : prev.voipAssetId,
+                      }))
+                    }
+                    className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                      nodeForm.passThroughEnabled ? 'bg-teal-600' : 'bg-slate-300 dark:bg-slate-700'
+                    }`}
                   >
-                    <UserSearch className="h-4 w-4" />
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
+                        nodeForm.passThroughEnabled ? '-translate-x-6' : '-translate-x-1'
+                      }`}
+                    />
                   </button>
                 </div>
+
+                {nodeForm.passThroughEnabled && (
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                      انتخاب تلفن VoIP مشترک روی این نود
+                    </label>
+                    <RichAssetSelect
+                      value={nodeForm.voipAssetId}
+                      useShortTitle
+                      emptyLabel="انتخاب تلفن VoIP..."
+                      searchPlaceholder="جستجو با کد اموال، مدل تلفن، داخلی یا نام همکار..."
+                      options={voipAssets.map((v) => {
+                        const hasCustodian = Boolean(v.currentEmployeeId || (v.currentEmployeeName || '').trim());
+                        const isAlreadyBound = nodeForm.voipAssetId === v.id;
+                        const empExt = v.currentEmployeeId
+                          ? employees.find((emp) => emp.id === v.currentEmployeeId)?.extensionNumber?.trim()
+                          : '';
+                        const ext = empExt || v.voipExtension;
+                        return {
+                          asset: v,
+                          disabled: !hasCustodian && !isAlreadyBound,
+                          subtitle: v.currentEmployeeName
+                            ? [v.currentEmployeeName, v.currentLocationName].filter(Boolean).join(' · ')
+                            : 'فاقد تحویل‌گیرنده',
+                          badgeText: ext ? `داخلی ${toPersianDigits(ext)}` : undefined,
+                        };
+                      })}
+                      onChange={(id) =>
+                        setNodeForm({
+                          ...nodeForm,
+                          voipAssetId: id,
+                        })
+                      }
+                    />
+                  </div>
+                )}
               </div>
-            </>
-          )}
+            )}
         </div>
       </DesktopModal>
 
@@ -1632,19 +1626,24 @@ export function NetworkView({
                       )}
                     </div>
                     <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                      {inspectingNode.connectedDeviceTitle || '—'}
+                      {isStandaloneVoip && primaryAsset
+                        ? buildAssetShortModelTitle(primaryAsset)
+                        : inspectingNode.connectedDeviceTitle || (primaryAsset ? buildAssetDisplayTitle(primaryAsset) : '—')}
+                      {isStandaloneVoip && inspectingNode.voipExtension
+                        ? ` · داخلی ${toPersianDigits(inspectingNode.voipExtension)}`
+                        : ''}
                     </div>
                     <div className="space-y-1.5 pt-1">
                       {inspectingNode.hostName && (
                         <div className="flex items-center justify-between rounded-lg bg-white px-3 py-1.5 dark:bg-slate-900">
-                          <span className="text-slate-500">نام سیستم (Hostname)</span>
+                          <span className="text-slate-500">نام کامپیوتر در دامنه</span>
                           <div className="flex items-center gap-1.5" dir="ltr">
                             <span className="font-code font-bold">{inspectingNode.hostName}</span>
                             <button
                               type="button"
                               onClick={() => {
                                 navigator.clipboard?.writeText(inspectingNode.hostName || '');
-                                onToast(`نام سیستم ${inspectingNode.hostName} کپی شد.`);
+                                onToast(`نام کامپیوتر ${inspectingNode.hostName} کپی شد.`);
                               }}
                               className="rounded p-0.5 text-slate-400 hover:text-[var(--tamin-primary)]"
                               title="کپی"
@@ -1722,7 +1721,9 @@ export function NetworkView({
                         )}
                       </div>
                       <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                        {inspectingNode.voipDeviceTitle || (voipAsset ? buildAssetDisplayTitle(voipAsset) : 'تلفن VoIP')}
+                        {voipAsset
+                          ? buildAssetShortModelTitle(voipAsset)
+                          : (inspectingNode.voipDeviceTitle || '—').replace(/^تلفن\s*(\(VoIP\)|VoIP)?\s*\|?\s*/i, '').trim() || '—'}
                         {inspectingNode.voipExtension ? ` · داخلی ${toPersianDigits(inspectingNode.voipExtension)}` : ''}
                       </div>
                       <div className="flex items-center justify-between rounded-lg bg-white/90 px-3 py-1.5 dark:bg-slate-900">

@@ -1292,8 +1292,8 @@ var require_node = __commonJS({
           }
           break;
         case "FILE":
-          var fs3 = require("fs");
-          stream2 = new fs3.SyncWriteStream(fd2, { autoClose: false });
+          var fs4 = require("fs");
+          stream2 = new fs4.SyncWriteStream(fd2, { autoClose: false });
           stream2._type = "fs";
           break;
         case "PIPE":
@@ -4719,13 +4719,13 @@ var require_extend_node = __commonJS({
           return length;
         };
         if (iconv.supportsStreams) {
-          var Readable = require("stream").Readable;
-          original.ReadableSetEncoding = Readable.prototype.setEncoding;
-          Readable.prototype.setEncoding = function setEncoding(enc, options) {
+          var Readable2 = require("stream").Readable;
+          original.ReadableSetEncoding = Readable2.prototype.setEncoding;
+          Readable2.prototype.setEncoding = function setEncoding(enc, options) {
             this._readableState.decoder = iconv.getDecoder(enc, options);
             this._readableState.encoding = enc;
           };
-          Readable.prototype.collect = iconv._collect;
+          Readable2.prototype.collect = iconv._collect;
         }
       };
       iconv.undoExtendNodeEncodings = function undoExtendNodeEncodings() {
@@ -4742,9 +4742,9 @@ var require_extend_node = __commonJS({
         Buffer2.prototype.toString = original.BufferToString;
         Buffer2.prototype.write = original.BufferWrite;
         if (iconv.supportsStreams) {
-          var Readable = require("stream").Readable;
-          Readable.prototype.setEncoding = original.ReadableSetEncoding;
-          delete Readable.prototype.collect;
+          var Readable2 = require("stream").Readable;
+          Readable2.prototype.setEncoding = original.ReadableSetEncoding;
+          delete Readable2.prototype.collect;
         }
         original = void 0;
       };
@@ -14095,11 +14095,11 @@ var require_mime_types = __commonJS({
       }
       return exts[0];
     }
-    function lookup(path3) {
-      if (!path3 || typeof path3 !== "string") {
+    function lookup(path4) {
+      if (!path4 || typeof path4 !== "string") {
         return false;
       }
-      var extension2 = extname("x." + path3).toLowerCase().substr(1);
+      var extension2 = extname("x." + path4).toLowerCase().substr(1);
       if (!extension2) {
         return false;
       }
@@ -18259,7 +18259,7 @@ var require_path_to_regexp = __commonJS({
   "node_modules/path-to-regexp/index.js"(exports2, module2) {
     module2.exports = pathToRegexp;
     var MATCHING_GROUP_REGEXP = /\\.|\((?:\?<(.*?)>)?(?!\?)/g;
-    function pathToRegexp(path3, keys, options) {
+    function pathToRegexp(path4, keys, options) {
       options = options || {};
       keys = keys || [];
       var strict = options.strict;
@@ -18273,8 +18273,8 @@ var require_path_to_regexp = __commonJS({
       var pos = 0;
       var backtrack = "";
       var m;
-      if (path3 instanceof RegExp) {
-        while (m = MATCHING_GROUP_REGEXP.exec(path3.source)) {
+      if (path4 instanceof RegExp) {
+        while (m = MATCHING_GROUP_REGEXP.exec(path4.source)) {
           if (m[0][0] === "\\") continue;
           keys.push({
             name: m[1] || name++,
@@ -18282,18 +18282,18 @@ var require_path_to_regexp = __commonJS({
             offset: m.index
           });
         }
-        return path3;
+        return path4;
       }
-      if (Array.isArray(path3)) {
-        path3 = path3.map(function(value) {
+      if (Array.isArray(path4)) {
+        path4 = path4.map(function(value) {
           return pathToRegexp(value, keys, options).source;
         });
-        return new RegExp(path3.join("|"), flags);
+        return new RegExp(path4.join("|"), flags);
       }
-      if (typeof path3 !== "string") {
+      if (typeof path4 !== "string") {
         throw new TypeError("path must be a string, array of strings, or regular expression");
       }
-      path3 = path3.replace(
+      path4 = path4.replace(
         /\\.|(\/)?(\.)?:(\w+)(\(.*?\))?(\*)?(\?)?|[.*]|\/\(/g,
         function(match, slash, format, key, capture, star, optional, offset) {
           if (match[0] === "\\") {
@@ -18310,7 +18310,7 @@ var require_path_to_regexp = __commonJS({
           if (slash || format) {
             backtrack = "";
           } else {
-            backtrack += path3.slice(pos, offset);
+            backtrack += path4.slice(pos, offset);
           }
           pos = offset + match.length;
           if (match === "*") {
@@ -18340,7 +18340,7 @@ var require_path_to_regexp = __commonJS({
           return result;
         }
       );
-      while (m = MATCHING_GROUP_REGEXP.exec(path3)) {
+      while (m = MATCHING_GROUP_REGEXP.exec(path4)) {
         if (m[0][0] === "\\") continue;
         if (keysOffset + i === keys.length || keys[keysOffset + i].offset > m.index) {
           keys.splice(keysOffset + i, 0, {
@@ -18352,13 +18352,13 @@ var require_path_to_regexp = __commonJS({
         }
         i++;
       }
-      path3 += strict ? "" : path3[path3.length - 1] === "/" ? "?" : "/?";
+      path4 += strict ? "" : path4[path4.length - 1] === "/" ? "?" : "/?";
       if (end) {
-        path3 += "$";
-      } else if (path3[path3.length - 1] !== "/") {
-        path3 += lookahead ? "(?=/|$)" : "(?:/|$)";
+        path4 += "$";
+      } else if (path4[path4.length - 1] !== "/") {
+        path4 += lookahead ? "(?=/|$)" : "(?:/|$)";
       }
-      return new RegExp("^" + path3, flags);
+      return new RegExp("^" + path4, flags);
     }
   }
 });
@@ -18371,19 +18371,19 @@ var require_layer = __commonJS({
     var debug = require_src()("express:router:layer");
     var hasOwnProperty = Object.prototype.hasOwnProperty;
     module2.exports = Layer;
-    function Layer(path3, options, fn) {
+    function Layer(path4, options, fn) {
       if (!(this instanceof Layer)) {
-        return new Layer(path3, options, fn);
+        return new Layer(path4, options, fn);
       }
-      debug("new %o", path3);
+      debug("new %o", path4);
       var opts = options || {};
       this.handle = fn;
       this.name = fn.name || "<anonymous>";
       this.params = void 0;
       this.path = void 0;
-      this.regexp = pathRegexp(path3, this.keys = [], opts);
-      this.regexp.fast_star = path3 === "*";
-      this.regexp.fast_slash = path3 === "/" && opts.end === false;
+      this.regexp = pathRegexp(path4, this.keys = [], opts);
+      this.regexp.fast_star = path4 === "*";
+      this.regexp.fast_slash = path4 === "/" && opts.end === false;
     }
     Layer.prototype.handle_error = function handle_error(error, req, res, next) {
       var fn = this.handle;
@@ -18407,20 +18407,20 @@ var require_layer = __commonJS({
         next(err);
       }
     };
-    Layer.prototype.match = function match(path3) {
+    Layer.prototype.match = function match(path4) {
       var match2;
-      if (path3 != null) {
+      if (path4 != null) {
         if (this.regexp.fast_slash) {
           this.params = {};
           this.path = "";
           return true;
         }
         if (this.regexp.fast_star) {
-          this.params = { "0": decode_param(path3) };
-          this.path = path3;
+          this.params = { "0": decode_param(path4) };
+          this.path = path4;
           return true;
         }
-        match2 = this.regexp.exec(path3);
+        match2 = this.regexp.exec(path4);
       }
       if (!match2) {
         this.params = void 0;
@@ -18513,10 +18513,10 @@ var require_route = __commonJS({
     var slice = Array.prototype.slice;
     var toString = Object.prototype.toString;
     module2.exports = Route;
-    function Route(path3) {
-      this.path = path3;
+    function Route(path4) {
+      this.path = path4;
       this.stack = [];
-      debug("new %o", path3);
+      debug("new %o", path4);
       this.methods = {};
     }
     Route.prototype._handles_method = function _handles_method(method) {
@@ -18728,8 +18728,8 @@ var require_router = __commonJS({
         if (++sync > 100) {
           return setImmediate(next, err);
         }
-        var path3 = getPathname(req);
-        if (path3 == null) {
+        var path4 = getPathname(req);
+        if (path4 == null) {
           return done(layerError);
         }
         var layer;
@@ -18737,7 +18737,7 @@ var require_router = __commonJS({
         var route;
         while (match !== true && idx < stack.length) {
           layer = stack[idx++];
-          match = matchLayer(layer, path3);
+          match = matchLayer(layer, path4);
           route = layer.route;
           if (typeof match !== "boolean") {
             layerError = layerError || match;
@@ -18775,18 +18775,18 @@ var require_router = __commonJS({
           } else if (route) {
             layer.handle_request(req, res, next);
           } else {
-            trim_prefix(layer, layerError, layerPath, path3);
+            trim_prefix(layer, layerError, layerPath, path4);
           }
           sync = 0;
         });
       }
-      function trim_prefix(layer, layerError, layerPath, path3) {
+      function trim_prefix(layer, layerError, layerPath, path4) {
         if (layerPath.length !== 0) {
-          if (layerPath !== path3.slice(0, layerPath.length)) {
+          if (layerPath !== path4.slice(0, layerPath.length)) {
             next(layerError);
             return;
           }
-          var c = path3[layerPath.length];
+          var c = path4[layerPath.length];
           if (c && c !== "/" && c !== ".") return next(layerError);
           debug("trim prefix (%s) from url %s", layerPath, req.url);
           removed = layerPath;
@@ -18864,7 +18864,7 @@ var require_router = __commonJS({
     };
     proto.use = function use(fn) {
       var offset = 0;
-      var path3 = "/";
+      var path4 = "/";
       if (typeof fn !== "function") {
         var arg = fn;
         while (Array.isArray(arg) && arg.length !== 0) {
@@ -18872,7 +18872,7 @@ var require_router = __commonJS({
         }
         if (typeof arg !== "function") {
           offset = 1;
-          path3 = fn;
+          path4 = fn;
         }
       }
       var callbacks = flatten(slice.call(arguments, offset));
@@ -18884,8 +18884,8 @@ var require_router = __commonJS({
         if (typeof fn !== "function") {
           throw new TypeError("Router.use() requires a middleware function but got a " + gettype(fn));
         }
-        debug("use %o %s", path3, fn.name || "<anonymous>");
-        var layer = new Layer(path3, {
+        debug("use %o %s", path4, fn.name || "<anonymous>");
+        var layer = new Layer(path4, {
           sensitive: this.caseSensitive,
           strict: false,
           end: false
@@ -18895,9 +18895,9 @@ var require_router = __commonJS({
       }
       return this;
     };
-    proto.route = function route(path3) {
-      var route2 = new Route(path3);
-      var layer = new Layer(path3, {
+    proto.route = function route(path4) {
+      var route2 = new Route(path4);
+      var layer = new Layer(path4, {
         sensitive: this.caseSensitive,
         strict: this.strict,
         end: true
@@ -18907,8 +18907,8 @@ var require_router = __commonJS({
       return route2;
     };
     methods.concat("all").forEach(function(method) {
-      proto[method] = function(path3) {
-        var route = this.route(path3);
+      proto[method] = function(path4) {
+        var route = this.route(path4);
         route[method].apply(route, slice.call(arguments, 1));
         return this;
       };
@@ -18944,9 +18944,9 @@ var require_router = __commonJS({
       }
       return toString.call(obj2).replace(objectRegExp, "$1");
     }
-    function matchLayer(layer, path3) {
+    function matchLayer(layer, path4) {
       try {
-        return layer.match(path3);
+        return layer.match(path4);
       } catch (err) {
         return err;
       }
@@ -19064,13 +19064,13 @@ var require_view = __commonJS({
   "node_modules/express/lib/view.js"(exports2, module2) {
     "use strict";
     var debug = require_src()("express:view");
-    var path3 = require("path");
-    var fs3 = require("fs");
-    var dirname = path3.dirname;
-    var basename = path3.basename;
-    var extname = path3.extname;
-    var join = path3.join;
-    var resolve = path3.resolve;
+    var path4 = require("path");
+    var fs4 = require("fs");
+    var dirname = path4.dirname;
+    var basename = path4.basename;
+    var extname = path4.extname;
+    var join = path4.join;
+    var resolve = path4.resolve;
     module2.exports = View;
     function View(name, options) {
       var opts = options || {};
@@ -19099,17 +19099,17 @@ var require_view = __commonJS({
       this.path = this.lookup(fileName);
     }
     View.prototype.lookup = function lookup(name) {
-      var path4;
+      var path5;
       var roots = [].concat(this.root);
       debug('lookup "%s"', name);
-      for (var i = 0; i < roots.length && !path4; i++) {
+      for (var i = 0; i < roots.length && !path5; i++) {
         var root = roots[i];
         var loc = resolve(root, name);
         var dir = dirname(loc);
         var file = basename(loc);
-        path4 = this.resolve(dir, file);
+        path5 = this.resolve(dir, file);
       }
-      return path4;
+      return path5;
     };
     View.prototype.render = function render(options, callback) {
       debug('render "%s"', this.path);
@@ -19117,21 +19117,21 @@ var require_view = __commonJS({
     };
     View.prototype.resolve = function resolve2(dir, file) {
       var ext = this.ext;
-      var path4 = join(dir, file);
-      var stat = tryStat(path4);
+      var path5 = join(dir, file);
+      var stat = tryStat(path5);
       if (stat && stat.isFile()) {
-        return path4;
+        return path5;
       }
-      path4 = join(dir, basename(file, ext), "index" + ext);
-      stat = tryStat(path4);
+      path5 = join(dir, basename(file, ext), "index" + ext);
+      stat = tryStat(path5);
       if (stat && stat.isFile()) {
-        return path4;
+        return path5;
       }
     };
-    function tryStat(path4) {
-      debug('stat "%s"', path4);
+    function tryStat(path5) {
+      debug('stat "%s"', path5);
       try {
-        return fs3.statSync(path4);
+        return fs4.statSync(path5);
       } catch (e) {
         return void 0;
       }
@@ -19365,14 +19365,14 @@ var require_etag = __commonJS({
   "node_modules/etag/index.js"(exports2, module2) {
     "use strict";
     module2.exports = etag;
-    var crypto5 = require("crypto");
+    var crypto6 = require("crypto");
     var Stats = require("fs").Stats;
     var toString = Object.prototype.toString;
     function entitytag(entity) {
       if (entity.length === 0) {
         return '"0-2jmj7l5rSw0yVb/vlWAYkK/YBwk"';
       }
-      var hash = crypto5.createHash("sha1").update(entity, "utf8").digest("base64").substring(0, 27);
+      var hash = crypto6.createHash("sha1").update(entity, "utf8").digest("base64").substring(0, 27);
       var len = typeof entity === "string" ? Buffer.byteLength(entity, "utf8") : entity.length;
       return '"' + len.toString(16) + "-" + hash + '"';
     }
@@ -19485,8 +19485,8 @@ var require_types = __commonJS({
 // node_modules/mime/mime.js
 var require_mime = __commonJS({
   "node_modules/mime/mime.js"(exports2, module2) {
-    var path3 = require("path");
-    var fs3 = require("fs");
+    var path4 = require("path");
+    var fs4 = require("fs");
     function Mime() {
       this.types = /* @__PURE__ */ Object.create(null);
       this.extensions = /* @__PURE__ */ Object.create(null);
@@ -19507,7 +19507,7 @@ var require_mime = __commonJS({
     };
     Mime.prototype.load = function(file) {
       this._loading = file;
-      var map = {}, content = fs3.readFileSync(file, "ascii"), lines = content.split(/[\r\n]+/);
+      var map = {}, content = fs4.readFileSync(file, "ascii"), lines = content.split(/[\r\n]+/);
       lines.forEach(function(line) {
         var fields = line.replace(/\s*#.*|^\s*|\s*$/g, "").split(/\s+/);
         map[fields.shift()] = fields;
@@ -19515,8 +19515,8 @@ var require_mime = __commonJS({
       this.define(map);
       this._loading = null;
     };
-    Mime.prototype.lookup = function(path4, fallback) {
-      var ext = path4.replace(/^.*[\.\/\\]/, "").toLowerCase();
+    Mime.prototype.lookup = function(path5, fallback) {
+      var ext = path5.replace(/^.*[\.\/\\]/, "").toLowerCase();
       return this.types[ext] || fallback || this.default_type;
     };
     Mime.prototype.extension = function(mimeType) {
@@ -19745,33 +19745,33 @@ var require_send = __commonJS({
     var escapeHtml = require_escape_html();
     var etag = require_etag();
     var fresh = require_fresh();
-    var fs3 = require("fs");
+    var fs4 = require("fs");
     var mime = require_mime();
     var ms = require_ms2();
     var onFinished = require_on_finished();
     var parseRange = require_range_parser();
-    var path3 = require("path");
+    var path4 = require("path");
     var statuses = require_statuses();
     var Stream = require("stream");
     var util = require("util");
-    var extname = path3.extname;
-    var join = path3.join;
-    var normalize = path3.normalize;
-    var resolve = path3.resolve;
-    var sep = path3.sep;
+    var extname = path4.extname;
+    var join = path4.join;
+    var normalize = path4.normalize;
+    var resolve = path4.resolve;
+    var sep = path4.sep;
     var BYTES_RANGE_REGEXP = /^ *bytes=/;
     var MAX_MAXAGE = 60 * 60 * 24 * 365 * 1e3;
     var UP_PATH_REGEXP = /(?:^|[\\/])\.\.(?:[\\/]|$)/;
     module2.exports = send;
     module2.exports.mime = mime;
-    function send(req, path4, options) {
-      return new SendStream(req, path4, options);
+    function send(req, path5, options) {
+      return new SendStream(req, path5, options);
     }
-    function SendStream(req, path4, options) {
+    function SendStream(req, path5, options) {
       Stream.call(this);
       var opts = options || {};
       this.options = opts;
-      this.path = path4;
+      this.path = path5;
       this.req = req;
       this._acceptRanges = opts.acceptRanges !== void 0 ? Boolean(opts.acceptRanges) : true;
       this._cacheControl = opts.cacheControl !== void 0 ? Boolean(opts.cacheControl) : true;
@@ -19817,8 +19817,8 @@ var require_send = __commonJS({
       this._index = index2;
       return this;
     }, "send.index: pass index as option");
-    SendStream.prototype.root = function root(path4) {
-      this._root = resolve(String(path4));
+    SendStream.prototype.root = function root(path5) {
+      this._root = resolve(String(path5));
       debug("root %s", this._root);
       return this;
     };
@@ -19931,10 +19931,10 @@ var require_send = __commonJS({
       var lastModified = this.res.getHeader("Last-Modified");
       return parseHttpDate(lastModified) <= parseHttpDate(ifRange);
     };
-    SendStream.prototype.redirect = function redirect(path4) {
+    SendStream.prototype.redirect = function redirect(path5) {
       var res = this.res;
       if (hasListeners(this, "directory")) {
-        this.emit("directory", res, path4);
+        this.emit("directory", res, path5);
         return;
       }
       if (this.hasTrailingSlash()) {
@@ -19954,42 +19954,42 @@ var require_send = __commonJS({
     SendStream.prototype.pipe = function pipe(res) {
       var root = this._root;
       this.res = res;
-      var path4 = decode(this.path);
-      if (path4 === -1) {
+      var path5 = decode(this.path);
+      if (path5 === -1) {
         this.error(400);
         return res;
       }
-      if (~path4.indexOf("\0")) {
+      if (~path5.indexOf("\0")) {
         this.error(400);
         return res;
       }
       var parts;
       if (root !== null) {
-        if (path4) {
-          path4 = normalize("." + sep + path4);
+        if (path5) {
+          path5 = normalize("." + sep + path5);
         }
-        if (UP_PATH_REGEXP.test(path4)) {
-          debug('malicious path "%s"', path4);
+        if (UP_PATH_REGEXP.test(path5)) {
+          debug('malicious path "%s"', path5);
           this.error(403);
           return res;
         }
-        parts = path4.split(sep);
-        path4 = normalize(join(root, path4));
+        parts = path5.split(sep);
+        path5 = normalize(join(root, path5));
       } else {
-        if (UP_PATH_REGEXP.test(path4)) {
-          debug('malicious path "%s"', path4);
+        if (UP_PATH_REGEXP.test(path5)) {
+          debug('malicious path "%s"', path5);
           this.error(403);
           return res;
         }
-        parts = normalize(path4).split(sep);
-        path4 = resolve(path4);
+        parts = normalize(path5).split(sep);
+        path5 = resolve(path5);
       }
       if (containsDotFile(parts)) {
         var access = this._dotfiles;
         if (access === void 0) {
           access = parts[parts.length - 1][0] === "." ? this._hidden ? "allow" : "ignore" : "allow";
         }
-        debug('%s dotfile "%s"', access, path4);
+        debug('%s dotfile "%s"', access, path5);
         switch (access) {
           case "allow":
             break;
@@ -20003,13 +20003,13 @@ var require_send = __commonJS({
         }
       }
       if (this._index.length && this.hasTrailingSlash()) {
-        this.sendIndex(path4);
+        this.sendIndex(path5);
         return res;
       }
-      this.sendFile(path4);
+      this.sendFile(path5);
       return res;
     };
-    SendStream.prototype.send = function send2(path4, stat) {
+    SendStream.prototype.send = function send2(path5, stat) {
       var len = stat.size;
       var options = this.options;
       var opts = {};
@@ -20021,9 +20021,9 @@ var require_send = __commonJS({
         this.headersAlreadySent();
         return;
       }
-      debug('pipe "%s"', path4);
-      this.setHeader(path4, stat);
-      this.type(path4);
+      debug('pipe "%s"', path5);
+      this.setHeader(path5, stat);
+      this.type(path5);
       if (this.isConditionalGET()) {
         if (this.isPreconditionFailure()) {
           this.error(412);
@@ -20072,28 +20072,28 @@ var require_send = __commonJS({
         res.end();
         return;
       }
-      this.stream(path4, opts);
+      this.stream(path5, opts);
     };
-    SendStream.prototype.sendFile = function sendFile(path4) {
+    SendStream.prototype.sendFile = function sendFile(path5) {
       var i = 0;
       var self2 = this;
-      debug('stat "%s"', path4);
-      fs3.stat(path4, function onstat(err, stat) {
-        if (err && err.code === "ENOENT" && !extname(path4) && path4[path4.length - 1] !== sep) {
+      debug('stat "%s"', path5);
+      fs4.stat(path5, function onstat(err, stat) {
+        if (err && err.code === "ENOENT" && !extname(path5) && path5[path5.length - 1] !== sep) {
           return next(err);
         }
         if (err) return self2.onStatError(err);
-        if (stat.isDirectory()) return self2.redirect(path4);
-        self2.emit("file", path4, stat);
-        self2.send(path4, stat);
+        if (stat.isDirectory()) return self2.redirect(path5);
+        self2.emit("file", path5, stat);
+        self2.send(path5, stat);
       });
       function next(err) {
         if (self2._extensions.length <= i) {
           return err ? self2.onStatError(err) : self2.error(404);
         }
-        var p = path4 + "." + self2._extensions[i++];
+        var p = path5 + "." + self2._extensions[i++];
         debug('stat "%s"', p);
-        fs3.stat(p, function(err2, stat) {
+        fs4.stat(p, function(err2, stat) {
           if (err2) return next(err2);
           if (stat.isDirectory()) return next();
           self2.emit("file", p, stat);
@@ -20101,7 +20101,7 @@ var require_send = __commonJS({
         });
       }
     };
-    SendStream.prototype.sendIndex = function sendIndex(path4) {
+    SendStream.prototype.sendIndex = function sendIndex(path5) {
       var i = -1;
       var self2 = this;
       function next(err) {
@@ -20109,9 +20109,9 @@ var require_send = __commonJS({
           if (err) return self2.onStatError(err);
           return self2.error(404);
         }
-        var p = join(path4, self2._index[i]);
+        var p = join(path5, self2._index[i]);
         debug('stat "%s"', p);
-        fs3.stat(p, function(err2, stat) {
+        fs4.stat(p, function(err2, stat) {
           if (err2) return next(err2);
           if (stat.isDirectory()) return next();
           self2.emit("file", p, stat);
@@ -20120,10 +20120,10 @@ var require_send = __commonJS({
       }
       next();
     };
-    SendStream.prototype.stream = function stream(path4, options) {
+    SendStream.prototype.stream = function stream(path5, options) {
       var self2 = this;
       var res = this.res;
-      var stream2 = fs3.createReadStream(path4, options);
+      var stream2 = fs4.createReadStream(path5, options);
       this.emit("stream", stream2);
       stream2.pipe(res);
       function cleanup() {
@@ -20138,10 +20138,10 @@ var require_send = __commonJS({
         self2.emit("end");
       });
     };
-    SendStream.prototype.type = function type(path4) {
+    SendStream.prototype.type = function type(path5) {
       var res = this.res;
       if (res.getHeader("Content-Type")) return;
-      var type2 = mime.lookup(path4);
+      var type2 = mime.lookup(path5);
       if (!type2) {
         debug("no content-type");
         return;
@@ -20150,9 +20150,9 @@ var require_send = __commonJS({
       debug("content-type %s", type2);
       res.setHeader("Content-Type", type2 + (charset ? "; charset=" + charset : ""));
     };
-    SendStream.prototype.setHeader = function setHeader(path4, stat) {
+    SendStream.prototype.setHeader = function setHeader(path5, stat) {
       var res = this.res;
-      this.emit("headers", res, path4, stat);
+      this.emit("headers", res, path5, stat);
       if (this._acceptRanges && !res.getHeader("Accept-Ranges")) {
         debug("accept ranges");
         res.setHeader("Accept-Ranges", "bytes");
@@ -20211,9 +20211,9 @@ var require_send = __commonJS({
       }
       return err instanceof Error ? createError(status, err, { expose: false }) : createError(status, err);
     }
-    function decode(path4) {
+    function decode(path5) {
       try {
-        return decodeURIComponent(path4);
+        return decodeURIComponent(path5);
       } catch (err) {
         return -1;
       }
@@ -21138,10 +21138,10 @@ var require_utils2 = __commonJS({
     var querystring = require("querystring");
     exports2.etag = createETagGenerator({ weak: false });
     exports2.wetag = createETagGenerator({ weak: true });
-    exports2.isAbsolute = function(path3) {
-      if ("/" === path3[0]) return true;
-      if (":" === path3[1] && ("\\" === path3[2] || "/" === path3[2])) return true;
-      if ("\\\\" === path3.substring(0, 2)) return true;
+    exports2.isAbsolute = function(path4) {
+      if ("/" === path4[0]) return true;
+      if (":" === path4[1] && ("\\" === path4[2] || "/" === path4[2])) return true;
+      if ("\\\\" === path4.substring(0, 2)) return true;
     };
     exports2.flatten = deprecate.function(
       flatten,
@@ -21353,7 +21353,7 @@ var require_application = __commonJS({
     };
     app2.use = function use(fn) {
       var offset = 0;
-      var path3 = "/";
+      var path4 = "/";
       if (typeof fn !== "function") {
         var arg = fn;
         while (Array.isArray(arg) && arg.length !== 0) {
@@ -21361,7 +21361,7 @@ var require_application = __commonJS({
         }
         if (typeof arg !== "function") {
           offset = 1;
-          path3 = fn;
+          path4 = fn;
         }
       }
       var fns = flatten(slice.call(arguments, offset));
@@ -21372,12 +21372,12 @@ var require_application = __commonJS({
       var router = this._router;
       fns.forEach(function(fn2) {
         if (!fn2 || !fn2.handle || !fn2.set) {
-          return router.use(path3, fn2);
+          return router.use(path4, fn2);
         }
-        debug(".use app under %s", path3);
-        fn2.mountpath = path3;
+        debug(".use app under %s", path4);
+        fn2.mountpath = path4;
         fn2.parent = this;
-        router.use(path3, function mounted_app(req, res, next) {
+        router.use(path4, function mounted_app(req, res, next) {
           var orig = req.app;
           fn2.handle(req, res, function(err) {
             setPrototypeOf(req, orig.request);
@@ -21389,9 +21389,9 @@ var require_application = __commonJS({
       }, this);
       return this;
     };
-    app2.route = function route(path3) {
+    app2.route = function route(path4) {
       this.lazyrouter();
-      return this._router.route(path3);
+      return this._router.route(path4);
     };
     app2.engine = function engine(ext, fn) {
       if (typeof fn !== "function") {
@@ -21442,7 +21442,7 @@ var require_application = __commonJS({
       }
       return this;
     };
-    app2.path = function path3() {
+    app2.path = function path4() {
       return this.parent ? this.parent.path() + this.mountpath : "";
     };
     app2.enabled = function enabled(setting) {
@@ -21458,19 +21458,19 @@ var require_application = __commonJS({
       return this.set(setting, false);
     };
     methods.forEach(function(method) {
-      app2[method] = function(path3) {
+      app2[method] = function(path4) {
         if (method === "get" && arguments.length === 1) {
-          return this.set(path3);
+          return this.set(path4);
         }
         this.lazyrouter();
-        var route = this._router.route(path3);
+        var route = this._router.route(path4);
         route[method].apply(route, slice.call(arguments, 1));
         return this;
       };
     });
-    app2.all = function all(path3) {
+    app2.all = function all(path4) {
       this.lazyrouter();
-      var route = this._router.route(path3);
+      var route = this._router.route(path4);
       var args = slice.call(arguments, 1);
       for (var i = 0; i < methods.length; i++) {
         route[methods[i]].apply(route, args);
@@ -22229,7 +22229,7 @@ var require_request = __commonJS({
       var subdomains2 = !isIP(hostname) ? hostname.split(".").reverse() : [hostname];
       return subdomains2.slice(offset);
     });
-    defineGetter(req, "path", function path3() {
+    defineGetter(req, "path", function path4() {
       return parse2(this).pathname;
     });
     defineGetter(req, "hostname", function hostname() {
@@ -22281,11 +22281,11 @@ var require_request = __commonJS({
 // node_modules/cookie-signature/index.js
 var require_cookie_signature = __commonJS({
   "node_modules/cookie-signature/index.js"(exports2) {
-    var crypto5 = require("crypto");
+    var crypto6 = require("crypto");
     exports2.sign = function(val, secret) {
       if ("string" !== typeof val) throw new TypeError("Cookie value must be provided as a string.");
       if (null == secret) throw new TypeError("Secret key must be provided.");
-      return val + "." + crypto5.createHmac("sha256", secret).update(val).digest("base64").replace(/\=+$/, "");
+      return val + "." + crypto6.createHmac("sha256", secret).update(val).digest("base64").replace(/\=+$/, "");
     };
     exports2.unsign = function(val, secret) {
       if ("string" !== typeof val) throw new TypeError("Signed cookie string must be provided.");
@@ -22294,7 +22294,7 @@ var require_cookie_signature = __commonJS({
       return sha12(mac) == sha12(val) ? str : false;
     };
     function sha12(str) {
-      return crypto5.createHash("sha1").update(str).digest("hex");
+      return crypto6.createHash("sha1").update(str).digest("hex");
     }
   }
 });
@@ -22551,7 +22551,7 @@ var require_response = __commonJS({
     var http = require("http");
     var isAbsolute = require_utils2().isAbsolute;
     var onFinished = require_on_finished();
-    var path3 = require("path");
+    var path4 = require("path");
     var statuses = require_statuses();
     var merge = require_utils_merge();
     var sign = require_cookie_signature().sign;
@@ -22560,9 +22560,9 @@ var require_response = __commonJS({
     var setCharset = require_utils2().setCharset;
     var cookie = require_cookie();
     var send = require_send();
-    var extname = path3.extname;
+    var extname = path4.extname;
     var mime = send.mime;
-    var resolve = path3.resolve;
+    var resolve = path4.resolve;
     var vary = require_vary();
     var res = Object.create(http.ServerResponse.prototype);
     module2.exports = res;
@@ -22739,26 +22739,26 @@ var require_response = __commonJS({
       this.type("txt");
       return this.send(body);
     };
-    res.sendFile = function sendFile(path4, options, callback) {
+    res.sendFile = function sendFile(path5, options, callback) {
       var done = callback;
       var req = this.req;
       var res2 = this;
       var next = req.next;
       var opts = options || {};
-      if (!path4) {
+      if (!path5) {
         throw new TypeError("path argument is required to res.sendFile");
       }
-      if (typeof path4 !== "string") {
+      if (typeof path5 !== "string") {
         throw new TypeError("path must be a string to res.sendFile");
       }
       if (typeof options === "function") {
         done = options;
         opts = {};
       }
-      if (!opts.root && !isAbsolute(path4)) {
+      if (!opts.root && !isAbsolute(path5)) {
         throw new TypeError("path must be absolute or specify root to res.sendFile");
       }
-      var pathname = encodeURI(path4);
+      var pathname = encodeURI(path5);
       var file = send(req, pathname, opts);
       sendfile(res2, file, opts, function(err) {
         if (done) return done(err);
@@ -22768,7 +22768,7 @@ var require_response = __commonJS({
         }
       });
     };
-    res.sendfile = function(path4, options, callback) {
+    res.sendfile = function(path5, options, callback) {
       var done = callback;
       var req = this.req;
       var res2 = this;
@@ -22778,7 +22778,7 @@ var require_response = __commonJS({
         done = options;
         opts = {};
       }
-      var file = send(req, path4, opts);
+      var file = send(req, path5, opts);
       sendfile(res2, file, opts, function(err) {
         if (done) return done(err);
         if (err && err.code === "EISDIR") return next();
@@ -22791,7 +22791,7 @@ var require_response = __commonJS({
       res.sendfile,
       "res.sendfile: Use res.sendFile instead"
     );
-    res.download = function download(path4, filename, options, callback) {
+    res.download = function download(path5, filename, options, callback) {
       var done = callback;
       var name = filename;
       var opts = options || null;
@@ -22808,7 +22808,7 @@ var require_response = __commonJS({
         opts = filename;
       }
       var headers = {
-        "Content-Disposition": contentDisposition(name || path4)
+        "Content-Disposition": contentDisposition(name || path5)
       };
       if (opts && opts.headers) {
         var keys = Object.keys(opts.headers);
@@ -22821,7 +22821,7 @@ var require_response = __commonJS({
       }
       opts = Object.create(opts);
       opts.headers = headers;
-      var fullPath = !opts.root ? resolve(path4) : path4;
+      var fullPath = !opts.root ? resolve(path5) : path5;
       return this.sendFile(fullPath, opts, done);
     };
     res.contentType = res.type = function contentType(type) {
@@ -23122,11 +23122,11 @@ var require_serve_static = __commonJS({
         }
         var forwardError = !fallthrough;
         var originalUrl = parseUrl.original(req);
-        var path3 = parseUrl(req).pathname;
-        if (path3 === "/" && originalUrl.pathname.substr(-1) !== "/") {
-          path3 = "";
+        var path4 = parseUrl(req).pathname;
+        if (path4 === "/" && originalUrl.pathname.substr(-1) !== "/") {
+          path4 = "";
         }
-        var stream = send(req, path3, opts);
+        var stream = send(req, path4, opts);
         stream.on("directory", onDirectory);
         if (setHeaders) {
           stream.on("headers", setHeaders);
@@ -24337,15 +24337,15 @@ var require_sql_wasm = __commonJS({
         typeof __filename !== "undefined" ? xa = __filename : ba && (xa = self.location.href);
         var ya = "", za, Ca;
         if (da) {
-          var fs3 = require("node:fs");
+          var fs4 = require("node:fs");
           ya = __dirname + "/";
           Ca = (a) => {
             a = Da(a) ? new URL(a) : a;
-            return fs3.readFileSync(a);
+            return fs4.readFileSync(a);
           };
           za = async (a) => {
             a = Da(a) ? new URL(a) : a;
-            return fs3.readFileSync(a, void 0);
+            return fs4.readFileSync(a, void 0);
           };
           process.argv.length > 1 && (va = process.argv[1].replace(/\\/g, "/"));
           process.argv.slice(2);
@@ -24694,7 +24694,7 @@ var require_sql_wasm = __commonJS({
                 if (da) {
                   var b = Buffer.alloc(256), d = 0;
                   try {
-                    d = fs3.readSync(process.stdin.fd, b, 0, 256);
+                    d = fs4.readSync(process.stdin.fd, b, 0, 256);
                   } catch (c) {
                     if (c.toString().includes("EOF")) d = 0;
                     else throw c;
@@ -25953,6 +25953,2210 @@ var require_sql_wasm = __commonJS({
     } else if (typeof exports2 === "object") {
       exports2["Module"] = initSqlJs2;
     }
+  }
+});
+
+// node_modules/basic-ftp/dist/parseControlResponse.js
+var require_parseControlResponse = __commonJS({
+  "node_modules/basic-ftp/dist/parseControlResponse.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.parseControlResponse = parseControlResponse;
+    exports2.isSingleLine = isSingleLine;
+    exports2.isMultiline = isMultiline;
+    exports2.positiveCompletion = positiveCompletion;
+    exports2.positiveIntermediate = positiveIntermediate;
+    var LF = "\n";
+    function parseControlResponse(text) {
+      const lines = text.split(/\r?\n/).filter(isNotBlank);
+      const messages = [];
+      let startAt = 0;
+      let tokenRegex;
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (!tokenRegex) {
+          if (isMultiline(line)) {
+            const token = line.substr(0, 3);
+            tokenRegex = new RegExp(`^${token}(?:$| )`);
+            startAt = i;
+          } else if (isSingleLine(line)) {
+            messages.push(line);
+          }
+        } else if (tokenRegex.test(line)) {
+          tokenRegex = void 0;
+          messages.push(lines.slice(startAt, i + 1).join(LF));
+        }
+      }
+      const rest = tokenRegex ? lines.slice(startAt).join(LF) + LF : "";
+      return { messages, rest };
+    }
+    function isSingleLine(line) {
+      return /^\d\d\d(?:$| )/.test(line);
+    }
+    function isMultiline(line) {
+      return /^\d\d\d-/.test(line);
+    }
+    function positiveCompletion(code) {
+      return code >= 200 && code < 300;
+    }
+    function positiveIntermediate(code) {
+      return code >= 300 && code < 400;
+    }
+    function isNotBlank(str) {
+      return str.trim() !== "";
+    }
+  }
+});
+
+// node_modules/basic-ftp/dist/FtpContext.js
+var require_FtpContext = __commonJS({
+  "node_modules/basic-ftp/dist/FtpContext.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.FTPContext = exports2.FTPError = void 0;
+    var net_1 = require("net");
+    var tls_1 = require("tls");
+    var parseControlResponse_1 = require_parseControlResponse();
+    var FTPError = class extends Error {
+      constructor(res) {
+        super(res.message);
+        this.name = this.constructor.name;
+        this.code = res.code;
+      }
+    };
+    exports2.FTPError = FTPError;
+    function doNothing() {
+    }
+    var maxControlResponseLength = 2 ** 16;
+    var FTPContext = class {
+      /**
+       * Instantiate an FTP context.
+       *
+       * @param timeout - Timeout in milliseconds to apply to control and data connections. Use 0 for no timeout.
+       * @param encoding - Encoding to use for control connection. UTF-8 by default. Use "latin1" for older servers.
+       */
+      constructor(timeout = 0, encoding = "utf8") {
+        this.timeout = timeout;
+        this.verbose = false;
+        this.ipFamily = void 0;
+        this.tlsOptions = {};
+        this.tlsSessionStore = void 0;
+        this._partialResponse = "";
+        this._encoding = encoding;
+        this._socket = this.socket = this._newSocket();
+        this._dataSocket = void 0;
+      }
+      /**
+       * Close the context.
+       */
+      close() {
+        const message = this._task ? "User closed client during task" : "User closed client";
+        const err = new Error(message);
+        this.closeWithError(err);
+      }
+      /**
+       * Close the context with an error.
+       */
+      closeWithError(err) {
+        if (this._closingError) {
+          return;
+        }
+        this._closingError = err;
+        this._closeControlSocket();
+        this._closeSocket(this._dataSocket);
+        this._passToHandler(err);
+        this._stopTrackingTask();
+      }
+      /**
+       * Returns true if this context has been closed or hasn't been connected yet. You can reopen it with `access`.
+       */
+      get closed() {
+        return this.socket.remoteAddress === void 0 || this._closingError !== void 0;
+      }
+      /**
+       * Reset this contex and all of its state.
+       */
+      reset() {
+        this.socket = this._newSocket();
+      }
+      /**
+       * Get the FTP control socket.
+       */
+      get socket() {
+        return this._socket;
+      }
+      /**
+       * Set the socket for the control connection. This will only close the current control socket
+       * if the new one is not an upgrade to the current one.
+       */
+      set socket(socket) {
+        this.dataSocket = void 0;
+        this.tlsOptions = {};
+        this.tlsSessionStore = void 0;
+        this._partialResponse = "";
+        if (this._socket) {
+          const newSocketUpgradesExisting = socket.localPort === this._socket.localPort;
+          if (newSocketUpgradesExisting) {
+            this._removeSocketListeners(this.socket);
+          } else {
+            this._closeControlSocket();
+          }
+        }
+        if (socket) {
+          this._closingError = void 0;
+          socket.setTimeout(0);
+          socket.setEncoding(this._encoding);
+          socket.setKeepAlive(true);
+          socket.on("data", (data) => this._onControlSocketData(data));
+          socket.on("end", () => this.closeWithError(new Error("Server sent FIN packet unexpectedly, closing connection.")));
+          socket.on("close", (hadError) => {
+            if (!hadError)
+              this.closeWithError(new Error("Server closed connection unexpectedly."));
+          });
+          this._setupDefaultErrorHandlers(socket, "control socket");
+          if (socket instanceof tls_1.TLSSocket) {
+            socket.on("session", (session) => {
+              this.tlsSessionStore = session;
+            });
+          }
+        }
+        this._socket = socket;
+      }
+      /**
+       * Get the current FTP data connection if present.
+       */
+      get dataSocket() {
+        return this._dataSocket;
+      }
+      /**
+       * Set the socket for the data connection. This will automatically close the former data socket.
+       */
+      set dataSocket(socket) {
+        this._closeSocket(this._dataSocket);
+        if (socket) {
+          socket.setTimeout(0);
+          this._setupDefaultErrorHandlers(socket, "data socket");
+        }
+        this._dataSocket = socket;
+      }
+      /**
+       * Get the currently used encoding.
+       */
+      get encoding() {
+        return this._encoding;
+      }
+      /**
+       * Set the encoding used for the control socket.
+       *
+       * See https://nodejs.org/api/buffer.html#buffer_buffers_and_character_encodings for what encodings
+       * are supported by Node.
+       */
+      set encoding(encoding) {
+        this._encoding = encoding;
+        if (this.socket) {
+          this.socket.setEncoding(encoding);
+        }
+      }
+      /**
+       * Send an FTP command without waiting for or handling the result.
+       */
+      send(command) {
+        const containsPassword = command.startsWith("PASS");
+        const description = containsPassword ? "PASS ###" : command;
+        if (/[\r\n\0]/.test(command)) {
+          throw new Error(`Invalid command: Contains control characters. (${description})`);
+        }
+        this.log(`> ${description}`);
+        this._socket.write(command + "\r\n", this.encoding);
+      }
+      /**
+       * Send an FTP command and handle the first response. Use this if you have a simple
+       * request-response situation.
+       */
+      request(command) {
+        return this.handle(command, (res, task) => {
+          if (res instanceof Error) {
+            task.reject(res);
+          } else {
+            task.resolve(res);
+          }
+        });
+      }
+      /**
+       * Send an FTP command and handle any response until you resolve/reject. Use this if you expect multiple responses
+       * to a request. This returns a Promise that will hold whatever the response handler passed on when resolving/rejecting its task.
+       */
+      handle(command, responseHandler) {
+        if (this._task) {
+          const err = new Error("User launched a task while another one is still running. Forgot to use 'await' or '.then()'?");
+          err.stack += `
+Running task launched at: ${this._task.stack}`;
+          this.closeWithError(err);
+        }
+        return new Promise((resolveTask, rejectTask) => {
+          let settled = false;
+          const stopTrackingOnce = () => {
+            if (settled) {
+              return;
+            }
+            settled = true;
+            this._stopTrackingTask();
+          };
+          this._task = {
+            stack: new Error().stack || "Unknown call stack",
+            responseHandler,
+            resolver: {
+              resolve: (arg) => {
+                stopTrackingOnce();
+                resolveTask(arg);
+              },
+              reject: (err) => {
+                stopTrackingOnce();
+                rejectTask(err);
+              }
+            }
+          };
+          if (this._closingError) {
+            const err = new Error(`Client is closed because ${this._closingError.message}`);
+            err.stack += `
+Closing reason: ${this._closingError.stack}`;
+            err.code = this._closingError.code !== void 0 ? this._closingError.code : "0";
+            this._passToHandler(err);
+            return;
+          }
+          this.socket.setTimeout(this.timeout);
+          if (command) {
+            try {
+              this.send(command);
+            } catch (err) {
+              this._task.resolver.reject(err);
+            }
+          }
+        });
+      }
+      /**
+       * Log message if set to be verbose.
+       */
+      log(message) {
+        if (this.verbose) {
+          console.log(message);
+        }
+      }
+      /**
+       * Return true if the control socket is using TLS. This does not mean that a session
+       * has already been negotiated.
+       */
+      get hasTLS() {
+        return "encrypted" in this._socket;
+      }
+      /**
+       * Removes reference to current task and handler. This won't resolve or reject the task.
+       * @protected
+       */
+      _stopTrackingTask() {
+        this.socket.setTimeout(0);
+        this._task = void 0;
+      }
+      /**
+       * Handle incoming data on the control socket. The chunk is going to be of type `string`
+       * because we let `socket` handle encoding with `setEncoding`.
+       * @protected
+       */
+      _onControlSocketData(chunk) {
+        this.log(`< ${chunk}`);
+        if (this._partialResponse.length + chunk.length > maxControlResponseLength) {
+          this.closeWithError(new Error("FTP control response exceeded maximum allowed size"));
+          return;
+        }
+        const completeResponse = this._partialResponse + chunk;
+        const parsed = (0, parseControlResponse_1.parseControlResponse)(completeResponse);
+        this._partialResponse = parsed.rest;
+        for (const message of parsed.messages) {
+          const code = parseInt(message.substr(0, 3), 10);
+          const response = { code, message };
+          const err = code >= 400 ? new FTPError(response) : void 0;
+          this._passToHandler(err ? err : response);
+        }
+      }
+      /**
+       * Send the current handler a response. This is usually a control socket response
+       * or a socket event, like an error or timeout.
+       * @protected
+       */
+      _passToHandler(response) {
+        const task = this._task;
+        if (task) {
+          try {
+            task.responseHandler(response, task.resolver);
+          } catch (err) {
+            task.resolver.reject(err);
+            this.closeWithError(err);
+          }
+        }
+      }
+      /**
+       * Setup all error handlers for a socket.
+       * @protected
+       */
+      _setupDefaultErrorHandlers(socket, identifier) {
+        socket.once("error", (error) => {
+          error.message += ` (${identifier})`;
+          this.closeWithError(error);
+        });
+        socket.once("close", (hadError) => {
+          if (hadError) {
+            this.closeWithError(new Error(`Socket closed due to transmission error (${identifier})`));
+          }
+        });
+        socket.once("timeout", () => {
+          socket.destroy();
+          this.closeWithError(new Error(`Timeout (${identifier})`));
+        });
+      }
+      /**
+       * Close the control socket. Sends QUIT, then FIN, and ignores any response or error.
+       */
+      _closeControlSocket() {
+        this._removeSocketListeners(this._socket);
+        this._socket.on("error", doNothing);
+        this.send("QUIT");
+        this._closeSocket(this._socket);
+      }
+      /**
+       * Close a socket, ignores any error.
+       * @protected
+       */
+      _closeSocket(socket) {
+        if (socket) {
+          this._removeSocketListeners(socket);
+          socket.on("error", doNothing);
+          socket.destroy();
+        }
+      }
+      /**
+       * Remove all default listeners for socket.
+       * @protected
+       */
+      _removeSocketListeners(socket) {
+        socket.removeAllListeners();
+        socket.removeAllListeners("timeout");
+        socket.removeAllListeners("data");
+        socket.removeAllListeners("end");
+        socket.removeAllListeners("error");
+        socket.removeAllListeners("close");
+        socket.removeAllListeners("connect");
+      }
+      /**
+       * Provide a new socket instance.
+       *
+       * Internal use only, replaced for unit tests.
+       */
+      _newSocket() {
+        return new net_1.Socket();
+      }
+    };
+    exports2.FTPContext = FTPContext;
+  }
+});
+
+// node_modules/basic-ftp/dist/netUtils.js
+var require_netUtils = __commonJS({
+  "node_modules/basic-ftp/dist/netUtils.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.describeTLS = describeTLS;
+    exports2.describeAddress = describeAddress;
+    exports2.upgradeSocket = upgradeSocket;
+    exports2.isLoopback = isLoopback;
+    exports2.ipIsPrivateV4Address = ipIsPrivateV4Address;
+    var tls_1 = require("tls");
+    function describeTLS(socket) {
+      if (socket instanceof tls_1.TLSSocket) {
+        const protocol = socket.getProtocol();
+        return protocol ? protocol : "Server socket or disconnected client socket";
+      }
+      return "No encryption";
+    }
+    function describeAddress(socket) {
+      if (socket.remoteFamily === "IPv6") {
+        return `[${socket.remoteAddress}]:${socket.remotePort}`;
+      }
+      return `${socket.remoteAddress}:${socket.remotePort}`;
+    }
+    function upgradeSocket(socket, options) {
+      return new Promise((resolve, reject) => {
+        const tlsOptions = Object.assign({}, options, {
+          socket
+        });
+        const tlsSocket = (0, tls_1.connect)(tlsOptions, () => {
+          const expectCertificate = tlsOptions.rejectUnauthorized !== false;
+          if (expectCertificate && !tlsSocket.authorized) {
+            reject(tlsSocket.authorizationError);
+          } else {
+            tlsSocket.removeAllListeners("error");
+            resolve(tlsSocket);
+          }
+        }).once("error", (error) => {
+          reject(error);
+        });
+      });
+    }
+    function isLoopback(ip) {
+      return ip === "::1" || ip.startsWith("127.");
+    }
+    function ipIsPrivateV4Address(ip = "") {
+      if (ip.startsWith("::ffff:")) {
+        ip = ip.substr(7);
+      }
+      const octets = ip.split(".").map((o) => parseInt(o, 10));
+      return octets[0] === 10 || octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31 || octets[0] === 192 && octets[1] === 168 || ip === "127.0.0.1";
+    }
+  }
+});
+
+// node_modules/basic-ftp/dist/FileInfo.js
+var require_FileInfo = __commonJS({
+  "node_modules/basic-ftp/dist/FileInfo.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.FileInfo = exports2.FileType = void 0;
+    var FileType;
+    (function(FileType2) {
+      FileType2[FileType2["Unknown"] = 0] = "Unknown";
+      FileType2[FileType2["File"] = 1] = "File";
+      FileType2[FileType2["Directory"] = 2] = "Directory";
+      FileType2[FileType2["SymbolicLink"] = 3] = "SymbolicLink";
+    })(FileType || (exports2.FileType = FileType = {}));
+    var FileInfo = class {
+      constructor(name) {
+        this.name = name;
+        this.type = FileType.Unknown;
+        this.size = 0;
+        this.rawModifiedAt = "";
+        this.modifiedAt = void 0;
+        this.permissions = void 0;
+        this.hardLinkCount = void 0;
+        this.link = void 0;
+        this.group = void 0;
+        this.user = void 0;
+        this.uniqueID = void 0;
+        this.name = name;
+      }
+      get isDirectory() {
+        return this.type === FileType.Directory;
+      }
+      get isSymbolicLink() {
+        return this.type === FileType.SymbolicLink;
+      }
+      get isFile() {
+        return this.type === FileType.File;
+      }
+      /**
+       * Deprecated, legacy API. Use `rawModifiedAt` instead.
+       * @deprecated
+       */
+      get date() {
+        return this.rawModifiedAt;
+      }
+      set date(rawModifiedAt) {
+        this.rawModifiedAt = rawModifiedAt;
+      }
+    };
+    exports2.FileInfo = FileInfo;
+    FileInfo.UnixPermission = {
+      Read: 4,
+      Write: 2,
+      Execute: 1
+    };
+  }
+});
+
+// node_modules/basic-ftp/dist/parseListDOS.js
+var require_parseListDOS = __commonJS({
+  "node_modules/basic-ftp/dist/parseListDOS.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.testLine = testLine;
+    exports2.parseLine = parseLine;
+    exports2.transformList = transformList;
+    var FileInfo_1 = require_FileInfo();
+    var RE_LINE = new RegExp(
+      "^\\s*(\\S+)\\s+(\\S+)\\s+(?:(<DIR>)|([0-9]+))\\s+(\\S.*)"
+      // First non-space followed by rest of line (name)
+    );
+    function testLine(line) {
+      return /^\d{2}/.test(line) && RE_LINE.test(line);
+    }
+    function parseLine(line) {
+      const groups = line.match(RE_LINE);
+      if (groups === null) {
+        return void 0;
+      }
+      const name = groups[5];
+      if (name === "." || name === "..") {
+        return void 0;
+      }
+      const file = new FileInfo_1.FileInfo(name);
+      const fileType = groups[3];
+      if (fileType === "<DIR>") {
+        file.type = FileInfo_1.FileType.Directory;
+        file.size = 0;
+      } else {
+        file.type = FileInfo_1.FileType.File;
+        file.size = parseInt(groups[4], 10);
+      }
+      file.rawModifiedAt = groups[1] + " " + groups[2];
+      return file;
+    }
+    function transformList(files) {
+      return files;
+    }
+  }
+});
+
+// node_modules/basic-ftp/dist/parseListUnix.js
+var require_parseListUnix = __commonJS({
+  "node_modules/basic-ftp/dist/parseListUnix.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.testLine = testLine;
+    exports2.parseLine = parseLine;
+    exports2.transformList = transformList;
+    var FileInfo_1 = require_FileInfo();
+    var JA_MONTH = "\u6708";
+    var JA_DAY = "\u65E5";
+    var JA_YEAR = "\u5E74";
+    var RE_LINE = new RegExp("^[\\s\\d]*([bcdelfmpSs-])(((r|-)(w|-)([xsStTL-]))((r|-)(w|-)([xsStTL-]))((r|-)(w|-)([xsStTL-]?)))\\+?\\s*(\\d+)\\s+(?:(\\S+(?:\\s\\S+){0,7}?)\\s+)?(?:(\\S+(?:\\s\\S+){0,7})\\s+)?(\\d+(?:,\\s*\\d+)?)\\s+((?:\\d+[-/]\\d+[-/]\\d+)|(?:\\S{3}\\s+\\d{1,2})|(?:\\d{1,2}\\s+\\S{3})|(?:\\d{1,2}" + JA_MONTH + "\\s+\\d{1,2}" + JA_DAY + "))\\s+((?:\\d+(?::\\d+)?)|(?:\\d{4}" + JA_YEAR + "))\\s(.*)");
+    function testLine(line) {
+      return RE_LINE.test(line);
+    }
+    function parseLine(line) {
+      const groups = line.match(RE_LINE);
+      if (groups === null) {
+        return void 0;
+      }
+      const name = groups[21];
+      if (name === "." || name === "..") {
+        return void 0;
+      }
+      const file = new FileInfo_1.FileInfo(name);
+      file.size = parseInt(groups[18], 10);
+      file.user = groups[16];
+      file.group = groups[17];
+      file.hardLinkCount = parseInt(groups[15], 10);
+      file.rawModifiedAt = groups[19] + " " + groups[20];
+      file.permissions = {
+        user: parseMode(groups[4], groups[5], groups[6]),
+        group: parseMode(groups[8], groups[9], groups[10]),
+        world: parseMode(groups[12], groups[13], groups[14])
+      };
+      switch (groups[1].charAt(0)) {
+        case "d":
+          file.type = FileInfo_1.FileType.Directory;
+          break;
+        case "e":
+          file.type = FileInfo_1.FileType.SymbolicLink;
+          break;
+        case "l":
+          file.type = FileInfo_1.FileType.SymbolicLink;
+          break;
+        case "b":
+        case "c":
+          file.type = FileInfo_1.FileType.File;
+          break;
+        case "f":
+        case "-":
+          file.type = FileInfo_1.FileType.File;
+          break;
+        default:
+          file.type = FileInfo_1.FileType.Unknown;
+      }
+      if (file.isSymbolicLink) {
+        const end = name.indexOf(" -> ");
+        if (end !== -1) {
+          file.name = name.substring(0, end);
+          file.link = name.substring(end + 4);
+        }
+      }
+      return file;
+    }
+    function transformList(files) {
+      return files;
+    }
+    function parseMode(r, w, x) {
+      let value = 0;
+      if (r !== "-") {
+        value += FileInfo_1.FileInfo.UnixPermission.Read;
+      }
+      if (w !== "-") {
+        value += FileInfo_1.FileInfo.UnixPermission.Write;
+      }
+      const execToken = x.charAt(0);
+      if (execToken !== "-" && execToken.toUpperCase() !== execToken) {
+        value += FileInfo_1.FileInfo.UnixPermission.Execute;
+      }
+      return value;
+    }
+  }
+});
+
+// node_modules/basic-ftp/dist/parseListMLSD.js
+var require_parseListMLSD = __commonJS({
+  "node_modules/basic-ftp/dist/parseListMLSD.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.testLine = testLine;
+    exports2.parseLine = parseLine;
+    exports2.transformList = transformList;
+    exports2.parseMLSxDate = parseMLSxDate;
+    var FileInfo_1 = require_FileInfo();
+    function parseSize(value, info) {
+      info.size = parseInt(value, 10);
+    }
+    var factHandlersByName = {
+      "size": parseSize,
+      // File size
+      "sizd": parseSize,
+      // Directory size
+      "unique": (value, info) => {
+        info.uniqueID = value;
+      },
+      "modify": (value, info) => {
+        info.modifiedAt = parseMLSxDate(value);
+        info.rawModifiedAt = info.modifiedAt.toISOString();
+      },
+      "type": (value, info) => {
+        if (value.startsWith("OS.unix=slink")) {
+          info.type = FileInfo_1.FileType.SymbolicLink;
+          info.link = value.substr(value.indexOf(":") + 1);
+          return 1;
+        }
+        switch (value) {
+          case "file":
+            info.type = FileInfo_1.FileType.File;
+            break;
+          case "dir":
+            info.type = FileInfo_1.FileType.Directory;
+            break;
+          case "OS.unix=symlink":
+            info.type = FileInfo_1.FileType.SymbolicLink;
+            break;
+          case "cdir":
+          // Current directory being listed
+          case "pdir":
+            return 2;
+          // Don't include these entries in the listing
+          default:
+            info.type = FileInfo_1.FileType.Unknown;
+        }
+        return 1;
+      },
+      "unix.mode": (value, info) => {
+        const digits = value.substr(-3);
+        info.permissions = {
+          user: parseInt(digits[0], 10),
+          group: parseInt(digits[1], 10),
+          world: parseInt(digits[2], 10)
+        };
+      },
+      "unix.ownername": (value, info) => {
+        info.user = value;
+      },
+      "unix.owner": (value, info) => {
+        if (info.user === void 0)
+          info.user = value;
+      },
+      get "unix.uid"() {
+        return this["unix.owner"];
+      },
+      "unix.groupname": (value, info) => {
+        info.group = value;
+      },
+      "unix.group": (value, info) => {
+        if (info.group === void 0)
+          info.group = value;
+      },
+      get "unix.gid"() {
+        return this["unix.group"];
+      }
+      // Regarding the fact "perm":
+      // We don't handle permission information stored in "perm" because its information is conceptually
+      // different from what users of FTP clients usually associate with "permissions". Those that have
+      // some expectations (and probably want to edit them with a SITE command) often unknowingly expect
+      // the Unix permission system. The information passed by "perm" describes what FTP commands can be
+      // executed with a file/directory. But even this can be either incomplete or just meant as a "guide"
+      // as the spec mentions. From https://tools.ietf.org/html/rfc3659#section-7.5.5: "The permissions are
+      // described here as they apply to FTP commands. They may not map easily into particular permissions
+      // available on the server's operating system." The parser by Apache Commons tries to translate these
+      // to Unix permissions – this is misleading users and might not even be correct.
+    };
+    function splitStringOnce(str, delimiter) {
+      const pos = str.indexOf(delimiter);
+      const a = str.substr(0, pos);
+      const b = str.substr(pos + delimiter.length);
+      return [a, b];
+    }
+    function testLine(line) {
+      return /^[^\s=]+=\S+;/.test(line) || line.startsWith(" ");
+    }
+    function parseLine(line) {
+      const [packedFacts, name] = splitStringOnce(line, " ");
+      if (name === "" || name === "." || name === "..") {
+        return void 0;
+      }
+      const info = new FileInfo_1.FileInfo(name);
+      const facts = packedFacts.split(";");
+      for (const fact of facts) {
+        const [factName, factValue] = splitStringOnce(fact, "=");
+        if (!factValue) {
+          continue;
+        }
+        const key = factName.toLowerCase();
+        if (!Object.prototype.hasOwnProperty.call(factHandlersByName, key)) {
+          continue;
+        }
+        const result = factHandlersByName[key](factValue, info);
+        if (result === 2) {
+          return void 0;
+        }
+      }
+      return info;
+    }
+    function transformList(files) {
+      const nonLinksByID = /* @__PURE__ */ new Map();
+      for (const file of files) {
+        if (!file.isSymbolicLink && file.uniqueID !== void 0) {
+          nonLinksByID.set(file.uniqueID, file);
+        }
+      }
+      const resolvedFiles = [];
+      for (const file of files) {
+        if (file.isSymbolicLink && file.uniqueID !== void 0 && file.link === void 0) {
+          const target = nonLinksByID.get(file.uniqueID);
+          if (target !== void 0) {
+            file.link = target.name;
+          }
+        }
+        const isPartOfDirectory = !file.name.includes("/");
+        if (isPartOfDirectory) {
+          resolvedFiles.push(file);
+        }
+      }
+      return resolvedFiles;
+    }
+    function parseMLSxDate(fact) {
+      return new Date(Date.UTC(
+        +fact.slice(0, 4),
+        // Year
+        +fact.slice(4, 6) - 1,
+        // Month
+        +fact.slice(6, 8),
+        // Date
+        +fact.slice(8, 10),
+        // Hours
+        +fact.slice(10, 12),
+        // Minutes
+        +fact.slice(12, 14),
+        // Seconds
+        +fact.slice(15, 18)
+        // Milliseconds
+      ));
+    }
+  }
+});
+
+// node_modules/basic-ftp/dist/parseList.js
+var require_parseList = __commonJS({
+  "node_modules/basic-ftp/dist/parseList.js"(exports2) {
+    "use strict";
+    var __createBinding = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
+      if (k2 === void 0) k2 = k;
+      var desc = Object.getOwnPropertyDescriptor(m, k);
+      if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+        desc = { enumerable: true, get: function() {
+          return m[k];
+        } };
+      }
+      Object.defineProperty(o, k2, desc);
+    }) : (function(o, m, k, k2) {
+      if (k2 === void 0) k2 = k;
+      o[k2] = m[k];
+    }));
+    var __setModuleDefault = exports2 && exports2.__setModuleDefault || (Object.create ? (function(o, v) {
+      Object.defineProperty(o, "default", { enumerable: true, value: v });
+    }) : function(o, v) {
+      o["default"] = v;
+    });
+    var __importStar = exports2 && exports2.__importStar || /* @__PURE__ */ (function() {
+      var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function(o2) {
+          var ar = [];
+          for (var k in o2) if (Object.prototype.hasOwnProperty.call(o2, k)) ar[ar.length] = k;
+          return ar;
+        };
+        return ownKeys(o);
+      };
+      return function(mod2) {
+        if (mod2 && mod2.__esModule) return mod2;
+        var result = {};
+        if (mod2 != null) {
+          for (var k = ownKeys(mod2), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod2, k[i]);
+        }
+        __setModuleDefault(result, mod2);
+        return result;
+      };
+    })();
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.parseList = parseList;
+    var dosParser = __importStar(require_parseListDOS());
+    var unixParser = __importStar(require_parseListUnix());
+    var mlsdParser = __importStar(require_parseListMLSD());
+    var availableParsers = [
+      dosParser,
+      unixParser,
+      mlsdParser
+      // Keep MLSD last, may accept filename only
+    ];
+    function firstCompatibleParser(line, parsers) {
+      return parsers.find((parser) => parser.testLine(line) === true);
+    }
+    function isNotBlank(str) {
+      return str.trim() !== "";
+    }
+    function isNotMeta(str) {
+      return !str.startsWith("total");
+    }
+    var REGEX_NEWLINE = /\r?\n/;
+    function parseList(rawList) {
+      const lines = rawList.split(REGEX_NEWLINE).filter(isNotBlank).filter(isNotMeta);
+      if (lines.length === 0) {
+        return [];
+      }
+      const testLine = lines[lines.length - 1];
+      const parser = firstCompatibleParser(testLine, availableParsers);
+      if (!parser) {
+        throw new Error("This library only supports MLSD, Unix- or DOS-style directory listing. Your FTP server seems to be using another format. You can see the transmitted listing when setting `client.ftp.verbose = true`. You can then provide a custom parser to `client.parseList`, see the documentation for details.");
+      }
+      const files = lines.map(parser.parseLine).filter((info) => info !== void 0);
+      return parser.transformList(files);
+    }
+  }
+});
+
+// node_modules/basic-ftp/dist/ProgressTracker.js
+var require_ProgressTracker = __commonJS({
+  "node_modules/basic-ftp/dist/ProgressTracker.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.ProgressTracker = void 0;
+    var ProgressTracker = class {
+      constructor() {
+        this.bytesOverall = 0;
+        this.intervalMs = 500;
+        this.onStop = noop;
+        this.onHandle = noop;
+      }
+      /**
+       * Register a new handler for progress info. Use `undefined` to disable reporting.
+       */
+      reportTo(onHandle = noop) {
+        this.onHandle = onHandle;
+      }
+      /**
+       * Start tracking transfer progress of a socket.
+       *
+       * @param socket  The socket to observe.
+       * @param name  A name associated with this progress tracking, e.g. a filename.
+       * @param type  The type of the transfer, typically "upload" or "download".
+       */
+      start(socket, name, type) {
+        let lastBytes = 0;
+        this.onStop = poll(this.intervalMs, () => {
+          const bytes = socket.bytesRead + socket.bytesWritten;
+          this.bytesOverall += bytes - lastBytes;
+          lastBytes = bytes;
+          this.onHandle({
+            name,
+            type,
+            bytes,
+            bytesOverall: this.bytesOverall
+          });
+        });
+      }
+      /**
+       * Stop tracking transfer progress.
+       */
+      stop() {
+        this.onStop(false);
+      }
+      /**
+       * Call the progress handler one more time, then stop tracking.
+       */
+      updateAndStop() {
+        this.onStop(true);
+      }
+    };
+    exports2.ProgressTracker = ProgressTracker;
+    function poll(intervalMs, updateFunc) {
+      const id = setInterval(updateFunc, intervalMs);
+      const stopFunc = (stopWithUpdate) => {
+        clearInterval(id);
+        if (stopWithUpdate) {
+          updateFunc();
+        }
+        updateFunc = noop;
+      };
+      updateFunc();
+      return stopFunc;
+    }
+    function noop() {
+    }
+  }
+});
+
+// node_modules/basic-ftp/dist/safePathNames.js
+var require_safePathNames = __commonJS({
+  "node_modules/basic-ftp/dist/safePathNames.js"(exports2) {
+    "use strict";
+    var __createBinding = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
+      if (k2 === void 0) k2 = k;
+      var desc = Object.getOwnPropertyDescriptor(m, k);
+      if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+        desc = { enumerable: true, get: function() {
+          return m[k];
+        } };
+      }
+      Object.defineProperty(o, k2, desc);
+    }) : (function(o, m, k, k2) {
+      if (k2 === void 0) k2 = k;
+      o[k2] = m[k];
+    }));
+    var __setModuleDefault = exports2 && exports2.__setModuleDefault || (Object.create ? (function(o, v) {
+      Object.defineProperty(o, "default", { enumerable: true, value: v });
+    }) : function(o, v) {
+      o["default"] = v;
+    });
+    var __importStar = exports2 && exports2.__importStar || /* @__PURE__ */ (function() {
+      var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function(o2) {
+          var ar = [];
+          for (var k in o2) if (Object.prototype.hasOwnProperty.call(o2, k)) ar[ar.length] = k;
+          return ar;
+        };
+        return ownKeys(o);
+      };
+      return function(mod2) {
+        if (mod2 && mod2.__esModule) return mod2;
+        var result = {};
+        if (mod2 != null) {
+          for (var k = ownKeys(mod2), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod2, k[i]);
+        }
+        __setModuleDefault(result, mod2);
+        return result;
+      };
+    })();
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.isSafePathName = isSafePathName;
+    var path4 = __importStar(require("path"));
+    function isSafePathName(name, localPath = path4) {
+      if (!name || name === "." || name === ".." || name.includes("/")) {
+        return false;
+      }
+      if (localPath.sep === "\\") {
+        return !/[\\:]/.test(name) && !/^[. ]+$/.test(name);
+      }
+      return true;
+    }
+  }
+});
+
+// node_modules/basic-ftp/dist/StringWriter.js
+var require_StringWriter = __commonJS({
+  "node_modules/basic-ftp/dist/StringWriter.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.StringWriter = void 0;
+    var stream_1 = require("stream");
+    var StringWriter = class extends stream_1.Writable {
+      constructor(maxByteLength = 1 * 1024 * 1024) {
+        super();
+        this.maxByteLength = maxByteLength;
+        this.byteLength = 0;
+        this.bufs = [];
+      }
+      _write(chunk, _2, callback) {
+        if (!(chunk instanceof Buffer)) {
+          callback(new Error("StringWriter: expects chunks of type 'Buffer'."));
+          return;
+        }
+        if (this.byteLength + chunk.byteLength > this.maxByteLength) {
+          callback(new Error(`StringWriter: Maximum bytes exceeded, maxByteLength=${this.maxByteLength}.`));
+          return;
+        }
+        this.byteLength += chunk.byteLength;
+        this.bufs.push(chunk);
+        callback(null);
+      }
+      getText(encoding) {
+        return Buffer.concat(this.bufs).toString(encoding);
+      }
+    };
+    exports2.StringWriter = StringWriter;
+  }
+});
+
+// node_modules/basic-ftp/dist/TransferWatchdog.js
+var require_TransferWatchdog = __commonJS({
+  "node_modules/basic-ftp/dist/TransferWatchdog.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.TransferWatchdog = void 0;
+    var maxCheckIntervalMs = 500;
+    var minChecksPerTimeout = 4;
+    var TransferWatchdog = class {
+      constructor() {
+        this.timer = void 0;
+      }
+      /**
+       * Start watching a transfer. Calls `onStall` if the server hasn't made progress for
+       * `timeout` milliseconds, or for twice that if we made it wait ourselves before that.
+       * A timeout of 0 disables the watchdog.
+       */
+      start(socket, direction, timeout, onStall) {
+        this.stop();
+        if (timeout <= 0) {
+          return;
+        }
+        const intervalMs = Math.max(1, Math.min(Math.floor(timeout / minChecksPerTimeout), maxCheckIntervalMs));
+        let lastBytes = countBytes(socket);
+        let idleMs = 0;
+        let graceMs = 0;
+        this.timer = setInterval(() => {
+          const bytes = countBytes(socket);
+          const madeProgress = bytes !== lastBytes;
+          lastBytes = bytes;
+          if (!isWaitingForServer(socket, direction)) {
+            idleMs = 0;
+            graceMs = timeout;
+            return;
+          }
+          if (madeProgress) {
+            idleMs = 0;
+            graceMs = 0;
+            return;
+          }
+          idleMs += intervalMs;
+          if (idleMs >= timeout + graceMs) {
+            this.stop();
+            onStall();
+          }
+        }, intervalMs);
+        this.timer.unref();
+      }
+      /**
+       * Stop watching. Safe to call at any time, also if no transfer is being watched.
+       */
+      stop() {
+        if (this.timer) {
+          clearInterval(this.timer);
+          this.timer = void 0;
+        }
+      }
+    };
+    exports2.TransferWatchdog = TransferWatchdog;
+    function countBytes(socket) {
+      return socket.bytesRead + socket.bytesWritten;
+    }
+    function isWaitingForServer(socket, direction) {
+      return direction === "download" ? !socket.isPaused() : socket.writableLength > 0;
+    }
+  }
+});
+
+// node_modules/basic-ftp/dist/transfer.js
+var require_transfer = __commonJS({
+  "node_modules/basic-ftp/dist/transfer.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.enterPassiveModeIPv6 = enterPassiveModeIPv6;
+    exports2.parseEpsvResponse = parseEpsvResponse;
+    exports2.enterPassiveModeIPv4 = enterPassiveModeIPv4;
+    exports2.enterPassiveModeIPv4_forceControlHostIP = enterPassiveModeIPv4_forceControlHostIP;
+    exports2.parsePasvResponse = parsePasvResponse;
+    exports2.connectForPassiveTransfer = connectForPassiveTransfer;
+    exports2.uploadFrom = uploadFrom;
+    exports2.downloadTo = downloadTo;
+    var stream_1 = require("stream");
+    var tls_1 = require("tls");
+    var TransferWatchdog_1 = require_TransferWatchdog();
+    var netUtils_1 = require_netUtils();
+    var parseControlResponse_1 = require_parseControlResponse();
+    async function enterPassiveModeIPv6(ftp) {
+      const res = await ftp.request("EPSV");
+      const port = parseEpsvResponse(res.message);
+      if (!port) {
+        throw new Error("Can't parse EPSV response: " + res.message);
+      }
+      const controlHost = ftp.socket.remoteAddress;
+      if (controlHost === void 0) {
+        throw new Error("Control socket is disconnected, can't get remote address.");
+      }
+      await connectForPassiveTransfer(controlHost, port, ftp);
+      return res;
+    }
+    function parseEpsvResponse(message) {
+      const groups = message.match(/[|!]{3}(.+)[|!]/);
+      if (groups === null || groups[1] === void 0) {
+        throw new Error(`Can't parse response to 'EPSV': ${message}`);
+      }
+      const port = parseInt(groups[1], 10);
+      if (Number.isNaN(port)) {
+        throw new Error(`Can't parse response to 'EPSV', port is not a number: ${message}`);
+      }
+      return port;
+    }
+    async function enterPassiveModeIPv4(ftp) {
+      const res = await ftp.request("PASV");
+      const target = parsePasvResponse(res.message);
+      if (!target) {
+        throw new Error("Can't parse PASV response: " + res.message);
+      }
+      const controlHost = ftp.socket.remoteAddress;
+      if ((0, netUtils_1.ipIsPrivateV4Address)(target.host) && controlHost && !(0, netUtils_1.ipIsPrivateV4Address)(controlHost)) {
+        target.host = controlHost;
+      }
+      await connectForPassiveTransfer(target.host, target.port, ftp);
+      return res;
+    }
+    async function enterPassiveModeIPv4_forceControlHostIP(ftp) {
+      const res = await ftp.request("PASV");
+      const target = parsePasvResponse(res.message);
+      if (!target) {
+        throw new Error("Can't parse PASV response: " + res.message);
+      }
+      const controlHost = ftp.socket.remoteAddress;
+      if (controlHost === void 0) {
+        throw new Error("Control socket is disconnected, can't get remote address.");
+      }
+      const normalizedControlHost = controlHost.replace(/^::ffff:/i, "");
+      const hostsAreCompatible = normalizedControlHost === target.host || (0, netUtils_1.isLoopback)(normalizedControlHost) && (0, netUtils_1.isLoopback)(target.host);
+      if (!hostsAreCompatible) {
+        throw new Error(`PASV returned another host (${target.host}) for data transfer that you have connected to (${controlHost}). Even though the FTP protocol allows this, basic-ftp disables this feature by default for security reasons. If you do need this feature, instantiate the Client with the optional paramter "allowSeparateTransferHost: true". See the README documentation for more information.`);
+      }
+      await connectForPassiveTransfer(normalizedControlHost, target.port, ftp);
+      return res;
+    }
+    function parsePasvResponse(message) {
+      const groups = message.match(/(?<![-\d])([-\d]+,[-\d]+,[-\d]+,[-\d]+),([-\d]+),([-\d]+)/);
+      if (groups === null || groups.length !== 4) {
+        throw new Error(`Can't parse response to 'PASV': ${message}`);
+      }
+      return {
+        host: groups[1].replace(/,/g, "."),
+        port: (parseInt(groups[2], 10) & 255) * 256 + (parseInt(groups[3], 10) & 255)
+      };
+    }
+    function connectForPassiveTransfer(host, port, ftp) {
+      return new Promise((resolve, reject) => {
+        const rawSocket = ftp._newSocket();
+        let socket = rawSocket;
+        const handleConnErr = function(err) {
+          err.message = "Can't open data connection in passive mode: " + err.message;
+          reject(err);
+        };
+        const handleTimeout = function() {
+          socket.destroy();
+          reject(new Error(`Timeout when trying to open data connection to ${host}:${port}`));
+        };
+        socket.setTimeout(ftp.timeout);
+        socket.on("error", handleConnErr);
+        socket.on("timeout", handleTimeout);
+        socket.connect({ port, host, family: ftp.ipFamily }, () => {
+          var _a;
+          if (ftp.socket instanceof tls_1.TLSSocket) {
+            const tlsSocket = (0, tls_1.connect)(Object.assign({}, ftp.tlsOptions, {
+              socket: rawSocket,
+              // Reuse the TLS session negotiated earlier when the control connection
+              // was upgraded. Servers expect this because it provides additional
+              // security: If a completely new session would be negotiated, a hacker
+              // could guess the port and connect to the new data connection before we do
+              // by just starting his/her own TLS session.
+              session: (_a = ftp.tlsSessionStore) !== null && _a !== void 0 ? _a : ftp.socket.getSession()
+            }));
+            tlsSocket.on("session", (session) => {
+              ftp.tlsSessionStore = session;
+            });
+            socket = tlsSocket;
+          }
+          rawSocket.setTimeout(0);
+          socket.removeListener("error", handleConnErr);
+          socket.removeListener("timeout", handleTimeout);
+          ftp.dataSocket = socket;
+          resolve();
+        });
+      });
+    }
+    var TransferResolver = class {
+      /**
+       * Instantiate a TransferResolver
+       */
+      constructor(ftp, progress) {
+        this.ftp = ftp;
+        this.progress = progress;
+        this.response = void 0;
+        this.dataTransferDone = false;
+        this.taskSettled = false;
+        this.watchdog = new TransferWatchdog_1.TransferWatchdog();
+      }
+      /**
+       * Mark the beginning of a transfer.
+       *
+       * @param name - Name of the transfer, usually the filename.
+       * @param type - Type of transfer, usually "upload" or "download".
+       */
+      onDataStart(name, type) {
+        if (this.ftp.dataSocket === void 0) {
+          throw new Error("Data transfer should start but there is no data connection.");
+        }
+        this.ftp.socket.setTimeout(0);
+        this.ftp.dataSocket.setTimeout(0);
+        this.watchdog.start(this.ftp.dataSocket, type === "upload" ? "upload" : "download", this.ftp.timeout, () => {
+          this.ftp.closeWithError(new Error("Timeout (data socket)"));
+        });
+        this.progress.start(this.ftp.dataSocket, name, type);
+      }
+      /**
+       * The data connection has finished the transfer.
+       */
+      onDataDone(task) {
+        if (this.taskSettled) {
+          return;
+        }
+        this.watchdog.stop();
+        this.progress.updateAndStop();
+        this.ftp.socket.setTimeout(this.ftp.timeout);
+        this.dataTransferDone = true;
+        this.tryResolve(task);
+      }
+      /**
+       * The control connection reports the transfer as finished.
+       */
+      onControlDone(task, response) {
+        this.response = response;
+        this.tryResolve(task);
+      }
+      /**
+       * An error has been reported and the task should be rejected.
+       */
+      onError(task, err) {
+        if (this.taskSettled) {
+          return;
+        }
+        this.taskSettled = true;
+        this.watchdog.stop();
+        this.progress.updateAndStop();
+        this.ftp.socket.setTimeout(this.ftp.timeout);
+        this.ftp.dataSocket = void 0;
+        task.reject(err);
+      }
+      /**
+       * Control connection sent an unexpected request requiring a response from our part. We
+       * can't provide that (because unknown) and have to close the contrext with an error because
+       * the FTP server is now caught up in a state we can't resolve.
+       */
+      onUnexpectedRequest(response) {
+        const err = new Error(`Unexpected FTP response is requesting an answer: ${response.message}`);
+        this.ftp.closeWithError(err);
+      }
+      tryResolve(task) {
+        const canResolve = this.dataTransferDone && this.response !== void 0;
+        if (canResolve) {
+          this.taskSettled = true;
+          this.ftp.dataSocket = void 0;
+          task.resolve(this.response);
+        }
+      }
+    };
+    function uploadFrom(source, config) {
+      const resolver = new TransferResolver(config.ftp, config.tracker);
+      const fullCommand = `${config.command} ${config.remotePath}`;
+      let transferStarted = false;
+      return config.ftp.handle(fullCommand, (res, task) => {
+        if (res instanceof Error) {
+          resolver.onError(task, res);
+        } else if (res.code === 150 || res.code === 125) {
+          if (transferStarted) {
+            return;
+          }
+          transferStarted = true;
+          const dataSocket = config.ftp.dataSocket;
+          if (!dataSocket) {
+            resolver.onError(task, new Error("Upload should begin but no data connection is available."));
+            return;
+          }
+          const canUpload = "getCipher" in dataSocket ? dataSocket.getCipher() !== void 0 : true;
+          onConditionOrEvent(canUpload, dataSocket, "secureConnect", () => {
+            config.ftp.log(`Uploading to ${(0, netUtils_1.describeAddress)(dataSocket)} (${(0, netUtils_1.describeTLS)(dataSocket)})`);
+            resolver.onDataStart(config.remotePath, config.type);
+            (0, stream_1.pipeline)(source, dataSocket, (err) => {
+              if (err) {
+                resolver.onError(task, err);
+              } else {
+                resolver.onDataDone(task);
+              }
+            });
+          });
+        } else if ((0, parseControlResponse_1.positiveCompletion)(res.code)) {
+          resolver.onControlDone(task, res);
+        } else if ((0, parseControlResponse_1.positiveIntermediate)(res.code)) {
+          resolver.onUnexpectedRequest(res);
+        }
+      });
+    }
+    function downloadTo(destination, config) {
+      if (!config.ftp.dataSocket) {
+        throw new Error("Download will be initiated but no data connection is available.");
+      }
+      const resolver = new TransferResolver(config.ftp, config.tracker);
+      let transferStarted = false;
+      return config.ftp.handle(config.command, (res, task) => {
+        if (res instanceof Error) {
+          resolver.onError(task, res);
+        } else if (res.code === 150 || res.code === 125) {
+          if (transferStarted) {
+            return;
+          }
+          transferStarted = true;
+          const dataSocket = config.ftp.dataSocket;
+          if (!dataSocket) {
+            resolver.onError(task, new Error("Download should begin but no data connection is available."));
+            return;
+          }
+          config.ftp.log(`Downloading from ${(0, netUtils_1.describeAddress)(dataSocket)} (${(0, netUtils_1.describeTLS)(dataSocket)})`);
+          resolver.onDataStart(config.remotePath, config.type);
+          (0, stream_1.pipeline)(dataSocket, destination, (err) => {
+            if (err) {
+              resolver.onError(task, err);
+            } else {
+              resolver.onDataDone(task);
+            }
+          });
+        } else if (res.code === 350) {
+          config.ftp.send("RETR " + config.remotePath);
+        } else if ((0, parseControlResponse_1.positiveCompletion)(res.code)) {
+          resolver.onControlDone(task, res);
+        } else if ((0, parseControlResponse_1.positiveIntermediate)(res.code)) {
+          resolver.onUnexpectedRequest(res);
+        }
+      });
+    }
+    function onConditionOrEvent(condition, emitter, eventName, action) {
+      if (condition === true) {
+        action();
+      } else {
+        emitter.once(eventName, () => action());
+      }
+    }
+  }
+});
+
+// node_modules/basic-ftp/dist/Client.js
+var require_Client = __commonJS({
+  "node_modules/basic-ftp/dist/Client.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.Client = void 0;
+    var fs_1 = require("fs");
+    var path_1 = require("path");
+    var tls_1 = require("tls");
+    var util_1 = require("util");
+    var FtpContext_1 = require_FtpContext();
+    var netUtils_1 = require_netUtils();
+    var parseControlResponse_1 = require_parseControlResponse();
+    var parseList_1 = require_parseList();
+    var parseListMLSD_1 = require_parseListMLSD();
+    var ProgressTracker_1 = require_ProgressTracker();
+    var safePathNames_1 = require_safePathNames();
+    var StringWriter_1 = require_StringWriter();
+    var transfer_1 = require_transfer();
+    var fsReadDir = (0, util_1.promisify)(fs_1.readdir);
+    var fsMkDir = (0, util_1.promisify)(fs_1.mkdir);
+    var fsStat = (0, util_1.promisify)(fs_1.stat);
+    var fsFStat = (0, util_1.promisify)(fs_1.fstat);
+    var fsOpen = (0, util_1.promisify)(fs_1.open);
+    var fsClose = (0, util_1.promisify)(fs_1.close);
+    var fsUnlink = (0, util_1.promisify)(fs_1.unlink);
+    var defaultClientOptions = {
+      /** For security reasons this library should not allow separate transfer hosts by default. */
+      allowSeparateTransferHost: false,
+      maxListingBytes: 40 * 1024 * 1024
+    };
+    var LIST_COMMANDS_DEFAULT = () => ["LIST -a", "LIST"];
+    var LIST_COMMANDS_MLSD = () => ["MLSD", "LIST -a", "LIST"];
+    var Client2 = class {
+      /**
+       * Instantiate an FTP client.
+       *
+       * @param timeout  Timeout in milliseconds, use 0 for no timeout. Optional, default is 30 seconds.
+       */
+      constructor(timeout = 3e4, userOptions = defaultClientOptions) {
+        this.availableListCommands = LIST_COMMANDS_DEFAULT();
+        const options = { ...defaultClientOptions, ...userOptions };
+        this.ftp = new FtpContext_1.FTPContext(timeout);
+        this.prepareTransfer = this._enterFirstCompatibleMode([
+          transfer_1.enterPassiveModeIPv6,
+          options.allowSeparateTransferHost ? transfer_1.enterPassiveModeIPv4 : transfer_1.enterPassiveModeIPv4_forceControlHostIP
+        ]);
+        this.options = options;
+        this.parseList = parseList_1.parseList;
+        this._progressTracker = new ProgressTracker_1.ProgressTracker();
+      }
+      /**
+       * Close the client and all open socket connections.
+       *
+       * Close the client and all open socket connections. The client can’t be used anymore after calling this method,
+       * you have to either reconnect with `access` or `connect` or instantiate a new instance to continue any work.
+       * A client is also closed automatically if any timeout or connection error occurs.
+       */
+      close() {
+        this.ftp.close();
+        this._progressTracker.stop();
+      }
+      /**
+       * Returns true if the client is closed and can't be used anymore.
+       */
+      get closed() {
+        return this.ftp.closed;
+      }
+      /**
+       * Connect (or reconnect) to an FTP server.
+       *
+       * This is an instance method and thus can be called multiple times during the lifecycle of a `Client`
+       * instance. Whenever you do, the client is reset with a new control connection. This also implies that
+       * you can reopen a `Client` instance that has been closed due to an error when reconnecting with this
+       * method. In fact, reconnecting is the only way to continue using a closed `Client`.
+       *
+       * @param host  Host the client should connect to. Optional, default is "localhost".
+       * @param port  Port the client should connect to. Optional, default is 21.
+       */
+      connect(host = "localhost", port = 21) {
+        this.ftp.reset();
+        this.ftp.socket.connect({
+          host,
+          port,
+          family: this.ftp.ipFamily
+        }, () => this.ftp.log(`Connected to ${(0, netUtils_1.describeAddress)(this.ftp.socket)} (${(0, netUtils_1.describeTLS)(this.ftp.socket)})`));
+        return this._handleConnectResponse();
+      }
+      /**
+       * As `connect` but using implicit TLS. Implicit TLS is not an FTP standard and has been replaced by
+       * explicit TLS. There are still FTP servers that support only implicit TLS, though.
+       */
+      connectImplicitTLS(host = "localhost", port = 21, tlsOptions = {}) {
+        var _a;
+        this.ftp.reset();
+        tlsOptions.host = (_a = tlsOptions.host) !== null && _a !== void 0 ? _a : host;
+        this.ftp.socket = (0, tls_1.connect)(port, host, tlsOptions, () => this.ftp.log(`Connected to ${(0, netUtils_1.describeAddress)(this.ftp.socket)} (${(0, netUtils_1.describeTLS)(this.ftp.socket)})`));
+        this.ftp.tlsOptions = tlsOptions;
+        return this._handleConnectResponse();
+      }
+      /**
+       * Handles the first reponse by an FTP server after the socket connection has been established.
+       */
+      _handleConnectResponse() {
+        return this.ftp.handle(void 0, (res, task) => {
+          if (res instanceof Error) {
+            task.reject(res);
+          } else if ((0, parseControlResponse_1.positiveCompletion)(res.code)) {
+            task.resolve(res);
+          } else {
+            task.reject(new FtpContext_1.FTPError(res));
+          }
+        });
+      }
+      /**
+       * Send an FTP command and handle the first response.
+       */
+      send(command, ignoreErrorCodesDEPRECATED = false) {
+        if (ignoreErrorCodesDEPRECATED) {
+          this.ftp.log("Deprecated call using send(command, flag) with boolean flag to ignore errors. Use sendIgnoringError(command).");
+          return this.sendIgnoringError(command);
+        }
+        return this.ftp.request(command);
+      }
+      /**
+       * Send an FTP command and ignore an FTP error response. Any other kind of error or timeout will still reject the Promise.
+       *
+       * @param command
+       */
+      sendIgnoringError(command) {
+        return this.ftp.handle(command, (res, task) => {
+          if (res instanceof FtpContext_1.FTPError) {
+            task.resolve({ code: res.code, message: res.message });
+          } else if (res instanceof Error) {
+            task.reject(res);
+          } else {
+            task.resolve(res);
+          }
+        });
+      }
+      /**
+       * Upgrade the current socket connection to TLS.
+       *
+       * @param options  TLS options as in `tls.connect(options)`, optional.
+       * @param command  Set the authentication command. Optional, default is "AUTH TLS".
+       */
+      async useTLS(options = {}, command = "AUTH TLS") {
+        const ret2 = await this.send(command);
+        this.ftp.socket = await (0, netUtils_1.upgradeSocket)(this.ftp.socket, options);
+        this.ftp.tlsOptions = options;
+        this.ftp.log(`Control socket is using: ${(0, netUtils_1.describeTLS)(this.ftp.socket)}`);
+        return ret2;
+      }
+      /**
+       * Login a user with a password.
+       *
+       * @param user  Username to use for login. Optional, default is "anonymous".
+       * @param password  Password to use for login. Optional, default is "guest".
+       */
+      login(user = "anonymous", password = "guest") {
+        this.ftp.log(`Login security: ${(0, netUtils_1.describeTLS)(this.ftp.socket)}`);
+        return this.ftp.handle("USER " + user, (res, task) => {
+          if (res instanceof Error) {
+            task.reject(res);
+          } else if ((0, parseControlResponse_1.positiveCompletion)(res.code)) {
+            task.resolve(res);
+          } else if (res.code === 331) {
+            this.ftp.send("PASS " + password);
+          } else {
+            task.reject(new FtpContext_1.FTPError(res));
+          }
+        });
+      }
+      /**
+       * Set the usual default settings.
+       *
+       * Settings used:
+       * * Binary mode (TYPE I)
+       * * File structure (STRU F)
+       * * Additional settings for FTPS (PBSZ 0, PROT P)
+       */
+      async useDefaultSettings() {
+        const features = await this.features();
+        const supportsMLSD = features.has("MLST");
+        this.availableListCommands = supportsMLSD ? LIST_COMMANDS_MLSD() : LIST_COMMANDS_DEFAULT();
+        await this.send("TYPE I");
+        await this.sendIgnoringError("STRU F");
+        await this.sendIgnoringError("OPTS UTF8 ON");
+        if (supportsMLSD) {
+          await this.sendIgnoringError("OPTS MLST type;size;modify;unique;unix.mode;unix.owner;unix.group;unix.ownername;unix.groupname;");
+        }
+        if (this.ftp.hasTLS) {
+          await this.sendIgnoringError("PBSZ 0");
+          await this.sendIgnoringError("PROT P");
+        }
+      }
+      /**
+       * Convenience method that calls `connect`, `useTLS`, `login` and `useDefaultSettings`.
+       *
+       * This is an instance method and thus can be called multiple times during the lifecycle of a `Client`
+       * instance. Whenever you do, the client is reset with a new control connection. This also implies that
+       * you can reopen a `Client` instance that has been closed due to an error when reconnecting with this
+       * method. In fact, reconnecting is the only way to continue using a closed `Client`.
+       */
+      async access(options = {}) {
+        var _a, _b;
+        const useExplicitTLS = options.secure === true;
+        const useImplicitTLS = options.secure === "implicit";
+        let welcome;
+        if (useImplicitTLS) {
+          welcome = await this.connectImplicitTLS(options.host, options.port, options.secureOptions);
+        } else {
+          welcome = await this.connect(options.host, options.port);
+        }
+        if (useExplicitTLS) {
+          const secureOptions = (_a = options.secureOptions) !== null && _a !== void 0 ? _a : {};
+          secureOptions.host = (_b = secureOptions.host) !== null && _b !== void 0 ? _b : options.host;
+          await this.useTLS(secureOptions);
+        }
+        await this.sendIgnoringError("OPTS UTF8 ON");
+        await this.login(options.user, options.password);
+        await this.useDefaultSettings();
+        return welcome;
+      }
+      /**
+       * Get the current working directory.
+       */
+      async pwd() {
+        const res = await this.send("PWD");
+        const parsed = res.message.match(/"(.+)"/);
+        if (parsed === null || parsed[1] === void 0) {
+          throw new Error(`Can't parse response to command 'PWD': ${res.message}`);
+        }
+        return parsed[1];
+      }
+      /**
+       * Get a description of supported features.
+       *
+       * This sends the FEAT command and parses the result into a Map where keys correspond to available commands
+       * and values hold further information. Be aware that your FTP servers might not support this
+       * command in which case this method will not throw an exception but just return an empty Map.
+       */
+      async features() {
+        const res = await this.sendIgnoringError("FEAT");
+        const features = /* @__PURE__ */ new Map();
+        if (res.code < 400 && (0, parseControlResponse_1.isMultiline)(res.message)) {
+          res.message.split("\n").slice(1, -1).forEach((line) => {
+            const entry = line.trim().split(" ");
+            features.set(entry[0], entry[1] || "");
+          });
+        }
+        return features;
+      }
+      /**
+       * Set the working directory.
+       */
+      async cd(path4) {
+        const validPath = await this.protectWhitespace(path4);
+        return this.send("CWD " + validPath);
+      }
+      /**
+       * Switch to the parent directory of the working directory.
+       */
+      async cdup() {
+        return this.send("CDUP");
+      }
+      /**
+       * Get the last modified time of a file. This is not supported by every FTP server, in which case
+       * calling this method will throw an exception.
+       */
+      async lastMod(path4) {
+        const validPath = await this.protectWhitespace(path4);
+        const res = await this.send(`MDTM ${validPath}`);
+        const date = res.message.slice(4);
+        return (0, parseListMLSD_1.parseMLSxDate)(date);
+      }
+      /**
+       * Get the size of a file.
+       */
+      async size(path4) {
+        const validPath = await this.protectWhitespace(path4);
+        const command = `SIZE ${validPath}`;
+        const res = await this.send(command);
+        const size = parseInt(res.message.slice(4), 10);
+        if (Number.isNaN(size)) {
+          throw new Error(`Can't parse response to command '${command}' as a numerical value: ${res.message}`);
+        }
+        return size;
+      }
+      /**
+       * Rename a file.
+       *
+       * Depending on the FTP server this might also be used to move a file from one
+       * directory to another by providing full paths.
+       */
+      async rename(srcPath, destPath) {
+        const validSrc = await this.protectWhitespace(srcPath);
+        const validDest = await this.protectWhitespace(destPath);
+        await this.send("RNFR " + validSrc);
+        return this.send("RNTO " + validDest);
+      }
+      /**
+       * Remove a file from the current working directory.
+       *
+       * You can ignore FTP error return codes which won't throw an exception if e.g.
+       * the file doesn't exist.
+       */
+      async remove(path4, ignoreErrorCodes = false) {
+        const validPath = await this.protectWhitespace(path4);
+        if (ignoreErrorCodes) {
+          return this.sendIgnoringError(`DELE ${validPath}`);
+        }
+        return this.send(`DELE ${validPath}`);
+      }
+      /**
+       * Report transfer progress for any upload or download to a given handler.
+       *
+       * This will also reset the overall transfer counter that can be used for multiple transfers. You can
+       * also call the function without a handler to stop reporting to an earlier one.
+       *
+       * @param handler  Handler function to call on transfer progress.
+       */
+      trackProgress(handler) {
+        this._progressTracker.bytesOverall = 0;
+        this._progressTracker.reportTo(handler);
+      }
+      /**
+       * Upload data from a readable stream or a local file to a remote file.
+       *
+       * @param source  Readable stream or path to a local file.
+       * @param toRemotePath  Path to a remote file to write to.
+       */
+      async uploadFrom(source, toRemotePath, options = {}) {
+        return this._uploadWithCommand(source, toRemotePath, "STOR", options);
+      }
+      /**
+       * Upload data from a readable stream or a local file by appending it to an existing file. If the file doesn't
+       * exist the FTP server should create it.
+       *
+       * @param source  Readable stream or path to a local file.
+       * @param toRemotePath  Path to a remote file to write to.
+       */
+      async appendFrom(source, toRemotePath, options = {}) {
+        return this._uploadWithCommand(source, toRemotePath, "APPE", options);
+      }
+      /**
+       * @protected
+       */
+      async _uploadWithCommand(source, remotePath, command, options) {
+        if (typeof source === "string") {
+          return this._uploadLocalFile(source, remotePath, command, options);
+        }
+        return this._uploadFromStream(source, remotePath, command);
+      }
+      /**
+       * @protected
+       */
+      async _uploadLocalFile(localPath, remotePath, command, options) {
+        const fd = await fsOpen(localPath, "r");
+        const source = (0, fs_1.createReadStream)("", {
+          fd,
+          start: options.localStart,
+          end: options.localEndInclusive,
+          autoClose: false
+        });
+        try {
+          const expectedBytes = await expectedBytesFromLocalFile(fd, options);
+          const response = await this._uploadFromStream(source, remotePath, command);
+          if (expectedBytes !== void 0 && source.bytesRead !== expectedBytes) {
+            throw new Error(`Local file "${localPath}" changed while it was being uploaded to "${remotePath}": expected to send ${expectedBytes} bytes but sent ${source.bytesRead}. The remote file is incomplete.`);
+          }
+          return response;
+        } finally {
+          await ignoreError(() => fsClose(fd));
+        }
+      }
+      /**
+       * @protected
+       */
+      async _uploadFromStream(source, remotePath, command) {
+        const onError = (err) => this.ftp.closeWithError(err);
+        source.once("error", onError);
+        try {
+          const validPath = await this.protectWhitespace(remotePath);
+          await this.prepareTransfer(this.ftp);
+          return await (0, transfer_1.uploadFrom)(source, {
+            ftp: this.ftp,
+            tracker: this._progressTracker,
+            command,
+            remotePath: validPath,
+            type: "upload"
+          });
+        } finally {
+          source.removeListener("error", onError);
+        }
+      }
+      /**
+       * Download a remote file and pipe its data to a writable stream or to a local file.
+       *
+       * You can optionally define at which position of the remote file you'd like to start
+       * downloading. If the destination you provide is a file, the offset will be applied
+       * to it as well. For example: To resume a failed download, you'd request the size of
+       * the local, partially downloaded file and use that as the offset. Assuming the size
+       * is 23, you'd download the rest using `downloadTo("local.txt", "remote.txt", 23)`.
+       *
+       * @param destination  Stream or path for a local file to write to.
+       * @param fromRemotePath  Path of the remote file to read from.
+       * @param startAt  Position within the remote file to start downloading at. If the destination is a file, this offset is also applied to it.
+       */
+      async downloadTo(destination, fromRemotePath, startAt = 0) {
+        if (typeof destination === "string") {
+          return this._downloadToFile(destination, fromRemotePath, startAt);
+        }
+        return this._downloadToStream(destination, fromRemotePath, startAt);
+      }
+      /**
+       * @protected
+       */
+      async _downloadToFile(localPath, remotePath, startAt) {
+        const appendingToLocalFile = startAt > 0;
+        const fileSystemFlags = appendingToLocalFile ? "r+" : "w";
+        const fd = await fsOpen(localPath, fileSystemFlags);
+        const destination = (0, fs_1.createWriteStream)("", {
+          fd,
+          start: startAt,
+          autoClose: false
+        });
+        try {
+          return await this._downloadToStream(destination, remotePath, startAt);
+        } catch (err) {
+          const localFileStats = await ignoreError(() => fsStat(localPath));
+          const hasDownloadedData = localFileStats && localFileStats.size > 0;
+          const shouldRemoveLocalFile = !appendingToLocalFile && !hasDownloadedData;
+          if (shouldRemoveLocalFile) {
+            await ignoreError(() => fsUnlink(localPath));
+          }
+          throw err;
+        } finally {
+          await ignoreError(() => fsClose(fd));
+        }
+      }
+      /**
+       * @protected
+       */
+      async _downloadToStream(destination, remotePath, startAt) {
+        const onError = (err) => this.ftp.closeWithError(err);
+        destination.once("error", onError);
+        try {
+          const validPath = await this.protectWhitespace(remotePath);
+          await this.prepareTransfer(this.ftp);
+          return await (0, transfer_1.downloadTo)(destination, {
+            ftp: this.ftp,
+            tracker: this._progressTracker,
+            command: startAt > 0 ? `REST ${startAt}` : `RETR ${validPath}`,
+            remotePath: validPath,
+            type: "download"
+          });
+        } finally {
+          destination.removeListener("error", onError);
+          destination.end();
+        }
+      }
+      /**
+       * List files and directories in the current working directory, or from `path` if specified.
+       *
+       * @param [path]  Path to remote file or directory.
+       */
+      async list(path4 = "") {
+        const validPath = await this.protectWhitespace(path4);
+        let lastError;
+        for (const candidate of this.availableListCommands) {
+          const command = validPath === "" ? candidate : `${candidate} ${validPath}`;
+          await this.prepareTransfer(this.ftp);
+          try {
+            const parsedList = await this._requestListWithCommand(command);
+            this.availableListCommands = [candidate];
+            return parsedList;
+          } catch (err) {
+            const shouldTryNext = err instanceof FtpContext_1.FTPError;
+            if (!shouldTryNext) {
+              throw err;
+            }
+            lastError = err;
+          }
+        }
+        throw lastError;
+      }
+      /**
+       * @protected
+       */
+      async _requestListWithCommand(command) {
+        const buffer = new StringWriter_1.StringWriter(this.options.maxListingBytes);
+        await (0, transfer_1.downloadTo)(buffer, {
+          ftp: this.ftp,
+          tracker: this._progressTracker,
+          command,
+          remotePath: "",
+          type: "list"
+        });
+        const text = buffer.getText(this.ftp.encoding);
+        this.ftp.log(text);
+        return this.parseList(text);
+      }
+      /**
+       * Remove a directory and all of its content.
+       *
+       * @param remoteDirPath  The path of the remote directory to delete.
+       * @example client.removeDir("foo") // Remove directory 'foo' using a relative path.
+       * @example client.removeDir("foo/bar") // Remove directory 'bar' using a relative path.
+       * @example client.removeDir("/foo/bar") // Remove directory 'bar' using an absolute path.
+       * @example client.removeDir("/") // Remove everything.
+       */
+      async removeDir(remoteDirPath) {
+        return this._exitAtCurrentDirectory(async () => {
+          await this.cd(remoteDirPath);
+          const absoluteDirPath = await this.pwd();
+          await this.clearWorkingDir();
+          const dirIsRoot = absoluteDirPath === "/";
+          if (!dirIsRoot) {
+            await this.cdup();
+            await this.removeEmptyDir(absoluteDirPath);
+          }
+        });
+      }
+      /**
+       * Remove all files and directories in the working directory without removing
+       * the working directory itself.
+       */
+      async clearWorkingDir() {
+        for (const file of await this.list()) {
+          if (file.isDirectory) {
+            await this.cd(file.name);
+            await this.clearWorkingDir();
+            await this.cdup();
+            await this.removeEmptyDir(file.name);
+          } else {
+            await this.remove(file.name);
+          }
+        }
+      }
+      /**
+       * Upload the contents of a local directory to the remote working directory.
+       *
+       * This will overwrite existing files with the same names and reuse existing directories.
+       * Unrelated files and directories will remain untouched. You can optionally provide a `remoteDirPath`
+       * to put the contents inside a directory which will be created if necessary including all
+       * intermediate directories. If you did provide a remoteDirPath the working directory will stay
+       * the same as before calling this method.
+       *
+       * @param localDirPath  Local path, e.g. "foo/bar" or "../test"
+       * @param [remoteDirPath]  Remote path of a directory to upload to. Working directory if undefined.
+       */
+      async uploadFromDir(localDirPath, remoteDirPath) {
+        return this._exitAtCurrentDirectory(async () => {
+          if (remoteDirPath) {
+            await this.ensureDir(remoteDirPath);
+          }
+          return await this._uploadToWorkingDir(localDirPath);
+        });
+      }
+      /**
+       * @protected
+       */
+      async _uploadToWorkingDir(localDirPath) {
+        const files = await fsReadDir(localDirPath);
+        for (const file of files) {
+          const fullPath = (0, path_1.join)(localDirPath, file);
+          const stats = await fsStat(fullPath);
+          if (stats.isFile()) {
+            await this.uploadFrom(fullPath, file);
+          } else if (stats.isDirectory()) {
+            await this._openDir(file);
+            await this._uploadToWorkingDir(fullPath);
+            await this.cdup();
+          }
+        }
+      }
+      /**
+       * Download all files and directories of the working directory to a local directory.
+       *
+       * @param localDirPath  The local directory to download to.
+       * @param remoteDirPath  Remote directory to download. Current working directory if not specified.
+       */
+      async downloadToDir(localDirPath, remoteDirPath) {
+        return this._exitAtCurrentDirectory(async () => {
+          if (remoteDirPath) {
+            await this.cd(remoteDirPath);
+          }
+          return await this._downloadFromWorkingDir(localDirPath);
+        });
+      }
+      /**
+       * @protected
+       */
+      async _downloadFromWorkingDir(localDirPath) {
+        await ensureLocalDirectory(localDirPath);
+        for (const file of await this.list()) {
+          if (!(0, safePathNames_1.isSafePathName)(file.name)) {
+            const safeName = JSON.stringify(file.name);
+            this.ftp.log(`Invalid filename from server listing, will skip file. (${safeName})`);
+            continue;
+          }
+          const localPath = (0, path_1.join)(localDirPath, file.name);
+          if (file.isDirectory) {
+            await this.cd(file.name);
+            await this._downloadFromWorkingDir(localPath);
+            await this.cdup();
+          } else if (file.isFile) {
+            await this.downloadTo(localPath, file.name);
+          }
+        }
+      }
+      /**
+       * Make sure a given remote path exists, creating all directories as necessary.
+       * This function also changes the current working directory to the given path.
+       */
+      async ensureDir(remoteDirPath) {
+        if (remoteDirPath.startsWith("/")) {
+          await this.cd("/");
+        }
+        const names = remoteDirPath.split("/").filter((name) => name !== "");
+        for (const name of names) {
+          await this._openDir(name);
+        }
+      }
+      /**
+       * Try to create a directory and enter it. This will not raise an exception if the directory
+       * couldn't be created if for example it already exists.
+       * @protected
+       */
+      async _openDir(dirName) {
+        await this.sendIgnoringError("MKD " + dirName);
+        await this.cd(dirName);
+      }
+      /**
+       * Remove an empty directory, will fail if not empty.
+       */
+      async removeEmptyDir(path4) {
+        const validPath = await this.protectWhitespace(path4);
+        return this.send(`RMD ${validPath}`);
+      }
+      /**
+       * FTP servers can't handle filenames that have leading whitespace. This method transforms
+       * a given path to fix that issue for most cases.
+       */
+      async protectWhitespace(path4) {
+        if (!path4.startsWith(" ")) {
+          return path4;
+        }
+        const pwd = await this.pwd();
+        const absolutePathPrefix = pwd.endsWith("/") ? pwd : pwd + "/";
+        return absolutePathPrefix + path4;
+      }
+      async _exitAtCurrentDirectory(func) {
+        const userDir = await this.pwd();
+        try {
+          return await func();
+        } finally {
+          if (!this.closed) {
+            await ignoreError(() => this.cd(userDir));
+          }
+        }
+      }
+      /**
+       * Try all available transfer strategies and pick the first one that works. Update `client` to
+       * use the working strategy for all successive transfer requests.
+       *
+       * @returns a function that will try the provided strategies.
+       */
+      _enterFirstCompatibleMode(strategies) {
+        return async (ftp) => {
+          ftp.log("Trying to find optimal transfer strategy...");
+          let lastError = void 0;
+          for (const strategy of strategies) {
+            try {
+              const res = await strategy(ftp);
+              ftp.log("Optimal transfer strategy found.");
+              this.prepareTransfer = strategy;
+              return res;
+            } catch (err) {
+              lastError = err;
+            }
+          }
+          throw new Error(`None of the available transfer strategies work. Last error response was '${lastError}'.`);
+        };
+      }
+      /**
+       * DEPRECATED, use `uploadFrom`.
+       * @deprecated
+       */
+      async upload(source, toRemotePath, options = {}) {
+        this.ftp.log("Warning: upload() has been deprecated, use uploadFrom().");
+        return this.uploadFrom(source, toRemotePath, options);
+      }
+      /**
+       * DEPRECATED, use `appendFrom`.
+       * @deprecated
+       */
+      async append(source, toRemotePath, options = {}) {
+        this.ftp.log("Warning: append() has been deprecated, use appendFrom().");
+        return this.appendFrom(source, toRemotePath, options);
+      }
+      /**
+       * DEPRECATED, use `downloadTo`.
+       * @deprecated
+       */
+      async download(destination, fromRemotePath, startAt = 0) {
+        this.ftp.log("Warning: download() has been deprecated, use downloadTo().");
+        return this.downloadTo(destination, fromRemotePath, startAt);
+      }
+      /**
+       * DEPRECATED, use `uploadFromDir`.
+       * @deprecated
+       */
+      async uploadDir(localDirPath, remoteDirPath) {
+        this.ftp.log("Warning: uploadDir() has been deprecated, use uploadFromDir().");
+        return this.uploadFromDir(localDirPath, remoteDirPath);
+      }
+      /**
+       * DEPRECATED, use `downloadToDir`.
+       * @deprecated
+       */
+      async downloadDir(localDirPath) {
+        this.ftp.log("Warning: downloadDir() has been deprecated, use downloadToDir().");
+        return this.downloadToDir(localDirPath);
+      }
+    };
+    exports2.Client = Client2;
+    async function ensureLocalDirectory(path4) {
+      try {
+        await fsStat(path4);
+      } catch (_a) {
+        await fsMkDir(path4, { recursive: true });
+      }
+    }
+    async function expectedBytesFromLocalFile(fd, options) {
+      var _a;
+      const stats = await fsFStat(fd);
+      if (!stats.isFile()) {
+        return void 0;
+      }
+      const start = (_a = options.localStart) !== null && _a !== void 0 ? _a : 0;
+      const endExclusive = options.localEndInclusive !== void 0 ? Math.min(options.localEndInclusive + 1, stats.size) : stats.size;
+      return Math.max(0, endExclusive - start);
+    }
+    async function ignoreError(func) {
+      try {
+        return await func();
+      } catch (_a) {
+        return void 0;
+      }
+    }
+  }
+});
+
+// node_modules/basic-ftp/dist/StringEncoding.js
+var require_StringEncoding = __commonJS({
+  "node_modules/basic-ftp/dist/StringEncoding.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+  }
+});
+
+// node_modules/basic-ftp/dist/index.js
+var require_dist = __commonJS({
+  "node_modules/basic-ftp/dist/index.js"(exports2) {
+    "use strict";
+    var __createBinding = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
+      if (k2 === void 0) k2 = k;
+      var desc = Object.getOwnPropertyDescriptor(m, k);
+      if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+        desc = { enumerable: true, get: function() {
+          return m[k];
+        } };
+      }
+      Object.defineProperty(o, k2, desc);
+    }) : (function(o, m, k, k2) {
+      if (k2 === void 0) k2 = k;
+      o[k2] = m[k];
+    }));
+    var __exportStar = exports2 && exports2.__exportStar || function(m, exports3) {
+      for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports3, p)) __createBinding(exports3, m, p);
+    };
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.enterPassiveModeIPv6 = exports2.enterPassiveModeIPv4 = void 0;
+    __exportStar(require_Client(), exports2);
+    __exportStar(require_FtpContext(), exports2);
+    __exportStar(require_FileInfo(), exports2);
+    __exportStar(require_parseList(), exports2);
+    __exportStar(require_StringEncoding(), exports2);
+    var transfer_1 = require_transfer();
+    Object.defineProperty(exports2, "enterPassiveModeIPv4", { enumerable: true, get: function() {
+      return transfer_1.enterPassiveModeIPv4;
+    } });
+    Object.defineProperty(exports2, "enterPassiveModeIPv6", { enumerable: true, get: function() {
+      return transfer_1.enterPassiveModeIPv6;
+    } });
   }
 });
 
@@ -28825,7 +31029,7 @@ var require_data_validations = __commonJS({
 var require_encryptor = __commonJS({
   "node_modules/exceljs/lib/utils/encryptor.js"(exports2, module2) {
     "use strict";
-    var crypto5 = require("crypto");
+    var crypto6 = require("crypto");
     var Encryptor = {
       /**
        * Calculate a hash of the concatenated buffers with the given algorithm.
@@ -28833,7 +31037,7 @@ var require_encryptor = __commonJS({
        * @returns {Buffer} The hash
        */
       hash(algorithm, ...buffers) {
-        const hash = crypto5.createHash(algorithm);
+        const hash = crypto6.createHash(algorithm);
         hash.update(Buffer.concat(buffers));
         return hash.digest();
       },
@@ -28849,7 +31053,7 @@ var require_encryptor = __commonJS({
        */
       convertPasswordToHash(password, hashAlgorithm, saltValue, spinCount) {
         hashAlgorithm = hashAlgorithm.toLowerCase();
-        const hashes = crypto5.getHashes();
+        const hashes = crypto6.getHashes();
         if (hashes.indexOf(hashAlgorithm) < 0) {
           throw new Error(`Hash algorithm '${hashAlgorithm}' not supported!`);
         }
@@ -28867,7 +31071,7 @@ var require_encryptor = __commonJS({
        * @param size The size argument is a number indicating the number of bytes to generate.
        */
       randomBytes(size) {
-        return crypto5.randomBytes(size);
+        return crypto6.randomBytes(size);
       }
     };
     module2.exports = Encryptor;
@@ -30309,7 +32513,7 @@ var require_stream_writable = __commonJS({
   "node_modules/jszip/node_modules/readable-stream/lib/_stream_writable.js"(exports2, module2) {
     "use strict";
     var pna = require_process_nextick_args();
-    module2.exports = Writable;
+    module2.exports = Writable2;
     function CorkedRequest(state) {
       var _this = this;
       this.next = null;
@@ -30320,7 +32524,7 @@ var require_stream_writable = __commonJS({
     }
     var asyncWrite = !process.browser && ["v0.10", "v0.9."].indexOf(process.version.slice(0, 5)) > -1 ? setImmediate : pna.nextTick;
     var Duplex;
-    Writable.WritableState = WritableState;
+    Writable2.WritableState = WritableState;
     var util = Object.create(require_util());
     util.inherits = require_inherits();
     var internalUtil = {
@@ -30337,7 +32541,7 @@ var require_stream_writable = __commonJS({
       return Buffer2.isBuffer(obj2) || obj2 instanceof OurUint8Array;
     }
     var destroyImpl = require_destroy2();
-    util.inherits(Writable, Stream);
+    util.inherits(Writable2, Stream);
     function nop() {
     }
     function WritableState(options, stream) {
@@ -30402,10 +32606,10 @@ var require_stream_writable = __commonJS({
     var realHasInstance;
     if (typeof Symbol === "function" && Symbol.hasInstance && typeof Function.prototype[Symbol.hasInstance] === "function") {
       realHasInstance = Function.prototype[Symbol.hasInstance];
-      Object.defineProperty(Writable, Symbol.hasInstance, {
+      Object.defineProperty(Writable2, Symbol.hasInstance, {
         value: function(object) {
           if (realHasInstance.call(this, object)) return true;
-          if (this !== Writable) return false;
+          if (this !== Writable2) return false;
           return object && object._writableState instanceof WritableState;
         }
       });
@@ -30414,10 +32618,10 @@ var require_stream_writable = __commonJS({
         return object instanceof this;
       };
     }
-    function Writable(options) {
+    function Writable2(options) {
       Duplex = Duplex || require_stream_duplex();
-      if (!realHasInstance.call(Writable, this) && !(this instanceof Duplex)) {
-        return new Writable(options);
+      if (!realHasInstance.call(Writable2, this) && !(this instanceof Duplex)) {
+        return new Writable2(options);
       }
       this._writableState = new WritableState(options, this);
       this.writable = true;
@@ -30429,7 +32633,7 @@ var require_stream_writable = __commonJS({
       }
       Stream.call(this);
     }
-    Writable.prototype.pipe = function() {
+    Writable2.prototype.pipe = function() {
       this.emit("error", new Error("Cannot pipe, not readable"));
     };
     function writeAfterEnd(stream, cb) {
@@ -30452,7 +32656,7 @@ var require_stream_writable = __commonJS({
       }
       return valid;
     }
-    Writable.prototype.write = function(chunk, encoding, cb) {
+    Writable2.prototype.write = function(chunk, encoding, cb) {
       var state = this._writableState;
       var ret2 = false;
       var isBuf = !state.objectMode && _isUint8Array(chunk);
@@ -30473,18 +32677,18 @@ var require_stream_writable = __commonJS({
       }
       return ret2;
     };
-    Writable.prototype.cork = function() {
+    Writable2.prototype.cork = function() {
       var state = this._writableState;
       state.corked++;
     };
-    Writable.prototype.uncork = function() {
+    Writable2.prototype.uncork = function() {
       var state = this._writableState;
       if (state.corked) {
         state.corked--;
         if (!state.writing && !state.corked && !state.bufferProcessing && state.bufferedRequest) clearBuffer(this, state);
       }
     };
-    Writable.prototype.setDefaultEncoding = function setDefaultEncoding(encoding) {
+    Writable2.prototype.setDefaultEncoding = function setDefaultEncoding(encoding) {
       if (typeof encoding === "string") encoding = encoding.toLowerCase();
       if (!(["hex", "utf8", "utf-8", "ascii", "binary", "base64", "ucs2", "ucs-2", "utf16le", "utf-16le", "raw"].indexOf((encoding + "").toLowerCase()) > -1)) throw new TypeError("Unknown encoding: " + encoding);
       this._writableState.defaultEncoding = encoding;
@@ -30496,7 +32700,7 @@ var require_stream_writable = __commonJS({
       }
       return chunk;
     }
-    Object.defineProperty(Writable.prototype, "writableHighWaterMark", {
+    Object.defineProperty(Writable2.prototype, "writableHighWaterMark", {
       // making it explicit this property is not enumerable
       // because otherwise some prototype manipulation in
       // userland will fail
@@ -30642,11 +32846,11 @@ var require_stream_writable = __commonJS({
       state.bufferedRequest = entry;
       state.bufferProcessing = false;
     }
-    Writable.prototype._write = function(chunk, encoding, cb) {
+    Writable2.prototype._write = function(chunk, encoding, cb) {
       cb(new Error("_write() is not implemented"));
     };
-    Writable.prototype._writev = null;
-    Writable.prototype.end = function(chunk, encoding, cb) {
+    Writable2.prototype._writev = null;
+    Writable2.prototype.end = function(chunk, encoding, cb) {
       var state = this._writableState;
       if (typeof chunk === "function") {
         cb = chunk;
@@ -30721,7 +32925,7 @@ var require_stream_writable = __commonJS({
       }
       state.corkedRequestsFree.next = corkReq;
     }
-    Object.defineProperty(Writable.prototype, "destroyed", {
+    Object.defineProperty(Writable2.prototype, "destroyed", {
       get: function() {
         if (this._writableState === void 0) {
           return false;
@@ -30735,9 +32939,9 @@ var require_stream_writable = __commonJS({
         this._writableState.destroyed = value;
       }
     });
-    Writable.prototype.destroy = destroyImpl.destroy;
-    Writable.prototype._undestroy = destroyImpl.undestroy;
-    Writable.prototype._destroy = function(err, cb) {
+    Writable2.prototype.destroy = destroyImpl.destroy;
+    Writable2.prototype._undestroy = destroyImpl.undestroy;
+    Writable2.prototype._destroy = function(err, cb) {
       this.end();
       cb(err);
     };
@@ -30759,14 +32963,14 @@ var require_stream_duplex = __commonJS({
     module2.exports = Duplex;
     var util = Object.create(require_util());
     util.inherits = require_inherits();
-    var Readable = require_stream_readable();
-    var Writable = require_stream_writable();
-    util.inherits(Duplex, Readable);
+    var Readable2 = require_stream_readable();
+    var Writable2 = require_stream_writable();
+    util.inherits(Duplex, Readable2);
     {
-      keys = objectKeys(Writable.prototype);
+      keys = objectKeys(Writable2.prototype);
       for (v = 0; v < keys.length; v++) {
         method = keys[v];
-        if (!Duplex.prototype[method]) Duplex.prototype[method] = Writable.prototype[method];
+        if (!Duplex.prototype[method]) Duplex.prototype[method] = Writable2.prototype[method];
       }
     }
     var keys;
@@ -30774,8 +32978,8 @@ var require_stream_duplex = __commonJS({
     var v;
     function Duplex(options) {
       if (!(this instanceof Duplex)) return new Duplex(options);
-      Readable.call(this, options);
-      Writable.call(this, options);
+      Readable2.call(this, options);
+      Writable2.call(this, options);
       if (options && options.readable === false) this.readable = false;
       if (options && options.writable === false) this.writable = false;
       this.allowHalfOpen = true;
@@ -31121,10 +33325,10 @@ var require_stream_readable = __commonJS({
   "node_modules/jszip/node_modules/readable-stream/lib/_stream_readable.js"(exports2, module2) {
     "use strict";
     var pna = require_process_nextick_args();
-    module2.exports = Readable;
+    module2.exports = Readable2;
     var isArray = require_isarray();
     var Duplex;
-    Readable.ReadableState = ReadableState;
+    Readable2.ReadableState = ReadableState;
     var EE = require("events").EventEmitter;
     var EElistenerCount = function(emitter, type) {
       return emitter.listeners(type).length;
@@ -31152,7 +33356,7 @@ var require_stream_readable = __commonJS({
     var BufferList = require_BufferList();
     var destroyImpl = require_destroy2();
     var StringDecoder;
-    util.inherits(Readable, Stream);
+    util.inherits(Readable2, Stream);
     var kProxyEvents = ["error", "close", "destroy", "pause", "resume"];
     function prependListener(emitter, event, fn) {
       if (typeof emitter.prependListener === "function") return emitter.prependListener(event, fn);
@@ -31198,9 +33402,9 @@ var require_stream_readable = __commonJS({
         this.encoding = options.encoding;
       }
     }
-    function Readable(options) {
+    function Readable2(options) {
       Duplex = Duplex || require_stream_duplex();
-      if (!(this instanceof Readable)) return new Readable(options);
+      if (!(this instanceof Readable2)) return new Readable2(options);
       this._readableState = new ReadableState(options, this);
       this.readable = true;
       if (options) {
@@ -31209,7 +33413,7 @@ var require_stream_readable = __commonJS({
       }
       Stream.call(this);
     }
-    Object.defineProperty(Readable.prototype, "destroyed", {
+    Object.defineProperty(Readable2.prototype, "destroyed", {
       get: function() {
         if (this._readableState === void 0) {
           return false;
@@ -31223,13 +33427,13 @@ var require_stream_readable = __commonJS({
         this._readableState.destroyed = value;
       }
     });
-    Readable.prototype.destroy = destroyImpl.destroy;
-    Readable.prototype._undestroy = destroyImpl.undestroy;
-    Readable.prototype._destroy = function(err, cb) {
+    Readable2.prototype.destroy = destroyImpl.destroy;
+    Readable2.prototype._undestroy = destroyImpl.undestroy;
+    Readable2.prototype._destroy = function(err, cb) {
       this.push(null);
       cb(err);
     };
-    Readable.prototype.push = function(chunk, encoding) {
+    Readable2.prototype.push = function(chunk, encoding) {
       var state = this._readableState;
       var skipChunkCheck;
       if (!state.objectMode) {
@@ -31246,7 +33450,7 @@ var require_stream_readable = __commonJS({
       }
       return readableAddChunk(this, chunk, encoding, false, skipChunkCheck);
     };
-    Readable.prototype.unshift = function(chunk) {
+    Readable2.prototype.unshift = function(chunk) {
       return readableAddChunk(this, chunk, null, true, false);
     };
     function readableAddChunk(stream, chunk, encoding, addToFront, skipChunkCheck) {
@@ -31306,10 +33510,10 @@ var require_stream_readable = __commonJS({
     function needMoreData(state) {
       return !state.ended && (state.needReadable || state.length < state.highWaterMark || state.length === 0);
     }
-    Readable.prototype.isPaused = function() {
+    Readable2.prototype.isPaused = function() {
       return this._readableState.flowing === false;
     };
-    Readable.prototype.setEncoding = function(enc) {
+    Readable2.prototype.setEncoding = function(enc) {
       if (!StringDecoder) StringDecoder = require_string_decoder().StringDecoder;
       this._readableState.decoder = new StringDecoder(enc);
       this._readableState.encoding = enc;
@@ -31345,7 +33549,7 @@ var require_stream_readable = __commonJS({
       }
       return state.length;
     }
-    Readable.prototype.read = function(n) {
+    Readable2.prototype.read = function(n) {
       debug("read", n);
       n = parseInt(n, 10);
       var state = this._readableState;
@@ -31440,10 +33644,10 @@ var require_stream_readable = __commonJS({
       }
       state.readingMore = false;
     }
-    Readable.prototype._read = function(n) {
+    Readable2.prototype._read = function(n) {
       this.emit("error", new Error("_read() is not implemented"));
     };
-    Readable.prototype.pipe = function(dest, pipeOpts) {
+    Readable2.prototype.pipe = function(dest, pipeOpts) {
       var src = this;
       var state = this._readableState;
       switch (state.pipesCount) {
@@ -31548,7 +33752,7 @@ var require_stream_readable = __commonJS({
         }
       };
     }
-    Readable.prototype.unpipe = function(dest) {
+    Readable2.prototype.unpipe = function(dest) {
       var state = this._readableState;
       var unpipeInfo = { hasUnpiped: false };
       if (state.pipesCount === 0) return this;
@@ -31580,7 +33784,7 @@ var require_stream_readable = __commonJS({
       dest.emit("unpipe", this, unpipeInfo);
       return this;
     };
-    Readable.prototype.on = function(ev, fn) {
+    Readable2.prototype.on = function(ev, fn) {
       var res = Stream.prototype.on.call(this, ev, fn);
       if (ev === "data") {
         if (this._readableState.flowing !== false) this.resume();
@@ -31598,12 +33802,12 @@ var require_stream_readable = __commonJS({
       }
       return res;
     };
-    Readable.prototype.addListener = Readable.prototype.on;
+    Readable2.prototype.addListener = Readable2.prototype.on;
     function nReadingNextTick(self2) {
       debug("readable nexttick read 0");
       self2.read(0);
     }
-    Readable.prototype.resume = function() {
+    Readable2.prototype.resume = function() {
       var state = this._readableState;
       if (!state.flowing) {
         debug("resume");
@@ -31629,7 +33833,7 @@ var require_stream_readable = __commonJS({
       flow(stream);
       if (state.flowing && !state.reading) stream.read(0);
     }
-    Readable.prototype.pause = function() {
+    Readable2.prototype.pause = function() {
       debug("call pause flowing=%j", this._readableState.flowing);
       if (false !== this._readableState.flowing) {
         debug("pause");
@@ -31644,7 +33848,7 @@ var require_stream_readable = __commonJS({
       while (state.flowing && stream.read() !== null) {
       }
     }
-    Readable.prototype.wrap = function(stream) {
+    Readable2.prototype.wrap = function(stream) {
       var _this = this;
       var state = this._readableState;
       var paused = false;
@@ -31688,7 +33892,7 @@ var require_stream_readable = __commonJS({
       };
       return this;
     };
-    Object.defineProperty(Readable.prototype, "readableHighWaterMark", {
+    Object.defineProperty(Readable2.prototype, "readableHighWaterMark", {
       // making it explicit this property is not enumerable
       // because otherwise some prototype manipulation in
       // userland will fail
@@ -31697,7 +33901,7 @@ var require_stream_readable = __commonJS({
         return this._readableState.highWaterMark;
       }
     });
-    Readable._fromList = fromList;
+    Readable2._fromList = fromList;
     function fromList(n, state) {
       if (state.length === 0) return null;
       var ret2;
@@ -32840,8 +35044,8 @@ var require_utils3 = __commonJS({
       var result = transform[inputType][outputType](input);
       return result;
     };
-    exports2.resolve = function(path3) {
-      var parts = path3.split("/");
+    exports2.resolve = function(path4) {
+      var parts = path4.split("/");
       var result = [];
       for (var index = 0; index < parts.length; index++) {
         var part = parts[index];
@@ -33402,11 +35606,11 @@ var require_ConvertWorker = __commonJS({
 var require_NodejsStreamOutputAdapter = __commonJS({
   "node_modules/jszip/lib/nodejs/NodejsStreamOutputAdapter.js"(exports2, module2) {
     "use strict";
-    var Readable = require_readable().Readable;
+    var Readable2 = require_readable().Readable;
     var utils = require_utils3();
-    utils.inherits(NodejsStreamOutputAdapter, Readable);
+    utils.inherits(NodejsStreamOutputAdapter, Readable2);
     function NodejsStreamOutputAdapter(helper, options, updateCb) {
-      Readable.call(this, options);
+      Readable2.call(this, options);
       this._helper = helper;
       var self2 = this;
       helper.on("data", function(data, meta) {
@@ -38702,18 +40906,18 @@ var require_object = __commonJS({
       var object = new ZipObject(name, zipObjectContent, o);
       this.files[name] = object;
     };
-    var parentFolder = function(path3) {
-      if (path3.slice(-1) === "/") {
-        path3 = path3.substring(0, path3.length - 1);
+    var parentFolder = function(path4) {
+      if (path4.slice(-1) === "/") {
+        path4 = path4.substring(0, path4.length - 1);
       }
-      var lastSlash = path3.lastIndexOf("/");
-      return lastSlash > 0 ? path3.substring(0, lastSlash) : "";
+      var lastSlash = path4.lastIndexOf("/");
+      return lastSlash > 0 ? path4.substring(0, lastSlash) : "";
     };
-    var forceTrailingSlash = function(path3) {
-      if (path3.slice(-1) !== "/") {
-        path3 += "/";
+    var forceTrailingSlash = function(path4) {
+      if (path4.slice(-1) !== "/") {
+        path4 += "/";
       }
-      return path3;
+      return path4;
     };
     var folderAdd = function(name, createFolders) {
       createFolders = typeof createFolders !== "undefined" ? createFolders : defaults.createFolders;
@@ -40179,7 +42383,7 @@ var require_state = __commonJS({
 var require_stream_writable2 = __commonJS({
   "node_modules/readable-stream/lib/_stream_writable.js"(exports2, module2) {
     "use strict";
-    module2.exports = Writable;
+    module2.exports = Writable2;
     function CorkedRequest(state) {
       var _this = this;
       this.next = null;
@@ -40189,7 +42393,7 @@ var require_stream_writable2 = __commonJS({
       };
     }
     var Duplex;
-    Writable.WritableState = WritableState;
+    Writable2.WritableState = WritableState;
     var internalUtil = {
       deprecate: require_node2()
     };
@@ -40216,7 +42420,7 @@ var require_stream_writable2 = __commonJS({
     var ERR_STREAM_WRITE_AFTER_END = _require$codes.ERR_STREAM_WRITE_AFTER_END;
     var ERR_UNKNOWN_ENCODING = _require$codes.ERR_UNKNOWN_ENCODING;
     var errorOrDestroy = destroyImpl.errorOrDestroy;
-    require_inherits()(Writable, Stream);
+    require_inherits()(Writable2, Stream);
     function nop() {
     }
     function WritableState(options, stream, isDuplex) {
@@ -40277,10 +42481,10 @@ var require_stream_writable2 = __commonJS({
     var realHasInstance;
     if (typeof Symbol === "function" && Symbol.hasInstance && typeof Function.prototype[Symbol.hasInstance] === "function") {
       realHasInstance = Function.prototype[Symbol.hasInstance];
-      Object.defineProperty(Writable, Symbol.hasInstance, {
+      Object.defineProperty(Writable2, Symbol.hasInstance, {
         value: function value(object) {
           if (realHasInstance.call(this, object)) return true;
-          if (this !== Writable) return false;
+          if (this !== Writable2) return false;
           return object && object._writableState instanceof WritableState;
         }
       });
@@ -40289,10 +42493,10 @@ var require_stream_writable2 = __commonJS({
         return object instanceof this;
       };
     }
-    function Writable(options) {
+    function Writable2(options) {
       Duplex = Duplex || require_stream_duplex2();
       var isDuplex = this instanceof Duplex;
-      if (!isDuplex && !realHasInstance.call(Writable, this)) return new Writable(options);
+      if (!isDuplex && !realHasInstance.call(Writable2, this)) return new Writable2(options);
       this._writableState = new WritableState(options, this, isDuplex);
       this.writable = true;
       if (options) {
@@ -40303,7 +42507,7 @@ var require_stream_writable2 = __commonJS({
       }
       Stream.call(this);
     }
-    Writable.prototype.pipe = function() {
+    Writable2.prototype.pipe = function() {
       errorOrDestroy(this, new ERR_STREAM_CANNOT_PIPE());
     };
     function writeAfterEnd(stream, cb) {
@@ -40325,7 +42529,7 @@ var require_stream_writable2 = __commonJS({
       }
       return true;
     }
-    Writable.prototype.write = function(chunk, encoding, cb) {
+    Writable2.prototype.write = function(chunk, encoding, cb) {
       var state = this._writableState;
       var ret2 = false;
       var isBuf = !state.objectMode && _isUint8Array(chunk);
@@ -40346,23 +42550,23 @@ var require_stream_writable2 = __commonJS({
       }
       return ret2;
     };
-    Writable.prototype.cork = function() {
+    Writable2.prototype.cork = function() {
       this._writableState.corked++;
     };
-    Writable.prototype.uncork = function() {
+    Writable2.prototype.uncork = function() {
       var state = this._writableState;
       if (state.corked) {
         state.corked--;
         if (!state.writing && !state.corked && !state.bufferProcessing && state.bufferedRequest) clearBuffer(this, state);
       }
     };
-    Writable.prototype.setDefaultEncoding = function setDefaultEncoding(encoding) {
+    Writable2.prototype.setDefaultEncoding = function setDefaultEncoding(encoding) {
       if (typeof encoding === "string") encoding = encoding.toLowerCase();
       if (!(["hex", "utf8", "utf-8", "ascii", "binary", "base64", "ucs2", "ucs-2", "utf16le", "utf-16le", "raw"].indexOf((encoding + "").toLowerCase()) > -1)) throw new ERR_UNKNOWN_ENCODING(encoding);
       this._writableState.defaultEncoding = encoding;
       return this;
     };
-    Object.defineProperty(Writable.prototype, "writableBuffer", {
+    Object.defineProperty(Writable2.prototype, "writableBuffer", {
       // making it explicit this property is not enumerable
       // because otherwise some prototype manipulation in
       // userland will fail
@@ -40377,7 +42581,7 @@ var require_stream_writable2 = __commonJS({
       }
       return chunk;
     }
-    Object.defineProperty(Writable.prototype, "writableHighWaterMark", {
+    Object.defineProperty(Writable2.prototype, "writableHighWaterMark", {
       // making it explicit this property is not enumerable
       // because otherwise some prototype manipulation in
       // userland will fail
@@ -40525,11 +42729,11 @@ var require_stream_writable2 = __commonJS({
       state.bufferedRequest = entry;
       state.bufferProcessing = false;
     }
-    Writable.prototype._write = function(chunk, encoding, cb) {
+    Writable2.prototype._write = function(chunk, encoding, cb) {
       cb(new ERR_METHOD_NOT_IMPLEMENTED("_write()"));
     };
-    Writable.prototype._writev = null;
-    Writable.prototype.end = function(chunk, encoding, cb) {
+    Writable2.prototype._writev = null;
+    Writable2.prototype.end = function(chunk, encoding, cb) {
       var state = this._writableState;
       if (typeof chunk === "function") {
         cb = chunk;
@@ -40547,7 +42751,7 @@ var require_stream_writable2 = __commonJS({
       if (!state.ending) endWritable(this, state, cb);
       return this;
     };
-    Object.defineProperty(Writable.prototype, "writableLength", {
+    Object.defineProperty(Writable2.prototype, "writableLength", {
       // making it explicit this property is not enumerable
       // because otherwise some prototype manipulation in
       // userland will fail
@@ -40620,7 +42824,7 @@ var require_stream_writable2 = __commonJS({
       }
       state.corkedRequestsFree.next = corkReq;
     }
-    Object.defineProperty(Writable.prototype, "destroyed", {
+    Object.defineProperty(Writable2.prototype, "destroyed", {
       // making it explicit this property is not enumerable
       // because otherwise some prototype manipulation in
       // userland will fail
@@ -40638,9 +42842,9 @@ var require_stream_writable2 = __commonJS({
         this._writableState.destroyed = value;
       }
     });
-    Writable.prototype.destroy = destroyImpl.destroy;
-    Writable.prototype._undestroy = destroyImpl.undestroy;
-    Writable.prototype._destroy = function(err, cb) {
+    Writable2.prototype.destroy = destroyImpl.destroy;
+    Writable2.prototype._undestroy = destroyImpl.undestroy;
+    Writable2.prototype._destroy = function(err, cb) {
       cb(err);
     };
   }
@@ -40656,14 +42860,14 @@ var require_stream_duplex2 = __commonJS({
       return keys2;
     };
     module2.exports = Duplex;
-    var Readable = require_stream_readable2();
-    var Writable = require_stream_writable2();
-    require_inherits()(Duplex, Readable);
+    var Readable2 = require_stream_readable2();
+    var Writable2 = require_stream_writable2();
+    require_inherits()(Duplex, Readable2);
     {
-      keys = objectKeys(Writable.prototype);
+      keys = objectKeys(Writable2.prototype);
       for (v = 0; v < keys.length; v++) {
         method = keys[v];
-        if (!Duplex.prototype[method]) Duplex.prototype[method] = Writable.prototype[method];
+        if (!Duplex.prototype[method]) Duplex.prototype[method] = Writable2.prototype[method];
       }
     }
     var keys;
@@ -40671,8 +42875,8 @@ var require_stream_duplex2 = __commonJS({
     var v;
     function Duplex(options) {
       if (!(this instanceof Duplex)) return new Duplex(options);
-      Readable.call(this, options);
-      Writable.call(this, options);
+      Readable2.call(this, options);
+      Writable2.call(this, options);
       this.allowHalfOpen = true;
       if (options) {
         if (options.readable === false) this.readable = false;
@@ -41089,14 +43293,14 @@ var require_from = __commonJS({
       return (hint === "string" ? String : Number)(input);
     }
     var ERR_INVALID_ARG_TYPE = require_errors().codes.ERR_INVALID_ARG_TYPE;
-    function from(Readable, iterable, opts) {
+    function from(Readable2, iterable, opts) {
       var iterator;
       if (iterable && typeof iterable.next === "function") {
         iterator = iterable;
       } else if (iterable && iterable[Symbol.asyncIterator]) iterator = iterable[Symbol.asyncIterator]();
       else if (iterable && iterable[Symbol.iterator]) iterator = iterable[Symbol.iterator]();
       else throw new ERR_INVALID_ARG_TYPE("iterable", ["Iterable"], iterable);
-      var readable = new Readable(_objectSpread({
+      var readable = new Readable2(_objectSpread({
         objectMode: true
       }, opts));
       var reading = false;
@@ -41136,9 +43340,9 @@ var require_from = __commonJS({
 var require_stream_readable2 = __commonJS({
   "node_modules/readable-stream/lib/_stream_readable.js"(exports2, module2) {
     "use strict";
-    module2.exports = Readable;
+    module2.exports = Readable2;
     var Duplex;
-    Readable.ReadableState = ReadableState;
+    Readable2.ReadableState = ReadableState;
     var EE = require("events").EventEmitter;
     var EElistenerCount = function EElistenerCount2(emitter, type) {
       return emitter.listeners(type).length;
@@ -41173,7 +43377,7 @@ var require_stream_readable2 = __commonJS({
     var StringDecoder;
     var createReadableStreamAsyncIterator;
     var from;
-    require_inherits()(Readable, Stream);
+    require_inherits()(Readable2, Stream);
     var errorOrDestroy = destroyImpl.errorOrDestroy;
     var kProxyEvents = ["error", "close", "destroy", "pause", "resume"];
     function prependListener(emitter, event, fn) {
@@ -41217,9 +43421,9 @@ var require_stream_readable2 = __commonJS({
         this.encoding = options.encoding;
       }
     }
-    function Readable(options) {
+    function Readable2(options) {
       Duplex = Duplex || require_stream_duplex2();
-      if (!(this instanceof Readable)) return new Readable(options);
+      if (!(this instanceof Readable2)) return new Readable2(options);
       var isDuplex = this instanceof Duplex;
       this._readableState = new ReadableState(options, this, isDuplex);
       this.readable = true;
@@ -41229,7 +43433,7 @@ var require_stream_readable2 = __commonJS({
       }
       Stream.call(this);
     }
-    Object.defineProperty(Readable.prototype, "destroyed", {
+    Object.defineProperty(Readable2.prototype, "destroyed", {
       // making it explicit this property is not enumerable
       // because otherwise some prototype manipulation in
       // userland will fail
@@ -41247,12 +43451,12 @@ var require_stream_readable2 = __commonJS({
         this._readableState.destroyed = value;
       }
     });
-    Readable.prototype.destroy = destroyImpl.destroy;
-    Readable.prototype._undestroy = destroyImpl.undestroy;
-    Readable.prototype._destroy = function(err, cb) {
+    Readable2.prototype.destroy = destroyImpl.destroy;
+    Readable2.prototype._undestroy = destroyImpl.undestroy;
+    Readable2.prototype._destroy = function(err, cb) {
       cb(err);
     };
-    Readable.prototype.push = function(chunk, encoding) {
+    Readable2.prototype.push = function(chunk, encoding) {
       var state = this._readableState;
       var skipChunkCheck;
       if (!state.objectMode) {
@@ -41269,7 +43473,7 @@ var require_stream_readable2 = __commonJS({
       }
       return readableAddChunk(this, chunk, encoding, false, skipChunkCheck);
     };
-    Readable.prototype.unshift = function(chunk) {
+    Readable2.prototype.unshift = function(chunk) {
       return readableAddChunk(this, chunk, null, true, false);
     };
     function readableAddChunk(stream, chunk, encoding, addToFront, skipChunkCheck) {
@@ -41330,10 +43534,10 @@ var require_stream_readable2 = __commonJS({
       }
       return er;
     }
-    Readable.prototype.isPaused = function() {
+    Readable2.prototype.isPaused = function() {
       return this._readableState.flowing === false;
     };
-    Readable.prototype.setEncoding = function(enc) {
+    Readable2.prototype.setEncoding = function(enc) {
       if (!StringDecoder) StringDecoder = require_string_decoder().StringDecoder;
       var decoder = new StringDecoder(enc);
       this._readableState.decoder = decoder;
@@ -41379,7 +43583,7 @@ var require_stream_readable2 = __commonJS({
       }
       return state.length;
     }
-    Readable.prototype.read = function(n) {
+    Readable2.prototype.read = function(n) {
       debug("read", n);
       n = parseInt(n, 10);
       var state = this._readableState;
@@ -41488,10 +43692,10 @@ var require_stream_readable2 = __commonJS({
       }
       state.readingMore = false;
     }
-    Readable.prototype._read = function(n) {
+    Readable2.prototype._read = function(n) {
       errorOrDestroy(this, new ERR_METHOD_NOT_IMPLEMENTED("_read()"));
     };
-    Readable.prototype.pipe = function(dest, pipeOpts) {
+    Readable2.prototype.pipe = function(dest, pipeOpts) {
       var src = this;
       var state = this._readableState;
       switch (state.pipesCount) {
@@ -41594,7 +43798,7 @@ var require_stream_readable2 = __commonJS({
         }
       };
     }
-    Readable.prototype.unpipe = function(dest) {
+    Readable2.prototype.unpipe = function(dest) {
       var state = this._readableState;
       var unpipeInfo = {
         hasUnpiped: false
@@ -41628,7 +43832,7 @@ var require_stream_readable2 = __commonJS({
       dest.emit("unpipe", this, unpipeInfo);
       return this;
     };
-    Readable.prototype.on = function(ev, fn) {
+    Readable2.prototype.on = function(ev, fn) {
       var res = Stream.prototype.on.call(this, ev, fn);
       var state = this._readableState;
       if (ev === "data") {
@@ -41649,15 +43853,15 @@ var require_stream_readable2 = __commonJS({
       }
       return res;
     };
-    Readable.prototype.addListener = Readable.prototype.on;
-    Readable.prototype.removeListener = function(ev, fn) {
+    Readable2.prototype.addListener = Readable2.prototype.on;
+    Readable2.prototype.removeListener = function(ev, fn) {
       var res = Stream.prototype.removeListener.call(this, ev, fn);
       if (ev === "readable") {
         process.nextTick(updateReadableListening, this);
       }
       return res;
     };
-    Readable.prototype.removeAllListeners = function(ev) {
+    Readable2.prototype.removeAllListeners = function(ev) {
       var res = Stream.prototype.removeAllListeners.apply(this, arguments);
       if (ev === "readable" || ev === void 0) {
         process.nextTick(updateReadableListening, this);
@@ -41677,7 +43881,7 @@ var require_stream_readable2 = __commonJS({
       debug("readable nexttick read 0");
       self2.read(0);
     }
-    Readable.prototype.resume = function() {
+    Readable2.prototype.resume = function() {
       var state = this._readableState;
       if (!state.flowing) {
         debug("resume");
@@ -41703,7 +43907,7 @@ var require_stream_readable2 = __commonJS({
       flow(stream);
       if (state.flowing && !state.reading) stream.read(0);
     }
-    Readable.prototype.pause = function() {
+    Readable2.prototype.pause = function() {
       debug("call pause flowing=%j", this._readableState.flowing);
       if (this._readableState.flowing !== false) {
         debug("pause");
@@ -41718,7 +43922,7 @@ var require_stream_readable2 = __commonJS({
       debug("flow", state.flowing);
       while (state.flowing && stream.read() !== null) ;
     }
-    Readable.prototype.wrap = function(stream) {
+    Readable2.prototype.wrap = function(stream) {
       var _this = this;
       var state = this._readableState;
       var paused = false;
@@ -41763,14 +43967,14 @@ var require_stream_readable2 = __commonJS({
       return this;
     };
     if (typeof Symbol === "function") {
-      Readable.prototype[Symbol.asyncIterator] = function() {
+      Readable2.prototype[Symbol.asyncIterator] = function() {
         if (createReadableStreamAsyncIterator === void 0) {
           createReadableStreamAsyncIterator = require_async_iterator();
         }
         return createReadableStreamAsyncIterator(this);
       };
     }
-    Object.defineProperty(Readable.prototype, "readableHighWaterMark", {
+    Object.defineProperty(Readable2.prototype, "readableHighWaterMark", {
       // making it explicit this property is not enumerable
       // because otherwise some prototype manipulation in
       // userland will fail
@@ -41779,7 +43983,7 @@ var require_stream_readable2 = __commonJS({
         return this._readableState.highWaterMark;
       }
     });
-    Object.defineProperty(Readable.prototype, "readableBuffer", {
+    Object.defineProperty(Readable2.prototype, "readableBuffer", {
       // making it explicit this property is not enumerable
       // because otherwise some prototype manipulation in
       // userland will fail
@@ -41788,7 +43992,7 @@ var require_stream_readable2 = __commonJS({
         return this._readableState && this._readableState.buffer;
       }
     });
-    Object.defineProperty(Readable.prototype, "readableFlowing", {
+    Object.defineProperty(Readable2.prototype, "readableFlowing", {
       // making it explicit this property is not enumerable
       // because otherwise some prototype manipulation in
       // userland will fail
@@ -41802,8 +44006,8 @@ var require_stream_readable2 = __commonJS({
         }
       }
     });
-    Readable._fromList = fromList;
-    Object.defineProperty(Readable.prototype, "readableLength", {
+    Readable2._fromList = fromList;
+    Object.defineProperty(Readable2.prototype, "readableLength", {
       // making it explicit this property is not enumerable
       // because otherwise some prototype manipulation in
       // userland will fail
@@ -41849,11 +44053,11 @@ var require_stream_readable2 = __commonJS({
       }
     }
     if (typeof Symbol === "function") {
-      Readable.from = function(iterable, opts) {
+      Readable2.from = function(iterable, opts) {
         if (from === void 0) {
           from = require_from();
         }
-        return from(Readable, iterable, opts);
+        return from(Readable2, iterable, opts);
       };
     }
     function indexOf(xs, x) {
@@ -42093,7 +44297,7 @@ var require_readable2 = __commonJS({
 // node_modules/exceljs/lib/utils/utils.js
 var require_utils4 = __commonJS({
   "node_modules/exceljs/lib/utils/utils.js"(exports2, module2) {
-    var fs3 = require("fs");
+    var fs4 = require("fs");
     var inherits2 = function(cls, superCtor, statics, prototype) {
       cls.super_ = superCtor;
       if (!prototype) {
@@ -42153,8 +44357,8 @@ var require_utils4 = __commonJS({
         };
       },
       getRelsPath(filepath) {
-        const path3 = utils.parsePath(filepath);
-        return `${path3.path}/_rels/${path3.name}.rels`;
+        const path4 = utils.parsePath(filepath);
+        return `${path4.path}/_rels/${path4.name}.rels`;
       },
       xmlEncode(text) {
         const regexResult = xmlDecodeRegex.exec(text);
@@ -42231,9 +44435,9 @@ var require_utils4 = __commonJS({
         return result;
       },
       fs: {
-        exists(path3) {
+        exists(path4) {
           return new Promise((resolve) => {
-            fs3.access(path3, fs3.constants.F_OK, (err) => {
+            fs4.access(path4, fs4.constants.F_OK, (err) => {
               resolve(!err);
             });
           });
@@ -51102,15 +53306,15 @@ var require_conditional_formattings_xform = __commonJS({
 // node_modules/uuid/dist/esm-node/rng.js
 function rng() {
   if (poolPtr > rnds8Pool.length - 16) {
-    import_crypto.default.randomFillSync(rnds8Pool);
+    import_crypto2.default.randomFillSync(rnds8Pool);
     poolPtr = 0;
   }
   return rnds8Pool.slice(poolPtr, poolPtr += 16);
 }
-var import_crypto, rnds8Pool, poolPtr;
+var import_crypto2, rnds8Pool, poolPtr;
 var init_rng = __esm({
   "node_modules/uuid/dist/esm-node/rng.js"() {
-    import_crypto = __toESM(require("crypto"));
+    import_crypto2 = __toESM(require("crypto"));
     rnds8Pool = new Uint8Array(256);
     poolPtr = rnds8Pool.length;
   }
@@ -51309,12 +53513,12 @@ function md5(bytes) {
   } else if (typeof bytes === "string") {
     bytes = Buffer.from(bytes, "utf8");
   }
-  return import_crypto2.default.createHash("md5").update(bytes).digest();
+  return import_crypto3.default.createHash("md5").update(bytes).digest();
 }
-var import_crypto2, md5_default;
+var import_crypto3, md5_default;
 var init_md5 = __esm({
   "node_modules/uuid/dist/esm-node/md5.js"() {
-    import_crypto2 = __toESM(require("crypto"));
+    import_crypto3 = __toESM(require("crypto"));
     md5_default = md5;
   }
 });
@@ -51361,12 +53565,12 @@ function sha1(bytes) {
   } else if (typeof bytes === "string") {
     bytes = Buffer.from(bytes, "utf8");
   }
-  return import_crypto3.default.createHash("sha1").update(bytes).digest();
+  return import_crypto4.default.createHash("sha1").update(bytes).digest();
 }
-var import_crypto3, sha1_default;
+var import_crypto4, sha1_default;
 var init_sha1 = __esm({
   "node_modules/uuid/dist/esm-node/sha1.js"() {
-    import_crypto3 = __toESM(require("crypto"));
+    import_crypto4 = __toESM(require("crypto"));
     sha1_default = sha1;
   }
 });
@@ -54314,7 +56518,7 @@ var require_theme1 = __commonJS({
 // node_modules/exceljs/lib/xlsx/xlsx.js
 var require_xlsx = __commonJS({
   "node_modules/exceljs/lib/xlsx/xlsx.js"(exports2, module2) {
-    var fs3 = require("fs");
+    var fs4 = require("fs");
     var JSZip = require_lib5();
     var { PassThrough } = require_readable2();
     var ZipStream = require_zip_stream();
@@ -54337,7 +56541,7 @@ var require_xlsx = __commonJS({
     var theme1Xml = require_theme1();
     function fsReadFileAsync(filename, options) {
       return new Promise((resolve, reject) => {
-        fs3.readFile(filename, options, (error, data) => {
+        fs4.readFile(filename, options, (error, data) => {
           if (error) {
             reject(error);
           } else {
@@ -54358,7 +56562,7 @@ var require_xlsx = __commonJS({
         if (!await utils.fs.exists(filename)) {
           throw new Error(`File not found: ${filename}`);
         }
-        const stream = fs3.createReadStream(filename);
+        const stream = fs4.createReadStream(filename);
         try {
           const workbook = await this.read(stream, options);
           stream.close();
@@ -54441,11 +56645,11 @@ var require_xlsx = __commonJS({
         delete model.drawingRels;
         delete model.vmlDrawings;
       }
-      async _processWorksheetEntry(stream, model, sheetNo, options, path3) {
+      async _processWorksheetEntry(stream, model, sheetNo, options, path4) {
         const xform = new WorksheetXform(options);
         const worksheet = await xform.parseStream(stream);
         worksheet.sheetNo = sheetNo;
-        model.worksheetHash[path3] = worksheet;
+        model.worksheetHash[path4] = worksheet;
         model.worksheets.push(worksheet);
       }
       async _processCommentEntry(stream, model, name) {
@@ -54741,8 +56945,8 @@ var require_xlsx = __commonJS({
         const themes = model.themes || { theme1: theme1Xml };
         Object.keys(themes).forEach((name) => {
           const xml = themes[name];
-          const path3 = `xl/theme/${name}.xml`;
-          zip.append(xml, { name: path3 });
+          const path4 = `xl/theme/${name}.xml`;
+          zip.append(xml, { name: path4 });
         });
       }
       async addOfficeRels(zip) {
@@ -54880,7 +57084,7 @@ var require_xlsx = __commonJS({
         return this._finalize(zip);
       }
       writeFile(filename, options) {
-        const stream = fs3.createWriteStream(filename);
+        const stream = fs4.createWriteStream(filename);
         return new Promise((resolve, reject) => {
           stream.on("finish", () => {
             resolve();
@@ -56127,7 +58331,7 @@ var require_src2 = __commonJS({
     exports2.writeToPath = exports2.writeToString = exports2.writeToBuffer = exports2.writeToStream = exports2.write = exports2.format = exports2.FormatterOptions = exports2.CsvFormatterStream = void 0;
     var util_1 = require("util");
     var stream_1 = require("stream");
-    var fs3 = __importStar(require("fs"));
+    var fs4 = __importStar(require("fs"));
     var FormatterOptions_1 = require_FormatterOptions();
     var CsvFormatterStream_1 = require_CsvFormatterStream();
     __exportStar(require_types2(), exports2);
@@ -56165,8 +58369,8 @@ var require_src2 = __commonJS({
       });
     };
     exports2.writeToString = (rows, options) => exports2.writeToBuffer(rows, options).then((buffer) => buffer.toString());
-    exports2.writeToPath = (path3, rows, options) => {
-      const stream = fs3.createWriteStream(path3, { encoding: "utf8" });
+    exports2.writeToPath = (path4, rows, options) => {
+      const stream = fs4.createWriteStream(path4, { encoding: "utf8" });
       return exports2.write(rows, options).pipe(stream);
     };
   }
@@ -57024,11 +59228,11 @@ var require_lodash8 = __commonJS({
     function baseForOwn(object, iteratee) {
       return object && baseFor(object, iteratee, keys);
     }
-    function baseGet(object, path3) {
-      path3 = isKey(path3, object) ? [path3] : castPath(path3);
-      var index = 0, length = path3.length;
+    function baseGet(object, path4) {
+      path4 = isKey(path4, object) ? [path4] : castPath(path4);
+      var index = 0, length = path4.length;
       while (object != null && index < length) {
-        object = object[toKey(path3[index++])];
+        object = object[toKey(path4[index++])];
       }
       return index && index == length ? object : void 0;
     }
@@ -57150,18 +59354,18 @@ var require_lodash8 = __commonJS({
         return object === source || baseIsMatch(object, source, matchData);
       };
     }
-    function baseMatchesProperty(path3, srcValue) {
-      if (isKey(path3) && isStrictComparable(srcValue)) {
-        return matchesStrictComparable(toKey(path3), srcValue);
+    function baseMatchesProperty(path4, srcValue) {
+      if (isKey(path4) && isStrictComparable(srcValue)) {
+        return matchesStrictComparable(toKey(path4), srcValue);
       }
       return function(object) {
-        var objValue = get(object, path3);
-        return objValue === void 0 && objValue === srcValue ? hasIn(object, path3) : baseIsEqual(srcValue, objValue, void 0, UNORDERED_COMPARE_FLAG | PARTIAL_COMPARE_FLAG);
+        var objValue = get(object, path4);
+        return objValue === void 0 && objValue === srcValue ? hasIn(object, path4) : baseIsEqual(srcValue, objValue, void 0, UNORDERED_COMPARE_FLAG | PARTIAL_COMPARE_FLAG);
       };
     }
-    function basePropertyDeep(path3) {
+    function basePropertyDeep(path4) {
       return function(object) {
-        return baseGet(object, path3);
+        return baseGet(object, path4);
       };
     }
     function baseToString(value) {
@@ -57379,11 +59583,11 @@ var require_lodash8 = __commonJS({
         return result;
       };
     }
-    function hasPath(object, path3, hasFunc) {
-      path3 = isKey(path3, object) ? [path3] : castPath(path3);
-      var result, index = -1, length = path3.length;
+    function hasPath(object, path4, hasFunc) {
+      path4 = isKey(path4, object) ? [path4] : castPath(path4);
+      var result, index = -1, length = path4.length;
       while (++index < length) {
-        var key = toKey(path3[index]);
+        var key = toKey(path4[index]);
         if (!(result = object != null && hasFunc(object, key))) {
           break;
         }
@@ -57520,12 +59724,12 @@ var require_lodash8 = __commonJS({
     function toString(value) {
       return value == null ? "" : baseToString(value);
     }
-    function get(object, path3, defaultValue) {
-      var result = object == null ? void 0 : baseGet(object, path3);
+    function get(object, path4, defaultValue) {
+      var result = object == null ? void 0 : baseGet(object, path4);
       return result === void 0 ? defaultValue : result;
     }
-    function hasIn(object, path3) {
-      return object != null && hasPath(object, path3, baseHasIn);
+    function hasIn(object, path4) {
+      return object != null && hasPath(object, path4, baseHasIn);
     }
     function keys(object) {
       return isArrayLike(object) ? arrayLikeKeys(object) : baseKeys(object);
@@ -57533,8 +59737,8 @@ var require_lodash8 = __commonJS({
     function identity(value) {
       return value;
     }
-    function property(path3) {
-      return isKey(path3) ? baseProperty(toKey(path3)) : basePropertyDeep(path3);
+    function property(path4) {
+      return isKey(path4) ? baseProperty(toKey(path4)) : basePropertyDeep(path4);
     }
     module2.exports = groupBy;
   }
@@ -58406,7 +60610,7 @@ var require_src3 = __commonJS({
     };
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.parseString = exports2.parseFile = exports2.parseStream = exports2.parse = exports2.ParserOptions = exports2.CsvParserStream = void 0;
-    var fs3 = __importStar(require("fs"));
+    var fs4 = __importStar(require("fs"));
     var stream_1 = require("stream");
     var ParserOptions_1 = require_ParserOptions();
     var CsvParserStream_1 = require_CsvParserStream();
@@ -58421,7 +60625,7 @@ var require_src3 = __commonJS({
     } });
     exports2.parse = (args) => new CsvParserStream_1.CsvParserStream(new ParserOptions_1.ParserOptions(args));
     exports2.parseStream = (stream, options) => stream.pipe(new CsvParserStream_1.CsvParserStream(new ParserOptions_1.ParserOptions(options)));
-    exports2.parseFile = (location, options = {}) => fs3.createReadStream(location).pipe(new CsvParserStream_1.CsvParserStream(new ParserOptions_1.ParserOptions(options)));
+    exports2.parseFile = (location, options = {}) => fs4.createReadStream(location).pipe(new CsvParserStream_1.CsvParserStream(new ParserOptions_1.ParserOptions(options)));
     exports2.parseString = (string, options) => {
       const rs = new stream_1.Readable();
       rs.push(string);
@@ -58971,7 +61175,7 @@ var require_dayjs_min = __commonJS({
 // node_modules/exceljs/lib/csv/csv.js
 var require_csv = __commonJS({
   "node_modules/exceljs/lib/csv/csv.js"(exports2, module2) {
-    var fs3 = require("fs");
+    var fs4 = require("fs");
     var fastCsv = require_src4();
     var customParseFormat = require_customParseFormat();
     var utc = require_utc();
@@ -59001,7 +61205,7 @@ var require_csv = __commonJS({
         if (!await exists(filename)) {
           throw new Error(`File not found: ${filename}`);
         }
-        const stream = fs3.createReadStream(filename);
+        const stream = fs4.createReadStream(filename);
         const worksheet = await this.read(stream, options);
         stream.close();
         return worksheet;
@@ -59117,7 +61321,7 @@ var require_csv = __commonJS({
         const streamOptions = {
           encoding: options.encoding || "utf8"
         };
-        const stream = fs3.createWriteStream(filename, streamOptions);
+        const stream = fs4.createWriteStream(filename, streamOptions);
         return this.write(stream, options);
       }
       async writeBuffer(options) {
@@ -59809,8 +62013,8 @@ var require_minimatch = __commonJS({
       return new Minimatch(pattern, options).match(p);
     };
     module2.exports = minimatch;
-    var path3 = require_path();
-    minimatch.sep = path3.sep;
+    var path4 = require_path();
+    minimatch.sep = path4.sep;
     var GLOBSTAR = Symbol("globstar **");
     minimatch.GLOBSTAR = GLOBSTAR;
     var expand = require_brace_expansion();
@@ -60416,8 +62620,8 @@ var require_minimatch = __commonJS({
         if (this.empty) return f === "";
         if (f === "/" && partial) return true;
         const options = this.options;
-        if (path3.sep !== "/") {
-          f = f.split(path3.sep).join("/");
+        if (path4.sep !== "/") {
+          f = f.split(path4.sep).join("/");
         }
         f = f.split(slashSplit);
         this.debug(this.pattern, "split", f);
@@ -60455,13 +62659,13 @@ var require_minimatch = __commonJS({
 var require_readdir_glob = __commonJS({
   "node_modules/readdir-glob/index.js"(exports2, module2) {
     module2.exports = readdirGlob;
-    var fs3 = require("fs");
+    var fs4 = require("fs");
     var { EventEmitter } = require("events");
     var { Minimatch } = require_minimatch();
     var { resolve } = require("path");
     function readdir(dir, strict) {
       return new Promise((resolve2, reject) => {
-        fs3.readdir(dir, { withFileTypes: true }, (err, files) => {
+        fs4.readdir(dir, { withFileTypes: true }, (err, files) => {
           if (err) {
             switch (err.code) {
               case "ENOTDIR":
@@ -60494,7 +62698,7 @@ var require_readdir_glob = __commonJS({
     }
     function stat(file, followSymlinks) {
       return new Promise((resolve2, reject) => {
-        const statFunc = followSymlinks ? fs3.stat : fs3.lstat;
+        const statFunc = followSymlinks ? fs4.stat : fs4.lstat;
         statFunc(file, (err, stats) => {
           if (err) {
             switch (err.code) {
@@ -60515,8 +62719,8 @@ var require_readdir_glob = __commonJS({
         });
       });
     }
-    async function* exploreWalkAsync(dir, path3, followSymlinks, useStat, shouldSkip, strict) {
-      let files = await readdir(path3 + dir, strict);
+    async function* exploreWalkAsync(dir, path4, followSymlinks, useStat, shouldSkip, strict) {
+      let files = await readdir(path4 + dir, strict);
       for (const file of files) {
         let name = file.name;
         if (name === void 0) {
@@ -60525,7 +62729,7 @@ var require_readdir_glob = __commonJS({
         }
         const filename = dir + "/" + name;
         const relative = filename.slice(1);
-        const absolute = path3 + "/" + relative;
+        const absolute = path4 + "/" + relative;
         let stats = null;
         if (useStat || followSymlinks) {
           stats = await stat(absolute, followSymlinks);
@@ -60539,15 +62743,15 @@ var require_readdir_glob = __commonJS({
         if (stats.isDirectory()) {
           if (!shouldSkip(relative)) {
             yield { relative, absolute, stats };
-            yield* exploreWalkAsync(filename, path3, followSymlinks, useStat, shouldSkip, false);
+            yield* exploreWalkAsync(filename, path4, followSymlinks, useStat, shouldSkip, false);
           }
         } else {
           yield { relative, absolute, stats };
         }
       }
     }
-    async function* explore(path3, followSymlinks, useStat, shouldSkip) {
-      yield* exploreWalkAsync("", path3, followSymlinks, useStat, shouldSkip, true);
+    async function* explore(path4, followSymlinks, useStat, shouldSkip) {
+      yield* exploreWalkAsync("", path4, followSymlinks, useStat, shouldSkip, true);
     }
     function readOptions(options) {
       return {
@@ -62559,54 +64763,54 @@ var require_polyfills = __commonJS({
     }
     var chdir;
     module2.exports = patch;
-    function patch(fs3) {
+    function patch(fs4) {
       if (constants.hasOwnProperty("O_SYMLINK") && process.version.match(/^v0\.6\.[0-2]|^v0\.5\./)) {
-        patchLchmod(fs3);
+        patchLchmod(fs4);
       }
-      if (!fs3.lutimes) {
-        patchLutimes(fs3);
+      if (!fs4.lutimes) {
+        patchLutimes(fs4);
       }
-      fs3.chown = chownFix(fs3.chown);
-      fs3.fchown = chownFix(fs3.fchown);
-      fs3.lchown = chownFix(fs3.lchown);
-      fs3.chmod = chmodFix(fs3.chmod);
-      fs3.fchmod = chmodFix(fs3.fchmod);
-      fs3.lchmod = chmodFix(fs3.lchmod);
-      fs3.chownSync = chownFixSync(fs3.chownSync);
-      fs3.fchownSync = chownFixSync(fs3.fchownSync);
-      fs3.lchownSync = chownFixSync(fs3.lchownSync);
-      fs3.chmodSync = chmodFixSync(fs3.chmodSync);
-      fs3.fchmodSync = chmodFixSync(fs3.fchmodSync);
-      fs3.lchmodSync = chmodFixSync(fs3.lchmodSync);
-      fs3.stat = statFix(fs3.stat);
-      fs3.fstat = statFix(fs3.fstat);
-      fs3.lstat = statFix(fs3.lstat);
-      fs3.statSync = statFixSync(fs3.statSync);
-      fs3.fstatSync = statFixSync(fs3.fstatSync);
-      fs3.lstatSync = statFixSync(fs3.lstatSync);
-      if (fs3.chmod && !fs3.lchmod) {
-        fs3.lchmod = function(path3, mode, cb) {
+      fs4.chown = chownFix(fs4.chown);
+      fs4.fchown = chownFix(fs4.fchown);
+      fs4.lchown = chownFix(fs4.lchown);
+      fs4.chmod = chmodFix(fs4.chmod);
+      fs4.fchmod = chmodFix(fs4.fchmod);
+      fs4.lchmod = chmodFix(fs4.lchmod);
+      fs4.chownSync = chownFixSync(fs4.chownSync);
+      fs4.fchownSync = chownFixSync(fs4.fchownSync);
+      fs4.lchownSync = chownFixSync(fs4.lchownSync);
+      fs4.chmodSync = chmodFixSync(fs4.chmodSync);
+      fs4.fchmodSync = chmodFixSync(fs4.fchmodSync);
+      fs4.lchmodSync = chmodFixSync(fs4.lchmodSync);
+      fs4.stat = statFix(fs4.stat);
+      fs4.fstat = statFix(fs4.fstat);
+      fs4.lstat = statFix(fs4.lstat);
+      fs4.statSync = statFixSync(fs4.statSync);
+      fs4.fstatSync = statFixSync(fs4.fstatSync);
+      fs4.lstatSync = statFixSync(fs4.lstatSync);
+      if (fs4.chmod && !fs4.lchmod) {
+        fs4.lchmod = function(path4, mode, cb) {
           if (cb) process.nextTick(cb);
         };
-        fs3.lchmodSync = function() {
+        fs4.lchmodSync = function() {
         };
       }
-      if (fs3.chown && !fs3.lchown) {
-        fs3.lchown = function(path3, uid, gid, cb) {
+      if (fs4.chown && !fs4.lchown) {
+        fs4.lchown = function(path4, uid, gid, cb) {
           if (cb) process.nextTick(cb);
         };
-        fs3.lchownSync = function() {
+        fs4.lchownSync = function() {
         };
       }
       if (platform === "win32") {
-        fs3.rename = typeof fs3.rename !== "function" ? fs3.rename : (function(fs$rename) {
+        fs4.rename = typeof fs4.rename !== "function" ? fs4.rename : (function(fs$rename) {
           function rename(from, to, cb) {
             var start = Date.now();
             var backoff = 0;
             fs$rename(from, to, function CB(er) {
               if (er && (er.code === "EACCES" || er.code === "EPERM" || er.code === "EBUSY") && Date.now() - start < 6e4) {
                 setTimeout(function() {
-                  fs3.stat(to, function(stater, st) {
+                  fs4.stat(to, function(stater, st) {
                     if (stater && stater.code === "ENOENT")
                       fs$rename(from, to, CB);
                     else
@@ -62622,9 +64826,9 @@ var require_polyfills = __commonJS({
           }
           if (Object.setPrototypeOf) Object.setPrototypeOf(rename, fs$rename);
           return rename;
-        })(fs3.rename);
+        })(fs4.rename);
       }
-      fs3.read = typeof fs3.read !== "function" ? fs3.read : (function(fs$read) {
+      fs4.read = typeof fs4.read !== "function" ? fs4.read : (function(fs$read) {
         function read(fd, buffer, offset, length, position, callback_) {
           var callback;
           if (callback_ && typeof callback_ === "function") {
@@ -62632,22 +64836,22 @@ var require_polyfills = __commonJS({
             callback = function(er, _2, __) {
               if (er && er.code === "EAGAIN" && eagCounter < 10) {
                 eagCounter++;
-                return fs$read.call(fs3, fd, buffer, offset, length, position, callback);
+                return fs$read.call(fs4, fd, buffer, offset, length, position, callback);
               }
               callback_.apply(this, arguments);
             };
           }
-          return fs$read.call(fs3, fd, buffer, offset, length, position, callback);
+          return fs$read.call(fs4, fd, buffer, offset, length, position, callback);
         }
         if (Object.setPrototypeOf) Object.setPrototypeOf(read, fs$read);
         return read;
-      })(fs3.read);
-      fs3.readSync = typeof fs3.readSync !== "function" ? fs3.readSync : /* @__PURE__ */ (function(fs$readSync) {
+      })(fs4.read);
+      fs4.readSync = typeof fs4.readSync !== "function" ? fs4.readSync : /* @__PURE__ */ (function(fs$readSync) {
         return function(fd, buffer, offset, length, position) {
           var eagCounter = 0;
           while (true) {
             try {
-              return fs$readSync.call(fs3, fd, buffer, offset, length, position);
+              return fs$readSync.call(fs4, fd, buffer, offset, length, position);
             } catch (er) {
               if (er.code === "EAGAIN" && eagCounter < 10) {
                 eagCounter++;
@@ -62657,11 +64861,11 @@ var require_polyfills = __commonJS({
             }
           }
         };
-      })(fs3.readSync);
-      function patchLchmod(fs4) {
-        fs4.lchmod = function(path3, mode, callback) {
-          fs4.open(
-            path3,
+      })(fs4.readSync);
+      function patchLchmod(fs5) {
+        fs5.lchmod = function(path4, mode, callback) {
+          fs5.open(
+            path4,
             constants.O_WRONLY | constants.O_SYMLINK,
             mode,
             function(err, fd) {
@@ -62669,80 +64873,80 @@ var require_polyfills = __commonJS({
                 if (callback) callback(err);
                 return;
               }
-              fs4.fchmod(fd, mode, function(err2) {
-                fs4.close(fd, function(err22) {
+              fs5.fchmod(fd, mode, function(err2) {
+                fs5.close(fd, function(err22) {
                   if (callback) callback(err2 || err22);
                 });
               });
             }
           );
         };
-        fs4.lchmodSync = function(path3, mode) {
-          var fd = fs4.openSync(path3, constants.O_WRONLY | constants.O_SYMLINK, mode);
+        fs5.lchmodSync = function(path4, mode) {
+          var fd = fs5.openSync(path4, constants.O_WRONLY | constants.O_SYMLINK, mode);
           var threw = true;
           var ret2;
           try {
-            ret2 = fs4.fchmodSync(fd, mode);
+            ret2 = fs5.fchmodSync(fd, mode);
             threw = false;
           } finally {
             if (threw) {
               try {
-                fs4.closeSync(fd);
+                fs5.closeSync(fd);
               } catch (er) {
               }
             } else {
-              fs4.closeSync(fd);
+              fs5.closeSync(fd);
             }
           }
           return ret2;
         };
       }
-      function patchLutimes(fs4) {
-        if (constants.hasOwnProperty("O_SYMLINK") && fs4.futimes) {
-          fs4.lutimes = function(path3, at, mt, cb) {
-            fs4.open(path3, constants.O_SYMLINK, function(er, fd) {
+      function patchLutimes(fs5) {
+        if (constants.hasOwnProperty("O_SYMLINK") && fs5.futimes) {
+          fs5.lutimes = function(path4, at, mt, cb) {
+            fs5.open(path4, constants.O_SYMLINK, function(er, fd) {
               if (er) {
                 if (cb) cb(er);
                 return;
               }
-              fs4.futimes(fd, at, mt, function(er2) {
-                fs4.close(fd, function(er22) {
+              fs5.futimes(fd, at, mt, function(er2) {
+                fs5.close(fd, function(er22) {
                   if (cb) cb(er2 || er22);
                 });
               });
             });
           };
-          fs4.lutimesSync = function(path3, at, mt) {
-            var fd = fs4.openSync(path3, constants.O_SYMLINK);
+          fs5.lutimesSync = function(path4, at, mt) {
+            var fd = fs5.openSync(path4, constants.O_SYMLINK);
             var ret2;
             var threw = true;
             try {
-              ret2 = fs4.futimesSync(fd, at, mt);
+              ret2 = fs5.futimesSync(fd, at, mt);
               threw = false;
             } finally {
               if (threw) {
                 try {
-                  fs4.closeSync(fd);
+                  fs5.closeSync(fd);
                 } catch (er) {
                 }
               } else {
-                fs4.closeSync(fd);
+                fs5.closeSync(fd);
               }
             }
             return ret2;
           };
-        } else if (fs4.futimes) {
-          fs4.lutimes = function(_a, _b, _c, cb) {
+        } else if (fs5.futimes) {
+          fs5.lutimes = function(_a, _b, _c, cb) {
             if (cb) process.nextTick(cb);
           };
-          fs4.lutimesSync = function() {
+          fs5.lutimesSync = function() {
           };
         }
       }
       function chmodFix(orig) {
         if (!orig) return orig;
         return function(target, mode, cb) {
-          return orig.call(fs3, target, mode, function(er) {
+          return orig.call(fs4, target, mode, function(er) {
             if (chownErOk(er)) er = null;
             if (cb) cb.apply(this, arguments);
           });
@@ -62752,7 +64956,7 @@ var require_polyfills = __commonJS({
         if (!orig) return orig;
         return function(target, mode) {
           try {
-            return orig.call(fs3, target, mode);
+            return orig.call(fs4, target, mode);
           } catch (er) {
             if (!chownErOk(er)) throw er;
           }
@@ -62761,7 +64965,7 @@ var require_polyfills = __commonJS({
       function chownFix(orig) {
         if (!orig) return orig;
         return function(target, uid, gid, cb) {
-          return orig.call(fs3, target, uid, gid, function(er) {
+          return orig.call(fs4, target, uid, gid, function(er) {
             if (chownErOk(er)) er = null;
             if (cb) cb.apply(this, arguments);
           });
@@ -62771,7 +64975,7 @@ var require_polyfills = __commonJS({
         if (!orig) return orig;
         return function(target, uid, gid) {
           try {
-            return orig.call(fs3, target, uid, gid);
+            return orig.call(fs4, target, uid, gid);
           } catch (er) {
             if (!chownErOk(er)) throw er;
           }
@@ -62791,13 +64995,13 @@ var require_polyfills = __commonJS({
             }
             if (cb) cb.apply(this, arguments);
           }
-          return options ? orig.call(fs3, target, options, callback) : orig.call(fs3, target, callback);
+          return options ? orig.call(fs4, target, options, callback) : orig.call(fs4, target, callback);
         };
       }
       function statFixSync(orig) {
         if (!orig) return orig;
         return function(target, options) {
-          var stats = options ? orig.call(fs3, target, options) : orig.call(fs3, target);
+          var stats = options ? orig.call(fs4, target, options) : orig.call(fs4, target);
           if (stats) {
             if (stats.uid < 0) stats.uid += 4294967296;
             if (stats.gid < 0) stats.gid += 4294967296;
@@ -62826,16 +65030,16 @@ var require_legacy_streams = __commonJS({
   "node_modules/graceful-fs/legacy-streams.js"(exports2, module2) {
     var Stream = require("stream").Stream;
     module2.exports = legacy;
-    function legacy(fs3) {
+    function legacy(fs4) {
       return {
         ReadStream,
         WriteStream
       };
-      function ReadStream(path3, options) {
-        if (!(this instanceof ReadStream)) return new ReadStream(path3, options);
+      function ReadStream(path4, options) {
+        if (!(this instanceof ReadStream)) return new ReadStream(path4, options);
         Stream.call(this);
         var self2 = this;
-        this.path = path3;
+        this.path = path4;
         this.fd = null;
         this.readable = true;
         this.paused = false;
@@ -62869,7 +65073,7 @@ var require_legacy_streams = __commonJS({
           });
           return;
         }
-        fs3.open(this.path, this.flags, this.mode, function(err, fd) {
+        fs4.open(this.path, this.flags, this.mode, function(err, fd) {
           if (err) {
             self2.emit("error", err);
             self2.readable = false;
@@ -62880,10 +65084,10 @@ var require_legacy_streams = __commonJS({
           self2._read();
         });
       }
-      function WriteStream(path3, options) {
-        if (!(this instanceof WriteStream)) return new WriteStream(path3, options);
+      function WriteStream(path4, options) {
+        if (!(this instanceof WriteStream)) return new WriteStream(path4, options);
         Stream.call(this);
-        this.path = path3;
+        this.path = path4;
         this.fd = null;
         this.writable = true;
         this.flags = "w";
@@ -62908,7 +65112,7 @@ var require_legacy_streams = __commonJS({
         this.busy = false;
         this._queue = [];
         if (this.fd === null) {
-          this._open = fs3.open;
+          this._open = fs4.open;
           this._queue.push([this._open, this.path, this.flags, this.mode, void 0]);
           this.flush();
         }
@@ -62943,7 +65147,7 @@ var require_clone = __commonJS({
 // node_modules/graceful-fs/graceful-fs.js
 var require_graceful_fs = __commonJS({
   "node_modules/graceful-fs/graceful-fs.js"(exports2, module2) {
-    var fs3 = require("fs");
+    var fs4 = require("fs");
     var polyfills = require_polyfills();
     var legacy = require_legacy_streams();
     var clone = require_clone();
@@ -62975,12 +65179,12 @@ var require_graceful_fs = __commonJS({
         m = "GFS4: " + m.split(/\n/).join("\nGFS4: ");
         console.error(m);
       };
-    if (!fs3[gracefulQueue]) {
+    if (!fs4[gracefulQueue]) {
       queue = global[gracefulQueue] || [];
-      publishQueue(fs3, queue);
-      fs3.close = (function(fs$close) {
+      publishQueue(fs4, queue);
+      fs4.close = (function(fs$close) {
         function close(fd, cb) {
-          return fs$close.call(fs3, fd, function(err) {
+          return fs$close.call(fs4, fd, function(err) {
             if (!err) {
               resetQueue();
             }
@@ -62992,48 +65196,48 @@ var require_graceful_fs = __commonJS({
           value: fs$close
         });
         return close;
-      })(fs3.close);
-      fs3.closeSync = (function(fs$closeSync) {
+      })(fs4.close);
+      fs4.closeSync = (function(fs$closeSync) {
         function closeSync(fd) {
-          fs$closeSync.apply(fs3, arguments);
+          fs$closeSync.apply(fs4, arguments);
           resetQueue();
         }
         Object.defineProperty(closeSync, previousSymbol, {
           value: fs$closeSync
         });
         return closeSync;
-      })(fs3.closeSync);
+      })(fs4.closeSync);
       if (/\bgfs4\b/i.test(process.env.NODE_DEBUG || "")) {
         process.on("exit", function() {
-          debug(fs3[gracefulQueue]);
-          require("assert").equal(fs3[gracefulQueue].length, 0);
+          debug(fs4[gracefulQueue]);
+          require("assert").equal(fs4[gracefulQueue].length, 0);
         });
       }
     }
     var queue;
     if (!global[gracefulQueue]) {
-      publishQueue(global, fs3[gracefulQueue]);
+      publishQueue(global, fs4[gracefulQueue]);
     }
-    module2.exports = patch(clone(fs3));
-    if (process.env.TEST_GRACEFUL_FS_GLOBAL_PATCH && !fs3.__patched) {
-      module2.exports = patch(fs3);
-      fs3.__patched = true;
+    module2.exports = patch(clone(fs4));
+    if (process.env.TEST_GRACEFUL_FS_GLOBAL_PATCH && !fs4.__patched) {
+      module2.exports = patch(fs4);
+      fs4.__patched = true;
     }
-    function patch(fs4) {
-      polyfills(fs4);
-      fs4.gracefulify = patch;
-      fs4.createReadStream = createReadStream;
-      fs4.createWriteStream = createWriteStream;
-      var fs$readFile = fs4.readFile;
-      fs4.readFile = readFile;
-      function readFile(path3, options, cb) {
+    function patch(fs5) {
+      polyfills(fs5);
+      fs5.gracefulify = patch;
+      fs5.createReadStream = createReadStream;
+      fs5.createWriteStream = createWriteStream;
+      var fs$readFile = fs5.readFile;
+      fs5.readFile = readFile;
+      function readFile(path4, options, cb) {
         if (typeof options === "function")
           cb = options, options = null;
-        return go$readFile(path3, options, cb);
-        function go$readFile(path4, options2, cb2, startTime) {
-          return fs$readFile(path4, options2, function(err) {
+        return go$readFile(path4, options, cb);
+        function go$readFile(path5, options2, cb2, startTime) {
+          return fs$readFile(path5, options2, function(err) {
             if (err && (err.code === "EMFILE" || err.code === "ENFILE"))
-              enqueue([go$readFile, [path4, options2, cb2], err, startTime || Date.now(), Date.now()]);
+              enqueue([go$readFile, [path5, options2, cb2], err, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -63041,16 +65245,16 @@ var require_graceful_fs = __commonJS({
           });
         }
       }
-      var fs$writeFile = fs4.writeFile;
-      fs4.writeFile = writeFile;
-      function writeFile(path3, data, options, cb) {
+      var fs$writeFile = fs5.writeFile;
+      fs5.writeFile = writeFile;
+      function writeFile(path4, data, options, cb) {
         if (typeof options === "function")
           cb = options, options = null;
-        return go$writeFile(path3, data, options, cb);
-        function go$writeFile(path4, data2, options2, cb2, startTime) {
-          return fs$writeFile(path4, data2, options2, function(err) {
+        return go$writeFile(path4, data, options, cb);
+        function go$writeFile(path5, data2, options2, cb2, startTime) {
+          return fs$writeFile(path5, data2, options2, function(err) {
             if (err && (err.code === "EMFILE" || err.code === "ENFILE"))
-              enqueue([go$writeFile, [path4, data2, options2, cb2], err, startTime || Date.now(), Date.now()]);
+              enqueue([go$writeFile, [path5, data2, options2, cb2], err, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -63058,17 +65262,17 @@ var require_graceful_fs = __commonJS({
           });
         }
       }
-      var fs$appendFile = fs4.appendFile;
+      var fs$appendFile = fs5.appendFile;
       if (fs$appendFile)
-        fs4.appendFile = appendFile;
-      function appendFile(path3, data, options, cb) {
+        fs5.appendFile = appendFile;
+      function appendFile(path4, data, options, cb) {
         if (typeof options === "function")
           cb = options, options = null;
-        return go$appendFile(path3, data, options, cb);
-        function go$appendFile(path4, data2, options2, cb2, startTime) {
-          return fs$appendFile(path4, data2, options2, function(err) {
+        return go$appendFile(path4, data, options, cb);
+        function go$appendFile(path5, data2, options2, cb2, startTime) {
+          return fs$appendFile(path5, data2, options2, function(err) {
             if (err && (err.code === "EMFILE" || err.code === "ENFILE"))
-              enqueue([go$appendFile, [path4, data2, options2, cb2], err, startTime || Date.now(), Date.now()]);
+              enqueue([go$appendFile, [path5, data2, options2, cb2], err, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -63076,9 +65280,9 @@ var require_graceful_fs = __commonJS({
           });
         }
       }
-      var fs$copyFile = fs4.copyFile;
+      var fs$copyFile = fs5.copyFile;
       if (fs$copyFile)
-        fs4.copyFile = copyFile;
+        fs5.copyFile = copyFile;
       function copyFile(src, dest, flags, cb) {
         if (typeof flags === "function") {
           cb = flags;
@@ -63096,34 +65300,34 @@ var require_graceful_fs = __commonJS({
           });
         }
       }
-      var fs$readdir = fs4.readdir;
-      fs4.readdir = readdir;
+      var fs$readdir = fs5.readdir;
+      fs5.readdir = readdir;
       var noReaddirOptionVersions = /^v[0-5]\./;
-      function readdir(path3, options, cb) {
+      function readdir(path4, options, cb) {
         if (typeof options === "function")
           cb = options, options = null;
-        var go$readdir = noReaddirOptionVersions.test(process.version) ? function go$readdir2(path4, options2, cb2, startTime) {
-          return fs$readdir(path4, fs$readdirCallback(
-            path4,
+        var go$readdir = noReaddirOptionVersions.test(process.version) ? function go$readdir2(path5, options2, cb2, startTime) {
+          return fs$readdir(path5, fs$readdirCallback(
+            path5,
             options2,
             cb2,
             startTime
           ));
-        } : function go$readdir2(path4, options2, cb2, startTime) {
-          return fs$readdir(path4, options2, fs$readdirCallback(
-            path4,
+        } : function go$readdir2(path5, options2, cb2, startTime) {
+          return fs$readdir(path5, options2, fs$readdirCallback(
+            path5,
             options2,
             cb2,
             startTime
           ));
         };
-        return go$readdir(path3, options, cb);
-        function fs$readdirCallback(path4, options2, cb2, startTime) {
+        return go$readdir(path4, options, cb);
+        function fs$readdirCallback(path5, options2, cb2, startTime) {
           return function(err, files) {
             if (err && (err.code === "EMFILE" || err.code === "ENFILE"))
               enqueue([
                 go$readdir,
-                [path4, options2, cb2],
+                [path5, options2, cb2],
                 err,
                 startTime || Date.now(),
                 Date.now()
@@ -63138,21 +65342,21 @@ var require_graceful_fs = __commonJS({
         }
       }
       if (process.version.substr(0, 4) === "v0.8") {
-        var legStreams = legacy(fs4);
+        var legStreams = legacy(fs5);
         ReadStream = legStreams.ReadStream;
         WriteStream = legStreams.WriteStream;
       }
-      var fs$ReadStream = fs4.ReadStream;
+      var fs$ReadStream = fs5.ReadStream;
       if (fs$ReadStream) {
         ReadStream.prototype = Object.create(fs$ReadStream.prototype);
         ReadStream.prototype.open = ReadStream$open;
       }
-      var fs$WriteStream = fs4.WriteStream;
+      var fs$WriteStream = fs5.WriteStream;
       if (fs$WriteStream) {
         WriteStream.prototype = Object.create(fs$WriteStream.prototype);
         WriteStream.prototype.open = WriteStream$open;
       }
-      Object.defineProperty(fs4, "ReadStream", {
+      Object.defineProperty(fs5, "ReadStream", {
         get: function() {
           return ReadStream;
         },
@@ -63162,7 +65366,7 @@ var require_graceful_fs = __commonJS({
         enumerable: true,
         configurable: true
       });
-      Object.defineProperty(fs4, "WriteStream", {
+      Object.defineProperty(fs5, "WriteStream", {
         get: function() {
           return WriteStream;
         },
@@ -63173,7 +65377,7 @@ var require_graceful_fs = __commonJS({
         configurable: true
       });
       var FileReadStream = ReadStream;
-      Object.defineProperty(fs4, "FileReadStream", {
+      Object.defineProperty(fs5, "FileReadStream", {
         get: function() {
           return FileReadStream;
         },
@@ -63184,7 +65388,7 @@ var require_graceful_fs = __commonJS({
         configurable: true
       });
       var FileWriteStream = WriteStream;
-      Object.defineProperty(fs4, "FileWriteStream", {
+      Object.defineProperty(fs5, "FileWriteStream", {
         get: function() {
           return FileWriteStream;
         },
@@ -63194,7 +65398,7 @@ var require_graceful_fs = __commonJS({
         enumerable: true,
         configurable: true
       });
-      function ReadStream(path3, options) {
+      function ReadStream(path4, options) {
         if (this instanceof ReadStream)
           return fs$ReadStream.apply(this, arguments), this;
         else
@@ -63214,7 +65418,7 @@ var require_graceful_fs = __commonJS({
           }
         });
       }
-      function WriteStream(path3, options) {
+      function WriteStream(path4, options) {
         if (this instanceof WriteStream)
           return fs$WriteStream.apply(this, arguments), this;
         else
@@ -63232,22 +65436,22 @@ var require_graceful_fs = __commonJS({
           }
         });
       }
-      function createReadStream(path3, options) {
-        return new fs4.ReadStream(path3, options);
+      function createReadStream(path4, options) {
+        return new fs5.ReadStream(path4, options);
       }
-      function createWriteStream(path3, options) {
-        return new fs4.WriteStream(path3, options);
+      function createWriteStream(path4, options) {
+        return new fs5.WriteStream(path4, options);
       }
-      var fs$open = fs4.open;
-      fs4.open = open;
-      function open(path3, flags, mode, cb) {
+      var fs$open = fs5.open;
+      fs5.open = open;
+      function open(path4, flags, mode, cb) {
         if (typeof mode === "function")
           cb = mode, mode = null;
-        return go$open(path3, flags, mode, cb);
-        function go$open(path4, flags2, mode2, cb2, startTime) {
-          return fs$open(path4, flags2, mode2, function(err, fd) {
+        return go$open(path4, flags, mode, cb);
+        function go$open(path5, flags2, mode2, cb2, startTime) {
+          return fs$open(path5, flags2, mode2, function(err, fd) {
             if (err && (err.code === "EMFILE" || err.code === "ENFILE"))
-              enqueue([go$open, [path4, flags2, mode2, cb2], err, startTime || Date.now(), Date.now()]);
+              enqueue([go$open, [path5, flags2, mode2, cb2], err, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -63255,20 +65459,20 @@ var require_graceful_fs = __commonJS({
           });
         }
       }
-      return fs4;
+      return fs5;
     }
     function enqueue(elem) {
       debug("ENQUEUE", elem[0].name, elem[1]);
-      fs3[gracefulQueue].push(elem);
+      fs4[gracefulQueue].push(elem);
       retry();
     }
     var retryTimer;
     function resetQueue() {
       var now = Date.now();
-      for (var i = 0; i < fs3[gracefulQueue].length; ++i) {
-        if (fs3[gracefulQueue][i].length > 2) {
-          fs3[gracefulQueue][i][3] = now;
-          fs3[gracefulQueue][i][4] = now;
+      for (var i = 0; i < fs4[gracefulQueue].length; ++i) {
+        if (fs4[gracefulQueue][i].length > 2) {
+          fs4[gracefulQueue][i][3] = now;
+          fs4[gracefulQueue][i][4] = now;
         }
       }
       retry();
@@ -63276,9 +65480,9 @@ var require_graceful_fs = __commonJS({
     function retry() {
       clearTimeout(retryTimer);
       retryTimer = void 0;
-      if (fs3[gracefulQueue].length === 0)
+      if (fs4[gracefulQueue].length === 0)
         return;
-      var elem = fs3[gracefulQueue].shift();
+      var elem = fs4[gracefulQueue].shift();
       var fn = elem[0];
       var args = elem[1];
       var err = elem[2];
@@ -63300,7 +65504,7 @@ var require_graceful_fs = __commonJS({
           debug("RETRY", fn.name, args);
           fn.apply(null, args.concat([startTime]));
         } else {
-          fs3[gracefulQueue].push(elem);
+          fs4[gracefulQueue].push(elem);
         }
       }
       if (retryTimer === void 0) {
@@ -63526,7 +65730,7 @@ var require_stream_writable3 = __commonJS({
   "node_modules/lazystream/node_modules/readable-stream/lib/_stream_writable.js"(exports2, module2) {
     "use strict";
     var pna = require_process_nextick_args();
-    module2.exports = Writable;
+    module2.exports = Writable2;
     function CorkedRequest(state) {
       var _this = this;
       this.next = null;
@@ -63537,7 +65741,7 @@ var require_stream_writable3 = __commonJS({
     }
     var asyncWrite = !process.browser && ["v0.10", "v0.9."].indexOf(process.version.slice(0, 5)) > -1 ? setImmediate : pna.nextTick;
     var Duplex;
-    Writable.WritableState = WritableState;
+    Writable2.WritableState = WritableState;
     var util = Object.create(require_util());
     util.inherits = require_inherits();
     var internalUtil = {
@@ -63554,7 +65758,7 @@ var require_stream_writable3 = __commonJS({
       return Buffer2.isBuffer(obj2) || obj2 instanceof OurUint8Array;
     }
     var destroyImpl = require_destroy4();
-    util.inherits(Writable, Stream);
+    util.inherits(Writable2, Stream);
     function nop() {
     }
     function WritableState(options, stream) {
@@ -63619,10 +65823,10 @@ var require_stream_writable3 = __commonJS({
     var realHasInstance;
     if (typeof Symbol === "function" && Symbol.hasInstance && typeof Function.prototype[Symbol.hasInstance] === "function") {
       realHasInstance = Function.prototype[Symbol.hasInstance];
-      Object.defineProperty(Writable, Symbol.hasInstance, {
+      Object.defineProperty(Writable2, Symbol.hasInstance, {
         value: function(object) {
           if (realHasInstance.call(this, object)) return true;
-          if (this !== Writable) return false;
+          if (this !== Writable2) return false;
           return object && object._writableState instanceof WritableState;
         }
       });
@@ -63631,10 +65835,10 @@ var require_stream_writable3 = __commonJS({
         return object instanceof this;
       };
     }
-    function Writable(options) {
+    function Writable2(options) {
       Duplex = Duplex || require_stream_duplex3();
-      if (!realHasInstance.call(Writable, this) && !(this instanceof Duplex)) {
-        return new Writable(options);
+      if (!realHasInstance.call(Writable2, this) && !(this instanceof Duplex)) {
+        return new Writable2(options);
       }
       this._writableState = new WritableState(options, this);
       this.writable = true;
@@ -63646,7 +65850,7 @@ var require_stream_writable3 = __commonJS({
       }
       Stream.call(this);
     }
-    Writable.prototype.pipe = function() {
+    Writable2.prototype.pipe = function() {
       this.emit("error", new Error("Cannot pipe, not readable"));
     };
     function writeAfterEnd(stream, cb) {
@@ -63669,7 +65873,7 @@ var require_stream_writable3 = __commonJS({
       }
       return valid;
     }
-    Writable.prototype.write = function(chunk, encoding, cb) {
+    Writable2.prototype.write = function(chunk, encoding, cb) {
       var state = this._writableState;
       var ret2 = false;
       var isBuf = !state.objectMode && _isUint8Array(chunk);
@@ -63690,18 +65894,18 @@ var require_stream_writable3 = __commonJS({
       }
       return ret2;
     };
-    Writable.prototype.cork = function() {
+    Writable2.prototype.cork = function() {
       var state = this._writableState;
       state.corked++;
     };
-    Writable.prototype.uncork = function() {
+    Writable2.prototype.uncork = function() {
       var state = this._writableState;
       if (state.corked) {
         state.corked--;
         if (!state.writing && !state.corked && !state.bufferProcessing && state.bufferedRequest) clearBuffer(this, state);
       }
     };
-    Writable.prototype.setDefaultEncoding = function setDefaultEncoding(encoding) {
+    Writable2.prototype.setDefaultEncoding = function setDefaultEncoding(encoding) {
       if (typeof encoding === "string") encoding = encoding.toLowerCase();
       if (!(["hex", "utf8", "utf-8", "ascii", "binary", "base64", "ucs2", "ucs-2", "utf16le", "utf-16le", "raw"].indexOf((encoding + "").toLowerCase()) > -1)) throw new TypeError("Unknown encoding: " + encoding);
       this._writableState.defaultEncoding = encoding;
@@ -63713,7 +65917,7 @@ var require_stream_writable3 = __commonJS({
       }
       return chunk;
     }
-    Object.defineProperty(Writable.prototype, "writableHighWaterMark", {
+    Object.defineProperty(Writable2.prototype, "writableHighWaterMark", {
       // making it explicit this property is not enumerable
       // because otherwise some prototype manipulation in
       // userland will fail
@@ -63859,11 +66063,11 @@ var require_stream_writable3 = __commonJS({
       state.bufferedRequest = entry;
       state.bufferProcessing = false;
     }
-    Writable.prototype._write = function(chunk, encoding, cb) {
+    Writable2.prototype._write = function(chunk, encoding, cb) {
       cb(new Error("_write() is not implemented"));
     };
-    Writable.prototype._writev = null;
-    Writable.prototype.end = function(chunk, encoding, cb) {
+    Writable2.prototype._writev = null;
+    Writable2.prototype.end = function(chunk, encoding, cb) {
       var state = this._writableState;
       if (typeof chunk === "function") {
         cb = chunk;
@@ -63938,7 +66142,7 @@ var require_stream_writable3 = __commonJS({
       }
       state.corkedRequestsFree.next = corkReq;
     }
-    Object.defineProperty(Writable.prototype, "destroyed", {
+    Object.defineProperty(Writable2.prototype, "destroyed", {
       get: function() {
         if (this._writableState === void 0) {
           return false;
@@ -63952,9 +66156,9 @@ var require_stream_writable3 = __commonJS({
         this._writableState.destroyed = value;
       }
     });
-    Writable.prototype.destroy = destroyImpl.destroy;
-    Writable.prototype._undestroy = destroyImpl.undestroy;
-    Writable.prototype._destroy = function(err, cb) {
+    Writable2.prototype.destroy = destroyImpl.destroy;
+    Writable2.prototype._undestroy = destroyImpl.undestroy;
+    Writable2.prototype._destroy = function(err, cb) {
       this.end();
       cb(err);
     };
@@ -63976,14 +66180,14 @@ var require_stream_duplex3 = __commonJS({
     module2.exports = Duplex;
     var util = Object.create(require_util());
     util.inherits = require_inherits();
-    var Readable = require_stream_readable3();
-    var Writable = require_stream_writable3();
-    util.inherits(Duplex, Readable);
+    var Readable2 = require_stream_readable3();
+    var Writable2 = require_stream_writable3();
+    util.inherits(Duplex, Readable2);
     {
-      keys = objectKeys(Writable.prototype);
+      keys = objectKeys(Writable2.prototype);
       for (v = 0; v < keys.length; v++) {
         method = keys[v];
-        if (!Duplex.prototype[method]) Duplex.prototype[method] = Writable.prototype[method];
+        if (!Duplex.prototype[method]) Duplex.prototype[method] = Writable2.prototype[method];
       }
     }
     var keys;
@@ -63991,8 +66195,8 @@ var require_stream_duplex3 = __commonJS({
     var v;
     function Duplex(options) {
       if (!(this instanceof Duplex)) return new Duplex(options);
-      Readable.call(this, options);
-      Writable.call(this, options);
+      Readable2.call(this, options);
+      Writable2.call(this, options);
       if (options && options.readable === false) this.readable = false;
       if (options && options.writable === false) this.writable = false;
       this.allowHalfOpen = true;
@@ -64043,10 +66247,10 @@ var require_stream_readable3 = __commonJS({
   "node_modules/lazystream/node_modules/readable-stream/lib/_stream_readable.js"(exports2, module2) {
     "use strict";
     var pna = require_process_nextick_args();
-    module2.exports = Readable;
+    module2.exports = Readable2;
     var isArray = require_isarray();
     var Duplex;
-    Readable.ReadableState = ReadableState;
+    Readable2.ReadableState = ReadableState;
     var EE = require("events").EventEmitter;
     var EElistenerCount = function(emitter, type) {
       return emitter.listeners(type).length;
@@ -64074,7 +66278,7 @@ var require_stream_readable3 = __commonJS({
     var BufferList = require_BufferList2();
     var destroyImpl = require_destroy4();
     var StringDecoder;
-    util.inherits(Readable, Stream);
+    util.inherits(Readable2, Stream);
     var kProxyEvents = ["error", "close", "destroy", "pause", "resume"];
     function prependListener(emitter, event, fn) {
       if (typeof emitter.prependListener === "function") return emitter.prependListener(event, fn);
@@ -64120,9 +66324,9 @@ var require_stream_readable3 = __commonJS({
         this.encoding = options.encoding;
       }
     }
-    function Readable(options) {
+    function Readable2(options) {
       Duplex = Duplex || require_stream_duplex3();
-      if (!(this instanceof Readable)) return new Readable(options);
+      if (!(this instanceof Readable2)) return new Readable2(options);
       this._readableState = new ReadableState(options, this);
       this.readable = true;
       if (options) {
@@ -64131,7 +66335,7 @@ var require_stream_readable3 = __commonJS({
       }
       Stream.call(this);
     }
-    Object.defineProperty(Readable.prototype, "destroyed", {
+    Object.defineProperty(Readable2.prototype, "destroyed", {
       get: function() {
         if (this._readableState === void 0) {
           return false;
@@ -64145,13 +66349,13 @@ var require_stream_readable3 = __commonJS({
         this._readableState.destroyed = value;
       }
     });
-    Readable.prototype.destroy = destroyImpl.destroy;
-    Readable.prototype._undestroy = destroyImpl.undestroy;
-    Readable.prototype._destroy = function(err, cb) {
+    Readable2.prototype.destroy = destroyImpl.destroy;
+    Readable2.prototype._undestroy = destroyImpl.undestroy;
+    Readable2.prototype._destroy = function(err, cb) {
       this.push(null);
       cb(err);
     };
-    Readable.prototype.push = function(chunk, encoding) {
+    Readable2.prototype.push = function(chunk, encoding) {
       var state = this._readableState;
       var skipChunkCheck;
       if (!state.objectMode) {
@@ -64168,7 +66372,7 @@ var require_stream_readable3 = __commonJS({
       }
       return readableAddChunk(this, chunk, encoding, false, skipChunkCheck);
     };
-    Readable.prototype.unshift = function(chunk) {
+    Readable2.prototype.unshift = function(chunk) {
       return readableAddChunk(this, chunk, null, true, false);
     };
     function readableAddChunk(stream, chunk, encoding, addToFront, skipChunkCheck) {
@@ -64228,10 +66432,10 @@ var require_stream_readable3 = __commonJS({
     function needMoreData(state) {
       return !state.ended && (state.needReadable || state.length < state.highWaterMark || state.length === 0);
     }
-    Readable.prototype.isPaused = function() {
+    Readable2.prototype.isPaused = function() {
       return this._readableState.flowing === false;
     };
-    Readable.prototype.setEncoding = function(enc) {
+    Readable2.prototype.setEncoding = function(enc) {
       if (!StringDecoder) StringDecoder = require_string_decoder().StringDecoder;
       this._readableState.decoder = new StringDecoder(enc);
       this._readableState.encoding = enc;
@@ -64267,7 +66471,7 @@ var require_stream_readable3 = __commonJS({
       }
       return state.length;
     }
-    Readable.prototype.read = function(n) {
+    Readable2.prototype.read = function(n) {
       debug("read", n);
       n = parseInt(n, 10);
       var state = this._readableState;
@@ -64362,10 +66566,10 @@ var require_stream_readable3 = __commonJS({
       }
       state.readingMore = false;
     }
-    Readable.prototype._read = function(n) {
+    Readable2.prototype._read = function(n) {
       this.emit("error", new Error("_read() is not implemented"));
     };
-    Readable.prototype.pipe = function(dest, pipeOpts) {
+    Readable2.prototype.pipe = function(dest, pipeOpts) {
       var src = this;
       var state = this._readableState;
       switch (state.pipesCount) {
@@ -64470,7 +66674,7 @@ var require_stream_readable3 = __commonJS({
         }
       };
     }
-    Readable.prototype.unpipe = function(dest) {
+    Readable2.prototype.unpipe = function(dest) {
       var state = this._readableState;
       var unpipeInfo = { hasUnpiped: false };
       if (state.pipesCount === 0) return this;
@@ -64502,7 +66706,7 @@ var require_stream_readable3 = __commonJS({
       dest.emit("unpipe", this, unpipeInfo);
       return this;
     };
-    Readable.prototype.on = function(ev, fn) {
+    Readable2.prototype.on = function(ev, fn) {
       var res = Stream.prototype.on.call(this, ev, fn);
       if (ev === "data") {
         if (this._readableState.flowing !== false) this.resume();
@@ -64520,12 +66724,12 @@ var require_stream_readable3 = __commonJS({
       }
       return res;
     };
-    Readable.prototype.addListener = Readable.prototype.on;
+    Readable2.prototype.addListener = Readable2.prototype.on;
     function nReadingNextTick(self2) {
       debug("readable nexttick read 0");
       self2.read(0);
     }
-    Readable.prototype.resume = function() {
+    Readable2.prototype.resume = function() {
       var state = this._readableState;
       if (!state.flowing) {
         debug("resume");
@@ -64551,7 +66755,7 @@ var require_stream_readable3 = __commonJS({
       flow(stream);
       if (state.flowing && !state.reading) stream.read(0);
     }
-    Readable.prototype.pause = function() {
+    Readable2.prototype.pause = function() {
       debug("call pause flowing=%j", this._readableState.flowing);
       if (false !== this._readableState.flowing) {
         debug("pause");
@@ -64566,7 +66770,7 @@ var require_stream_readable3 = __commonJS({
       while (state.flowing && stream.read() !== null) {
       }
     }
-    Readable.prototype.wrap = function(stream) {
+    Readable2.prototype.wrap = function(stream) {
       var _this = this;
       var state = this._readableState;
       var paused = false;
@@ -64610,7 +66814,7 @@ var require_stream_readable3 = __commonJS({
       };
       return this;
     };
-    Object.defineProperty(Readable.prototype, "readableHighWaterMark", {
+    Object.defineProperty(Readable2.prototype, "readableHighWaterMark", {
       // making it explicit this property is not enumerable
       // because otherwise some prototype manipulation in
       // userland will fail
@@ -64619,7 +66823,7 @@ var require_stream_readable3 = __commonJS({
         return this._readableState.highWaterMark;
       }
     });
-    Readable._fromList = fromList;
+    Readable2._fromList = fromList;
     function fromList(n, state) {
       if (state.length === 0) return null;
       var ret2;
@@ -64881,11 +67085,11 @@ var require_lazystream = __commonJS({
     var util = require("util");
     var PassThrough = require_passthrough();
     module2.exports = {
-      Readable,
-      Writable
+      Readable: Readable2,
+      Writable: Writable2
     };
-    util.inherits(Readable, PassThrough);
-    util.inherits(Writable, PassThrough);
+    util.inherits(Readable2, PassThrough);
+    util.inherits(Writable2, PassThrough);
     function beforeFirstCall(instance, method, callback) {
       instance[method] = function() {
         delete instance[method];
@@ -64893,9 +67097,9 @@ var require_lazystream = __commonJS({
         return this[method].apply(this, arguments);
       };
     }
-    function Readable(fn, options) {
-      if (!(this instanceof Readable))
-        return new Readable(fn, options);
+    function Readable2(fn, options) {
+      if (!(this instanceof Readable2))
+        return new Readable2(fn, options);
       PassThrough.call(this, options);
       beforeFirstCall(this, "_read", function() {
         var source = fn.call(this, options);
@@ -64905,9 +67109,9 @@ var require_lazystream = __commonJS({
       });
       this.emit("readable");
     }
-    function Writable(fn, options) {
-      if (!(this instanceof Writable))
-        return new Writable(fn, options);
+    function Writable2(fn, options) {
+      if (!(this instanceof Writable2))
+        return new Writable2(fn, options);
       PassThrough.call(this, options);
       beforeFirstCall(this, "_write", function() {
         var destination = fn.call(this, options);
@@ -64923,22 +67127,22 @@ var require_lazystream = __commonJS({
 // node_modules/normalize-path/index.js
 var require_normalize_path = __commonJS({
   "node_modules/normalize-path/index.js"(exports2, module2) {
-    module2.exports = function(path3, stripTrailing) {
-      if (typeof path3 !== "string") {
+    module2.exports = function(path4, stripTrailing) {
+      if (typeof path4 !== "string") {
         throw new TypeError("expected path to be a string");
       }
-      if (path3 === "\\" || path3 === "/") return "/";
-      var len = path3.length;
-      if (len <= 1) return path3;
+      if (path4 === "\\" || path4 === "/") return "/";
+      var len = path4.length;
+      if (len <= 1) return path4;
       var prefix = "";
-      if (len > 4 && path3[3] === "\\") {
-        var ch = path3[2];
-        if ((ch === "?" || ch === ".") && path3.slice(0, 2) === "\\\\") {
-          path3 = path3.slice(2);
+      if (len > 4 && path4[3] === "\\") {
+        var ch = path4[2];
+        if ((ch === "?" || ch === ".") && path4.slice(0, 2) === "\\\\") {
+          path4 = path4.slice(2);
           prefix = "//";
         }
       }
-      var segs = path3.split(/[/\\]+/);
+      var segs = path4.split(/[/\\]+/);
       if (stripTrailing !== false && segs[segs.length - 1] === "") {
         segs.pop();
       }
@@ -65342,7 +67546,7 @@ var require_stream_writable4 = __commonJS({
   "node_modules/archiver-utils/node_modules/readable-stream/lib/_stream_writable.js"(exports2, module2) {
     "use strict";
     var pna = require_process_nextick_args();
-    module2.exports = Writable;
+    module2.exports = Writable2;
     function CorkedRequest(state) {
       var _this = this;
       this.next = null;
@@ -65353,7 +67557,7 @@ var require_stream_writable4 = __commonJS({
     }
     var asyncWrite = !process.browser && ["v0.10", "v0.9."].indexOf(process.version.slice(0, 5)) > -1 ? setImmediate : pna.nextTick;
     var Duplex;
-    Writable.WritableState = WritableState;
+    Writable2.WritableState = WritableState;
     var util = Object.create(require_util());
     util.inherits = require_inherits();
     var internalUtil = {
@@ -65370,7 +67574,7 @@ var require_stream_writable4 = __commonJS({
       return Buffer2.isBuffer(obj2) || obj2 instanceof OurUint8Array;
     }
     var destroyImpl = require_destroy5();
-    util.inherits(Writable, Stream);
+    util.inherits(Writable2, Stream);
     function nop() {
     }
     function WritableState(options, stream) {
@@ -65435,10 +67639,10 @@ var require_stream_writable4 = __commonJS({
     var realHasInstance;
     if (typeof Symbol === "function" && Symbol.hasInstance && typeof Function.prototype[Symbol.hasInstance] === "function") {
       realHasInstance = Function.prototype[Symbol.hasInstance];
-      Object.defineProperty(Writable, Symbol.hasInstance, {
+      Object.defineProperty(Writable2, Symbol.hasInstance, {
         value: function(object) {
           if (realHasInstance.call(this, object)) return true;
-          if (this !== Writable) return false;
+          if (this !== Writable2) return false;
           return object && object._writableState instanceof WritableState;
         }
       });
@@ -65447,10 +67651,10 @@ var require_stream_writable4 = __commonJS({
         return object instanceof this;
       };
     }
-    function Writable(options) {
+    function Writable2(options) {
       Duplex = Duplex || require_stream_duplex4();
-      if (!realHasInstance.call(Writable, this) && !(this instanceof Duplex)) {
-        return new Writable(options);
+      if (!realHasInstance.call(Writable2, this) && !(this instanceof Duplex)) {
+        return new Writable2(options);
       }
       this._writableState = new WritableState(options, this);
       this.writable = true;
@@ -65462,7 +67666,7 @@ var require_stream_writable4 = __commonJS({
       }
       Stream.call(this);
     }
-    Writable.prototype.pipe = function() {
+    Writable2.prototype.pipe = function() {
       this.emit("error", new Error("Cannot pipe, not readable"));
     };
     function writeAfterEnd(stream, cb) {
@@ -65485,7 +67689,7 @@ var require_stream_writable4 = __commonJS({
       }
       return valid;
     }
-    Writable.prototype.write = function(chunk, encoding, cb) {
+    Writable2.prototype.write = function(chunk, encoding, cb) {
       var state = this._writableState;
       var ret2 = false;
       var isBuf = !state.objectMode && _isUint8Array(chunk);
@@ -65506,18 +67710,18 @@ var require_stream_writable4 = __commonJS({
       }
       return ret2;
     };
-    Writable.prototype.cork = function() {
+    Writable2.prototype.cork = function() {
       var state = this._writableState;
       state.corked++;
     };
-    Writable.prototype.uncork = function() {
+    Writable2.prototype.uncork = function() {
       var state = this._writableState;
       if (state.corked) {
         state.corked--;
         if (!state.writing && !state.corked && !state.bufferProcessing && state.bufferedRequest) clearBuffer(this, state);
       }
     };
-    Writable.prototype.setDefaultEncoding = function setDefaultEncoding(encoding) {
+    Writable2.prototype.setDefaultEncoding = function setDefaultEncoding(encoding) {
       if (typeof encoding === "string") encoding = encoding.toLowerCase();
       if (!(["hex", "utf8", "utf-8", "ascii", "binary", "base64", "ucs2", "ucs-2", "utf16le", "utf-16le", "raw"].indexOf((encoding + "").toLowerCase()) > -1)) throw new TypeError("Unknown encoding: " + encoding);
       this._writableState.defaultEncoding = encoding;
@@ -65529,7 +67733,7 @@ var require_stream_writable4 = __commonJS({
       }
       return chunk;
     }
-    Object.defineProperty(Writable.prototype, "writableHighWaterMark", {
+    Object.defineProperty(Writable2.prototype, "writableHighWaterMark", {
       // making it explicit this property is not enumerable
       // because otherwise some prototype manipulation in
       // userland will fail
@@ -65675,11 +67879,11 @@ var require_stream_writable4 = __commonJS({
       state.bufferedRequest = entry;
       state.bufferProcessing = false;
     }
-    Writable.prototype._write = function(chunk, encoding, cb) {
+    Writable2.prototype._write = function(chunk, encoding, cb) {
       cb(new Error("_write() is not implemented"));
     };
-    Writable.prototype._writev = null;
-    Writable.prototype.end = function(chunk, encoding, cb) {
+    Writable2.prototype._writev = null;
+    Writable2.prototype.end = function(chunk, encoding, cb) {
       var state = this._writableState;
       if (typeof chunk === "function") {
         cb = chunk;
@@ -65754,7 +67958,7 @@ var require_stream_writable4 = __commonJS({
       }
       state.corkedRequestsFree.next = corkReq;
     }
-    Object.defineProperty(Writable.prototype, "destroyed", {
+    Object.defineProperty(Writable2.prototype, "destroyed", {
       get: function() {
         if (this._writableState === void 0) {
           return false;
@@ -65768,9 +67972,9 @@ var require_stream_writable4 = __commonJS({
         this._writableState.destroyed = value;
       }
     });
-    Writable.prototype.destroy = destroyImpl.destroy;
-    Writable.prototype._undestroy = destroyImpl.undestroy;
-    Writable.prototype._destroy = function(err, cb) {
+    Writable2.prototype.destroy = destroyImpl.destroy;
+    Writable2.prototype._undestroy = destroyImpl.undestroy;
+    Writable2.prototype._destroy = function(err, cb) {
       this.end();
       cb(err);
     };
@@ -65792,14 +67996,14 @@ var require_stream_duplex4 = __commonJS({
     module2.exports = Duplex;
     var util = Object.create(require_util());
     util.inherits = require_inherits();
-    var Readable = require_stream_readable4();
-    var Writable = require_stream_writable4();
-    util.inherits(Duplex, Readable);
+    var Readable2 = require_stream_readable4();
+    var Writable2 = require_stream_writable4();
+    util.inherits(Duplex, Readable2);
     {
-      keys = objectKeys(Writable.prototype);
+      keys = objectKeys(Writable2.prototype);
       for (v = 0; v < keys.length; v++) {
         method = keys[v];
-        if (!Duplex.prototype[method]) Duplex.prototype[method] = Writable.prototype[method];
+        if (!Duplex.prototype[method]) Duplex.prototype[method] = Writable2.prototype[method];
       }
     }
     var keys;
@@ -65807,8 +68011,8 @@ var require_stream_duplex4 = __commonJS({
     var v;
     function Duplex(options) {
       if (!(this instanceof Duplex)) return new Duplex(options);
-      Readable.call(this, options);
-      Writable.call(this, options);
+      Readable2.call(this, options);
+      Writable2.call(this, options);
       if (options && options.readable === false) this.readable = false;
       if (options && options.writable === false) this.writable = false;
       this.allowHalfOpen = true;
@@ -65859,10 +68063,10 @@ var require_stream_readable4 = __commonJS({
   "node_modules/archiver-utils/node_modules/readable-stream/lib/_stream_readable.js"(exports2, module2) {
     "use strict";
     var pna = require_process_nextick_args();
-    module2.exports = Readable;
+    module2.exports = Readable2;
     var isArray = require_isarray();
     var Duplex;
-    Readable.ReadableState = ReadableState;
+    Readable2.ReadableState = ReadableState;
     var EE = require("events").EventEmitter;
     var EElistenerCount = function(emitter, type) {
       return emitter.listeners(type).length;
@@ -65890,7 +68094,7 @@ var require_stream_readable4 = __commonJS({
     var BufferList = require_BufferList3();
     var destroyImpl = require_destroy5();
     var StringDecoder;
-    util.inherits(Readable, Stream);
+    util.inherits(Readable2, Stream);
     var kProxyEvents = ["error", "close", "destroy", "pause", "resume"];
     function prependListener(emitter, event, fn) {
       if (typeof emitter.prependListener === "function") return emitter.prependListener(event, fn);
@@ -65936,9 +68140,9 @@ var require_stream_readable4 = __commonJS({
         this.encoding = options.encoding;
       }
     }
-    function Readable(options) {
+    function Readable2(options) {
       Duplex = Duplex || require_stream_duplex4();
-      if (!(this instanceof Readable)) return new Readable(options);
+      if (!(this instanceof Readable2)) return new Readable2(options);
       this._readableState = new ReadableState(options, this);
       this.readable = true;
       if (options) {
@@ -65947,7 +68151,7 @@ var require_stream_readable4 = __commonJS({
       }
       Stream.call(this);
     }
-    Object.defineProperty(Readable.prototype, "destroyed", {
+    Object.defineProperty(Readable2.prototype, "destroyed", {
       get: function() {
         if (this._readableState === void 0) {
           return false;
@@ -65961,13 +68165,13 @@ var require_stream_readable4 = __commonJS({
         this._readableState.destroyed = value;
       }
     });
-    Readable.prototype.destroy = destroyImpl.destroy;
-    Readable.prototype._undestroy = destroyImpl.undestroy;
-    Readable.prototype._destroy = function(err, cb) {
+    Readable2.prototype.destroy = destroyImpl.destroy;
+    Readable2.prototype._undestroy = destroyImpl.undestroy;
+    Readable2.prototype._destroy = function(err, cb) {
       this.push(null);
       cb(err);
     };
-    Readable.prototype.push = function(chunk, encoding) {
+    Readable2.prototype.push = function(chunk, encoding) {
       var state = this._readableState;
       var skipChunkCheck;
       if (!state.objectMode) {
@@ -65984,7 +68188,7 @@ var require_stream_readable4 = __commonJS({
       }
       return readableAddChunk(this, chunk, encoding, false, skipChunkCheck);
     };
-    Readable.prototype.unshift = function(chunk) {
+    Readable2.prototype.unshift = function(chunk) {
       return readableAddChunk(this, chunk, null, true, false);
     };
     function readableAddChunk(stream, chunk, encoding, addToFront, skipChunkCheck) {
@@ -66044,10 +68248,10 @@ var require_stream_readable4 = __commonJS({
     function needMoreData(state) {
       return !state.ended && (state.needReadable || state.length < state.highWaterMark || state.length === 0);
     }
-    Readable.prototype.isPaused = function() {
+    Readable2.prototype.isPaused = function() {
       return this._readableState.flowing === false;
     };
-    Readable.prototype.setEncoding = function(enc) {
+    Readable2.prototype.setEncoding = function(enc) {
       if (!StringDecoder) StringDecoder = require_string_decoder().StringDecoder;
       this._readableState.decoder = new StringDecoder(enc);
       this._readableState.encoding = enc;
@@ -66083,7 +68287,7 @@ var require_stream_readable4 = __commonJS({
       }
       return state.length;
     }
-    Readable.prototype.read = function(n) {
+    Readable2.prototype.read = function(n) {
       debug("read", n);
       n = parseInt(n, 10);
       var state = this._readableState;
@@ -66178,10 +68382,10 @@ var require_stream_readable4 = __commonJS({
       }
       state.readingMore = false;
     }
-    Readable.prototype._read = function(n) {
+    Readable2.prototype._read = function(n) {
       this.emit("error", new Error("_read() is not implemented"));
     };
-    Readable.prototype.pipe = function(dest, pipeOpts) {
+    Readable2.prototype.pipe = function(dest, pipeOpts) {
       var src = this;
       var state = this._readableState;
       switch (state.pipesCount) {
@@ -66286,7 +68490,7 @@ var require_stream_readable4 = __commonJS({
         }
       };
     }
-    Readable.prototype.unpipe = function(dest) {
+    Readable2.prototype.unpipe = function(dest) {
       var state = this._readableState;
       var unpipeInfo = { hasUnpiped: false };
       if (state.pipesCount === 0) return this;
@@ -66318,7 +68522,7 @@ var require_stream_readable4 = __commonJS({
       dest.emit("unpipe", this, unpipeInfo);
       return this;
     };
-    Readable.prototype.on = function(ev, fn) {
+    Readable2.prototype.on = function(ev, fn) {
       var res = Stream.prototype.on.call(this, ev, fn);
       if (ev === "data") {
         if (this._readableState.flowing !== false) this.resume();
@@ -66336,12 +68540,12 @@ var require_stream_readable4 = __commonJS({
       }
       return res;
     };
-    Readable.prototype.addListener = Readable.prototype.on;
+    Readable2.prototype.addListener = Readable2.prototype.on;
     function nReadingNextTick(self2) {
       debug("readable nexttick read 0");
       self2.read(0);
     }
-    Readable.prototype.resume = function() {
+    Readable2.prototype.resume = function() {
       var state = this._readableState;
       if (!state.flowing) {
         debug("resume");
@@ -66367,7 +68571,7 @@ var require_stream_readable4 = __commonJS({
       flow(stream);
       if (state.flowing && !state.reading) stream.read(0);
     }
-    Readable.prototype.pause = function() {
+    Readable2.prototype.pause = function() {
       debug("call pause flowing=%j", this._readableState.flowing);
       if (false !== this._readableState.flowing) {
         debug("pause");
@@ -66382,7 +68586,7 @@ var require_stream_readable4 = __commonJS({
       while (state.flowing && stream.read() !== null) {
       }
     }
-    Readable.prototype.wrap = function(stream) {
+    Readable2.prototype.wrap = function(stream) {
       var _this = this;
       var state = this._readableState;
       var paused = false;
@@ -66426,7 +68630,7 @@ var require_stream_readable4 = __commonJS({
       };
       return this;
     };
-    Object.defineProperty(Readable.prototype, "readableHighWaterMark", {
+    Object.defineProperty(Readable2.prototype, "readableHighWaterMark", {
       // making it explicit this property is not enumerable
       // because otherwise some prototype manipulation in
       // userland will fail
@@ -66435,7 +68639,7 @@ var require_stream_readable4 = __commonJS({
         return this._readableState.highWaterMark;
       }
     });
-    Readable._fromList = fromList;
+    Readable2._fromList = fromList;
     function fromList(n, state) {
       if (state.length === 0) return null;
       var ret2;
@@ -67615,7 +69819,7 @@ var require_old = __commonJS({
   "node_modules/fs.realpath/old.js"(exports2) {
     var pathModule = require("path");
     var isWindows = process.platform === "win32";
-    var fs3 = require("fs");
+    var fs4 = require("fs");
     var DEBUG = process.env.NODE_DEBUG && /fs/.test(process.env.NODE_DEBUG);
     function rethrow() {
       var callback;
@@ -67680,7 +69884,7 @@ var require_old = __commonJS({
         base = m[0];
         previous = "";
         if (isWindows && !knownHard[base]) {
-          fs3.lstatSync(base);
+          fs4.lstatSync(base);
           knownHard[base] = true;
         }
       }
@@ -67698,7 +69902,7 @@ var require_old = __commonJS({
         if (cache && Object.prototype.hasOwnProperty.call(cache, base)) {
           resolvedLink = cache[base];
         } else {
-          var stat = fs3.lstatSync(base);
+          var stat = fs4.lstatSync(base);
           if (!stat.isSymbolicLink()) {
             knownHard[base] = true;
             if (cache) cache[base] = base;
@@ -67712,8 +69916,8 @@ var require_old = __commonJS({
             }
           }
           if (linkTarget === null) {
-            fs3.statSync(base);
-            linkTarget = fs3.readlinkSync(base);
+            fs4.statSync(base);
+            linkTarget = fs4.readlinkSync(base);
           }
           resolvedLink = pathModule.resolve(previous, linkTarget);
           if (cache) cache[base] = resolvedLink;
@@ -67747,7 +69951,7 @@ var require_old = __commonJS({
         base = m[0];
         previous = "";
         if (isWindows && !knownHard[base]) {
-          fs3.lstat(base, function(err) {
+          fs4.lstat(base, function(err) {
             if (err) return cb(err);
             knownHard[base] = true;
             LOOP();
@@ -67773,7 +69977,7 @@ var require_old = __commonJS({
         if (cache && Object.prototype.hasOwnProperty.call(cache, base)) {
           return gotResolvedLink(cache[base]);
         }
-        return fs3.lstat(base, gotStat);
+        return fs4.lstat(base, gotStat);
       }
       function gotStat(err, stat) {
         if (err) return cb(err);
@@ -67788,9 +69992,9 @@ var require_old = __commonJS({
             return gotTarget(null, seenLinks[id], base);
           }
         }
-        fs3.stat(base, function(err2) {
+        fs4.stat(base, function(err2) {
           if (err2) return cb(err2);
-          fs3.readlink(base, function(err3, target) {
+          fs4.readlink(base, function(err3, target) {
             if (!isWindows) seenLinks[id] = target;
             gotTarget(err3, target);
           });
@@ -67819,9 +70023,9 @@ var require_fs = __commonJS({
     realpath.realpathSync = realpathSync;
     realpath.monkeypatch = monkeypatch;
     realpath.unmonkeypatch = unmonkeypatch;
-    var fs3 = require("fs");
-    var origRealpath = fs3.realpath;
-    var origRealpathSync = fs3.realpathSync;
+    var fs4 = require("fs");
+    var origRealpath = fs4.realpath;
+    var origRealpathSync = fs4.realpathSync;
     var version2 = process.version;
     var ok = /^v[0-5]\./.test(version2);
     var old = require_old();
@@ -67859,12 +70063,12 @@ var require_fs = __commonJS({
       }
     }
     function monkeypatch() {
-      fs3.realpath = realpath;
-      fs3.realpathSync = realpathSync;
+      fs4.realpath = realpath;
+      fs4.realpathSync = realpathSync;
     }
     function unmonkeypatch() {
-      fs3.realpath = origRealpath;
-      fs3.realpathSync = origRealpathSync;
+      fs4.realpath = origRealpath;
+      fs4.realpathSync = origRealpathSync;
     }
   }
 });
@@ -68314,7 +70518,7 @@ var require_minimatch2 = __commonJS({
   "node_modules/glob/node_modules/minimatch/minimatch.js"(exports2, module2) {
     module2.exports = minimatch;
     minimatch.Minimatch = Minimatch;
-    var path3 = (function() {
+    var path4 = (function() {
       try {
         return require("path");
       } catch (e) {
@@ -68322,7 +70526,7 @@ var require_minimatch2 = __commonJS({
     })() || {
       sep: "/"
     };
-    minimatch.sep = path3.sep;
+    minimatch.sep = path4.sep;
     var GLOBSTAR = minimatch.GLOBSTAR = Minimatch.GLOBSTAR = {};
     var expand = require_brace_expansion2();
     var plTypes = {
@@ -68411,8 +70615,8 @@ var require_minimatch2 = __commonJS({
       assertValidPattern(pattern);
       if (!options) options = {};
       pattern = pattern.trim();
-      if (!options.allowWindowsEscape && path3.sep !== "/") {
-        pattern = pattern.split(path3.sep).join("/");
+      if (!options.allowWindowsEscape && path4.sep !== "/") {
+        pattern = pattern.split(path4.sep).join("/");
       }
       this.options = options;
       this.maxGlobstarRecursion = options.maxGlobstarRecursion !== void 0 ? options.maxGlobstarRecursion : 200;
@@ -68783,8 +70987,8 @@ var require_minimatch2 = __commonJS({
       if (this.empty) return f === "";
       if (f === "/" && partial) return true;
       var options = this.options;
-      if (path3.sep !== "/") {
-        f = f.split(path3.sep).join("/");
+      if (path4.sep !== "/") {
+        f = f.split(path4.sep).join("/");
       }
       f = f.split(slashSplit);
       this.debug(this.pattern, "split", f);
@@ -68985,12 +71189,12 @@ var require_minimatch2 = __commonJS({
 var require_path_is_absolute = __commonJS({
   "node_modules/path-is-absolute/index.js"(exports2, module2) {
     "use strict";
-    function posix(path3) {
-      return path3.charAt(0) === "/";
+    function posix(path4) {
+      return path4.charAt(0) === "/";
     }
-    function win32(path3) {
+    function win32(path4) {
       var splitDeviceRe = /^([a-zA-Z]:|[\\\/]{2}[^\\\/]+[\\\/]+[^\\\/]+)?([\\\/])?([\s\S]*?)$/;
-      var result = splitDeviceRe.exec(path3);
+      var result = splitDeviceRe.exec(path4);
       var device = result[1] || "";
       var isUnc = Boolean(device && device.charAt(1) !== ":");
       return Boolean(result[2] || isUnc);
@@ -69014,8 +71218,8 @@ var require_common2 = __commonJS({
     function ownProp(obj2, field) {
       return Object.prototype.hasOwnProperty.call(obj2, field);
     }
-    var fs3 = require("fs");
-    var path3 = require("path");
+    var fs4 = require("fs");
+    var path4 = require("path");
     var minimatch = require_minimatch2();
     var isAbsolute = require_path_is_absolute();
     var Minimatch = minimatch.Minimatch;
@@ -69069,7 +71273,7 @@ var require_common2 = __commonJS({
       self2.stat = !!options.stat;
       self2.noprocess = !!options.noprocess;
       self2.absolute = !!options.absolute;
-      self2.fs = options.fs || fs3;
+      self2.fs = options.fs || fs4;
       self2.maxLength = options.maxLength || Infinity;
       self2.cache = options.cache || /* @__PURE__ */ Object.create(null);
       self2.statCache = options.statCache || /* @__PURE__ */ Object.create(null);
@@ -69080,11 +71284,11 @@ var require_common2 = __commonJS({
       if (!ownProp(options, "cwd"))
         self2.cwd = cwd;
       else {
-        self2.cwd = path3.resolve(options.cwd);
+        self2.cwd = path4.resolve(options.cwd);
         self2.changedCwd = self2.cwd !== cwd;
       }
-      self2.root = options.root || path3.resolve(self2.cwd, "/");
-      self2.root = path3.resolve(self2.root);
+      self2.root = options.root || path4.resolve(self2.cwd, "/");
+      self2.root = path4.resolve(self2.root);
       if (process.platform === "win32")
         self2.root = self2.root.replace(/\\/g, "/");
       self2.cwdAbs = isAbsolute(self2.cwd) ? self2.cwd : makeAbs(self2, self2.cwd);
@@ -69166,30 +71370,30 @@ var require_common2 = __commonJS({
     function makeAbs(self2, f) {
       var abs = f;
       if (f.charAt(0) === "/") {
-        abs = path3.join(self2.root, f);
+        abs = path4.join(self2.root, f);
       } else if (isAbsolute(f) || f === "") {
         abs = f;
       } else if (self2.changedCwd) {
-        abs = path3.resolve(self2.cwd, f);
+        abs = path4.resolve(self2.cwd, f);
       } else {
-        abs = path3.resolve(f);
+        abs = path4.resolve(f);
       }
       if (process.platform === "win32")
         abs = abs.replace(/\\/g, "/");
       return abs;
     }
-    function isIgnored(self2, path4) {
+    function isIgnored(self2, path5) {
       if (!self2.ignore.length)
         return false;
       return self2.ignore.some(function(item) {
-        return item.matcher.match(path4) || !!(item.gmatcher && item.gmatcher.match(path4));
+        return item.matcher.match(path5) || !!(item.gmatcher && item.gmatcher.match(path5));
       });
     }
-    function childrenIgnored(self2, path4) {
+    function childrenIgnored(self2, path5) {
       if (!self2.ignore.length)
         return false;
       return self2.ignore.some(function(item) {
-        return !!(item.gmatcher && item.gmatcher.match(path4));
+        return !!(item.gmatcher && item.gmatcher.match(path5));
       });
     }
   }
@@ -69205,7 +71409,7 @@ var require_sync = __commonJS({
     var Minimatch = minimatch.Minimatch;
     var Glob = require_glob().Glob;
     var util = require("util");
-    var path3 = require("path");
+    var path4 = require("path");
     var assert = require("assert");
     var isAbsolute = require_path_is_absolute();
     var common = require_common2();
@@ -69334,7 +71538,7 @@ var require_sync = __commonJS({
               e = prefix + e;
           }
           if (e.charAt(0) === "/" && !this.nomount) {
-            e = path3.join(this.root, e);
+            e = path4.join(this.root, e);
           }
           this._emitMatch(index, e);
         }
@@ -69485,9 +71689,9 @@ var require_sync = __commonJS({
       if (prefix && isAbsolute(prefix) && !this.nomount) {
         var trail = /[\/\\]$/.test(prefix);
         if (prefix.charAt(0) === "/") {
-          prefix = path3.join(this.root, prefix);
+          prefix = path4.join(this.root, prefix);
         } else {
-          prefix = path3.resolve(this.root, prefix);
+          prefix = path4.resolve(this.root, prefix);
           if (trail)
             prefix += "/";
         }
@@ -69679,7 +71883,7 @@ var require_glob = __commonJS({
     var Minimatch = minimatch.Minimatch;
     var inherits2 = require_inherits();
     var EE = require("events").EventEmitter;
-    var path3 = require("path");
+    var path4 = require("path");
     var assert = require("assert");
     var isAbsolute = require_path_is_absolute();
     var globSync = require_sync();
@@ -69961,7 +72165,7 @@ var require_glob = __commonJS({
               e = prefix + e;
           }
           if (e.charAt(0) === "/" && !this.nomount) {
-            e = path3.join(this.root, e);
+            e = path4.join(this.root, e);
           }
           this._emitMatch(index, e);
         }
@@ -70150,9 +72354,9 @@ var require_glob = __commonJS({
       if (prefix && isAbsolute(prefix) && !this.nomount) {
         var trail = /[\/\\]$/.test(prefix);
         if (prefix.charAt(0) === "/") {
-          prefix = path3.join(this.root, prefix);
+          prefix = path4.join(this.root, prefix);
         } else {
-          prefix = path3.resolve(this.root, prefix);
+          prefix = path4.resolve(this.root, prefix);
           if (trail)
             prefix += "/";
         }
@@ -70229,8 +72433,8 @@ var require_glob = __commonJS({
 // node_modules/archiver-utils/file.js
 var require_file = __commonJS({
   "node_modules/archiver-utils/file.js"(exports2, module2) {
-    var fs3 = require_graceful_fs();
-    var path3 = require("path");
+    var fs4 = require_graceful_fs();
+    var path4 = require("path");
     var flatten = require_lodash10();
     var difference = require_lodash11();
     var union = require_lodash12();
@@ -70255,8 +72459,8 @@ var require_file = __commonJS({
       return result;
     };
     file.exists = function() {
-      var filepath = path3.join.apply(path3, arguments);
-      return fs3.existsSync(filepath);
+      var filepath = path4.join.apply(path4, arguments);
+      return fs4.existsSync(filepath);
     };
     file.expand = function(...args) {
       var options = isPlainObject(args[0]) ? args.shift() : {};
@@ -70269,12 +72473,12 @@ var require_file = __commonJS({
       });
       if (options.filter) {
         matches = matches.filter(function(filepath) {
-          filepath = path3.join(options.cwd || "", filepath);
+          filepath = path4.join(options.cwd || "", filepath);
           try {
             if (typeof options.filter === "function") {
               return options.filter(filepath);
             } else {
-              return fs3.statSync(filepath)[options.filter]();
+              return fs4.statSync(filepath)[options.filter]();
             }
           } catch (e) {
             return false;
@@ -70286,7 +72490,7 @@ var require_file = __commonJS({
     file.expandMapping = function(patterns, destBase, options) {
       options = Object.assign({
         rename: function(destBase2, destPath) {
-          return path3.join(destBase2 || "", destPath);
+          return path4.join(destBase2 || "", destPath);
         }
       }, options);
       var files = [];
@@ -70294,14 +72498,14 @@ var require_file = __commonJS({
       file.expand(options, patterns).forEach(function(src) {
         var destPath = src;
         if (options.flatten) {
-          destPath = path3.basename(destPath);
+          destPath = path4.basename(destPath);
         }
         if (options.ext) {
           destPath = destPath.replace(/(\.[^\/]*)?$/, options.ext);
         }
         var dest = options.rename(destBase, destPath, options);
         if (options.cwd) {
-          src = path3.join(options.cwd, src);
+          src = path4.join(options.cwd, src);
         }
         dest = dest.replace(pathSeparatorRe, "/");
         src = src.replace(pathSeparatorRe, "/");
@@ -70382,8 +72586,8 @@ var require_file = __commonJS({
 // node_modules/archiver-utils/index.js
 var require_archiver_utils = __commonJS({
   "node_modules/archiver-utils/index.js"(exports2, module2) {
-    var fs3 = require_graceful_fs();
-    var path3 = require("path");
+    var fs4 = require_graceful_fs();
+    var path4 = require("path");
     var nutil = require("util");
     var lazystream = require_lazystream();
     var normalizePath = require_normalize_path();
@@ -70431,7 +72635,7 @@ var require_archiver_utils = __commonJS({
     };
     utils.lazyReadStream = function(filepath) {
       return new lazystream.Readable(function() {
-        return fs3.createReadStream(filepath);
+        return fs4.createReadStream(filepath);
       });
     };
     utils.normalizeInputSource = function(source) {
@@ -70461,7 +72665,7 @@ var require_archiver_utils = __commonJS({
         callback = base;
         base = dirpath;
       }
-      fs3.readdir(dirpath, function(err, list) {
+      fs4.readdir(dirpath, function(err, list) {
         var i = 0;
         var file;
         var filepath;
@@ -70473,11 +72677,11 @@ var require_archiver_utils = __commonJS({
           if (!file) {
             return callback(null, results);
           }
-          filepath = path3.join(dirpath, file);
-          fs3.stat(filepath, function(err2, stats) {
+          filepath = path4.join(dirpath, file);
+          fs4.stat(filepath, function(err2, stats) {
             results.push({
               path: filepath,
-              relative: path3.relative(base, filepath).replace(/\\/g, "/"),
+              relative: path4.relative(base, filepath).replace(/\\/g, "/"),
               stats
             });
             if (stats && stats.isDirectory()) {
@@ -70533,10 +72737,10 @@ var require_error = __commonJS({
 // node_modules/archiver/lib/core.js
 var require_core = __commonJS({
   "node_modules/archiver/lib/core.js"(exports2, module2) {
-    var fs3 = require("fs");
+    var fs4 = require("fs");
     var glob = require_readdir_glob();
     var async = require_async();
-    var path3 = require("path");
+    var path4 = require("path");
     var util = require_archiver_utils();
     var inherits2 = require("util").inherits;
     var ArchiverError = require_error();
@@ -70597,7 +72801,7 @@ var require_core = __commonJS({
       data.sourcePath = filepath;
       task.data = data;
       this._entriesCount++;
-      if (data.stats && data.stats instanceof fs3.Stats) {
+      if (data.stats && data.stats instanceof fs4.Stats) {
         task = this._updateQueueTaskWithStats(task, data.stats);
         if (task) {
           if (data.stats.size) {
@@ -70768,7 +72972,7 @@ var require_core = __commonJS({
         callback();
         return;
       }
-      fs3.lstat(task.filepath, function(err, stats) {
+      fs4.lstat(task.filepath, function(err, stats) {
         if (this._state.aborted) {
           setImmediate(callback);
           return;
@@ -70811,10 +73015,10 @@ var require_core = __commonJS({
         task.data.sourceType = "buffer";
         task.source = Buffer.concat([]);
       } else if (stats.isSymbolicLink() && this._moduleSupports("symlink")) {
-        var linkPath = fs3.readlinkSync(task.filepath);
-        var dirName = path3.dirname(task.filepath);
+        var linkPath = fs4.readlinkSync(task.filepath);
+        var dirName = path4.dirname(task.filepath);
         task.data.type = "symlink";
-        task.data.linkname = path3.relative(dirName, path3.resolve(dirName, linkPath));
+        task.data.linkname = path4.relative(dirName, path4.resolve(dirName, linkPath));
         task.data.sourceType = "buffer";
         task.source = Buffer.concat([]);
       } else {
@@ -72431,8 +74635,8 @@ var require_compress_commons = __commonJS({
 // node_modules/zip-stream/node_modules/archiver-utils/file.js
 var require_file2 = __commonJS({
   "node_modules/zip-stream/node_modules/archiver-utils/file.js"(exports2, module2) {
-    var fs3 = require_graceful_fs();
-    var path3 = require("path");
+    var fs4 = require_graceful_fs();
+    var path4 = require("path");
     var flatten = require_lodash10();
     var difference = require_lodash11();
     var union = require_lodash12();
@@ -72457,8 +74661,8 @@ var require_file2 = __commonJS({
       return result;
     };
     file.exists = function() {
-      var filepath = path3.join.apply(path3, arguments);
-      return fs3.existsSync(filepath);
+      var filepath = path4.join.apply(path4, arguments);
+      return fs4.existsSync(filepath);
     };
     file.expand = function(...args) {
       var options = isPlainObject(args[0]) ? args.shift() : {};
@@ -72471,12 +74675,12 @@ var require_file2 = __commonJS({
       });
       if (options.filter) {
         matches = matches.filter(function(filepath) {
-          filepath = path3.join(options.cwd || "", filepath);
+          filepath = path4.join(options.cwd || "", filepath);
           try {
             if (typeof options.filter === "function") {
               return options.filter(filepath);
             } else {
-              return fs3.statSync(filepath)[options.filter]();
+              return fs4.statSync(filepath)[options.filter]();
             }
           } catch (e) {
             return false;
@@ -72488,7 +74692,7 @@ var require_file2 = __commonJS({
     file.expandMapping = function(patterns, destBase, options) {
       options = Object.assign({
         rename: function(destBase2, destPath) {
-          return path3.join(destBase2 || "", destPath);
+          return path4.join(destBase2 || "", destPath);
         }
       }, options);
       var files = [];
@@ -72496,14 +74700,14 @@ var require_file2 = __commonJS({
       file.expand(options, patterns).forEach(function(src) {
         var destPath = src;
         if (options.flatten) {
-          destPath = path3.basename(destPath);
+          destPath = path4.basename(destPath);
         }
         if (options.ext) {
           destPath = destPath.replace(/(\.[^\/]*)?$/, options.ext);
         }
         var dest = options.rename(destBase, destPath, options);
         if (options.cwd) {
-          src = path3.join(options.cwd, src);
+          src = path4.join(options.cwd, src);
         }
         dest = dest.replace(pathSeparatorRe, "/");
         src = src.replace(pathSeparatorRe, "/");
@@ -72584,8 +74788,8 @@ var require_file2 = __commonJS({
 // node_modules/zip-stream/node_modules/archiver-utils/index.js
 var require_archiver_utils2 = __commonJS({
   "node_modules/zip-stream/node_modules/archiver-utils/index.js"(exports2, module2) {
-    var fs3 = require_graceful_fs();
-    var path3 = require("path");
+    var fs4 = require_graceful_fs();
+    var path4 = require("path");
     var lazystream = require_lazystream();
     var normalizePath = require_normalize_path();
     var defaults = require_lodash9();
@@ -72632,7 +74836,7 @@ var require_archiver_utils2 = __commonJS({
     };
     utils.lazyReadStream = function(filepath) {
       return new lazystream.Readable(function() {
-        return fs3.createReadStream(filepath);
+        return fs4.createReadStream(filepath);
       });
     };
     utils.normalizeInputSource = function(source) {
@@ -72660,7 +74864,7 @@ var require_archiver_utils2 = __commonJS({
         callback = base;
         base = dirpath;
       }
-      fs3.readdir(dirpath, function(err, list) {
+      fs4.readdir(dirpath, function(err, list) {
         var i = 0;
         var file;
         var filepath;
@@ -72672,11 +74876,11 @@ var require_archiver_utils2 = __commonJS({
           if (!file) {
             return callback(null, results);
           }
-          filepath = path3.join(dirpath, file);
-          fs3.stat(filepath, function(err2, stats) {
+          filepath = path4.join(dirpath, file);
+          fs4.stat(filepath, function(err2, stats) {
             results.push({
               path: filepath,
-              relative: path3.relative(base, filepath).replace(/\\/g, "/"),
+              relative: path4.relative(base, filepath).replace(/\\/g, "/"),
               stats
             });
             if (stats && stats.isDirectory()) {
@@ -73457,7 +75661,7 @@ var require_extract = __commonJS({
     var util = require("util");
     var bl = require_bl();
     var headers = require_headers();
-    var Writable = require_readable2().Writable;
+    var Writable2 = require_readable2().Writable;
     var PassThrough = require_readable2().PassThrough;
     var noop = function() {
     };
@@ -73488,7 +75692,7 @@ var require_extract = __commonJS({
     };
     var Extract = function(opts) {
       if (!(this instanceof Extract)) return new Extract(opts);
-      Writable.call(this, opts);
+      Writable2.call(this, opts);
       opts = opts || {};
       this._offset = 0;
       this._buffer = bl();
@@ -73612,7 +75816,7 @@ var require_extract = __commonJS({
       this._onheader = onheader;
       this._parse(512, onheader);
     };
-    util.inherits(Extract, Writable);
+    util.inherits(Extract, Writable2);
     Extract.prototype.destroy = function(err) {
       if (this._destroyed) return;
       this._destroyed = true;
@@ -73764,8 +75968,8 @@ var require_pack = __commonJS({
     var eos = require_end_of_stream2();
     var inherits2 = require_inherits();
     var alloc = Buffer.alloc;
-    var Readable = require_readable2().Readable;
-    var Writable = require_readable2().Writable;
+    var Readable2 = require_readable2().Readable;
+    var Writable2 = require_readable2().Writable;
     var StringDecoder = require("string_decoder").StringDecoder;
     var headers = require_headers();
     var DMODE = parseInt("755", 8);
@@ -73793,12 +75997,12 @@ var require_pack = __commonJS({
       return "file";
     }
     var Sink = function(to) {
-      Writable.call(this);
+      Writable2.call(this);
       this.written = 0;
       this._to = to;
       this._destroyed = false;
     };
-    inherits2(Sink, Writable);
+    inherits2(Sink, Writable2);
     Sink.prototype._write = function(data, enc, cb) {
       this.written += data.length;
       if (this._to.push(data)) return cb();
@@ -73810,12 +76014,12 @@ var require_pack = __commonJS({
       this.emit("close");
     };
     var LinkSink = function() {
-      Writable.call(this);
+      Writable2.call(this);
       this.linkname = "";
       this._decoder = new StringDecoder("utf-8");
       this._destroyed = false;
     };
-    inherits2(LinkSink, Writable);
+    inherits2(LinkSink, Writable2);
     LinkSink.prototype._write = function(data, enc, cb) {
       this.linkname += this._decoder.write(data);
       cb();
@@ -73826,10 +76030,10 @@ var require_pack = __commonJS({
       this.emit("close");
     };
     var Void = function() {
-      Writable.call(this);
+      Writable2.call(this);
       this._destroyed = false;
     };
-    inherits2(Void, Writable);
+    inherits2(Void, Writable2);
     Void.prototype._write = function(data, enc, cb) {
       cb(new Error("No body allowed for this entry"));
     };
@@ -73840,14 +76044,14 @@ var require_pack = __commonJS({
     };
     var Pack = function(opts) {
       if (!(this instanceof Pack)) return new Pack(opts);
-      Readable.call(this, opts);
+      Readable2.call(this, opts);
       this._drain = noop;
       this._finalized = false;
       this._finalizing = false;
       this._destroyed = false;
       this._stream = null;
     };
-    inherits2(Pack, Readable);
+    inherits2(Pack, Readable2);
     Pack.prototype.entry = function(header, buffer, callback) {
       if (this._stream) throw new Error("already piping an entry");
       if (this._finalized || this._destroyed) return;
@@ -74919,7 +77123,7 @@ var require_worksheet_writer = __commonJS({
 // node_modules/exceljs/lib/stream/xlsx/workbook-writer.js
 var require_workbook_writer = __commonJS({
   "node_modules/exceljs/lib/stream/xlsx/workbook-writer.js"(exports2, module2) {
-    var fs3 = require("fs");
+    var fs4 = require("fs");
     var Archiver = require_archiver();
     var StreamBuf = require_stream_buf();
     var RelType = require_rel_type();
@@ -74955,7 +77159,7 @@ var require_workbook_writer = __commonJS({
         if (options.stream) {
           this.stream = options.stream;
         } else if (options.filename) {
-          this.stream = fs3.createWriteStream(options.filename);
+          this.stream = fs4.createWriteStream(options.filename);
         } else {
           this.stream = new StreamBuf();
         }
@@ -74965,9 +77169,9 @@ var require_workbook_writer = __commonJS({
       get definedNames() {
         return this._definedNames;
       }
-      _openStream(path3) {
+      _openStream(path4) {
         const stream = new StreamBuf({ bufSize: 65536, batch: true });
-        this.zip.append(stream, { name: path3 });
+        this.zip.append(stream, { name: path4 });
         stream.on("finish", () => {
           stream.emit("zipped");
         });
@@ -80040,7 +82244,7 @@ var require_traverse = __commonJS({
       return options == null ? emptyNull : options;
     }
     function walk(root, cb) {
-      var path3 = [];
+      var path4 = [];
       var parents = [];
       var alive = true;
       var options = arguments.length > 2 ? arguments[2] : emptyNull;
@@ -80053,13 +82257,13 @@ var require_traverse = __commonJS({
         var state = {
           node,
           node_,
-          path: [].concat(path3),
+          path: [].concat(path4),
           parent: parents[parents.length - 1],
           parents,
-          key: path3[path3.length - 1],
+          key: path4[path4.length - 1],
           removedKeys: { __proto__: null },
-          isRoot: path3.length === 0,
-          level: path3.length,
+          isRoot: path4.length === 0,
+          level: path4.length,
           circular: null,
           update: function(x, stopHere) {
             if (!state.isRoot && !wasSpliced(originalKey, splicedSiblings)) {
@@ -80162,7 +82366,7 @@ var require_traverse = __commonJS({
               return;
             }
             var key = shiftedKey(listedKey, splicedChildren);
-            path3[path3.length] = key;
+            path4[path4.length] = key;
             if (modifiers.pre) {
               modifiers.pre.call(state, state.node[key], key);
             }
@@ -80178,7 +82382,7 @@ var require_traverse = __commonJS({
             if (modifiers.post) {
               modifiers.post.call(state, child);
             }
-            path3.pop();
+            path4.pop();
           });
           parents.pop();
         }
@@ -86379,7 +88583,7 @@ var require_stream_writable5 = __commonJS({
   "node_modules/unzipper/node_modules/readable-stream/lib/_stream_writable.js"(exports2, module2) {
     "use strict";
     var pna = require_process_nextick_args();
-    module2.exports = Writable;
+    module2.exports = Writable2;
     function CorkedRequest(state) {
       var _this = this;
       this.next = null;
@@ -86390,7 +88594,7 @@ var require_stream_writable5 = __commonJS({
     }
     var asyncWrite = !process.browser && ["v0.10", "v0.9."].indexOf(process.version.slice(0, 5)) > -1 ? setImmediate : pna.nextTick;
     var Duplex;
-    Writable.WritableState = WritableState;
+    Writable2.WritableState = WritableState;
     var util = Object.create(require_util());
     util.inherits = require_inherits();
     var internalUtil = {
@@ -86407,7 +88611,7 @@ var require_stream_writable5 = __commonJS({
       return Buffer2.isBuffer(obj2) || obj2 instanceof OurUint8Array;
     }
     var destroyImpl = require_destroy6();
-    util.inherits(Writable, Stream);
+    util.inherits(Writable2, Stream);
     function nop() {
     }
     function WritableState(options, stream) {
@@ -86472,10 +88676,10 @@ var require_stream_writable5 = __commonJS({
     var realHasInstance;
     if (typeof Symbol === "function" && Symbol.hasInstance && typeof Function.prototype[Symbol.hasInstance] === "function") {
       realHasInstance = Function.prototype[Symbol.hasInstance];
-      Object.defineProperty(Writable, Symbol.hasInstance, {
+      Object.defineProperty(Writable2, Symbol.hasInstance, {
         value: function(object) {
           if (realHasInstance.call(this, object)) return true;
-          if (this !== Writable) return false;
+          if (this !== Writable2) return false;
           return object && object._writableState instanceof WritableState;
         }
       });
@@ -86484,10 +88688,10 @@ var require_stream_writable5 = __commonJS({
         return object instanceof this;
       };
     }
-    function Writable(options) {
+    function Writable2(options) {
       Duplex = Duplex || require_stream_duplex5();
-      if (!realHasInstance.call(Writable, this) && !(this instanceof Duplex)) {
-        return new Writable(options);
+      if (!realHasInstance.call(Writable2, this) && !(this instanceof Duplex)) {
+        return new Writable2(options);
       }
       this._writableState = new WritableState(options, this);
       this.writable = true;
@@ -86499,7 +88703,7 @@ var require_stream_writable5 = __commonJS({
       }
       Stream.call(this);
     }
-    Writable.prototype.pipe = function() {
+    Writable2.prototype.pipe = function() {
       this.emit("error", new Error("Cannot pipe, not readable"));
     };
     function writeAfterEnd(stream, cb) {
@@ -86522,7 +88726,7 @@ var require_stream_writable5 = __commonJS({
       }
       return valid;
     }
-    Writable.prototype.write = function(chunk, encoding, cb) {
+    Writable2.prototype.write = function(chunk, encoding, cb) {
       var state = this._writableState;
       var ret2 = false;
       var isBuf = !state.objectMode && _isUint8Array(chunk);
@@ -86543,18 +88747,18 @@ var require_stream_writable5 = __commonJS({
       }
       return ret2;
     };
-    Writable.prototype.cork = function() {
+    Writable2.prototype.cork = function() {
       var state = this._writableState;
       state.corked++;
     };
-    Writable.prototype.uncork = function() {
+    Writable2.prototype.uncork = function() {
       var state = this._writableState;
       if (state.corked) {
         state.corked--;
         if (!state.writing && !state.corked && !state.bufferProcessing && state.bufferedRequest) clearBuffer(this, state);
       }
     };
-    Writable.prototype.setDefaultEncoding = function setDefaultEncoding(encoding) {
+    Writable2.prototype.setDefaultEncoding = function setDefaultEncoding(encoding) {
       if (typeof encoding === "string") encoding = encoding.toLowerCase();
       if (!(["hex", "utf8", "utf-8", "ascii", "binary", "base64", "ucs2", "ucs-2", "utf16le", "utf-16le", "raw"].indexOf((encoding + "").toLowerCase()) > -1)) throw new TypeError("Unknown encoding: " + encoding);
       this._writableState.defaultEncoding = encoding;
@@ -86566,7 +88770,7 @@ var require_stream_writable5 = __commonJS({
       }
       return chunk;
     }
-    Object.defineProperty(Writable.prototype, "writableHighWaterMark", {
+    Object.defineProperty(Writable2.prototype, "writableHighWaterMark", {
       // making it explicit this property is not enumerable
       // because otherwise some prototype manipulation in
       // userland will fail
@@ -86712,11 +88916,11 @@ var require_stream_writable5 = __commonJS({
       state.bufferedRequest = entry;
       state.bufferProcessing = false;
     }
-    Writable.prototype._write = function(chunk, encoding, cb) {
+    Writable2.prototype._write = function(chunk, encoding, cb) {
       cb(new Error("_write() is not implemented"));
     };
-    Writable.prototype._writev = null;
-    Writable.prototype.end = function(chunk, encoding, cb) {
+    Writable2.prototype._writev = null;
+    Writable2.prototype.end = function(chunk, encoding, cb) {
       var state = this._writableState;
       if (typeof chunk === "function") {
         cb = chunk;
@@ -86791,7 +88995,7 @@ var require_stream_writable5 = __commonJS({
       }
       state.corkedRequestsFree.next = corkReq;
     }
-    Object.defineProperty(Writable.prototype, "destroyed", {
+    Object.defineProperty(Writable2.prototype, "destroyed", {
       get: function() {
         if (this._writableState === void 0) {
           return false;
@@ -86805,9 +89009,9 @@ var require_stream_writable5 = __commonJS({
         this._writableState.destroyed = value;
       }
     });
-    Writable.prototype.destroy = destroyImpl.destroy;
-    Writable.prototype._undestroy = destroyImpl.undestroy;
-    Writable.prototype._destroy = function(err, cb) {
+    Writable2.prototype.destroy = destroyImpl.destroy;
+    Writable2.prototype._undestroy = destroyImpl.undestroy;
+    Writable2.prototype._destroy = function(err, cb) {
       this.end();
       cb(err);
     };
@@ -86829,14 +89033,14 @@ var require_stream_duplex5 = __commonJS({
     module2.exports = Duplex;
     var util = Object.create(require_util());
     util.inherits = require_inherits();
-    var Readable = require_stream_readable5();
-    var Writable = require_stream_writable5();
-    util.inherits(Duplex, Readable);
+    var Readable2 = require_stream_readable5();
+    var Writable2 = require_stream_writable5();
+    util.inherits(Duplex, Readable2);
     {
-      keys = objectKeys(Writable.prototype);
+      keys = objectKeys(Writable2.prototype);
       for (v = 0; v < keys.length; v++) {
         method = keys[v];
-        if (!Duplex.prototype[method]) Duplex.prototype[method] = Writable.prototype[method];
+        if (!Duplex.prototype[method]) Duplex.prototype[method] = Writable2.prototype[method];
       }
     }
     var keys;
@@ -86844,8 +89048,8 @@ var require_stream_duplex5 = __commonJS({
     var v;
     function Duplex(options) {
       if (!(this instanceof Duplex)) return new Duplex(options);
-      Readable.call(this, options);
-      Writable.call(this, options);
+      Readable2.call(this, options);
+      Writable2.call(this, options);
       if (options && options.readable === false) this.readable = false;
       if (options && options.writable === false) this.writable = false;
       this.allowHalfOpen = true;
@@ -86896,10 +89100,10 @@ var require_stream_readable5 = __commonJS({
   "node_modules/unzipper/node_modules/readable-stream/lib/_stream_readable.js"(exports2, module2) {
     "use strict";
     var pna = require_process_nextick_args();
-    module2.exports = Readable;
+    module2.exports = Readable2;
     var isArray = require_isarray();
     var Duplex;
-    Readable.ReadableState = ReadableState;
+    Readable2.ReadableState = ReadableState;
     var EE = require("events").EventEmitter;
     var EElistenerCount = function(emitter, type) {
       return emitter.listeners(type).length;
@@ -86927,7 +89131,7 @@ var require_stream_readable5 = __commonJS({
     var BufferList = require_BufferList5();
     var destroyImpl = require_destroy6();
     var StringDecoder;
-    util.inherits(Readable, Stream);
+    util.inherits(Readable2, Stream);
     var kProxyEvents = ["error", "close", "destroy", "pause", "resume"];
     function prependListener(emitter, event, fn) {
       if (typeof emitter.prependListener === "function") return emitter.prependListener(event, fn);
@@ -86973,9 +89177,9 @@ var require_stream_readable5 = __commonJS({
         this.encoding = options.encoding;
       }
     }
-    function Readable(options) {
+    function Readable2(options) {
       Duplex = Duplex || require_stream_duplex5();
-      if (!(this instanceof Readable)) return new Readable(options);
+      if (!(this instanceof Readable2)) return new Readable2(options);
       this._readableState = new ReadableState(options, this);
       this.readable = true;
       if (options) {
@@ -86984,7 +89188,7 @@ var require_stream_readable5 = __commonJS({
       }
       Stream.call(this);
     }
-    Object.defineProperty(Readable.prototype, "destroyed", {
+    Object.defineProperty(Readable2.prototype, "destroyed", {
       get: function() {
         if (this._readableState === void 0) {
           return false;
@@ -86998,13 +89202,13 @@ var require_stream_readable5 = __commonJS({
         this._readableState.destroyed = value;
       }
     });
-    Readable.prototype.destroy = destroyImpl.destroy;
-    Readable.prototype._undestroy = destroyImpl.undestroy;
-    Readable.prototype._destroy = function(err, cb) {
+    Readable2.prototype.destroy = destroyImpl.destroy;
+    Readable2.prototype._undestroy = destroyImpl.undestroy;
+    Readable2.prototype._destroy = function(err, cb) {
       this.push(null);
       cb(err);
     };
-    Readable.prototype.push = function(chunk, encoding) {
+    Readable2.prototype.push = function(chunk, encoding) {
       var state = this._readableState;
       var skipChunkCheck;
       if (!state.objectMode) {
@@ -87021,7 +89225,7 @@ var require_stream_readable5 = __commonJS({
       }
       return readableAddChunk(this, chunk, encoding, false, skipChunkCheck);
     };
-    Readable.prototype.unshift = function(chunk) {
+    Readable2.prototype.unshift = function(chunk) {
       return readableAddChunk(this, chunk, null, true, false);
     };
     function readableAddChunk(stream, chunk, encoding, addToFront, skipChunkCheck) {
@@ -87081,10 +89285,10 @@ var require_stream_readable5 = __commonJS({
     function needMoreData(state) {
       return !state.ended && (state.needReadable || state.length < state.highWaterMark || state.length === 0);
     }
-    Readable.prototype.isPaused = function() {
+    Readable2.prototype.isPaused = function() {
       return this._readableState.flowing === false;
     };
-    Readable.prototype.setEncoding = function(enc) {
+    Readable2.prototype.setEncoding = function(enc) {
       if (!StringDecoder) StringDecoder = require_string_decoder().StringDecoder;
       this._readableState.decoder = new StringDecoder(enc);
       this._readableState.encoding = enc;
@@ -87120,7 +89324,7 @@ var require_stream_readable5 = __commonJS({
       }
       return state.length;
     }
-    Readable.prototype.read = function(n) {
+    Readable2.prototype.read = function(n) {
       debug("read", n);
       n = parseInt(n, 10);
       var state = this._readableState;
@@ -87215,10 +89419,10 @@ var require_stream_readable5 = __commonJS({
       }
       state.readingMore = false;
     }
-    Readable.prototype._read = function(n) {
+    Readable2.prototype._read = function(n) {
       this.emit("error", new Error("_read() is not implemented"));
     };
-    Readable.prototype.pipe = function(dest, pipeOpts) {
+    Readable2.prototype.pipe = function(dest, pipeOpts) {
       var src = this;
       var state = this._readableState;
       switch (state.pipesCount) {
@@ -87323,7 +89527,7 @@ var require_stream_readable5 = __commonJS({
         }
       };
     }
-    Readable.prototype.unpipe = function(dest) {
+    Readable2.prototype.unpipe = function(dest) {
       var state = this._readableState;
       var unpipeInfo = { hasUnpiped: false };
       if (state.pipesCount === 0) return this;
@@ -87355,7 +89559,7 @@ var require_stream_readable5 = __commonJS({
       dest.emit("unpipe", this, unpipeInfo);
       return this;
     };
-    Readable.prototype.on = function(ev, fn) {
+    Readable2.prototype.on = function(ev, fn) {
       var res = Stream.prototype.on.call(this, ev, fn);
       if (ev === "data") {
         if (this._readableState.flowing !== false) this.resume();
@@ -87373,12 +89577,12 @@ var require_stream_readable5 = __commonJS({
       }
       return res;
     };
-    Readable.prototype.addListener = Readable.prototype.on;
+    Readable2.prototype.addListener = Readable2.prototype.on;
     function nReadingNextTick(self2) {
       debug("readable nexttick read 0");
       self2.read(0);
     }
-    Readable.prototype.resume = function() {
+    Readable2.prototype.resume = function() {
       var state = this._readableState;
       if (!state.flowing) {
         debug("resume");
@@ -87404,7 +89608,7 @@ var require_stream_readable5 = __commonJS({
       flow(stream);
       if (state.flowing && !state.reading) stream.read(0);
     }
-    Readable.prototype.pause = function() {
+    Readable2.prototype.pause = function() {
       debug("call pause flowing=%j", this._readableState.flowing);
       if (false !== this._readableState.flowing) {
         debug("pause");
@@ -87419,7 +89623,7 @@ var require_stream_readable5 = __commonJS({
       while (state.flowing && stream.read() !== null) {
       }
     }
-    Readable.prototype.wrap = function(stream) {
+    Readable2.prototype.wrap = function(stream) {
       var _this = this;
       var state = this._readableState;
       var paused = false;
@@ -87463,7 +89667,7 @@ var require_stream_readable5 = __commonJS({
       };
       return this;
     };
-    Object.defineProperty(Readable.prototype, "readableHighWaterMark", {
+    Object.defineProperty(Readable2.prototype, "readableHighWaterMark", {
       // making it explicit this property is not enumerable
       // because otherwise some prototype manipulation in
       // userland will fail
@@ -87472,7 +89676,7 @@ var require_stream_readable5 = __commonJS({
         return this._readableState.highWaterMark;
       }
     });
-    Readable._fromList = fromList;
+    Readable2._fromList = fromList;
     function fromList(n, state) {
       if (state.length === 0) return null;
       var ret2;
@@ -88340,7 +90544,7 @@ var require_stream_writable6 = __commonJS({
   "node_modules/duplexer2/node_modules/readable-stream/lib/_stream_writable.js"(exports2, module2) {
     "use strict";
     var pna = require_process_nextick_args();
-    module2.exports = Writable;
+    module2.exports = Writable2;
     function CorkedRequest(state) {
       var _this = this;
       this.next = null;
@@ -88351,7 +90555,7 @@ var require_stream_writable6 = __commonJS({
     }
     var asyncWrite = !process.browser && ["v0.10", "v0.9."].indexOf(process.version.slice(0, 5)) > -1 ? setImmediate : pna.nextTick;
     var Duplex;
-    Writable.WritableState = WritableState;
+    Writable2.WritableState = WritableState;
     var util = Object.create(require_util());
     util.inherits = require_inherits();
     var internalUtil = {
@@ -88368,7 +90572,7 @@ var require_stream_writable6 = __commonJS({
       return Buffer2.isBuffer(obj2) || obj2 instanceof OurUint8Array;
     }
     var destroyImpl = require_destroy7();
-    util.inherits(Writable, Stream);
+    util.inherits(Writable2, Stream);
     function nop() {
     }
     function WritableState(options, stream) {
@@ -88433,10 +90637,10 @@ var require_stream_writable6 = __commonJS({
     var realHasInstance;
     if (typeof Symbol === "function" && Symbol.hasInstance && typeof Function.prototype[Symbol.hasInstance] === "function") {
       realHasInstance = Function.prototype[Symbol.hasInstance];
-      Object.defineProperty(Writable, Symbol.hasInstance, {
+      Object.defineProperty(Writable2, Symbol.hasInstance, {
         value: function(object) {
           if (realHasInstance.call(this, object)) return true;
-          if (this !== Writable) return false;
+          if (this !== Writable2) return false;
           return object && object._writableState instanceof WritableState;
         }
       });
@@ -88445,10 +90649,10 @@ var require_stream_writable6 = __commonJS({
         return object instanceof this;
       };
     }
-    function Writable(options) {
+    function Writable2(options) {
       Duplex = Duplex || require_stream_duplex6();
-      if (!realHasInstance.call(Writable, this) && !(this instanceof Duplex)) {
-        return new Writable(options);
+      if (!realHasInstance.call(Writable2, this) && !(this instanceof Duplex)) {
+        return new Writable2(options);
       }
       this._writableState = new WritableState(options, this);
       this.writable = true;
@@ -88460,7 +90664,7 @@ var require_stream_writable6 = __commonJS({
       }
       Stream.call(this);
     }
-    Writable.prototype.pipe = function() {
+    Writable2.prototype.pipe = function() {
       this.emit("error", new Error("Cannot pipe, not readable"));
     };
     function writeAfterEnd(stream, cb) {
@@ -88483,7 +90687,7 @@ var require_stream_writable6 = __commonJS({
       }
       return valid;
     }
-    Writable.prototype.write = function(chunk, encoding, cb) {
+    Writable2.prototype.write = function(chunk, encoding, cb) {
       var state = this._writableState;
       var ret2 = false;
       var isBuf = !state.objectMode && _isUint8Array(chunk);
@@ -88504,18 +90708,18 @@ var require_stream_writable6 = __commonJS({
       }
       return ret2;
     };
-    Writable.prototype.cork = function() {
+    Writable2.prototype.cork = function() {
       var state = this._writableState;
       state.corked++;
     };
-    Writable.prototype.uncork = function() {
+    Writable2.prototype.uncork = function() {
       var state = this._writableState;
       if (state.corked) {
         state.corked--;
         if (!state.writing && !state.corked && !state.bufferProcessing && state.bufferedRequest) clearBuffer(this, state);
       }
     };
-    Writable.prototype.setDefaultEncoding = function setDefaultEncoding(encoding) {
+    Writable2.prototype.setDefaultEncoding = function setDefaultEncoding(encoding) {
       if (typeof encoding === "string") encoding = encoding.toLowerCase();
       if (!(["hex", "utf8", "utf-8", "ascii", "binary", "base64", "ucs2", "ucs-2", "utf16le", "utf-16le", "raw"].indexOf((encoding + "").toLowerCase()) > -1)) throw new TypeError("Unknown encoding: " + encoding);
       this._writableState.defaultEncoding = encoding;
@@ -88527,7 +90731,7 @@ var require_stream_writable6 = __commonJS({
       }
       return chunk;
     }
-    Object.defineProperty(Writable.prototype, "writableHighWaterMark", {
+    Object.defineProperty(Writable2.prototype, "writableHighWaterMark", {
       // making it explicit this property is not enumerable
       // because otherwise some prototype manipulation in
       // userland will fail
@@ -88673,11 +90877,11 @@ var require_stream_writable6 = __commonJS({
       state.bufferedRequest = entry;
       state.bufferProcessing = false;
     }
-    Writable.prototype._write = function(chunk, encoding, cb) {
+    Writable2.prototype._write = function(chunk, encoding, cb) {
       cb(new Error("_write() is not implemented"));
     };
-    Writable.prototype._writev = null;
-    Writable.prototype.end = function(chunk, encoding, cb) {
+    Writable2.prototype._writev = null;
+    Writable2.prototype.end = function(chunk, encoding, cb) {
       var state = this._writableState;
       if (typeof chunk === "function") {
         cb = chunk;
@@ -88752,7 +90956,7 @@ var require_stream_writable6 = __commonJS({
       }
       state.corkedRequestsFree.next = corkReq;
     }
-    Object.defineProperty(Writable.prototype, "destroyed", {
+    Object.defineProperty(Writable2.prototype, "destroyed", {
       get: function() {
         if (this._writableState === void 0) {
           return false;
@@ -88766,9 +90970,9 @@ var require_stream_writable6 = __commonJS({
         this._writableState.destroyed = value;
       }
     });
-    Writable.prototype.destroy = destroyImpl.destroy;
-    Writable.prototype._undestroy = destroyImpl.undestroy;
-    Writable.prototype._destroy = function(err, cb) {
+    Writable2.prototype.destroy = destroyImpl.destroy;
+    Writable2.prototype._undestroy = destroyImpl.undestroy;
+    Writable2.prototype._destroy = function(err, cb) {
       this.end();
       cb(err);
     };
@@ -88790,14 +90994,14 @@ var require_stream_duplex6 = __commonJS({
     module2.exports = Duplex;
     var util = Object.create(require_util());
     util.inherits = require_inherits();
-    var Readable = require_stream_readable6();
-    var Writable = require_stream_writable6();
-    util.inherits(Duplex, Readable);
+    var Readable2 = require_stream_readable6();
+    var Writable2 = require_stream_writable6();
+    util.inherits(Duplex, Readable2);
     {
-      keys = objectKeys(Writable.prototype);
+      keys = objectKeys(Writable2.prototype);
       for (v = 0; v < keys.length; v++) {
         method = keys[v];
-        if (!Duplex.prototype[method]) Duplex.prototype[method] = Writable.prototype[method];
+        if (!Duplex.prototype[method]) Duplex.prototype[method] = Writable2.prototype[method];
       }
     }
     var keys;
@@ -88805,8 +91009,8 @@ var require_stream_duplex6 = __commonJS({
     var v;
     function Duplex(options) {
       if (!(this instanceof Duplex)) return new Duplex(options);
-      Readable.call(this, options);
-      Writable.call(this, options);
+      Readable2.call(this, options);
+      Writable2.call(this, options);
       if (options && options.readable === false) this.readable = false;
       if (options && options.writable === false) this.writable = false;
       this.allowHalfOpen = true;
@@ -88857,10 +91061,10 @@ var require_stream_readable6 = __commonJS({
   "node_modules/duplexer2/node_modules/readable-stream/lib/_stream_readable.js"(exports2, module2) {
     "use strict";
     var pna = require_process_nextick_args();
-    module2.exports = Readable;
+    module2.exports = Readable2;
     var isArray = require_isarray();
     var Duplex;
-    Readable.ReadableState = ReadableState;
+    Readable2.ReadableState = ReadableState;
     var EE = require("events").EventEmitter;
     var EElistenerCount = function(emitter, type) {
       return emitter.listeners(type).length;
@@ -88888,7 +91092,7 @@ var require_stream_readable6 = __commonJS({
     var BufferList = require_BufferList6();
     var destroyImpl = require_destroy7();
     var StringDecoder;
-    util.inherits(Readable, Stream);
+    util.inherits(Readable2, Stream);
     var kProxyEvents = ["error", "close", "destroy", "pause", "resume"];
     function prependListener(emitter, event, fn) {
       if (typeof emitter.prependListener === "function") return emitter.prependListener(event, fn);
@@ -88934,9 +91138,9 @@ var require_stream_readable6 = __commonJS({
         this.encoding = options.encoding;
       }
     }
-    function Readable(options) {
+    function Readable2(options) {
       Duplex = Duplex || require_stream_duplex6();
-      if (!(this instanceof Readable)) return new Readable(options);
+      if (!(this instanceof Readable2)) return new Readable2(options);
       this._readableState = new ReadableState(options, this);
       this.readable = true;
       if (options) {
@@ -88945,7 +91149,7 @@ var require_stream_readable6 = __commonJS({
       }
       Stream.call(this);
     }
-    Object.defineProperty(Readable.prototype, "destroyed", {
+    Object.defineProperty(Readable2.prototype, "destroyed", {
       get: function() {
         if (this._readableState === void 0) {
           return false;
@@ -88959,13 +91163,13 @@ var require_stream_readable6 = __commonJS({
         this._readableState.destroyed = value;
       }
     });
-    Readable.prototype.destroy = destroyImpl.destroy;
-    Readable.prototype._undestroy = destroyImpl.undestroy;
-    Readable.prototype._destroy = function(err, cb) {
+    Readable2.prototype.destroy = destroyImpl.destroy;
+    Readable2.prototype._undestroy = destroyImpl.undestroy;
+    Readable2.prototype._destroy = function(err, cb) {
       this.push(null);
       cb(err);
     };
-    Readable.prototype.push = function(chunk, encoding) {
+    Readable2.prototype.push = function(chunk, encoding) {
       var state = this._readableState;
       var skipChunkCheck;
       if (!state.objectMode) {
@@ -88982,7 +91186,7 @@ var require_stream_readable6 = __commonJS({
       }
       return readableAddChunk(this, chunk, encoding, false, skipChunkCheck);
     };
-    Readable.prototype.unshift = function(chunk) {
+    Readable2.prototype.unshift = function(chunk) {
       return readableAddChunk(this, chunk, null, true, false);
     };
     function readableAddChunk(stream, chunk, encoding, addToFront, skipChunkCheck) {
@@ -89042,10 +91246,10 @@ var require_stream_readable6 = __commonJS({
     function needMoreData(state) {
       return !state.ended && (state.needReadable || state.length < state.highWaterMark || state.length === 0);
     }
-    Readable.prototype.isPaused = function() {
+    Readable2.prototype.isPaused = function() {
       return this._readableState.flowing === false;
     };
-    Readable.prototype.setEncoding = function(enc) {
+    Readable2.prototype.setEncoding = function(enc) {
       if (!StringDecoder) StringDecoder = require_string_decoder().StringDecoder;
       this._readableState.decoder = new StringDecoder(enc);
       this._readableState.encoding = enc;
@@ -89081,7 +91285,7 @@ var require_stream_readable6 = __commonJS({
       }
       return state.length;
     }
-    Readable.prototype.read = function(n) {
+    Readable2.prototype.read = function(n) {
       debug("read", n);
       n = parseInt(n, 10);
       var state = this._readableState;
@@ -89176,10 +91380,10 @@ var require_stream_readable6 = __commonJS({
       }
       state.readingMore = false;
     }
-    Readable.prototype._read = function(n) {
+    Readable2.prototype._read = function(n) {
       this.emit("error", new Error("_read() is not implemented"));
     };
-    Readable.prototype.pipe = function(dest, pipeOpts) {
+    Readable2.prototype.pipe = function(dest, pipeOpts) {
       var src = this;
       var state = this._readableState;
       switch (state.pipesCount) {
@@ -89284,7 +91488,7 @@ var require_stream_readable6 = __commonJS({
         }
       };
     }
-    Readable.prototype.unpipe = function(dest) {
+    Readable2.prototype.unpipe = function(dest) {
       var state = this._readableState;
       var unpipeInfo = { hasUnpiped: false };
       if (state.pipesCount === 0) return this;
@@ -89316,7 +91520,7 @@ var require_stream_readable6 = __commonJS({
       dest.emit("unpipe", this, unpipeInfo);
       return this;
     };
-    Readable.prototype.on = function(ev, fn) {
+    Readable2.prototype.on = function(ev, fn) {
       var res = Stream.prototype.on.call(this, ev, fn);
       if (ev === "data") {
         if (this._readableState.flowing !== false) this.resume();
@@ -89334,12 +91538,12 @@ var require_stream_readable6 = __commonJS({
       }
       return res;
     };
-    Readable.prototype.addListener = Readable.prototype.on;
+    Readable2.prototype.addListener = Readable2.prototype.on;
     function nReadingNextTick(self2) {
       debug("readable nexttick read 0");
       self2.read(0);
     }
-    Readable.prototype.resume = function() {
+    Readable2.prototype.resume = function() {
       var state = this._readableState;
       if (!state.flowing) {
         debug("resume");
@@ -89365,7 +91569,7 @@ var require_stream_readable6 = __commonJS({
       flow(stream);
       if (state.flowing && !state.reading) stream.read(0);
     }
-    Readable.prototype.pause = function() {
+    Readable2.prototype.pause = function() {
       debug("call pause flowing=%j", this._readableState.flowing);
       if (false !== this._readableState.flowing) {
         debug("pause");
@@ -89380,7 +91584,7 @@ var require_stream_readable6 = __commonJS({
       while (state.flowing && stream.read() !== null) {
       }
     }
-    Readable.prototype.wrap = function(stream) {
+    Readable2.prototype.wrap = function(stream) {
       var _this = this;
       var state = this._readableState;
       var paused = false;
@@ -89424,7 +91628,7 @@ var require_stream_readable6 = __commonJS({
       };
       return this;
     };
-    Object.defineProperty(Readable.prototype, "readableHighWaterMark", {
+    Object.defineProperty(Readable2.prototype, "readableHighWaterMark", {
       // making it explicit this property is not enumerable
       // because otherwise some prototype manipulation in
       // userland will fail
@@ -89433,7 +91637,7 @@ var require_stream_readable6 = __commonJS({
         return this._readableState.highWaterMark;
       }
     });
-    Readable._fromList = fromList;
+    Readable2._fromList = fromList;
     function fromList(n, state) {
       if (state.length === 0) return null;
       var ret2;
@@ -89910,7 +92114,7 @@ var require_get_type = __commonJS({
 var require_link_reader = __commonJS({
   "node_modules/fstream/lib/link-reader.js"(exports2, module2) {
     module2.exports = LinkReader;
-    var fs3 = require_graceful_fs();
+    var fs4 = require_graceful_fs();
     var inherits2 = require_inherits();
     var Reader = require_reader();
     inherits2(LinkReader, Reader);
@@ -89926,7 +92130,7 @@ var require_link_reader = __commonJS({
     }
     LinkReader.prototype._stat = function(currentStat) {
       var self2 = this;
-      fs3.readlink(self2._path, function(er, linkpath) {
+      fs4.readlink(self2._path, function(er, linkpath) {
         if (er) return self2.error(er);
         self2.linkpath = self2.props.linkpath = linkpath;
         self2.emit("linkpath", linkpath);
@@ -89949,9 +92153,9 @@ var require_link_reader = __commonJS({
 var require_dir_reader = __commonJS({
   "node_modules/fstream/lib/dir-reader.js"(exports2, module2) {
     module2.exports = DirReader;
-    var fs3 = require_graceful_fs();
+    var fs4 = require_graceful_fs();
     var inherits2 = require_inherits();
-    var path3 = require("path");
+    var path4 = require("path");
     var Reader = require_reader();
     var assert = require("assert").ok;
     inherits2(DirReader, Reader);
@@ -89976,7 +92180,7 @@ var require_dir_reader = __commonJS({
       var self2 = this;
       if (self2._gotEntries) return;
       self2._gotEntries = true;
-      fs3.readdir(self2._path, function(er, entries) {
+      fs4.readdir(self2._path, function(er, entries) {
         if (er) return self2.error(er);
         self2.entries = entries;
         self2.emit("entries", entries);
@@ -90006,20 +92210,20 @@ var require_dir_reader = __commonJS({
         }
         return;
       }
-      var p = path3.resolve(self2._path, self2.entries[self2._index]);
+      var p = path4.resolve(self2._path, self2.entries[self2._index]);
       assert(p !== self2._path);
       assert(self2.entries[self2._index]);
       self2._currentEntry = p;
-      fs3[self2.props.follow ? "stat" : "lstat"](p, function(er, stat) {
+      fs4[self2.props.follow ? "stat" : "lstat"](p, function(er, stat) {
         if (er) return self2.error(er);
         var who = self2._proxy || self2;
         stat.path = p;
-        stat.basename = path3.basename(p);
-        stat.dirname = path3.dirname(p);
+        stat.basename = path4.basename(p);
+        stat.dirname = path4.dirname(p);
         var childProps = self2.getChildProps.call(who, stat);
         childProps.path = p;
-        childProps.basename = path3.basename(p);
-        childProps.dirname = path3.dirname(p);
+        childProps.basename = path4.basename(p);
+        childProps.dirname = path4.dirname(p);
         var entry = Reader(childProps, stat);
         self2._currentEntry = entry;
         entry.on("pause", function(who2) {
@@ -90137,7 +92341,7 @@ var require_dir_reader = __commonJS({
 var require_file_reader = __commonJS({
   "node_modules/fstream/lib/file-reader.js"(exports2, module2) {
     module2.exports = FileReader2;
-    var fs3 = require_graceful_fs();
+    var fs4 = require_graceful_fs();
     var inherits2 = require_inherits();
     var Reader = require_reader();
     var EOF = { EOF: true };
@@ -90157,7 +92361,7 @@ var require_file_reader = __commonJS({
     }
     FileReader2.prototype._getStream = function() {
       var self2 = this;
-      var stream = self2._stream = fs3.createReadStream(self2._path, self2.props);
+      var stream = self2._stream = fs4.createReadStream(self2._path, self2.props);
       if (self2.props.blksize) {
         stream.bufferSize = self2.props.blksize;
       }
@@ -90278,7 +92482,7 @@ var require_proxy_reader = __commonJS({
     var Reader = require_reader();
     var getType = require_get_type();
     var inherits2 = require_inherits();
-    var fs3 = require_graceful_fs();
+    var fs4 = require_graceful_fs();
     inherits2(ProxyReader, Reader);
     function ProxyReader(props) {
       var self2 = this;
@@ -90294,7 +92498,7 @@ var require_proxy_reader = __commonJS({
       var self2 = this;
       var props = self2.props;
       var stat = props.follow ? "stat" : "lstat";
-      fs3[stat](props.path, function(er, current) {
+      fs4[stat](props.path, function(er, current) {
         var type;
         if (er || !current) {
           type = "File";
@@ -90353,10 +92557,10 @@ var require_proxy_reader = __commonJS({
 var require_reader = __commonJS({
   "node_modules/fstream/lib/reader.js"(exports2, module2) {
     module2.exports = Reader;
-    var fs3 = require_graceful_fs();
+    var fs4 = require_graceful_fs();
     var Stream = require("stream").Stream;
     var inherits2 = require_inherits();
-    var path3 = require("path");
+    var path4 = require("path");
     var getType = require_get_type();
     var hardLinks = Reader.hardLinks = {};
     var Abstract = require_abstract();
@@ -90421,7 +92625,7 @@ var require_reader = __commonJS({
       self2.depth = props.depth = props.depth || 0;
       self2.parent = props.parent || null;
       self2.root = props.root || props.parent && props.parent.root || self2;
-      self2._path = self2.path = path3.resolve(props.path);
+      self2._path = self2.path = path4.resolve(props.path);
       if (process.platform === "win32") {
         self2.path = self2._path = self2.path.replace(/\?/g, "_");
         if (self2._path.length >= 260) {
@@ -90429,8 +92633,8 @@ var require_reader = __commonJS({
           self2._path = "\\\\?\\" + self2.path.replace(/\//g, "\\");
         }
       }
-      self2.basename = props.basename = path3.basename(self2.path);
-      self2.dirname = props.dirname = path3.dirname(self2.path);
+      self2.basename = props.basename = path4.basename(self2.path);
+      self2.dirname = props.dirname = path4.dirname(self2.path);
       props.parent = props.root = null;
       self2.size = props.size;
       self2.filter = typeof props.filter === "function" ? props.filter : null;
@@ -90445,7 +92649,7 @@ var require_reader = __commonJS({
       var props = self2.props;
       var stat = props.follow ? "stat" : "lstat";
       if (currentStat) process.nextTick(statCb.bind(null, null, currentStat));
-      else fs3[stat](self2._path, statCb);
+      else fs4[stat](self2._path, statCb);
       function statCb(er, props_) {
         if (er) return self2.error(er);
         Object.keys(props_).forEach(function(k2) {
@@ -90540,8 +92744,8 @@ var require_rimraf = __commonJS({
     module2.exports = rimraf;
     rimraf.sync = rimrafSync;
     var assert = require("assert");
-    var path3 = require("path");
-    var fs3 = require("fs");
+    var path4 = require("path");
+    var fs4 = require("fs");
     var glob = void 0;
     try {
       glob = require_glob();
@@ -90564,9 +92768,9 @@ var require_rimraf = __commonJS({
         "readdir"
       ];
       methods.forEach(function(m) {
-        options[m] = options[m] || fs3[m];
+        options[m] = options[m] || fs4[m];
         m = m + "Sync";
-        options[m] = options[m] || fs3[m];
+        options[m] = options[m] || fs4[m];
       });
       options.maxBusyTries = options.maxBusyTries || 3;
       options.emfileWait = options.emfileWait || 1e3;
@@ -90731,7 +92935,7 @@ var require_rimraf = __commonJS({
           return options.rmdir(p, cb);
         var errState;
         files.forEach(function(f) {
-          rimraf(path3.join(p, f), options, function(er2) {
+          rimraf(path4.join(p, f), options, function(er2) {
             if (errState)
               return;
             if (er2)
@@ -90808,7 +93012,7 @@ var require_rimraf = __commonJS({
       assert(p);
       assert(options);
       options.readdirSync(p).forEach(function(f) {
-        rimrafSync(path3.join(p, f), options);
+        rimrafSync(path4.join(p, f), options);
       });
       var retries = isWindows ? 100 : 1;
       var i = 0;
@@ -90830,8 +93034,8 @@ var require_rimraf = __commonJS({
 // node_modules/mkdirp/index.js
 var require_mkdirp = __commonJS({
   "node_modules/mkdirp/index.js"(exports2, module2) {
-    var path3 = require("path");
-    var fs3 = require("fs");
+    var path4 = require("path");
+    var fs4 = require("fs");
     var _0777 = parseInt("0777", 8);
     module2.exports = mkdirP.mkdirp = mkdirP.mkdirP = mkdirP;
     function mkdirP(p, opts, f, made) {
@@ -90842,7 +93046,7 @@ var require_mkdirp = __commonJS({
         opts = { mode: opts };
       }
       var mode = opts.mode;
-      var xfs = opts.fs || fs3;
+      var xfs = opts.fs || fs4;
       if (mode === void 0) {
         mode = _0777;
       }
@@ -90850,7 +93054,7 @@ var require_mkdirp = __commonJS({
       var cb = f || /* istanbul ignore next */
       function() {
       };
-      p = path3.resolve(p);
+      p = path4.resolve(p);
       xfs.mkdir(p, mode, function(er) {
         if (!er) {
           made = made || p;
@@ -90858,8 +93062,8 @@ var require_mkdirp = __commonJS({
         }
         switch (er.code) {
           case "ENOENT":
-            if (path3.dirname(p) === p) return cb(er);
-            mkdirP(path3.dirname(p), opts, function(er2, made2) {
+            if (path4.dirname(p) === p) return cb(er);
+            mkdirP(path4.dirname(p), opts, function(er2, made2) {
               if (er2) cb(er2, made2);
               else mkdirP(p, opts, cb, made2);
             });
@@ -90881,19 +93085,19 @@ var require_mkdirp = __commonJS({
         opts = { mode: opts };
       }
       var mode = opts.mode;
-      var xfs = opts.fs || fs3;
+      var xfs = opts.fs || fs4;
       if (mode === void 0) {
         mode = _0777;
       }
       if (!made) made = null;
-      p = path3.resolve(p);
+      p = path4.resolve(p);
       try {
         xfs.mkdirSync(p, mode);
         made = made || p;
       } catch (err0) {
         switch (err0.code) {
           case "ENOENT":
-            made = sync(path3.dirname(p), opts, made);
+            made = sync(path4.dirname(p), opts, made);
             sync(p, opts, made);
             break;
           // In the case of any other error, just see if there's a dir
@@ -90978,7 +93182,7 @@ var require_dir_writer = __commonJS({
     var Writer = require_writer();
     var inherits2 = require_inherits();
     var mkdir = require_mkdirp();
-    var path3 = require("path");
+    var path4 = require("path");
     var collect = require_collect();
     inherits2(DirWriter, Writer);
     function DirWriter(props) {
@@ -91053,7 +93257,7 @@ var require_dir_writer = __commonJS({
       if (entry.parent) {
         pp = pp.substr(entry.parent._path.length + 1);
       }
-      props.path = path3.join(self2.path, path3.join("/", pp));
+      props.path = path4.join(self2.path, path4.join("/", pp));
       props.filter = self2.filter;
       Object.keys(entry.props).forEach(function(k) {
         if (!props.hasOwnProperty(k)) {
@@ -91091,10 +93295,10 @@ var require_dir_writer = __commonJS({
 var require_link_writer = __commonJS({
   "node_modules/fstream/lib/link-writer.js"(exports2, module2) {
     module2.exports = LinkWriter;
-    var fs3 = require_graceful_fs();
+    var fs4 = require_graceful_fs();
     var Writer = require_writer();
     var inherits2 = require_inherits();
-    var path3 = require("path");
+    var path4 = require("path");
     var rimraf = require_rimraf();
     inherits2(LinkWriter, Writer);
     function LinkWriter(props) {
@@ -91115,9 +93319,9 @@ var require_link_writer = __commonJS({
       var self2 = this;
       var hard = self2.type === "Link" || process.platform === "win32";
       var link = hard ? "link" : "symlink";
-      var lp = hard ? path3.resolve(self2.dirname, self2.linkpath) : self2.linkpath;
+      var lp = hard ? path4.resolve(self2.dirname, self2.linkpath) : self2.linkpath;
       if (hard) return clobber(self2, lp, link);
-      fs3.readlink(self2._path, function(er, p) {
+      fs4.readlink(self2._path, function(er, p) {
         if (p && p === lp) return finish(self2);
         clobber(self2, lp, link);
       });
@@ -91129,7 +93333,7 @@ var require_link_writer = __commonJS({
       });
     }
     function create(self2, lp, link) {
-      fs3[link](lp, self2._path, function(er) {
+      fs4[link](lp, self2._path, function(er) {
         if (er) {
           if ((er.code === "ENOENT" || er.code === "EACCES" || er.code === "EPERM") && process.platform === "win32") {
             self2.ready = true;
@@ -91162,7 +93366,7 @@ var require_link_writer = __commonJS({
 var require_file_writer = __commonJS({
   "node_modules/fstream/lib/file-writer.js"(exports2, module2) {
     module2.exports = FileWriter;
-    var fs3 = require_graceful_fs();
+    var fs4 = require_graceful_fs();
     var Writer = require_writer();
     var inherits2 = require_inherits();
     var EOF = {};
@@ -91186,7 +93390,7 @@ var require_file_writer = __commonJS({
       if (self2.props.flags) so.flags = self2.props.flags;
       so.mode = Writer.filemode;
       if (self2._old && self2._old.blksize) so.bufferSize = self2._old.blksize;
-      self2._stream = fs3.createWriteStream(self2._path, so);
+      self2._stream = fs4.createWriteStream(self2._path, so);
       self2._stream.on("open", function() {
         self2.ready = true;
         self2._buffer.forEach(function(c) {
@@ -91252,7 +93456,7 @@ var require_proxy_writer = __commonJS({
     var getType = require_get_type();
     var inherits2 = require_inherits();
     var collect = require_collect();
-    var fs3 = require("fs");
+    var fs4 = require("fs");
     inherits2(ProxyWriter, Writer);
     function ProxyWriter(props) {
       var self2 = this;
@@ -91267,7 +93471,7 @@ var require_proxy_writer = __commonJS({
       var self2 = this;
       var props = self2.props;
       var stat = props.follow ? "stat" : "lstat";
-      fs3[stat](props.path, function(er, current) {
+      fs4[stat](props.path, function(er, current) {
         var type;
         if (er || !current) {
           type = "File";
@@ -91335,11 +93539,11 @@ var require_proxy_writer = __commonJS({
 var require_writer = __commonJS({
   "node_modules/fstream/lib/writer.js"(exports2, module2) {
     module2.exports = Writer;
-    var fs3 = require_graceful_fs();
+    var fs4 = require_graceful_fs();
     var inherits2 = require_inherits();
     var rimraf = require_rimraf();
     var mkdir = require_mkdirp();
-    var path3 = require("path");
+    var path4 = require("path");
     var umask = process.platform === "win32" ? 0 : process.umask();
     var getType = require_get_type();
     var Abstract = require_abstract();
@@ -91382,7 +93586,7 @@ var require_writer = __commonJS({
       self2.clobber = props.clobber === false ? props.clobber : true;
       self2.parent = props.parent || null;
       self2.root = props.root || props.parent && props.parent.root || self2;
-      self2._path = self2.path = path3.resolve(props.path);
+      self2._path = self2.path = path4.resolve(props.path);
       if (process.platform === "win32") {
         self2.path = self2._path = self2.path.replace(/\?/g, "_");
         if (self2._path.length >= 260) {
@@ -91390,8 +93594,8 @@ var require_writer = __commonJS({
           self2._path = "\\\\?\\" + self2.path.replace(/\//g, "\\");
         }
       }
-      self2.basename = path3.basename(props.path);
-      self2.dirname = path3.dirname(props.path);
+      self2.basename = path4.basename(props.path);
+      self2.dirname = path4.dirname(props.path);
       self2.linkpath = props.linkpath || null;
       props.parent = props.root = null;
       self2.size = props.size;
@@ -91407,7 +93611,7 @@ var require_writer = __commonJS({
     }
     Writer.prototype._create = function() {
       var self2 = this;
-      fs3[self2.props.follow ? "stat" : "lstat"](self2._path, function(er) {
+      fs4[self2.props.follow ? "stat" : "lstat"](self2._path, function(er) {
         if (er) {
           return self2.warn("Cannot create " + self2._path + "\nUnsupported type: " + self2.type, "ENOTSUP");
         }
@@ -91420,7 +93624,7 @@ var require_writer = __commonJS({
       var stat = props.follow ? "stat" : "lstat";
       var who = self2._proxy || self2;
       if (current) statCb(null, current);
-      else fs3[stat](self2._path, statCb);
+      else fs4[stat](self2._path, statCb);
       function statCb(er, current2) {
         if (self2.filter && !self2.filter.call(who, who, current2)) {
           self2._aborted = true;
@@ -91444,40 +93648,40 @@ var require_writer = __commonJS({
       }
     };
     function create(self2) {
-      mkdir(path3.dirname(self2._path), Writer.dirmode, function(er, made) {
+      mkdir(path4.dirname(self2._path), Writer.dirmode, function(er, made) {
         if (er) return self2.error(er);
         self2._madeDir = made;
         return self2._create();
       });
     }
-    function endChmod(self2, want, current, path4, cb) {
+    function endChmod(self2, want, current, path5, cb) {
       var wantMode = want.mode;
       var chmod = want.follow || self2.type !== "SymbolicLink" ? "chmod" : "lchmod";
-      if (!fs3[chmod]) return cb();
+      if (!fs4[chmod]) return cb();
       if (typeof wantMode !== "number") return cb();
       var curMode = current.mode & parseInt("0777", 8);
       wantMode = wantMode & parseInt("0777", 8);
       if (wantMode === curMode) return cb();
-      fs3[chmod](path4, wantMode, cb);
+      fs4[chmod](path5, wantMode, cb);
     }
-    function endChown(self2, want, current, path4, cb) {
+    function endChown(self2, want, current, path5, cb) {
       if (process.platform === "win32") return cb();
       if (!process.getuid || process.getuid() !== 0) return cb();
       if (typeof want.uid !== "number" && typeof want.gid !== "number") return cb();
       if (current.uid === want.uid && current.gid === want.gid) return cb();
       var chown = self2.props.follow || self2.type !== "SymbolicLink" ? "chown" : "lchown";
-      if (!fs3[chown]) return cb();
+      if (!fs4[chown]) return cb();
       if (typeof want.uid !== "number") want.uid = current.uid;
       if (typeof want.gid !== "number") want.gid = current.gid;
-      fs3[chown](path4, want.uid, want.gid, cb);
+      fs4[chown](path5, want.uid, want.gid, cb);
     }
-    function endUtimes(self2, want, current, path4, cb) {
-      if (!fs3.utimes || process.platform === "win32") return cb();
+    function endUtimes(self2, want, current, path5, cb) {
+      if (!fs4.utimes || process.platform === "win32") return cb();
       var utimes = want.follow || self2.type !== "SymbolicLink" ? "utimes" : "lutimes";
-      if (utimes === "lutimes" && !fs3[utimes]) {
+      if (utimes === "lutimes" && !fs4[utimes]) {
         utimes = "utimes";
       }
-      if (!fs3[utimes]) return cb();
+      if (!fs4[utimes]) return cb();
       var curA = current.atime;
       var curM = current.mtime;
       var meA = want.atime;
@@ -91487,7 +93691,7 @@ var require_writer = __commonJS({
       if (!isDate(meA)) meA = new Date(meA);
       if (!isDate(meM)) meA = new Date(meM);
       if (meA.getTime() === curA.getTime() && meM.getTime() === curM.getTime()) return cb();
-      fs3[utimes](path4, meA, meM, cb);
+      fs4[utimes](path5, meA, meM, cb);
     }
     Writer.prototype._finish = function() {
       var self2 = this;
@@ -91502,7 +93706,7 @@ var require_writer = __commonJS({
         setProps(self2._old);
       } else {
         var stat = self2.props.follow ? "stat" : "lstat";
-        fs3[stat](self2._path, function(er, current) {
+        fs4[stat](self2._path, function(er, current) {
           if (er) {
             if (er.code === "ENOENT" && (self2.type === "Link" || self2.type === "SymbolicLink") && process.platform === "win32") {
               self2.ready = true;
@@ -91549,7 +93753,7 @@ var require_writer = __commonJS({
     };
     function endMadeDir(self2, p, cb) {
       var made = self2._madeDir;
-      var d = path3.dirname(p);
+      var d = path4.dirname(p);
       endMadeDir_(self2, d, function(er) {
         if (er) return cb(er);
         if (d === made) {
@@ -91568,7 +93772,7 @@ var require_writer = __commonJS({
       });
       var todo = 3;
       var errState = null;
-      fs3.stat(p, function(er, current) {
+      fs4.stat(p, function(er, current) {
         if (er) return cb(errState = er);
         endChmod(self2, dirProps, current, p, next);
         endChown(self2, dirProps, current, p, next);
@@ -91638,17 +93842,17 @@ var require_extract2 = __commonJS({
     module2.exports = Extract;
     var Parse = require_parse2();
     var Writer = require_fstream().Writer;
-    var path3 = require("path");
+    var path4 = require("path");
     var stream = require("stream");
     var duplexer2 = require_duplexer2();
     var Promise2 = require_bluebird();
     function Extract(opts) {
-      opts.path = path3.resolve(path3.normalize(opts.path));
+      opts.path = path4.resolve(path4.normalize(opts.path));
       var parser = new Parse(opts);
       var outStream = new stream.Writable({ objectMode: true });
       outStream._write = function(entry, encoding, cb) {
         if (entry.type == "Directory") return cb();
-        var extractPath = path3.join(opts.path, entry.path);
+        var extractPath = path4.join(opts.path, entry.path);
         if (extractPath.indexOf(opts.path) != 0) {
           return cb();
         }
@@ -93085,7 +95289,7 @@ var require_directory = __commonJS({
     var BufferStream = require_BufferStream();
     var parseExtraField = require_parseExtraField();
     var Buffer2 = require_Buffer();
-    var path3 = require("path");
+    var path4 = require("path");
     var Writer = require_fstream().Writer;
     var parseDateTime = require_parseDateTime();
     var signature = Buffer2.alloc(4);
@@ -93162,11 +95366,11 @@ var require_directory = __commonJS({
         source.stream(vars.offsetToStartOfCentralDirectory).pipe(records);
         vars.extract = function(opts) {
           if (!opts || !opts.path) throw new Error("PATH_MISSING");
-          opts.path = path3.resolve(path3.normalize(opts.path));
+          opts.path = path4.resolve(path4.normalize(opts.path));
           return vars.files.then(function(files) {
             return Promise2.map(files, function(entry) {
               if (entry.type == "Directory") return;
-              var extractPath = path3.join(opts.path, entry.path);
+              var extractPath = path4.join(opts.path, entry.path);
               if (extractPath.indexOf(opts.path) != 0) {
                 return;
               }
@@ -93212,7 +95416,7 @@ var require_directory = __commonJS({
 // node_modules/unzipper/lib/Open/index.js
 var require_Open = __commonJS({
   "node_modules/unzipper/lib/Open/index.js"(exports2, module2) {
-    var fs3 = require_graceful_fs();
+    var fs4 = require_graceful_fs();
     var Promise2 = require_bluebird();
     var directory = require_directory();
     var Stream = require("stream");
@@ -93235,11 +95439,11 @@ var require_Open = __commonJS({
       file: function(filename, options) {
         var source = {
           stream: function(offset, length) {
-            return fs3.createReadStream(filename, { start: offset, end: length && offset + length });
+            return fs4.createReadStream(filename, { start: offset, end: length && offset + length });
           },
           size: function() {
             return new Promise2(function(resolve, reject) {
-              fs3.stat(filename, function(err, d) {
+              fs4.stat(filename, function(err, d) {
                 if (err)
                   reject(err);
                 else
@@ -93324,29 +95528,29 @@ var require_unzip2 = __commonJS({
 // node_modules/tmp/lib/tmp.js
 var require_tmp = __commonJS({
   "node_modules/tmp/lib/tmp.js"(exports2, module2) {
-    var fs3 = require("fs");
-    var os3 = require("os");
-    var path3 = require("path");
-    var crypto5 = require("crypto");
-    var _c = { fs: fs3.constants, os: os3.constants };
+    var fs4 = require("fs");
+    var os4 = require("os");
+    var path4 = require("path");
+    var crypto6 = require("crypto");
+    var _c = { fs: fs4.constants, os: os4.constants };
     var RANDOM_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
     var TEMPLATE_PATTERN = /XXXXXX/;
     var DEFAULT_TRIES = 3;
     var CREATE_FLAGS = (_c.O_CREAT || _c.fs.O_CREAT) | (_c.O_EXCL || _c.fs.O_EXCL) | (_c.O_RDWR || _c.fs.O_RDWR);
-    var IS_WIN32 = os3.platform() === "win32";
+    var IS_WIN32 = os4.platform() === "win32";
     var EBADF = _c.EBADF || _c.os.errno.EBADF;
     var ENOENT = _c.ENOENT || _c.os.errno.ENOENT;
     var DIR_MODE = 448;
     var FILE_MODE = 384;
     var EXIT = "exit";
     var _removeObjects = [];
-    var FN_RMDIR_SYNC = fs3.rmdirSync.bind(fs3);
+    var FN_RMDIR_SYNC = fs4.rmdirSync.bind(fs4);
     var _gracefulCleanup = false;
     function rimraf(dirPath, callback) {
-      return fs3.rm(dirPath, { recursive: true }, callback);
+      return fs4.rm(dirPath, { recursive: true }, callback);
     }
     function FN_RIMRAF_SYNC(dirPath) {
-      return fs3.rmSync(dirPath, { recursive: true });
+      return fs4.rmSync(dirPath, { recursive: true });
     }
     function tmpName(options, callback) {
       const args = _parseArguments(options, callback), opts = args[0], cb = args[1];
@@ -93356,7 +95560,7 @@ var require_tmp = __commonJS({
         (function _getUniqueName() {
           try {
             const name = _generateTmpName(sanitizedOptions);
-            fs3.stat(name, function(err2) {
+            fs4.stat(name, function(err2) {
               if (!err2) {
                 if (tries-- > 0) return _getUniqueName();
                 return cb(new Error("Could not get a unique tmp filename, max tries reached " + name));
@@ -93376,7 +95580,7 @@ var require_tmp = __commonJS({
       do {
         const name = _generateTmpName(sanitizedOptions);
         try {
-          fs3.statSync(name);
+          fs4.statSync(name);
         } catch (e) {
           return name;
         }
@@ -93387,10 +95591,10 @@ var require_tmp = __commonJS({
       const args = _parseArguments(options, callback), opts = args[0], cb = args[1];
       tmpName(opts, function _tmpNameCreated(err, name) {
         if (err) return cb(err);
-        fs3.open(name, CREATE_FLAGS, opts.mode || FILE_MODE, function _fileCreated(err2, fd) {
+        fs4.open(name, CREATE_FLAGS, opts.mode || FILE_MODE, function _fileCreated(err2, fd) {
           if (err2) return cb(err2);
           if (opts.discardDescriptor) {
-            return fs3.close(fd, function _discardCallback(possibleErr) {
+            return fs4.close(fd, function _discardCallback(possibleErr) {
               return cb(possibleErr, name, void 0, _prepareTmpFileRemoveCallback(name, -1, opts, false));
             });
           } else {
@@ -93404,9 +95608,9 @@ var require_tmp = __commonJS({
       const args = _parseArguments(options), opts = args[0];
       const discardOrDetachDescriptor = opts.discardDescriptor || opts.detachDescriptor;
       const name = tmpNameSync(opts);
-      let fd = fs3.openSync(name, CREATE_FLAGS, opts.mode || FILE_MODE);
+      let fd = fs4.openSync(name, CREATE_FLAGS, opts.mode || FILE_MODE);
       if (opts.discardDescriptor) {
-        fs3.closeSync(fd);
+        fs4.closeSync(fd);
         fd = void 0;
       }
       return {
@@ -93419,7 +95623,7 @@ var require_tmp = __commonJS({
       const args = _parseArguments(options, callback), opts = args[0], cb = args[1];
       tmpName(opts, function _tmpNameCreated(err, name) {
         if (err) return cb(err);
-        fs3.mkdir(name, opts.mode || DIR_MODE, function _dirCreated(err2) {
+        fs4.mkdir(name, opts.mode || DIR_MODE, function _dirCreated(err2) {
           if (err2) return cb(err2);
           cb(null, name, _prepareTmpDirRemoveCallback(name, opts, false));
         });
@@ -93428,7 +95632,7 @@ var require_tmp = __commonJS({
     function dirSync(options) {
       const args = _parseArguments(options), opts = args[0];
       const name = tmpNameSync(opts);
-      fs3.mkdirSync(name, opts.mode || DIR_MODE);
+      fs4.mkdirSync(name, opts.mode || DIR_MODE);
       return {
         name,
         removeCallback: _prepareTmpDirRemoveCallback(name, opts, true)
@@ -93442,20 +95646,20 @@ var require_tmp = __commonJS({
         next();
       };
       if (0 <= fdPath[0])
-        fs3.close(fdPath[0], function() {
-          fs3.unlink(fdPath[1], _handler);
+        fs4.close(fdPath[0], function() {
+          fs4.unlink(fdPath[1], _handler);
         });
-      else fs3.unlink(fdPath[1], _handler);
+      else fs4.unlink(fdPath[1], _handler);
     }
     function _removeFileSync(fdPath) {
       let rethrownException = null;
       try {
-        if (0 <= fdPath[0]) fs3.closeSync(fdPath[0]);
+        if (0 <= fdPath[0]) fs4.closeSync(fdPath[0]);
       } catch (e) {
         if (!_isEBADF(e) && !_isENOENT(e)) throw e;
       } finally {
         try {
-          fs3.unlinkSync(fdPath[1]);
+          fs4.unlinkSync(fdPath[1]);
         } catch (e) {
           if (!_isENOENT(e)) rethrownException = e;
         }
@@ -93471,7 +95675,7 @@ var require_tmp = __commonJS({
       return sync ? removeCallbackSync : removeCallback;
     }
     function _prepareTmpDirRemoveCallback(name, opts, sync) {
-      const removeFunction = opts.unsafeCleanup ? rimraf : fs3.rmdir.bind(fs3);
+      const removeFunction = opts.unsafeCleanup ? rimraf : fs4.rmdir.bind(fs4);
       const removeFunctionSync = opts.unsafeCleanup ? FN_RIMRAF_SYNC : FN_RMDIR_SYNC;
       const removeCallbackSync = _prepareRemoveCallback(removeFunctionSync, name, sync);
       const removeCallback = _prepareRemoveCallback(removeFunction, name, sync, removeCallbackSync);
@@ -93507,9 +95711,9 @@ var require_tmp = __commonJS({
     function _randomChars(howMany) {
       let value = [], rnd = null;
       try {
-        rnd = crypto5.randomBytes(howMany);
+        rnd = crypto6.randomBytes(howMany);
       } catch (e) {
-        rnd = crypto5.pseudoRandomBytes(howMany);
+        rnd = crypto6.pseudoRandomBytes(howMany);
       }
       for (let i = 0; i < howMany; i++) {
         value.push(RANDOM_CHARS[rnd[i] % RANDOM_CHARS.length]);
@@ -93533,35 +95737,35 @@ var require_tmp = __commonJS({
       return [actualOptions, callback];
     }
     function _resolvePath(name, tmpDir, cb) {
-      const pathToResolve = path3.isAbsolute(name) ? name : path3.join(tmpDir, name);
-      fs3.stat(pathToResolve, function(err) {
+      const pathToResolve = path4.isAbsolute(name) ? name : path4.join(tmpDir, name);
+      fs4.stat(pathToResolve, function(err) {
         if (err) {
-          fs3.realpath(path3.dirname(pathToResolve), function(err2, parentDir) {
+          fs4.realpath(path4.dirname(pathToResolve), function(err2, parentDir) {
             if (err2) return cb(err2);
-            cb(null, path3.join(parentDir, path3.basename(pathToResolve)));
+            cb(null, path4.join(parentDir, path4.basename(pathToResolve)));
           });
         } else {
-          fs3.realpath(pathToResolve, cb);
+          fs4.realpath(pathToResolve, cb);
         }
       });
     }
     function _resolvePathSync(name, tmpDir) {
-      const pathToResolve = path3.isAbsolute(name) ? name : path3.join(tmpDir, name);
+      const pathToResolve = path4.isAbsolute(name) ? name : path4.join(tmpDir, name);
       try {
-        fs3.statSync(pathToResolve);
-        return fs3.realpathSync(pathToResolve);
+        fs4.statSync(pathToResolve);
+        return fs4.realpathSync(pathToResolve);
       } catch (_err) {
-        const parentDir = fs3.realpathSync(path3.dirname(pathToResolve));
-        return path3.join(parentDir, path3.basename(pathToResolve));
+        const parentDir = fs4.realpathSync(path4.dirname(pathToResolve));
+        return path4.join(parentDir, path4.basename(pathToResolve));
       }
     }
     function _generateTmpName(opts) {
       const tmpDir = opts.tmpdir;
       if (!_isUndefined(opts.name)) {
-        return path3.join(tmpDir, opts.dir, opts.name);
+        return path4.join(tmpDir, opts.dir, opts.name);
       }
       if (!_isUndefined(opts.template)) {
-        return path3.join(tmpDir, opts.dir, opts.template).replace(TEMPLATE_PATTERN, _randomChars(6));
+        return path4.join(tmpDir, opts.dir, opts.template).replace(TEMPLATE_PATTERN, _randomChars(6));
       }
       const name = [
         opts.prefix ? opts.prefix : "tmp",
@@ -93571,7 +95775,7 @@ var require_tmp = __commonJS({
         _randomChars(12),
         opts.postfix ? "-" + opts.postfix : ""
       ].join("");
-      return path3.join(tmpDir, opts.dir, name);
+      return path4.join(tmpDir, opts.dir, name);
     }
     function _assertPath(option, value) {
       if (typeof value !== "string") {
@@ -93585,8 +95789,8 @@ var require_tmp = __commonJS({
     function _assertOptionsBase(options) {
       if (!_isUndefined(options.name)) {
         const name = options.name;
-        if (path3.isAbsolute(name)) throw new Error(`name option must not contain an absolute path, found "${name}".`);
-        const basename = path3.basename(name);
+        if (path4.isAbsolute(name)) throw new Error(`name option must not contain an absolute path, found "${name}".`);
+        const basename = path4.basename(name);
         if (basename === ".." || basename === "." || basename !== name) {
           throw new Error(`name option must not contain a path, found "${name}".`);
         }
@@ -93615,8 +95819,8 @@ var require_tmp = __commonJS({
       if (_isUndefined(name)) return cb(null);
       _resolvePath(name, tmpDir, function(err, resolvedPath) {
         if (err) return cb(err);
-        const relativePath = path3.relative(tmpDir, resolvedPath);
-        if (relativePath.startsWith("..") || path3.isAbsolute(relativePath)) {
+        const relativePath = path4.relative(tmpDir, resolvedPath);
+        if (relativePath.startsWith("..") || path4.isAbsolute(relativePath)) {
           return cb(new Error(`${option} option must be relative to "${tmpDir}", found "${relativePath}".`));
         }
         cb(null, relativePath);
@@ -93625,8 +95829,8 @@ var require_tmp = __commonJS({
     function _getRelativePathSync(option, name, tmpDir) {
       if (_isUndefined(name)) return;
       const resolvedPath = _resolvePathSync(name, tmpDir);
-      const relativePath = path3.relative(tmpDir, resolvedPath);
-      if (relativePath.startsWith("..") || path3.isAbsolute(relativePath)) {
+      const relativePath = path4.relative(tmpDir, resolvedPath);
+      if (relativePath.startsWith("..") || path4.isAbsolute(relativePath)) {
         throw new Error(`${option} option must be relative to "${tmpDir}", found "${relativePath}".`);
       }
       return relativePath;
@@ -93672,10 +95876,10 @@ var require_tmp = __commonJS({
       _gracefulCleanup = true;
     }
     function _getTmpDir(options, cb) {
-      return fs3.realpath(options && options.tmpdir || os3.tmpdir(), cb);
+      return fs4.realpath(options && options.tmpdir || os4.tmpdir(), cb);
     }
     function _getTmpDirSync(options) {
-      return fs3.realpathSync(options && options.tmpdir || os3.tmpdir());
+      return fs4.realpathSync(options && options.tmpdir || os4.tmpdir());
     }
     process.addListener(EXIT, _garbageCollector);
     Object.defineProperty(module2.exports, "tmpdir", {
@@ -94159,9 +96363,9 @@ var require_hyperlink_reader = __commonJS({
 // node_modules/exceljs/lib/stream/xlsx/workbook-reader.js
 var require_workbook_reader = __commonJS({
   "node_modules/exceljs/lib/stream/xlsx/workbook-reader.js"(exports2, module2) {
-    var fs3 = require("fs");
+    var fs4 = require("fs");
     var { EventEmitter } = require("events");
-    var { PassThrough, Readable } = require_readable2();
+    var { PassThrough, Readable: Readable2 } = require_readable2();
     var nodeStream = require("stream");
     var unzip = require_unzip2();
     var tmp = require_tmp();
@@ -94189,11 +96393,11 @@ var require_workbook_reader = __commonJS({
         this.styles.init();
       }
       _getStream(input) {
-        if (input instanceof nodeStream.Readable || input instanceof Readable) {
+        if (input instanceof nodeStream.Readable || input instanceof Readable2) {
           return input;
         }
         if (typeof input === "string") {
-          return fs3.createReadStream(input);
+          return fs4.createReadStream(input);
         }
         throw new Error(`Could not recognise input: ${input}`);
       }
@@ -94258,12 +96462,12 @@ var require_workbook_reader = __commonJS({
                   yield* this._parseWorksheet(iterateStream(entry), sheetNo);
                 } else {
                   await new Promise((resolve, reject) => {
-                    tmp.file((err, path3, fd, tempFileCleanupCallback) => {
+                    tmp.file((err, path4, fd, tempFileCleanupCallback) => {
                       if (err) {
                         return reject(err);
                       }
-                      waitingWorkSheets.push({ sheetNo, path: path3, tempFileCleanupCallback });
-                      const tempStream = fs3.createWriteStream(path3);
+                      waitingWorkSheets.push({ sheetNo, path: path4, tempFileCleanupCallback });
+                      const tempStream = fs4.createWriteStream(path4);
                       tempStream.on("error", reject);
                       entry.pipe(tempStream);
                       return tempStream.on("finish", () => {
@@ -94281,8 +96485,8 @@ var require_workbook_reader = __commonJS({
           }
           entry.autodrain();
         }
-        for (const { sheetNo, path: path3, tempFileCleanupCallback } of waitingWorkSheets) {
-          let fileStream = fs3.createReadStream(path3);
+        for (const { sheetNo, path: path4, tempFileCleanupCallback } of waitingWorkSheets) {
+          let fileStream = fs4.createReadStream(path4);
           if (!fileStream[Symbol.asyncIterator]) {
             fileStream = fileStream.pipe(new PassThrough());
           }
@@ -94467,7 +96671,7 @@ var require_workbook_reader = __commonJS({
 // node_modules/exceljs/lib/exceljs.nodejs.js
 var require_exceljs_nodejs = __commonJS({
   "node_modules/exceljs/lib/exceljs.nodejs.js"(exports2, module2) {
-    var ExcelJS2 = {
+    var ExcelJS3 = {
       Workbook: require_workbook(),
       ModelContainer: require_modelcontainer(),
       stream: {
@@ -94477,8 +96681,8 @@ var require_exceljs_nodejs = __commonJS({
         }
       }
     };
-    Object.assign(ExcelJS2, require_enums());
-    module2.exports = ExcelJS2;
+    Object.assign(ExcelJS3, require_enums());
+    module2.exports = ExcelJS3;
   }
 });
 
@@ -94497,18 +96701,20 @@ var require_excel = __commonJS({
 // server.ts
 var server_exports = {};
 __export(server_exports, {
+  runSyncWorker: () => runSyncWorker,
   startServer: () => startServer
 });
 module.exports = __toCommonJS(server_exports);
 var import_express = __toESM(require_express2(), 1);
 var import_child_process = require("child_process");
-var import_fs2 = __toESM(require("fs"), 1);
-var import_os2 = __toESM(require("os"), 1);
-var import_path2 = __toESM(require("path"), 1);
+var import_fs3 = __toESM(require("fs"), 1);
+var import_os3 = __toESM(require("os"), 1);
+var import_path3 = __toESM(require("path"), 1);
 var import_url2 = require("url");
 
 // server/database.ts
 var import_fs = __toESM(require("fs"), 1);
+var import_os = __toESM(require("os"), 1);
 var import_path = __toESM(require("path"), 1);
 var import_url = require("url");
 var import_sql = __toESM(require_sql_wasm(), 1);
@@ -94917,7 +97123,7 @@ var HARDWARE_PRESETS = {
   MONITOR_SIZE: ['17"', '19"', '20"', '22"', '24"'],
   TV_SIZE: ['32"', '40"', '43"', '50"', '55"', '65"', '75"'],
   EXTERNAL_CAPACITY: ["32 GB", "64 GB", "128 GB", "256 GB", "512 GB", "1 TB", "2 TB", "4 TB", "5 TB", "8 TB", "12 TB", "16 TB"],
-  UPS_RATING: ["650VA", "1000VA", "1500VA", "2000VA", "3000VA", "6KVA", "10KVA"]
+  UPS_RATING: ["2 kVA", "3 kVA", "20 kVA"]
 };
 function normalizeCategoryKey(category) {
   if (category === "UPS") return "\u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633";
@@ -94963,11 +97169,125 @@ function resolveModelItemGroup(category, brand, subType) {
 // server/database.ts
 var import_meta = {};
 var CURRENT_DIR = typeof __dirname !== "undefined" ? __dirname : import_path.default.dirname((0, import_url.fileURLToPath)(import_meta.url));
-var DATA_DIR = process.env.TAMINNET_DATA_DIR ? import_path.default.resolve(process.env.TAMINNET_DATA_DIR) : import_path.default.resolve(process.cwd(), "data");
-if (!import_fs.default.existsSync(DATA_DIR)) {
-  import_fs.default.mkdirSync(DATA_DIR, { recursive: true });
+var APP_VERSION = "1.6.0";
+var dbWriteListeners = [];
+function registerDbWriteListener(listener) {
+  dbWriteListeners.push(listener);
 }
-var DB_PATH = import_path.default.join(DATA_DIR, "taminnet.db");
+var CONFIG_DIR = process.env.TAMINNET_CONFIG_DIR ? import_path.default.resolve(process.env.TAMINNET_CONFIG_DIR) : process.cwd();
+var STORAGE_CONFIG_FILE = import_path.default.join(CONFIG_DIR, "taminnet-storage.json");
+var DEFAULT_DATA_DIR = process.env.TAMINNET_DEFAULT_DATA_DIR ? import_path.default.resolve(process.env.TAMINNET_DEFAULT_DATA_DIR) : process.env.TAMINNET_DATA_DIR ? import_path.default.resolve(process.env.TAMINNET_DATA_DIR) : import_path.default.resolve(process.cwd(), "data");
+function isUncOrSharedPath(dirPath) {
+  const trimmed = dirPath.trim();
+  return trimmed.startsWith("\\\\") || trimmed.startsWith("//");
+}
+function readStoredStorageConfig() {
+  try {
+    if (!import_fs.default.existsSync(STORAGE_CONFIG_FILE)) return null;
+    const raw = JSON.parse(import_fs.default.readFileSync(STORAGE_CONFIG_FILE, "utf8"));
+    if (raw && typeof raw.dataDir === "string" && raw.dataDir.trim()) {
+      return raw;
+    }
+  } catch {
+  }
+  return null;
+}
+function resolveInitialDataDir() {
+  const forcedRaw = String(process.env.TAMINNET_FORCE_DATA_DIR || "").trim();
+  if (forcedRaw) {
+    const clean = validateStorageDirInput(forcedRaw);
+    const mode2 = isUncOrSharedPath(clean) ? "SHARED_SMB" : "PORTABLE";
+    return { dataDir: clean, mode: mode2 };
+  }
+  const stored = readStoredStorageConfig();
+  if (stored?.dataDir) {
+    const clean = stored.dataDir.trim();
+    const mode2 = stored.mode || (isUncOrSharedPath(clean) ? "SHARED_SMB" : process.env.TAMINNET_IS_PORTABLE === "1" ? "PORTABLE" : "APPDATA");
+    return { dataDir: clean, mode: mode2 };
+  }
+  const initialDir = process.env.TAMINNET_DATA_DIR ? import_path.default.resolve(process.env.TAMINNET_DATA_DIR) : DEFAULT_DATA_DIR;
+  const mode = isUncOrSharedPath(initialDir) ? "SHARED_SMB" : process.env.TAMINNET_IS_PORTABLE === "1" ? "PORTABLE" : "PORTABLE";
+  return { dataDir: initialDir, mode };
+}
+var initialStorage = resolveInitialDataDir();
+var activeDataDir = initialStorage.dataDir;
+var activeStorageMode = initialStorage.mode;
+function getActiveDbPath() {
+  return import_path.default.join(activeDataDir, "taminnet.db");
+}
+function getActiveLockPath() {
+  return import_path.default.join(activeDataDir, "taminnet.db.lock");
+}
+function ensureDirExists(dirPath) {
+  if (!import_fs.default.existsSync(dirPath)) {
+    import_fs.default.mkdirSync(dirPath, { recursive: true });
+  }
+}
+try {
+  ensureDirExists(activeDataDir);
+} catch {
+  activeDataDir = DEFAULT_DATA_DIR;
+  activeStorageMode = "PORTABLE";
+  ensureDirExists(activeDataDir);
+}
+function getAppEdition() {
+  const raw = String(process.env.TAMINNET_EDITION || "").trim().toUpperCase();
+  const locked = process.env.TAMINNET_EDITION_LOCKED === "1";
+  if (raw === "BRANCH") return { edition: "BRANCH", locked: true };
+  if (raw === "HQ") return { edition: "HQ", locked };
+  return { edition: "DEV", locked: false };
+}
+function validateStorageDirInput(rawPath) {
+  const trimmed = String(rawPath || "").trim();
+  if (!trimmed) {
+    throw new Error("\u0645\u0633\u06CC\u0631 \u067E\u0648\u0634\u0647 \u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632\u06CC \u0646\u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u062F \u062E\u0627\u0644\u06CC \u0628\u0627\u0634\u062F.");
+  }
+  if (/[\0\r\n<>|"?*]/.test(trimmed)) {
+    throw new Error("\u0645\u0633\u06CC\u0631 \u0648\u0627\u0631\u062F\u0634\u062F\u0647 \u062F\u0627\u0631\u0627\u06CC \u06A9\u0627\u0631\u0627\u06A9\u062A\u0631\u0647\u0627\u06CC \u063A\u06CC\u0631\u0645\u062C\u0627\u0632 \u0627\u0633\u062A.");
+  }
+  if (trimmed.includes("..")) {
+    throw new Error("\u0627\u0633\u062A\u0641\u0627\u062F\u0647 \u0627\u0632 \u0645\u0633\u06CC\u0631 \u0646\u0633\u0628\u06CC (..) \u062F\u0631 \u0622\u062F\u0631\u0633 \u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632\u06CC \u0645\u062C\u0627\u0632 \u0646\u06CC\u0633\u062A.");
+  }
+  const isUnc = /^\\\\[^\\]+\\[^\\]+/.test(trimmed) || /^\/\/[^/]+\/[^/]+/.test(trimmed);
+  const isWinDrive = /^[A-Za-z]:[\\/]/.test(trimmed);
+  const isPosixAbs = trimmed.startsWith("/") && !trimmed.startsWith("//");
+  if (!isUnc && !isWinDrive && !isPosixAbs) {
+    throw new Error("\u0644\u0637\u0641\u0627\u064B \u0645\u0633\u06CC\u0631 \u06A9\u0627\u0645\u0644 \u067E\u0648\u0634\u0647 \u0631\u0627 \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F (\u0645\u062B\u0644\u0627\u064B \\\\172.31.11.16\\IT\\TaminNet-Data \u06CC\u0627 D:\\TaminNet\\data).");
+  }
+  return isUnc ? trimmed.replace(/[\\/]+$/, "") : import_path.default.resolve(trimmed);
+}
+function probeStorageDirectory(rawPath) {
+  let normalized = "";
+  try {
+    normalized = validateStorageDirInput(rawPath);
+    ensureDirExists(normalized);
+    const probeFile = import_path.default.join(normalized, `.taminnet-probe-${process.pid}-${Date.now()}.tmp`);
+    import_fs.default.writeFileSync(probeFile, "ok", "utf8");
+    import_fs.default.unlinkSync(probeFile);
+    const hasExistingDb = import_fs.default.existsSync(import_path.default.join(normalized, "taminnet.db"));
+    return {
+      valid: true,
+      normalizedPath: normalized,
+      writable: true,
+      hasExistingDb,
+      isShared: isUncOrSharedPath(normalized)
+    };
+  } catch (err) {
+    return {
+      valid: false,
+      normalizedPath: normalized || String(rawPath || "").trim(),
+      writable: false,
+      hasExistingDb: false,
+      isShared: isUncOrSharedPath(String(rawPath || "")),
+      error: err instanceof Error ? err.message : "\u062F\u0633\u062A\u0631\u0633\u06CC \u062E\u0648\u0627\u0646\u062F\u0646 \u0648 \u0646\u0648\u0634\u062A\u0646 \u062F\u0631 \u0627\u06CC\u0646 \u067E\u0648\u0634\u0647 \u0628\u0631\u0642\u0631\u0627\u0631 \u0646\u0634\u062F."
+    };
+  }
+}
+function sleepSync(ms) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+  }
+}
 function normalizeParams(params) {
   return params.map((p) => {
     if (p === void 0 || p === null) return null;
@@ -94978,8 +97298,12 @@ function normalizeParams(params) {
 }
 var SqlJsAdapter = class {
   constructor() {
+    this.sqlModule = null;
     this.raw = null;
     this.txDepth = 0;
+    this.lockHeld = false;
+    this.lastKnownMtimeMs = 0;
+    this.lastStatCheckAt = 0;
   }
   ensureRaw() {
     if (!this.raw) {
@@ -94987,8 +97311,8 @@ var SqlJsAdapter = class {
     }
     return this.raw;
   }
-  async open() {
-    if (this.raw) return;
+  async ensureSqlModule() {
+    if (this.sqlModule) return this.sqlModule;
     const wasmCandidates = [
       import_path.default.join(CURRENT_DIR, "sql-wasm.wasm"),
       import_path.default.resolve(process.cwd(), "dist-server", "sql-wasm.wasm"),
@@ -95001,37 +97325,184 @@ var SqlJsAdapter = class {
       const buf = import_fs.default.readFileSync(foundWasm);
       wasmBinary = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
     }
-    const SQL = await (0, import_sql.default)(wasmBinary ? { wasmBinary } : void 0);
-    if (import_fs.default.existsSync(DB_PATH)) {
-      const fileData = import_fs.default.readFileSync(DB_PATH);
-      this.raw = new SQL.Database(fileData);
+    this.sqlModule = await (0, import_sql.default)(wasmBinary ? { wasmBinary } : void 0);
+    return this.sqlModule;
+  }
+  loadFromDiskSync() {
+    if (!this.sqlModule) {
+      throw new Error("SQL.js module not loaded.");
+    }
+    const dbPath = getActiveDbPath();
+    if (this.raw) {
+      try {
+        this.raw.close();
+      } catch {
+      }
+    }
+    if (import_fs.default.existsSync(dbPath)) {
+      const fileData = import_fs.default.readFileSync(dbPath);
+      const stat = import_fs.default.statSync(dbPath);
+      this.raw = new this.sqlModule.Database(fileData);
+      this.lastKnownMtimeMs = stat.mtimeMs;
     } else {
-      this.raw = new SQL.Database();
+      this.raw = new this.sqlModule.Database();
+      this.lastKnownMtimeMs = 0;
     }
     this.raw.run("PRAGMA foreign_keys = ON;");
+    this.lastStatCheckAt = Date.now();
   }
-  persist() {
-    const raw = this.ensureRaw();
-    const data = Buffer.from(raw.export());
-    const tmpPath = `${DB_PATH}.tmp`;
+  async open() {
+    if (this.raw) return;
+    await this.ensureSqlModule();
+    ensureDirExists(activeDataDir);
+    this.loadFromDiskSync();
+  }
+  async reopenAtCurrentPath() {
+    await this.ensureSqlModule();
+    ensureDirExists(activeDataDir);
+    this.loadFromDiskSync();
+  }
+  getLastKnownMtime() {
+    return Math.round(this.lastKnownMtimeMs);
+  }
+  /**
+   * Checks if another colleague on the shared folder modified taminnet.db and reloads safely.
+   */
+  syncFromDiskIfChanged(force = false) {
+    if (!this.raw || !this.sqlModule || this.txDepth > 0 || this.lockHeld) return false;
+    const now = Date.now();
+    if (!force && now - this.lastStatCheckAt < 1500) return false;
+    this.lastStatCheckAt = now;
     try {
-      import_fs.default.writeFileSync(tmpPath, data);
-      import_fs.default.renameSync(tmpPath, DB_PATH);
+      const dbPath = getActiveDbPath();
+      if (!import_fs.default.existsSync(dbPath)) return false;
+      const stat = import_fs.default.statSync(dbPath);
+      if (stat.mtimeMs > this.lastKnownMtimeMs + 1) {
+        this.loadFromDiskSync();
+        return true;
+      }
     } catch {
-      import_fs.default.writeFileSync(DB_PATH, data);
+    }
+    return false;
+  }
+  /**
+   * Acquires an exclusive atomic file lock (taminnet.db.lock) to guarantee safe concurrent
+   * writes across multiple IT experts sharing a Windows SMB folder (e.g. \\172.31.x.16\...).
+   */
+  withFileLock(fn) {
+    if (this.lockHeld) {
+      return fn();
+    }
+    const lockPath = getActiveLockPath();
+    const maxWaitMs = 6e3;
+    const staleLockMs = 2e4;
+    const deadline = Date.now() + maxWaitMs;
+    let fd = null;
+    while (fd === null) {
+      try {
+        fd = import_fs.default.openSync(lockPath, "wx");
+        const payload = JSON.stringify({ host: import_os.default.hostname(), pid: process.pid, ts: Date.now() });
+        import_fs.default.writeFileSync(fd, payload, "utf8");
+        import_fs.default.closeSync(fd);
+        break;
+      } catch (err) {
+        const code = err?.code;
+        if (code !== "EEXIST") {
+          throw new Error("\u0639\u062F\u0645 \u0627\u0645\u06A9\u0627\u0646 \u0642\u0641\u0644\u200C\u06AF\u0630\u0627\u0631\u06CC \u0631\u0648\u06CC \u067E\u0648\u0634\u0647 \u062F\u06CC\u062A\u0627\u0628\u06CC\u0633. \u062F\u0633\u062A\u0631\u0633\u06CC \u0646\u0648\u0634\u062A\u0646 \u062F\u0631 \u067E\u0648\u0634\u0647 \u0627\u0634\u062A\u0631\u0627\u06A9\u06CC \u0631\u0627 \u0628\u0631\u0631\u0633\u06CC \u06A9\u0646\u06CC\u062F.");
+        }
+        try {
+          const stat = import_fs.default.statSync(lockPath);
+          if (Date.now() - stat.mtimeMs > staleLockMs) {
+            import_fs.default.unlinkSync(lockPath);
+            continue;
+          }
+        } catch {
+          continue;
+        }
+        if (Date.now() >= deadline) {
+          throw new Error("\u06A9\u0627\u0631\u0628\u0631 \u062F\u06CC\u06AF\u0631\u06CC \u062F\u0631 \u0647\u0645\u06CC\u0646 \u0644\u062D\u0638\u0647 \u062F\u0631 \u062D\u0627\u0644 \u0630\u062E\u06CC\u0631\u0647 \u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0627\u0633\u062A. \u0644\u0637\u0641\u0627\u064B \u0686\u0646\u062F \u062B\u0627\u0646\u06CC\u0647 \u0628\u0639\u062F \u0645\u062C\u062F\u062F\u0627\u064B \u062A\u0644\u0627\u0634 \u06A9\u0646\u06CC\u062F.");
+        }
+        sleepSync(25 + Math.floor(Math.random() * 35));
+      }
+    }
+    this.lockHeld = true;
+    try {
+      const dbPath = getActiveDbPath();
+      if (this.sqlModule && import_fs.default.existsSync(dbPath)) {
+        try {
+          const stat = import_fs.default.statSync(dbPath);
+          if (stat.mtimeMs > this.lastKnownMtimeMs + 1) {
+            this.loadFromDiskSync();
+          }
+        } catch {
+        }
+      }
+      return fn();
+    } finally {
+      this.lockHeld = false;
+      try {
+        if (import_fs.default.existsSync(lockPath)) {
+          import_fs.default.unlinkSync(lockPath);
+        }
+      } catch {
+      }
     }
   }
-  exec(sql) {
+  persistUnlocked() {
     const raw = this.ensureRaw();
-    raw.exec(sql);
+    const dbPath = getActiveDbPath();
+    const data = Buffer.from(raw.export());
+    const tmpPath = `${dbPath}.${process.pid}.${Date.now()}.tmp`;
+    try {
+      import_fs.default.writeFileSync(tmpPath, data);
+      import_fs.default.renameSync(tmpPath, dbPath);
+    } catch {
+      try {
+        import_fs.default.writeFileSync(dbPath, data);
+      } finally {
+        try {
+          if (import_fs.default.existsSync(tmpPath)) import_fs.default.unlinkSync(tmpPath);
+        } catch {
+        }
+      }
+    }
+    try {
+      this.lastKnownMtimeMs = import_fs.default.statSync(dbPath).mtimeMs;
+      this.lastStatCheckAt = Date.now();
+    } catch {
+      this.lastKnownMtimeMs = Date.now();
+    }
+    for (const listener of dbWriteListeners) {
+      try {
+        listener();
+      } catch {
+      }
+    }
+  }
+  persist() {
+    this.withFileLock(() => {
+      this.persistUnlocked();
+    });
+  }
+  exec(sql) {
+    const execute = () => {
+      const raw = this.ensureRaw();
+      raw.exec(sql);
+      if (this.txDepth === 0) {
+        this.persistUnlocked();
+      }
+    };
     if (this.txDepth === 0) {
-      this.persist();
+      this.withFileLock(execute);
+    } else {
+      execute();
     }
   }
   prepare(sql) {
     const self2 = this;
     return {
       get(...params) {
+        self2.syncFromDiskIfChanged();
         const raw = self2.ensureRaw();
         const stmt = raw.prepare(sql);
         try {
@@ -95043,6 +97514,7 @@ var SqlJsAdapter = class {
         }
       },
       all(...params) {
+        self2.syncFromDiskIfChanged();
         const raw = self2.ensureRaw();
         const stmt = raw.prepare(sql);
         const rows = [];
@@ -95057,61 +97529,125 @@ var SqlJsAdapter = class {
         }
       },
       run(...params) {
-        const raw = self2.ensureRaw();
-        const stmt = raw.prepare(sql);
-        try {
-          if (params.length > 0) stmt.bind(normalizeParams(params));
-          stmt.step();
-        } finally {
-          stmt.free();
-        }
-        const metaStmt = raw.prepare("SELECT last_insert_rowid() AS id, changes() AS c");
-        let lastInsertRowid = 0;
-        let changes = 0;
-        try {
-          if (metaStmt.step()) {
-            const row = metaStmt.getAsObject();
-            lastInsertRowid = Number(row.id ?? 0);
-            changes = Number(row.c ?? 0);
+        const executeRun = () => {
+          const raw = self2.ensureRaw();
+          const stmt = raw.prepare(sql);
+          try {
+            if (params.length > 0) stmt.bind(normalizeParams(params));
+            stmt.step();
+          } finally {
+            stmt.free();
           }
-        } finally {
-          metaStmt.free();
-        }
+          const metaStmt = raw.prepare("SELECT last_insert_rowid() AS id, changes() AS c");
+          let lastInsertRowid = 0;
+          let changes = 0;
+          try {
+            if (metaStmt.step()) {
+              const row = metaStmt.getAsObject();
+              lastInsertRowid = Number(row.id ?? 0);
+              changes = Number(row.c ?? 0);
+            }
+          } finally {
+            metaStmt.free();
+          }
+          if (self2.txDepth === 0) {
+            self2.persistUnlocked();
+          }
+          return { lastInsertRowid, changes };
+        };
         if (self2.txDepth === 0) {
-          self2.persist();
+          return self2.withFileLock(executeRun);
         }
-        return { lastInsertRowid, changes };
+        return executeRun();
       }
     };
   }
   transaction(fn) {
     return () => {
-      const raw = this.ensureRaw();
-      const isOuter = this.txDepth === 0;
-      if (isOuter) raw.run("BEGIN TRANSACTION;");
-      this.txDepth++;
-      try {
-        const result = fn();
-        this.txDepth--;
-        if (isOuter) {
-          raw.run("COMMIT;");
-          this.persist();
-        }
-        return result;
-      } catch (err) {
-        this.txDepth--;
-        if (isOuter) {
-          try {
-            raw.run("ROLLBACK;");
-          } catch {
+      const runTx = () => {
+        const raw = this.ensureRaw();
+        const isOuter = this.txDepth === 0;
+        if (isOuter) raw.run("BEGIN TRANSACTION;");
+        this.txDepth++;
+        try {
+          const result = fn();
+          this.txDepth--;
+          if (isOuter) {
+            raw.run("COMMIT;");
+            this.persistUnlocked();
           }
+          return result;
+        } catch (err) {
+          this.txDepth--;
+          if (isOuter) {
+            try {
+              raw.run("ROLLBACK;");
+            } catch {
+            }
+          }
+          throw err;
         }
-        throw err;
+      };
+      if (this.txDepth === 0) {
+        return this.withFileLock(runTx);
       }
+      return runTx();
     };
   }
 };
 var db = new SqlJsAdapter();
+function getStorageConfigInfo() {
+  const { edition, locked } = getAppEdition();
+  const dbPath = getActiveDbPath();
+  let branchCount = 0;
+  try {
+    const row = db.prepare("SELECT COUNT(*) as c FROM branches").get();
+    branchCount = Number(row?.c ?? 0);
+  } catch {
+    branchCount = 0;
+  }
+  return {
+    dataDir: activeDataDir,
+    dbPath,
+    configFilePath: STORAGE_CONFIG_FILE,
+    mode: activeStorageMode,
+    isPortable: process.env.TAMINNET_IS_PORTABLE === "1" || activeStorageMode === "PORTABLE",
+    isShared: activeStorageMode === "SHARED_SMB" || isUncOrSharedPath(activeDataDir),
+    hasExistingDb: import_fs.default.existsSync(dbPath),
+    branchCount,
+    lastDbMtime: db.getLastKnownMtime(),
+    edition,
+    editionLocked: locked,
+    portableDefaultDir: DEFAULT_DATA_DIR
+  };
+}
+async function switchStorageDirectory(targetDirRaw, options) {
+  const probe = probeStorageDirectory(targetDirRaw);
+  if (!probe.valid || !probe.writable) {
+    throw new Error(probe.error || "\u0645\u0633\u06CC\u0631 \u0627\u0646\u062A\u062E\u0627\u0628\u200C\u0634\u062F\u0647 \u0642\u0627\u0628\u0644 \u0646\u0648\u0634\u062A\u0646 \u0646\u06CC\u0633\u062A.");
+  }
+  const nextDir = probe.normalizedPath;
+  const prevDbPath = getActiveDbPath();
+  const nextDbPath = import_path.default.join(nextDir, "taminnet.db");
+  if (options?.copyCurrentIfMissing && !import_fs.default.existsSync(nextDbPath) && import_fs.default.existsSync(prevDbPath) && import_path.default.resolve(prevDbPath) !== import_path.default.resolve(nextDbPath)) {
+    import_fs.default.copyFileSync(prevDbPath, nextDbPath);
+  }
+  const nextMode = options?.mode || (isUncOrSharedPath(nextDir) ? "SHARED_SMB" : "PORTABLE");
+  activeDataDir = nextDir;
+  activeStorageMode = nextMode;
+  try {
+    ensureDirExists(CONFIG_DIR);
+    import_fs.default.writeFileSync(
+      STORAGE_CONFIG_FILE,
+      JSON.stringify({ dataDir: nextDir, mode: nextMode, updatedAt: Date.now() }, null, 2),
+      "utf8"
+    );
+  } catch {
+  }
+  await db.reopenAtCurrentPath();
+  await initDatabase();
+  return getStorageConfigInfo();
+}
 var STANDARD_LOCATIONS = [
   { name: "\u0631\u06CC\u0627\u0633\u062A \u0634\u0639\u0628\u0647", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0, locationType: "PERSONNEL" },
   { name: "\u0645\u0639\u0627\u0648\u0646\u062A \u0634\u0639\u0628\u0647", floor: "\u0647\u0645\u06A9\u0641", building: "\u0633\u0627\u062E\u062A\u0645\u0627\u0646 \u0645\u0631\u06A9\u0632\u06CC", isStorage: 0, locationType: "PERSONNEL" },
@@ -95190,7 +97726,7 @@ function buildDefaultConfigOptions() {
   for (const r of DEFAULT_RACK_PRESETS) {
     add("RACK", "ALL", r);
   }
-  for (const r of ["\u0633\u062E\u062A\u200C\u0627\u0641\u0632\u0627\u0631\u06CC", "\u0646\u0631\u0645\u200C\u0627\u0641\u0632\u0627\u0631\u06CC", "\u0634\u0628\u06A9\u0647", "\u0633\u0631\u0648\u06CC\u0633 \u062F\u0648\u0631\u0647\u200C\u0627\u06CC", "\u062A\u0639\u0648\u06CC\u0636 \u0642\u0637\u0639\u0647 / \u06A9\u0627\u0631\u062A\u0631\u06CC\u062C"]) {
+  for (const r of ["\u0633\u062E\u062A\u200C\u0627\u0641\u0632\u0627\u0631\u06CC", "\u0646\u0631\u0645\u200C\u0627\u0641\u0632\u0627\u0631\u06CC", "\u0634\u0628\u06A9\u0647", "\u062A\u0639\u0648\u06CC\u0636 \u0642\u0637\u0639\u0647 / \u06A9\u0627\u0631\u062A\u0631\u06CC\u062C"]) {
     add("REPAIR_TYPE", "ALL", r);
   }
   for (const r of [
@@ -95226,8 +97762,52 @@ function ensureColumn(table, column, definition) {
     db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition};`);
   }
 }
+function backupDatabaseBeforeUpgrade(tag) {
+  try {
+    const dbPath = getActiveDbPath();
+    if (!import_fs.default.existsSync(dbPath)) return null;
+    const stat = import_fs.default.statSync(dbPath);
+    if (stat.size < 4096) return null;
+    const backupsDir = import_path.default.join(activeDataDir, "backups");
+    ensureDirExists(backupsDir);
+    const safeTag = tag.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 48);
+    const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    const dest = import_path.default.join(backupsDir, `pre-upgrade-${safeTag}-${stamp}.db`);
+    import_fs.default.copyFileSync(dbPath, dest);
+    const files = import_fs.default.readdirSync(backupsDir).filter((f) => f.startsWith("pre-upgrade-") && f.endsWith(".db")).map((f) => ({ name: f, full: import_path.default.join(backupsDir, f), mtime: import_fs.default.statSync(import_path.default.join(backupsDir, f)).mtimeMs })).sort((a, b) => b.mtime - a.mtime);
+    for (const stale of files.slice(10)) {
+      try {
+        import_fs.default.unlinkSync(stale.full);
+      } catch {
+      }
+    }
+    return dest;
+  } catch {
+    return null;
+  }
+}
 async function initDatabase() {
   await db.open();
+  try {
+    const hasMeta = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='app_meta'").get();
+    if (hasMeta?.name) {
+      const prevVer = db.prepare("SELECT value FROM app_meta WHERE key = 'app_schema_version'").get()?.value;
+      if (prevVer && prevVer !== APP_VERSION) {
+        backupDatabaseBeforeUpgrade(`${prevVer}-to-${APP_VERSION}`);
+      } else if (!prevVer) {
+        const hasBranches = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='branches'").get();
+        if (hasBranches?.name) {
+          const count = Number(
+            db.prepare("SELECT COUNT(*) as c FROM branches").get()?.c ?? 0
+          );
+          if (count > 0) {
+            backupDatabaseBeforeUpgrade(`legacy-to-${APP_VERSION}`);
+          }
+        }
+      }
+    }
+  } catch {
+  }
   db.exec(`
     CREATE TABLE IF NOT EXISTS branches (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -95950,6 +98530,82 @@ async function initDatabase() {
     });
     renameNetworkCatTx();
   }
+  const v16UpsKvaFlag = db.prepare("SELECT value FROM app_meta WHERE key = 'presets_v1_6_ups_kva_and_repair_v1'").get();
+  if (!v16UpsKvaFlag) {
+    const migrateUpsRepairTx = db.transaction(() => {
+      const upsMap = [
+        ["650VA", "0.65 kVA"],
+        ["1000VA", "1 kVA"],
+        ["1500VA", "1.5 kVA"],
+        ["2000VA", "2 kVA"],
+        ["3000VA", "3 kVA"],
+        ["6KVA", "6 kVA"],
+        ["10KVA", "10 kVA"]
+      ];
+      for (const [oldVal, newVal] of upsMap) {
+        db.prepare(
+          "UPDATE OR IGNORE config_options SET optionValue = ? WHERE category = 'HARDWARE' AND itemGroup = 'UPS_RATING' AND optionValue = ?"
+        ).run(newVal, oldVal);
+        db.prepare(
+          "DELETE FROM config_options WHERE category = 'HARDWARE' AND itemGroup = 'UPS_RATING' AND optionValue = ?"
+        ).run(oldVal);
+      }
+      const insertUps = db.prepare(
+        "INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES ('HARDWARE', 'UPS_RATING', ?)"
+      );
+      for (const v of HARDWARE_PRESETS.UPS_RATING) {
+        insertUps.run(v);
+      }
+      db.prepare(
+        "DELETE FROM config_options WHERE category = 'REPAIR_TYPE' AND optionValue = '\u0633\u0631\u0648\u06CC\u0633 \u062F\u0648\u0631\u0647\u200C\u0627\u06CC'"
+      ).run();
+      db.prepare(
+        "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_ups_kva_and_repair_v1', '1')"
+      ).run();
+    });
+    migrateUpsRepairTx();
+  }
+  const v16UpsTrimFlag = db.prepare("SELECT value FROM app_meta WHERE key = 'presets_v1_6_ups_trimmed_v1'").get();
+  if (!v16UpsTrimFlag) {
+    const trimUpsTx = db.transaction(() => {
+      const removedDefaults = ["0.65 kVA", "1 kVA", "1.5 kVA", "6 kVA", "10 kVA", "15 kVA", "30 kVA"];
+      const usedRows = db.prepare("SELECT DISTINCT TRIM(powerRating) as val FROM assets WHERE TRIM(powerRating) != ''").all();
+      const usedSet = new Set(usedRows.map((r) => r.val.toLowerCase()));
+      const delStmt = db.prepare(
+        "DELETE FROM config_options WHERE category = 'HARDWARE' AND itemGroup = 'UPS_RATING' AND optionValue = ?"
+      );
+      for (const oldDef of removedDefaults) {
+        if (!usedSet.has(oldDef.toLowerCase())) {
+          delStmt.run(oldDef);
+        }
+      }
+      const insStmt = db.prepare(
+        "INSERT OR IGNORE INTO config_options (category, itemGroup, optionValue) VALUES ('HARDWARE', 'UPS_RATING', ?)"
+      );
+      for (const keepDef of HARDWARE_PRESETS.UPS_RATING) {
+        insStmt.run(keepDef);
+      }
+      db.prepare(
+        "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('presets_v1_6_ups_trimmed_v1', '1')"
+      ).run();
+    });
+    trimUpsTx();
+  }
+  db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('app_schema_version', ?)").run(APP_VERSION);
+}
+function ensureHqNativeBranchExists() {
+  const existing = db.prepare("SELECT id, branchCode, branchName FROM branches WHERE branchCode = '8670' ORDER BY id ASC LIMIT 1").get();
+  if (existing) {
+    return { ...existing, created: false };
+  }
+  const now = Date.now();
+  const info = db.prepare(
+    `INSERT INTO branches (branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, secondarySubnetPrefix, secondaryBranchCode, createdAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run("8670", "\u0627\u062F\u0627\u0631\u0647 \u06A9\u0644", "\u06CC\u0632\u062F", "\u06CC\u0632\u062F", "\u0633\u0627\u0632\u0645\u0627\u0646 \u062A\u0623\u0645\u06CC\u0646 \u0627\u062C\u062A\u0645\u0627\u0639\u06CC", "", "172.31.0.", "", "", now);
+  const branchId = Number(info.lastInsertRowid);
+  seedBranchDefaults(branchId, true);
+  return { id: branchId, branchCode: "8670", branchName: "\u0627\u062F\u0627\u0631\u0647 \u06A9\u0644", created: true };
 }
 function seedDefaultConfigOptions() {
   const insert = db.prepare(
@@ -96064,8 +98720,15 @@ function createPatchPanelPorts(branchId, patchPanel, portCount, rackLocation) {
   return created;
 }
 
+// server/ftpSyncService.ts
+var import_crypto = __toESM(require("crypto"), 1);
+var import_fs2 = __toESM(require("fs"), 1);
+var import_path2 = __toESM(require("path"), 1);
+var import_basic_ftp = __toESM(require_dist(), 1);
+var import_stream = require("stream");
+
 // server/syncEngine.ts
-var import_os = __toESM(require("os"), 1);
+var import_os2 = __toESM(require("os"), 1);
 
 // src/utils/jalali.ts
 function div(a, b) {
@@ -96132,6 +98795,12 @@ function normalizeAssetCode(raw) {
 }
 function normalizeBranchCode(raw) {
   return toEnglishDigits(raw).replace(/[^0-9]/g, "").slice(0, 4);
+}
+function formatBranchTitle(name) {
+  const clean = (name || "").trim();
+  if (!clean) return "";
+  if (/^(شعبه|اداره\s*کل|اداره‌کل|ستاد)(\s|$)/.test(clean)) return clean;
+  return `\u0634\u0639\u0628\u0647 ${clean}`;
 }
 function generateNextUnlabeledAssetCode(branchCode, existingBranchAssetCodes) {
   const digits = toEnglishDigits(branchCode || "").replace(/[^0-9]/g, "") || "0000";
@@ -96588,10 +99257,11 @@ function exportFullSyncPackage(branchId) {
     if (snap) branches.push(snap);
   }
   const configOptions = db.prepare("SELECT category, itemGroup, optionValue FROM config_options ORDER BY category, itemGroup, optionValue").all();
-  const deviceName = import_os.default.hostname() || "Windows-PC";
+  const deviceName = import_os2.default.hostname() || "Windows-PC";
   return {
     packageType: "TAMIN_NET_USB_SYNC",
     schemaVersion: 9,
+    appVersion: APP_VERSION,
     exportedAt: Date.now(),
     sourcePlatform: "WINDOWS",
     sourceDevice: deviceName,
@@ -97473,8 +100143,1207 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
   return report;
 }
 
-// server/excelService.ts
+// server/ftpSyncService.ts
+var FTP_META_KEY = "ftp_sync_config_json";
+var BRANCH_FILE_REGEX = /^Branch-(\d{4})\.json$/i;
+var SAFE_UPDATE_FILENAME_REGEX = /^[A-Za-z0-9._-]{3,120}\.(exe|zip)$/i;
+var DEFAULT_UPDATE_REMOTE_DIR = "/TaminNet-Updates";
+var DEFAULT_FTP_CONFIG = {
+  host: "",
+  port: 21,
+  username: "",
+  password: "",
+  remoteDir: "/TaminNet-Sync",
+  updateRemoteDir: DEFAULT_UPDATE_REMOTE_DIR,
+  secure: false,
+  autoSyncEnabled: false,
+  autoSyncIntervalMinutes: 30,
+  hqNativeBranchCode: "8670",
+  lastSyncAt: null,
+  lastSyncStatus: "idle",
+  lastSyncMessage: "",
+  lastDbMtimePushed: 0,
+  lastSyncByBranch: {}
+};
+function normalizeRemoteDir(raw, fallback = "/TaminNet-Sync") {
+  const cleaned = String(raw || fallback).trim().replace(/\\/g, "/").replace(/\/+/g, "/");
+  if (!cleaned || cleaned === "/") return "/";
+  const parts = cleaned.split("/").map((p) => p.trim()).filter(Boolean);
+  for (const part of parts) {
+    if (part === "." || part === ".." || /[\0\r\n<>|"?*]/.test(part)) {
+      throw new Error("\u0645\u0633\u06CC\u0631 \u067E\u0648\u0634\u0647 \u0631\u0648\u06CC \u0633\u0631\u0648\u0631 FTP \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A.");
+    }
+  }
+  return `/${parts.join("/")}`;
+}
+function validateFtpHost(rawHost) {
+  const host = String(rawHost || "").trim();
+  if (!host) throw new Error("\u0622\u062F\u0631\u0633 \u0633\u0631\u0648\u0631 FTP \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A.");
+  if (/[\s\0\r\n/\\;@]/.test(host) || host.length > 253) {
+    throw new Error("\u0622\u062F\u0631\u0633 \u0633\u0631\u0648\u0631 FTP \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A (\u0641\u0642\u0637 IP \u06CC\u0627 \u0646\u0627\u0645 \u0633\u0631\u0648\u0631 \u0631\u0627 \u0628\u062F\u0648\u0646 http/ftp \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F).");
+  }
+  return host;
+}
+function readStoredFtpConfig() {
+  try {
+    const row = db.prepare("SELECT value FROM app_meta WHERE key = ?").get(FTP_META_KEY);
+    if (!row?.value) return { ...DEFAULT_FTP_CONFIG, lastSyncByBranch: {} };
+    const parsed = JSON.parse(row.value);
+    return {
+      host: typeof parsed.host === "string" ? parsed.host : "",
+      port: Number.isInteger(parsed.port) && Number(parsed.port) >= 1 && Number(parsed.port) <= 65535 ? Number(parsed.port) : 21,
+      username: typeof parsed.username === "string" ? parsed.username : "",
+      password: typeof parsed.password === "string" ? parsed.password : "",
+      remoteDir: typeof parsed.remoteDir === "string" && parsed.remoteDir.trim() ? parsed.remoteDir : "/TaminNet-Sync",
+      updateRemoteDir: typeof parsed.updateRemoteDir === "string" && parsed.updateRemoteDir.trim() ? parsed.updateRemoteDir : DEFAULT_UPDATE_REMOTE_DIR,
+      secure: Boolean(parsed.secure),
+      autoSyncEnabled: Boolean(parsed.autoSyncEnabled),
+      autoSyncIntervalMinutes: [15, 30, 60, 120].includes(Number(parsed.autoSyncIntervalMinutes)) ? Number(parsed.autoSyncIntervalMinutes) : 30,
+      hqNativeBranchCode: typeof parsed.hqNativeBranchCode === "string" ? parsed.hqNativeBranchCode.trim() : "8670",
+      lastSyncAt: typeof parsed.lastSyncAt === "number" ? parsed.lastSyncAt : null,
+      lastSyncStatus: parsed.lastSyncStatus === "success" || parsed.lastSyncStatus === "error" ? parsed.lastSyncStatus : "idle",
+      lastSyncMessage: typeof parsed.lastSyncMessage === "string" ? parsed.lastSyncMessage : "",
+      lastDbMtimePushed: typeof parsed.lastDbMtimePushed === "number" ? parsed.lastDbMtimePushed : 0,
+      lastSyncByBranch: parsed.lastSyncByBranch && typeof parsed.lastSyncByBranch === "object" ? { ...parsed.lastSyncByBranch } : {}
+    };
+  } catch {
+    return { ...DEFAULT_FTP_CONFIG, lastSyncByBranch: {} };
+  }
+}
+function saveStoredFtpConfig(next) {
+  db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)").run(FTP_META_KEY, JSON.stringify(next));
+}
+function getSanitizedFtpSettings() {
+  const cfg = readStoredFtpConfig();
+  return {
+    host: cfg.host,
+    port: cfg.port,
+    username: cfg.username,
+    hasPassword: Boolean(cfg.password),
+    remoteDir: cfg.remoteDir,
+    updateRemoteDir: cfg.updateRemoteDir,
+    secure: cfg.secure,
+    autoSyncEnabled: cfg.autoSyncEnabled,
+    autoSyncIntervalMinutes: cfg.autoSyncIntervalMinutes,
+    hqNativeBranchCode: cfg.hqNativeBranchCode,
+    lastSyncAt: cfg.lastSyncAt,
+    lastSyncStatus: cfg.lastSyncStatus,
+    lastSyncMessage: cfg.lastSyncMessage,
+    lastSyncByBranch: cfg.lastSyncByBranch
+  };
+}
+function getOrCreateSyncAgentKey(dataDir) {
+  const keyPath = import_path2.default.join(dataDir, ".sync-agent.dat");
+  try {
+    if (import_fs2.default.existsSync(keyPath)) {
+      const raw = import_fs2.default.readFileSync(keyPath, "utf8").trim();
+      const buf = Buffer.from(raw, "base64");
+      if (buf.length === 32) return buf;
+    }
+  } catch {
+  }
+  const key = import_crypto.default.randomBytes(32);
+  import_fs2.default.mkdirSync(dataDir, { recursive: true });
+  import_fs2.default.writeFileSync(keyPath, key.toString("base64"), { encoding: "utf8" });
+  return key;
+}
+function encryptAgentPassword(password, key) {
+  if (!password) return { passwordEnc: "", passwordIv: "" };
+  const iv = import_crypto.default.randomBytes(16);
+  const cipher = import_crypto.default.createCipheriv("aes-256-cbc", key, iv);
+  const encrypted = Buffer.concat([cipher.update(Buffer.from(password, "utf8")), cipher.final()]);
+  return {
+    passwordEnc: encrypted.toString("base64"),
+    passwordIv: iv.toString("base64")
+  };
+}
+function writeFileAtomic(filePath, content) {
+  const dir = import_path2.default.dirname(filePath);
+  import_fs2.default.mkdirSync(dir, { recursive: true });
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  import_fs2.default.writeFileSync(tmpPath, content);
+  try {
+    import_fs2.default.renameSync(tmpPath, filePath);
+  } catch {
+    import_fs2.default.copyFileSync(tmpPath, filePath);
+    try {
+      import_fs2.default.unlinkSync(tmpPath);
+    } catch {
+    }
+  }
+}
+function writeSyncAgentConfigFile(overrideCfg) {
+  try {
+    const cfg = overrideCfg || readStoredFtpConfig();
+    if (!cfg.host || !cfg.host.trim()) return;
+    const { dataDir } = getStorageConfigInfo();
+    if (!dataDir) return;
+    const { edition } = getAppEdition();
+    const { passwordEnc, passwordIv } = cfg.password ? encryptAgentPassword(cfg.password, getOrCreateSyncAgentKey(dataDir)) : { passwordEnc: "", passwordIv: "" };
+    const agentConfig = {
+      schemaVersion: 1,
+      mode: edition === "HQ" ? "hq" : "branch",
+      host: cfg.host || "",
+      port: cfg.port || 21,
+      username: cfg.username || "",
+      passwordEnc,
+      passwordIv,
+      remoteDir: normalizeRemoteDir(cfg.remoteDir || "/TaminNet-Sync"),
+      secure: Boolean(cfg.secure),
+      hqNativeBranchCode: (cfg.hqNativeBranchCode || "8670").trim(),
+      appVersion: APP_VERSION,
+      updatedAt: Date.now()
+    };
+    writeFileAtomic(import_path2.default.join(dataDir, "sync-agent-config.json"), JSON.stringify(agentConfig, null, 2));
+  } catch {
+  }
+}
+function recordOutboxUploadedHash(dataDir, fileName, sha256Hex) {
+  try {
+    const statePath = import_path2.default.join(dataDir, "sync-agent-state.json");
+    let state = {};
+    if (import_fs2.default.existsSync(statePath)) {
+      const parsed = JSON.parse(import_fs2.default.readFileSync(statePath, "utf8"));
+      if (parsed && typeof parsed === "object") {
+        state = parsed;
+      }
+    }
+    state[fileName] = sha256Hex;
+    writeFileAtomic(statePath, JSON.stringify(state, null, 2));
+  } catch {
+  }
+}
+function exportSyncOutboxNow() {
+  try {
+    const { edition } = getAppEdition();
+    if (edition === "HQ") return;
+    const cfg = readStoredFtpConfig();
+    if (!cfg.host || !cfg.host.trim()) return;
+    const { dataDir } = getStorageConfigInfo();
+    if (!dataDir) return;
+    const outboxDir = import_path2.default.join(dataDir, "sync-outbox");
+    const branches = db.prepare("SELECT id, branchCode FROM branches ORDER BY id ASC").all();
+    if (branches.length === 0) return;
+    import_fs2.default.mkdirSync(outboxDir, { recursive: true });
+    for (const br of branches) {
+      const cleanCode = String(br.branchCode || "").replace(/\D/g, "").padStart(4, "0").slice(0, 4);
+      if (!cleanCode || cleanCode === "0000") continue;
+      const pkg = exportFullSyncPackage(br.id);
+      const jsonText = JSON.stringify(pkg);
+      writeFileAtomic(import_path2.default.join(outboxDir, `Branch-${cleanCode}.json`), jsonText);
+    }
+  } catch {
+  }
+}
+var outboxDebounceTimer = null;
+function scheduleOutboxExport() {
+  const { edition } = getAppEdition();
+  if (edition === "HQ") return;
+  if (outboxDebounceTimer) clearTimeout(outboxDebounceTimer);
+  outboxDebounceTimer = setTimeout(() => {
+    outboxDebounceTimer = null;
+    exportSyncOutboxNow();
+  }, 2500);
+}
+var inboxIngesting = false;
+function ingestPendingSyncInbox() {
+  const { edition } = getAppEdition();
+  if (!canEditionPullFtp(edition) || inboxIngesting) {
+    return { filesProcessed: 0 };
+  }
+  inboxIngesting = true;
+  try {
+    const { dataDir } = getStorageConfigInfo();
+    if (!dataDir) return { filesProcessed: 0 };
+    const inboxDir = import_path2.default.join(dataDir, "sync-inbox");
+    if (!import_fs2.default.existsSync(inboxDir)) return { filesProcessed: 0 };
+    const entries = import_fs2.default.readdirSync(inboxDir).filter((name) => BRANCH_FILE_REGEX.test(name));
+    if (entries.length === 0) return { filesProcessed: 0 };
+    const processedPath = import_path2.default.join(inboxDir, ".processed.json");
+    let processedMap = {};
+    try {
+      if (import_fs2.default.existsSync(processedPath)) {
+        const raw = JSON.parse(import_fs2.default.readFileSync(processedPath, "utf8"));
+        if (raw && typeof raw === "object") processedMap = raw;
+      }
+    } catch {
+      processedMap = {};
+    }
+    const cfg = readStoredFtpConfig();
+    const nativeCode = (cfg.hqNativeBranchCode || "").trim();
+    const nextByBranch = { ...cfg.lastSyncByBranch };
+    let filesProcessed = 0;
+    for (const fileName of entries) {
+      const match = fileName.match(BRANCH_FILE_REGEX);
+      const code = match ? match[1] : "";
+      if (nativeCode && code === nativeCode) continue;
+      const fullPath = import_path2.default.join(inboxDir, fileName);
+      try {
+        const buf = import_fs2.default.readFileSync(fullPath);
+        const hash = import_crypto.default.createHash("sha256").update(buf).digest("hex");
+        if (processedMap[fileName] === hash) continue;
+        const parsed = JSON.parse(buf.toString("utf8"));
+        if (nativeCode && Array.isArray(parsed.branches)) {
+          parsed.branches = parsed.branches.filter(
+            (b) => String(b?.branch?.branchCode || "").replace(/\D/g, "") !== nativeCode
+          );
+          if (parsed.branches.length === 0) {
+            processedMap[fileName] = hash;
+            continue;
+          }
+        }
+        mergeSyncPayload(parsed, "SMART");
+        processedMap[fileName] = hash;
+        filesProcessed++;
+        const pkgVersion = typeof parsed.appVersion === "string" && parsed.appVersion.trim() ? parsed.appVersion.trim().slice(0, 24) : nextByBranch[code]?.appVersion;
+        if (code) {
+          nextByBranch[code] = {
+            syncedAt: Date.now(),
+            fileName,
+            status: "success",
+            ...pkgVersion ? { appVersion: pkgVersion } : {}
+          };
+        }
+      } catch {
+      }
+    }
+    if (filesProcessed > 0) {
+      writeFileAtomic(processedPath, JSON.stringify(processedMap, null, 2));
+      saveStoredFtpConfig({
+        ...cfg,
+        lastSyncAt: Date.now(),
+        lastSyncStatus: "success",
+        lastSyncMessage: `${filesProcessed} \u0641\u0627\u06CC\u0644 \u062F\u0631\u06CC\u0627\u0641\u062A\u200C\u0634\u062F\u0647 \u062A\u0648\u0633\u0637 \u0639\u0627\u0645\u0644 \u0647\u0645\u06AF\u0627\u0645\u200C\u0633\u0627\u0632\u06CC \u0633\u0631\u0648\u0631 16 \u0628\u0647\u200C\u0635\u0648\u0631\u062A \u062E\u0648\u062F\u06A9\u0627\u0631 \u062F\u0631 \u062F\u06CC\u062A\u0627\u0628\u06CC\u0633 \u0627\u062F\u063A\u0627\u0645 \u0634\u062F.`,
+        lastSyncByBranch: nextByBranch
+      });
+    }
+    return { filesProcessed };
+  } finally {
+    inboxIngesting = false;
+  }
+}
+function getSyncAgentStatus() {
+  const { dataDir } = getStorageConfigInfo();
+  const statusPath = dataDir ? import_path2.default.join(dataDir, "sync-agent-status.json") : "";
+  const fallback = {
+    configured: Boolean(readStoredFtpConfig().host),
+    lastRunAt: null,
+    status: "never",
+    mode: "",
+    message: "",
+    filesCount: 0
+  };
+  if (!statusPath || !import_fs2.default.existsSync(statusPath)) return fallback;
+  try {
+    const raw = JSON.parse(import_fs2.default.readFileSync(statusPath, "utf8"));
+    const st = String(raw.status || "");
+    return {
+      configured: Boolean(readStoredFtpConfig().host),
+      lastRunAt: typeof raw.lastRunAt === "number" ? raw.lastRunAt : null,
+      status: st === "success" || st === "skipped" || st === "error" ? st : "never",
+      mode: raw.mode === "branch" || raw.mode === "hq" ? raw.mode : "",
+      message: typeof raw.message === "string" ? raw.message : "",
+      filesCount: Number(raw.filesCount) || 0
+    };
+  } catch {
+    return fallback;
+  }
+}
+var bridgeInitialized = false;
+function initSyncAgentBridge() {
+  if (!bridgeInitialized) {
+    bridgeInitialized = true;
+    registerDbWriteListener(() => {
+      scheduleOutboxExport();
+    });
+  }
+  writeSyncAgentConfigFile();
+  const { edition } = getAppEdition();
+  if (edition === "HQ" || edition === "DEV") {
+    ingestPendingSyncInbox();
+  }
+  if (edition === "BRANCH" || edition === "DEV") {
+    exportSyncOutboxNow();
+  }
+}
+function updateFtpSettings(patch) {
+  const prev = readStoredFtpConfig();
+  const nextHost = patch.host !== void 0 ? patch.host.trim() ? validateFtpHost(patch.host) : "" : prev.host;
+  const nextPort = patch.port !== void 0 ? Math.max(1, Math.min(65535, Math.round(Number(patch.port) || 21))) : prev.port;
+  const nextRemoteDir = patch.remoteDir !== void 0 ? normalizeRemoteDir(patch.remoteDir) : prev.remoteDir;
+  const nextUpdateRemoteDir = patch.updateRemoteDir !== void 0 ? normalizeRemoteDir(patch.updateRemoteDir, DEFAULT_UPDATE_REMOTE_DIR) : prev.updateRemoteDir;
+  const nextInterval = patch.autoSyncIntervalMinutes !== void 0 && [15, 30, 60, 120].includes(Number(patch.autoSyncIntervalMinutes)) ? Number(patch.autoSyncIntervalMinutes) : prev.autoSyncIntervalMinutes;
+  const nextNativeCode = patch.hqNativeBranchCode !== void 0 ? String(patch.hqNativeBranchCode).replace(/\D/g, "").slice(0, 4) : prev.hqNativeBranchCode;
+  const next = {
+    ...prev,
+    host: nextHost,
+    port: nextPort,
+    username: patch.username !== void 0 ? String(patch.username).trim() : prev.username,
+    password: patch.clearPassword ? "" : typeof patch.password === "string" && patch.password.length > 0 ? patch.password : prev.password,
+    remoteDir: nextRemoteDir,
+    updateRemoteDir: nextUpdateRemoteDir,
+    secure: patch.secure !== void 0 ? Boolean(patch.secure) : prev.secure,
+    autoSyncEnabled: patch.autoSyncEnabled !== void 0 ? Boolean(patch.autoSyncEnabled) : prev.autoSyncEnabled,
+    autoSyncIntervalMinutes: nextInterval,
+    hqNativeBranchCode: nextNativeCode
+  };
+  saveStoredFtpConfig(next);
+  writeSyncAgentConfigFile(next);
+  if (getAppEdition().edition !== "HQ") {
+    exportSyncOutboxNow();
+  }
+  return getSanitizedFtpSettings();
+}
+function canEditionPullFtp(edition) {
+  return edition === "HQ" || edition === "DEV";
+}
+function canEditionPushFtp(edition) {
+  return edition === "BRANCH" || edition === "DEV";
+}
+async function withFtpClient(cfg, fn, allowMissingDir = false) {
+  const host = validateFtpHost(cfg.host);
+  const remoteDir = normalizeRemoteDir(cfg.remoteDir);
+  const client = new import_basic_ftp.Client(15e3);
+  try {
+    await client.access({
+      host,
+      port: cfg.port || 21,
+      user: cfg.username || "anonymous",
+      password: cfg.password || "",
+      secure: Boolean(cfg.secure),
+      secureOptions: cfg.secure ? { rejectUnauthorized: false } : void 0
+    });
+    if (remoteDir !== "/") {
+      try {
+        if (allowMissingDir) {
+          await client.cd(remoteDir);
+        } else {
+          await client.ensureDir(remoteDir);
+        }
+      } catch {
+        await client.cd(remoteDir);
+      }
+    }
+    return await fn(client, remoteDir);
+  } finally {
+    client.close();
+  }
+}
+async function testFtpConnection(override) {
+  const stored = readStoredFtpConfig();
+  const effective = {
+    host: override?.host !== void 0 ? override.host : stored.host,
+    port: override?.port !== void 0 ? Number(override.port) || 21 : stored.port,
+    username: override?.username !== void 0 ? override.username : stored.username,
+    password: override?.password !== void 0 && override.password.length > 0 ? override.password : stored.password,
+    remoteDir: override?.remoteDir !== void 0 ? override.remoteDir : stored.remoteDir,
+    secure: override?.secure !== void 0 ? Boolean(override.secure) : stored.secure
+  };
+  await withFtpClient(effective, async () => {
+  });
+  return {
+    ok: true,
+    message: `\u0627\u062A\u0635\u0627\u0644 \u0628\u0647 \u0633\u0631\u0648\u0631 FTP (${effective.host}:${effective.port}) \u0648 \u067E\u0648\u0634\u0647 ${normalizeRemoteDir(effective.remoteDir)} \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0628\u0631\u0642\u0631\u0627\u0631 \u0634\u062F.`
+  };
+}
+async function pushBranchToFtp(branchId) {
+  const { edition } = getAppEdition();
+  if (!canEditionPushFtp(edition)) {
+    throw new Error("\u062F\u0631 \u0646\u0633\u062E\u0647 \u0627\u062F\u0627\u0631\u0647 \u06A9\u0644 \u0627\u0633\u062A\u0627\u0646\u060C \u0627\u0631\u0633\u0627\u0644 \u0641\u0627\u06CC\u0644 \u0631\u0648\u06CC FTP \u0634\u0639\u0628 \u063A\u06CC\u0631\u0641\u0639\u0627\u0644 \u0627\u0633\u062A \u062A\u0627 \u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0627\u062F\u0627\u0631\u0647 \u06A9\u0644 \u0628\u0647 \u0634\u0639\u0628 \u0645\u0646\u062A\u0642\u0644 \u0646\u0634\u0648\u062F.");
+  }
+  const branch = db.prepare("SELECT * FROM branches WHERE id = ?").get(branchId);
+  if (!branch) {
+    throw new Error("\u0634\u0639\u0628\u0647 \u0627\u0646\u062A\u062E\u0627\u0628\u200C\u0634\u062F\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F.");
+  }
+  const cleanCode = String(branch.branchCode || "").replace(/\D/g, "").padStart(4, "0").slice(0, 4);
+  const fileName = `Branch-${cleanCode}.json`;
+  const pkg = exportFullSyncPackage(branch.id);
+  const jsonText = JSON.stringify(pkg);
+  const payloadBuffer = Buffer.from(jsonText, "utf8");
+  const payloadHash = import_crypto.default.createHash("sha256").update(payloadBuffer).digest("hex");
+  const cfg = readStoredFtpConfig();
+  try {
+    await withFtpClient(cfg, async (client) => {
+      await client.uploadFrom(import_stream.Readable.from([payloadBuffer]), fileName);
+    });
+    const syncedAt = Date.now();
+    const { dataDir } = getStorageConfigInfo();
+    if (dataDir) {
+      writeFileAtomic(import_path2.default.join(dataDir, "sync-outbox", fileName), payloadBuffer);
+      recordOutboxUploadedHash(dataDir, fileName, payloadHash);
+    }
+    const updated = {
+      ...cfg,
+      lastSyncAt: syncedAt,
+      lastSyncStatus: "success",
+      lastSyncMessage: `\u0628\u06A9\u0627\u067E ${branch.branchName} (${fileName}) \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0627\u0631\u0633\u0627\u0644 \u0634\u062F.`,
+      lastDbMtimePushed: db.getLastKnownMtime(),
+      lastSyncByBranch: {
+        ...cfg.lastSyncByBranch,
+        [cleanCode]: { syncedAt, fileName, status: "success", appVersion: APP_VERSION }
+      }
+    };
+    saveStoredFtpConfig(updated);
+    return {
+      ok: true,
+      fileName,
+      branchCode: cleanCode,
+      branchName: branch.branchName,
+      bytes: payloadBuffer.byteLength,
+      syncedAt
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u0627\u0631\u0633\u0627\u0644 \u0641\u0627\u06CC\u0644 \u0628\u0647 \u0633\u0631\u0648\u0631 FTP";
+    saveStoredFtpConfig({
+      ...cfg,
+      lastSyncAt: Date.now(),
+      lastSyncStatus: "error",
+      lastSyncMessage: msg
+    });
+    throw new Error(`\u062E\u0637\u0627 \u062F\u0631 \u0627\u0631\u0633\u0627\u0644 \u0628\u0647 FTP \u0627\u0633\u062A\u0627\u0646: ${msg}`);
+  }
+}
+async function listRemoteFtpBranchFiles() {
+  const { edition } = getAppEdition();
+  if (!canEditionPullFtp(edition)) {
+    throw new Error("\u062F\u0631 \u0646\u0633\u062E\u0647 \u0634\u0639\u0628\u060C \u0645\u0634\u0627\u0647\u062F\u0647 \u06CC\u0627 \u062F\u0631\u06CC\u0627\u0641\u062A \u0641\u0627\u06CC\u0644\u200C\u0647\u0627\u06CC \u0633\u0627\u06CC\u0631 \u0634\u0639\u0628 \u0627\u0632 \u0633\u0631\u0648\u0631 FTP \u0645\u062C\u0627\u0632 \u0646\u06CC\u0633\u062A.");
+  }
+  const cfg = readStoredFtpConfig();
+  const nativeCode = (cfg.hqNativeBranchCode || "").trim();
+  return withFtpClient(cfg, async (client) => {
+    const entries = await client.list();
+    const out = [];
+    for (const item of entries) {
+      if (!item.isFile) continue;
+      const m = item.name.match(BRANCH_FILE_REGEX);
+      if (!m) continue;
+      const code = m[1];
+      out.push({
+        fileName: item.name,
+        branchCode: code,
+        size: Number(item.size) || 0,
+        modifiedAt: item.modifiedAt ? item.modifiedAt.getTime() : null,
+        isNativeHqBranch: Boolean(nativeCode && code === nativeCode)
+      });
+    }
+    return out.sort((a, b) => a.branchCode.localeCompare(b.branchCode));
+  });
+}
+function emptyMergeReport() {
+  return {
+    branchesMatched: 0,
+    branchesCreated: 0,
+    locationsAdded: 0,
+    employeesAdded: 0,
+    employeesUpdated: 0,
+    assetsAdded: 0,
+    assetsUpdated: 0,
+    nodesUpdated: 0,
+    ticketsAdded: 0,
+    ticketsUpdated: 0,
+    consumablesAdded: 0,
+    consumablesUpdated: 0,
+    consumableIssuesAdded: 0,
+    transfersAdded: 0,
+    maintenanceLogsAdded: 0,
+    optionsAdded: 0
+  };
+}
+function accumulateReport(target, add) {
+  target.branchesMatched = (target.branchesMatched ?? 0) + (add.branchesMatched ?? 0);
+  target.branchesCreated = (target.branchesCreated ?? 0) + (add.branchesCreated ?? 0);
+  target.locationsAdded += add.locationsAdded || 0;
+  target.employeesAdded += add.employeesAdded || 0;
+  target.employeesUpdated += add.employeesUpdated || 0;
+  target.assetsAdded += add.assetsAdded || 0;
+  target.assetsUpdated += add.assetsUpdated || 0;
+  target.nodesUpdated += add.nodesUpdated || 0;
+  target.ticketsAdded += add.ticketsAdded || 0;
+  target.ticketsUpdated += add.ticketsUpdated || 0;
+  target.consumablesAdded += add.consumablesAdded || 0;
+  target.consumablesUpdated += add.consumablesUpdated || 0;
+  target.consumableIssuesAdded = (target.consumableIssuesAdded ?? 0) + (add.consumableIssuesAdded ?? 0);
+  target.transfersAdded = (target.transfersAdded ?? 0) + (add.transfersAdded ?? 0);
+  target.maintenanceLogsAdded = (target.maintenanceLogsAdded ?? 0) + (add.maintenanceLogsAdded ?? 0);
+  target.optionsAdded += add.optionsAdded || 0;
+}
+async function pullBranchesFromFtp(selectedFileNames) {
+  const { edition } = getAppEdition();
+  if (!canEditionPullFtp(edition)) {
+    throw new Error("\u062F\u0631 \u0646\u0633\u062E\u0647 \u0634\u0639\u0628\u060C \u062F\u0631\u06CC\u0627\u0641\u062A \u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0627\u0632 \u0633\u0631\u0648\u0631 FTP \u0645\u0633\u062F\u0648\u062F \u0627\u0633\u062A (\u0641\u0642\u0637 \u062F\u0631 \u0646\u0633\u062E\u0647 \u0627\u062F\u0627\u0631\u0647 \u06A9\u0644 \u0627\u0633\u062A\u0627\u0646 \u0641\u0639\u0627\u0644 \u0627\u0633\u062A).");
+  }
+  const cfg = readStoredFtpConfig();
+  const nativeCode = (cfg.hqNativeBranchCode || "").trim();
+  const filterSet = Array.isArray(selectedFileNames) && selectedFileNames.length > 0 ? new Set(selectedFileNames.map((f) => String(f).trim())) : null;
+  const combined = emptyMergeReport();
+  const skippedNativeFiles = [];
+  const errors = [];
+  let filesProcessed = 0;
+  const nextByBranch = { ...cfg.lastSyncByBranch };
+  try {
+    await withFtpClient(cfg, async (client) => {
+      const entries = await client.list();
+      const targetFiles = entries.filter((item) => {
+        if (!item.isFile) return false;
+        if (!BRANCH_FILE_REGEX.test(item.name)) return false;
+        if (filterSet && !filterSet.has(item.name)) return false;
+        return true;
+      });
+      for (const file of targetFiles) {
+        const match = file.name.match(BRANCH_FILE_REGEX);
+        const code = match ? match[1] : "";
+        if (nativeCode && code === nativeCode) {
+          skippedNativeFiles.push(file.name);
+          continue;
+        }
+        try {
+          const chunks = [];
+          const sink = new import_stream.Writable({
+            write(chunk, _encoding, callback) {
+              chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+              callback();
+            }
+          });
+          await client.downloadTo(sink, file.name);
+          const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+          if (nativeCode && parsed && Array.isArray(parsed.branches)) {
+            parsed.branches = parsed.branches.filter(
+              (b) => String(b?.branch?.branchCode || "").replace(/\D/g, "") !== nativeCode
+            );
+            if (parsed.branches.length === 0) {
+              skippedNativeFiles.push(file.name);
+              continue;
+            }
+          }
+          const rep = mergeSyncPayload(parsed, "SMART");
+          accumulateReport(combined, rep);
+          filesProcessed++;
+          const pkgVersion = typeof parsed.appVersion === "string" && parsed.appVersion.trim() ? parsed.appVersion.trim().slice(0, 24) : nextByBranch[code]?.appVersion;
+          if (code) {
+            nextByBranch[code] = {
+              syncedAt: Date.now(),
+              fileName: file.name,
+              status: "success",
+              ...pkgVersion ? { appVersion: pkgVersion } : {}
+            };
+          }
+        } catch (fileErr) {
+          errors.push({
+            fileName: file.name,
+            error: fileErr instanceof Error ? fileErr.message : "\u062E\u0637\u0627 \u062F\u0631 \u062E\u0648\u0627\u0646\u062F\u0646 \u06CC\u0627 \u0627\u062F\u063A\u0627\u0645 \u0641\u0627\u06CC\u0644"
+          });
+          if (code) {
+            nextByBranch[code] = {
+              syncedAt: Date.now(),
+              fileName: file.name,
+              status: "error",
+              ...nextByBranch[code]?.appVersion ? { appVersion: nextByBranch[code].appVersion } : {}
+            };
+          }
+        }
+      }
+    });
+    const syncedAt = Date.now();
+    saveStoredFtpConfig({
+      ...cfg,
+      lastSyncAt: syncedAt,
+      lastSyncStatus: errors.length > 0 && filesProcessed === 0 ? "error" : "success",
+      lastSyncMessage: filesProcessed > 0 ? `${filesProcessed} \u0641\u0627\u06CC\u0644 \u0634\u0639\u0628\u0647 \u0627\u0632 FTP \u062F\u0631\u06CC\u0627\u0641\u062A \u0648 \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0627\u062F\u063A\u0627\u0645 \u0634\u062F.` : "\u0641\u0627\u06CC\u0644 \u062C\u062F\u06CC\u062F\u06CC \u0628\u0631\u0627\u06CC \u062F\u0631\u06CC\u0627\u0641\u062A \u062F\u0631 \u067E\u0648\u0634\u0647 FTP \u06CC\u0627\u0641\u062A \u0646\u0634\u062F.",
+      lastSyncByBranch: nextByBranch
+    });
+    return {
+      ok: true,
+      filesProcessed,
+      skippedNativeFiles,
+      errors,
+      report: combined,
+      syncedAt
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u0627\u062A\u0635\u0627\u0644 \u0628\u0647 \u0633\u0631\u0648\u0631 FTP \u0627\u0633\u062A\u0627\u0646";
+    saveStoredFtpConfig({
+      ...cfg,
+      lastSyncAt: Date.now(),
+      lastSyncStatus: "error",
+      lastSyncMessage: msg
+    });
+    throw new Error(`\u062E\u0637\u0627 \u062F\u0631 \u062F\u0631\u06CC\u0627\u0641\u062A \u0627\u0632 FTP \u0627\u0633\u062A\u0627\u0646: ${msg}`);
+  }
+}
+function compareSemver(a, b) {
+  const pa = a.replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const pb = b.replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i++) {
+    const va = pa[i] || 0;
+    const vb = pb[i] || 0;
+    if (va !== vb) return va > vb ? 1 : -1;
+  }
+  return 0;
+}
+async function fetchRemoteUpdateManifest(cfg, edition) {
+  if (!cfg.host) {
+    throw new Error("\u0627\u0628\u062A\u062F\u0627 \u0622\u062F\u0631\u0633 \u0648 \u0645\u0634\u062E\u0635\u0627\u062A \u0633\u0631\u0648\u0631 FTP \u0631\u0627 \u062F\u0631 \u0628\u062E\u0634 \xAB\u0647\u0645\u06AF\u0627\u0645\u200C\u0633\u0627\u0632\u06CC \u0648 FTP\xBB \u062B\u0628\u062A \u0648 \u0630\u062E\u06CC\u0631\u0647 \u06A9\u0646\u06CC\u062F.");
+  }
+  const updateDir = normalizeRemoteDir(cfg.updateRemoteDir, DEFAULT_UPDATE_REMOTE_DIR);
+  const primaryName = edition === "HQ" ? "latest-hq.json" : "latest-branch.json";
+  const candidates = [primaryName, "latest.json"];
+  const rawText = await withFtpClient(
+    { ...cfg, remoteDir: updateDir },
+    async (client) => {
+      const entries = await client.list();
+      const names = new Set(entries.filter((e) => e.isFile).map((e) => e.name));
+      const chosen = candidates.find((c) => names.has(c));
+      if (!chosen) {
+        throw new Error(
+          `\u0641\u0627\u06CC\u0644 \u0627\u0637\u0644\u0627\u0639\u200C\u0631\u0633\u0627\u0646\u06CC \u0646\u0633\u062E\u0647 \u062C\u062F\u06CC\u062F (${primaryName}) \u062F\u0631 \u067E\u0648\u0634\u0647 ${updateDir} \u0631\u0648\u06CC \u0633\u0631\u0648\u0631 FTP \u06CC\u0627\u0641\u062A \u0646\u0634\u062F.`
+        );
+      }
+      const chunks = [];
+      const sink = new import_stream.Writable({
+        write(chunk, _encoding, callback) {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+          callback();
+        }
+      });
+      await client.downloadTo(sink, chosen);
+      return Buffer.concat(chunks).toString("utf8");
+    },
+    true
+  );
+  let parsed;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    throw new Error("\u0633\u0627\u062E\u062A\u0627\u0631 \u0641\u0627\u06CC\u0644 \u0645\u0639\u0631\u0641\u06CC \u0646\u0633\u062E\u0647 \u062C\u062F\u06CC\u062F (JSON) \u0631\u0648\u06CC \u0633\u0631\u0648\u0631 FTP \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A.");
+  }
+  const version2 = String(parsed.version || "").trim();
+  const fileName = String(parsed.fileName || "").trim();
+  if (!/^\d+\.\d+(\.\d+)?$/.test(version2)) {
+    throw new Error("\u0634\u0645\u0627\u0631\u0647 \u0646\u0633\u062E\u0647 \u062B\u0628\u062A\u200C\u0634\u062F\u0647 \u062F\u0631 \u0641\u0627\u06CC\u0644 \u0645\u0639\u0631\u0641\u06CC \u0646\u0633\u062E\u0647 \u0631\u0648\u06CC \u0633\u0631\u0648\u0631 FTP \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A.");
+  }
+  if (!SAFE_UPDATE_FILENAME_REGEX.test(fileName)) {
+    throw new Error("\u0646\u0627\u0645 \u0641\u0627\u06CC\u0644 \u0628\u0647\u200C\u0631\u0648\u0632\u0631\u0633\u0627\u0646\u06CC \u0631\u0648\u06CC \u0633\u0631\u0648\u0631 FTP \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A (\u0641\u0642\u0637 \u0641\u0627\u06CC\u0644\u200C\u0647\u0627\u06CC .exe \u06CC\u0627 .zip \u0628\u0627 \u0646\u0627\u0645 \u0627\u0633\u062A\u0627\u0646\u062F\u0627\u0631\u062F \u0645\u062C\u0627\u0632 \u0627\u0633\u062A).");
+  }
+  const sha256 = typeof parsed.sha256 === "string" && /^[a-f0-9]{64}$/i.test(parsed.sha256.trim()) ? parsed.sha256.trim().toLowerCase() : "";
+  return {
+    updateDir,
+    manifest: {
+      version: version2,
+      fileName,
+      releaseDate: typeof parsed.releaseDate === "string" ? parsed.releaseDate.trim() : "",
+      notes: typeof parsed.notes === "string" ? parsed.notes.trim() : "",
+      sha256
+    }
+  };
+}
+async function checkFtpAppUpdate() {
+  const cfg = readStoredFtpConfig();
+  const { edition } = getAppEdition();
+  const { manifest, updateDir } = await fetchRemoteUpdateManifest(cfg, edition);
+  const updateAvailable = compareSemver(manifest.version, APP_VERSION) > 0;
+  return {
+    currentVersion: APP_VERSION,
+    edition,
+    latestVersion: manifest.version,
+    updateAvailable,
+    fileName: manifest.fileName,
+    releaseDate: manifest.releaseDate || "",
+    notes: manifest.notes || "",
+    sha256: manifest.sha256 || "",
+    updateRemoteDir: updateDir
+  };
+}
+async function downloadFtpAppUpdate() {
+  const cfg = readStoredFtpConfig();
+  const { edition } = getAppEdition();
+  const { manifest, updateDir } = await fetchRemoteUpdateManifest(cfg, edition);
+  const { dataDir } = getStorageConfigInfo();
+  const downloadsDir = import_path2.default.resolve(dataDir, "downloads");
+  import_fs2.default.mkdirSync(downloadsDir, { recursive: true });
+  const targetPath = import_path2.default.resolve(downloadsDir, manifest.fileName);
+  if (!targetPath.startsWith(`${downloadsDir}${import_path2.default.sep}`)) {
+    throw new Error("\u0645\u0633\u06CC\u0631 \u0630\u062E\u06CC\u0631\u0647 \u0641\u0627\u06CC\u0644 \u0628\u0647\u200C\u0631\u0648\u0632\u0631\u0633\u0627\u0646\u06CC \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A.");
+  }
+  const tempPath = `${targetPath}.${Date.now()}.part`;
+  try {
+    await withFtpClient(
+      { ...cfg, remoteDir: updateDir },
+      async (client) => {
+        await client.downloadTo(tempPath, manifest.fileName);
+      },
+      true
+    );
+    const stat = import_fs2.default.statSync(tempPath);
+    if (stat.size < 1024) {
+      import_fs2.default.unlinkSync(tempPath);
+      throw new Error("\u062D\u062C\u0645 \u0641\u0627\u06CC\u0644 \u062F\u0627\u0646\u0644\u0648\u062F\u0634\u062F\u0647 \u063A\u06CC\u0631\u0639\u0627\u062F\u06CC \u0648 \u0646\u0627\u0642\u0635 \u0627\u0633\u062A.");
+    }
+    let sha256Verified = false;
+    if (manifest.sha256) {
+      const actualHash = await new Promise((resolve, reject) => {
+        const hash = import_crypto.default.createHash("sha256");
+        const rs = import_fs2.default.createReadStream(tempPath);
+        rs.on("data", (chunk) => hash.update(chunk));
+        rs.on("end", () => resolve(hash.digest("hex").toLowerCase()));
+        rs.on("error", reject);
+      });
+      if (actualHash !== manifest.sha256) {
+        import_fs2.default.unlinkSync(tempPath);
+        throw new Error("\u0628\u0631\u0631\u0633\u06CC \u0627\u0635\u0627\u0644\u062A \u0641\u0627\u06CC\u0644 \u062F\u0627\u0646\u0644\u0648\u062F\u0634\u062F\u0647 (SHA-256) \u0628\u0627 \u0645\u0642\u062F\u0627\u0631 \u0645\u0631\u062C\u0639 \u0645\u0637\u0627\u0628\u0642\u062A \u0646\u062F\u0627\u0634\u062A \u0648 \u0641\u0627\u06CC\u0644 \u062D\u0630\u0641 \u0634\u062F.");
+      }
+      sha256Verified = true;
+    }
+    if (import_fs2.default.existsSync(targetPath)) import_fs2.default.unlinkSync(targetPath);
+    import_fs2.default.renameSync(tempPath, targetPath);
+    return {
+      ok: true,
+      version: manifest.version,
+      fileName: manifest.fileName,
+      savedPath: targetPath,
+      bytes: stat.size,
+      sha256Verified
+    };
+  } catch (err) {
+    try {
+      if (import_fs2.default.existsSync(tempPath)) import_fs2.default.unlinkSync(tempPath);
+    } catch {
+    }
+    throw err;
+  }
+}
+var autoSyncTimer = null;
+var autoSyncRunning = false;
+var FTP_LOCK_STALE_MS = 18e4;
+async function withCrossProcessFtpLock(task) {
+  const storageDir = getStorageConfigInfo().dataDir;
+  const lockPath = import_path2.default.join(storageDir, "taminnet-ftp.lock");
+  let fd = null;
+  const tryAcquire = () => {
+    try {
+      return import_fs2.default.openSync(lockPath, "wx");
+    } catch (err) {
+      const code = err?.code;
+      if (code === "EEXIST") {
+        try {
+          const stat = import_fs2.default.statSync(lockPath);
+          if (Date.now() - stat.mtimeMs > FTP_LOCK_STALE_MS) {
+            import_fs2.default.unlinkSync(lockPath);
+            return import_fs2.default.openSync(lockPath, "wx");
+          }
+        } catch {
+        }
+        return null;
+      }
+      return null;
+    }
+  };
+  fd = tryAcquire();
+  if (fd === null) {
+    return null;
+  }
+  try {
+    import_fs2.default.writeFileSync(fd, JSON.stringify({ pid: process.pid, startedAt: Date.now() }));
+    return await task();
+  } finally {
+    try {
+      import_fs2.default.closeSync(fd);
+    } catch {
+    }
+    try {
+      if (import_fs2.default.existsSync(lockPath)) import_fs2.default.unlinkSync(lockPath);
+    } catch {
+    }
+  }
+}
+function startFtpAutoSyncScheduler() {
+  if (autoSyncTimer) return;
+  autoSyncTimer = setInterval(async () => {
+    if (autoSyncRunning) return;
+    try {
+      db.syncFromDiskIfChanged();
+      const { edition } = getAppEdition();
+      if (edition === "HQ" || edition === "DEV") {
+        ingestPendingSyncInbox();
+      }
+      const cfg = readStoredFtpConfig();
+      if (!cfg.autoSyncEnabled || !cfg.host) return;
+      const intervalMs = (cfg.autoSyncIntervalMinutes || 30) * 6e4;
+      if (cfg.lastSyncAt && Date.now() - cfg.lastSyncAt < intervalMs) return;
+      autoSyncRunning = true;
+      await withCrossProcessFtpLock(async () => {
+        db.syncFromDiskIfChanged();
+        const freshCfg = readStoredFtpConfig();
+        if (!freshCfg.autoSyncEnabled || !freshCfg.host) return;
+        if (freshCfg.lastSyncAt && Date.now() - freshCfg.lastSyncAt < intervalMs) return;
+        if (edition === "BRANCH") {
+          const currentMtime = db.getLastKnownMtime();
+          if (freshCfg.lastDbMtimePushed > 0 && currentMtime <= freshCfg.lastDbMtimePushed) {
+            return;
+          }
+          const firstBranch = db.prepare("SELECT id FROM branches ORDER BY id ASC LIMIT 1").get();
+          if (firstBranch) {
+            await pushBranchToFtp(firstBranch.id);
+          }
+        } else if (edition === "HQ") {
+          await pullBranchesFromFtp();
+        }
+      });
+    } catch {
+    } finally {
+      autoSyncRunning = false;
+    }
+  }, 6e4);
+}
+async function runHeadlessFtpSyncWorker(mode) {
+  const ran = await withCrossProcessFtpLock(async () => {
+    db.syncFromDiskIfChanged();
+    const cfg = readStoredFtpConfig();
+    if (!cfg.host) {
+      throw new Error("\u062A\u0646\u0638\u06CC\u0645\u0627\u062A \u0627\u062A\u0635\u0627\u0644 \u0628\u0647 \u0633\u0631\u0648\u0631 FTP \u0647\u0646\u0648\u0632 \u062F\u0631 \u062F\u06CC\u062A\u0627\u0628\u06CC\u0633 \u062B\u0628\u062A \u0646\u0634\u062F\u0647 \u0627\u0633\u062A.");
+    }
+    if (mode === "branch") {
+      const branches = db.prepare("SELECT id, branchCode, branchName FROM branches ORDER BY id ASC").all();
+      if (branches.length === 0) {
+        throw new Error("\u0647\u06CC\u0686 \u0634\u0639\u0628\u0647\u200C\u0627\u06CC \u062F\u0631 \u062F\u06CC\u062A\u0627\u0628\u06CC\u0633 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F.");
+      }
+      for (const br of branches) {
+        const res = await pushBranchToFtp(br.id);
+        console.log(`[TaminNet Sync Worker] Uploaded ${res.fileName} (${res.bytes} bytes)`);
+      }
+    } else {
+      const res = await pullBranchesFromFtp();
+      console.log(
+        `[TaminNet Sync Worker] Pulled ${res.filesProcessed} branch file(s), skipped native: ${res.skippedNativeFiles.length}, errors: ${res.errors.length}`
+      );
+    }
+    return true;
+  });
+  if (ran === null) {
+    console.log("[TaminNet Sync Worker] Another sync process is already running; skipping overlapping run safely.");
+  }
+}
+
+// server/provincialService.ts
 var import_exceljs = __toESM(require_excel(), 1);
+function sanitizeBranchIds(branchIds) {
+  if (!Array.isArray(branchIds)) return [];
+  return Array.from(
+    new Set(
+      branchIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0)
+    )
+  );
+}
+function buildProvincialOverview(scope = "ALL", selectedBranchIds) {
+  const ftpCfg = readStoredFtpConfig();
+  const hqNativeBranchCode = (ftpCfg.hqNativeBranchCode || "8670").trim();
+  const allBranches = db.prepare("SELECT * FROM branches ORDER BY branchCode ASC, id ASC").all();
+  const branchStats = [];
+  for (const br of allBranches) {
+    const cleanCode = String(br.branchCode || "").replace(/\D/g, "");
+    const isNativeHq = Boolean(hqNativeBranchCode && cleanCode === hqNativeBranchCode);
+    const totalAssets = Number(
+      db.prepare("SELECT COUNT(*) as c FROM assets WHERE branchId = ?").get(br.id)?.c ?? 0
+    );
+    const activeAssets = Number(
+      db.prepare("SELECT COUNT(*) as c FROM assets WHERE branchId = ? AND status = '\u0641\u0639\u0627\u0644 - \u062A\u062D\u0648\u06CC\u0644'").get(br.id)?.c ?? 0
+    );
+    const repairAssets = Number(
+      db.prepare("SELECT COUNT(*) as c FROM assets WHERE branchId = ? AND status IN ('\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u0639\u0645\u06CC\u0631', '\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631')").get(br.id)?.c ?? 0
+    );
+    const storageAssets = Number(
+      db.prepare("SELECT COUNT(*) as c FROM assets WHERE branchId = ? AND status = '\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631'").get(br.id)?.c ?? 0
+    );
+    const totalEmployees = Number(
+      db.prepare("SELECT COUNT(*) as c FROM employees WHERE branchId = ?").get(br.id)?.c ?? 0
+    );
+    const totalNodes = Number(
+      db.prepare("SELECT COUNT(*) as c FROM network_nodes WHERE branchId = ?").get(br.id)?.c ?? 0
+    );
+    const activeNodes = Number(
+      db.prepare("SELECT COUNT(*) as c FROM network_nodes WHERE branchId = ? AND status = 'active'").get(br.id)?.c ?? 0
+    );
+    const openTickets = Number(
+      db.prepare(
+        "SELECT COUNT(*) as c FROM maintenance_tickets WHERE branchId = ? AND status NOT IN ('\u062A\u06A9\u0645\u06CC\u0644 \u0634\u062F\u0647', '\u062A\u0639\u0645\u06CC\u0631 \u0634\u062F\u0647', '\u062A\u062D\u0648\u06CC\u0644 \u0634\u062F\u0647')"
+      ).get(br.id)?.c ?? 0
+    );
+    const lowStockConsumables = Number(
+      db.prepare("SELECT COUNT(*) as c FROM consumables WHERE branchId = ? AND status = '\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631'").get(br.id)?.c ?? 0
+    );
+    const syncInfo = ftpCfg.lastSyncByBranch[cleanCode];
+    branchStats.push({
+      branchId: br.id,
+      branchCode: br.branchCode,
+      branchName: br.branchName,
+      city: br.city || "",
+      subnetPrefix: br.subnetPrefix || "",
+      secondaryBranchCode: br.secondaryBranchCode || "",
+      secondarySubnetPrefix: br.secondarySubnetPrefix || "",
+      isNativeHq,
+      totalAssets,
+      activeAssets,
+      repairAssets,
+      storageAssets,
+      totalEmployees,
+      totalNodes,
+      activeNodes,
+      openTickets,
+      lowStockConsumables,
+      lastFtpSyncAt: syncInfo?.syncedAt ?? null,
+      appVersion: syncInfo?.appVersion || (isNativeHq ? APP_VERSION : void 0)
+    });
+  }
+  const scopedBranches = branchStats.filter((b) => scope === "SUBORDINATE" ? !b.isNativeHq : true);
+  const cleanSelection = sanitizeBranchIds(selectedBranchIds);
+  const selectedSet = cleanSelection.length > 0 ? new Set(cleanSelection) : null;
+  const activeBranchesForAgg = selectedSet ? scopedBranches.filter((b) => selectedSet.has(b.branchId)) : scopedBranches;
+  const aggIds = activeBranchesForAgg.map((b) => b.branchId);
+  const categoryTotals = [];
+  if (aggIds.length > 0) {
+    const placeholders = aggIds.map(() => "?").join(",");
+    const rows = db.prepare(
+      `SELECT category, COUNT(*) as count FROM assets WHERE branchId IN (${placeholders}) GROUP BY category ORDER BY count DESC`
+    ).all(...aggIds);
+    for (const r of rows) {
+      categoryTotals.push({ category: r.category || "\u0633\u0627\u06CC\u0631", count: Number(r.count) || 0 });
+    }
+  }
+  const totals = activeBranchesForAgg.reduce(
+    (acc, b) => {
+      acc.branchCount += 1;
+      if (!b.isNativeHq) acc.subordinateBranchCount += 1;
+      acc.totalAssets += b.totalAssets;
+      acc.activeAssets += b.activeAssets;
+      acc.repairAssets += b.repairAssets;
+      acc.storageAssets += b.storageAssets;
+      acc.totalEmployees += b.totalEmployees;
+      acc.totalNodes += b.totalNodes;
+      acc.activeNodes += b.activeNodes;
+      acc.openTickets += b.openTickets;
+      acc.lowStockConsumables += b.lowStockConsumables;
+      return acc;
+    },
+    {
+      branchCount: 0,
+      subordinateBranchCount: 0,
+      totalAssets: 0,
+      activeAssets: 0,
+      repairAssets: 0,
+      storageAssets: 0,
+      totalEmployees: 0,
+      totalNodes: 0,
+      activeNodes: 0,
+      openTickets: 0,
+      lowStockConsumables: 0
+    }
+  );
+  return {
+    hqNativeBranchCode,
+    totals,
+    categoryTotals,
+    branches: scopedBranches
+  };
+}
+function searchProvincialAssets(query, limit = 60, selectedBranchIds) {
+  const q = String(query || "").trim();
+  if (!q) return [];
+  const like = `%${q}%`;
+  const cleanIds = sanitizeBranchIds(selectedBranchIds);
+  const safeLimit = Math.min(200, Math.max(10, limit));
+  if (cleanIds.length > 0) {
+    const placeholders = cleanIds.map(() => "?").join(",");
+    return db.prepare(
+      `SELECT
+          a.branchId, b.branchCode, b.branchName,
+          a.id AS assetId, a.assetCode, a.category, a.computerType,
+          a.brand, a.model, a.serialNumber, a.ipAddress, a.hostName,
+          a.status, a.currentEmployeeName, a.currentLocationName
+         FROM assets a
+         JOIN branches b ON b.id = a.branchId
+         WHERE a.branchId IN (${placeholders})
+           AND (a.assetCode LIKE ? OR a.serialNumber LIKE ? OR a.ipAddress LIKE ?
+                OR a.hostName LIKE ? OR a.brand LIKE ? OR a.model LIKE ?
+                OR a.currentEmployeeName LIKE ? OR a.currentLocationName LIKE ?)
+         ORDER BY b.branchCode ASC, a.id DESC
+         LIMIT ?`
+    ).all(...cleanIds, like, like, like, like, like, like, like, like, safeLimit);
+  }
+  return db.prepare(
+    `SELECT
+        a.branchId, b.branchCode, b.branchName,
+        a.id AS assetId, a.assetCode, a.category, a.computerType,
+        a.brand, a.model, a.serialNumber, a.ipAddress, a.hostName,
+        a.status, a.currentEmployeeName, a.currentLocationName
+       FROM assets a
+       JOIN branches b ON b.id = a.branchId
+       WHERE a.assetCode LIKE ? OR a.serialNumber LIKE ? OR a.ipAddress LIKE ?
+          OR a.hostName LIKE ? OR a.brand LIKE ? OR a.model LIKE ?
+          OR a.currentEmployeeName LIKE ? OR a.currentLocationName LIKE ?
+       ORDER BY b.branchCode ASC, a.id DESC
+       LIMIT ?`
+  ).all(like, like, like, like, like, like, like, like, safeLimit);
+}
+async function generateProvincialSummaryExcel(scope = "ALL", selectedBranchIds) {
+  const cleanSelection = sanitizeBranchIds(selectedBranchIds);
+  const overview = buildProvincialOverview(scope, cleanSelection);
+  const selectedSet = cleanSelection.length > 0 ? new Set(cleanSelection) : null;
+  const rowsToExport = selectedSet ? overview.branches.filter((b) => selectedSet.has(b.branchId)) : overview.branches;
+  const wb = new import_exceljs.default.Workbook();
+  wb.creator = `TaminNet Desktop v${APP_VERSION}`;
+  wb.created = /* @__PURE__ */ new Date();
+  const scopeTitle = selectedSet ? `\u06AF\u0632\u0627\u0631\u0634 \u062A\u062C\u0645\u06CC\u0639\u06CC \u0634\u0639\u0628 \u0645\u0646\u062A\u062E\u0628 \u0627\u0633\u062A\u0627\u0646 (${toPersianDigits(rowsToExport.length)} \u0648\u0627\u062D\u062F)` : scope === "SUBORDINATE" ? "\u06AF\u0632\u0627\u0631\u0634 \u062A\u062C\u0645\u06CC\u0639\u06CC \u0634\u0639\u0628 \u062A\u0627\u0628\u0639\u0647 \u0627\u0633\u062A\u0627\u0646" : "\u06AF\u0632\u0627\u0631\u0634 \u062C\u0627\u0645\u0639 \u062A\u062C\u0645\u06CC\u0639\u06CC \u06A9\u0644 \u0627\u0633\u062A\u0627\u0646 (\u0627\u062F\u0627\u0631\u0647 \u06A9\u0644 \u0648 \u0634\u0639\u0628 \u062A\u0627\u0628\u0639\u0647)";
+  const ws = wb.addWorksheet("\u062A\u062C\u0645\u06CC\u0639 \u0634\u0639\u0628 \u0627\u0633\u062A\u0627\u0646", {
+    views: [{ rightToLeft: true, state: "frozen", ySplit: 4 }],
+    pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+  });
+  ws.columns = [
+    { key: "row", width: 7 },
+    { key: "code", width: 11 },
+    { key: "name", width: 25 },
+    { key: "type", width: 14 },
+    { key: "subnet", width: 17 },
+    { key: "totalAssets", width: 12 },
+    { key: "activeAssets", width: 12 },
+    { key: "repairAssets", width: 11 },
+    { key: "storageAssets", width: 12 },
+    { key: "employees", width: 11 },
+    { key: "activeNodes", width: 13 },
+    { key: "openTickets", width: 11 },
+    { key: "appVersion", width: 11 },
+    { key: "lastSync", width: 16 }
+  ];
+  ws.mergeCells("A1:N1");
+  const titleCell = ws.getCell("A1");
+  titleCell.value = `\u0633\u0627\u0632\u0645\u0627\u0646 \u062A\u0623\u0645\u06CC\u0646 \u0627\u062C\u062A\u0645\u0627\u0639\u06CC \u2014 ${scopeTitle}`;
+  titleCell.font = { name: "B Titr", size: 14, bold: true, color: { argb: "FF003B73" } };
+  titleCell.alignment = { horizontal: "center", vertical: "middle" };
+  ws.getRow(1).height = 28;
+  ws.mergeCells("A2:N2");
+  const metaCell = ws.getCell("A2");
+  metaCell.value = `\u062A\u0627\u0631\u06CC\u062E \u062A\u0647\u06CC\u0647 \u06AF\u0632\u0627\u0631\u0634: ${formatJalali(Date.now(), true)} | \u062A\u0639\u062F\u0627\u062F \u0648\u0627\u062D\u062F\u0647\u0627: ${toPersianDigits(overview.totals.branchCount)} | \u06A9\u0644 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A: ${toPersianDigits(overview.totals.totalAssets)} | \u06A9\u0644 \u067E\u0631\u0633\u0646\u0644: ${toPersianDigits(overview.totals.totalEmployees)}`;
+  metaCell.font = { name: "B Nazanin", size: 11, bold: true, color: { argb: "FF334155" } };
+  metaCell.alignment = { horizontal: "center", vertical: "middle" };
+  ws.getRow(2).height = 22;
+  ws.addRow([]);
+  const headerRow = ws.addRow([
+    "\u0631\u062F\u06CC\u0641",
+    "\u06A9\u062F",
+    "\u0646\u0627\u0645 \u0648\u0627\u062D\u062F / \u0634\u0639\u0628\u0647",
+    "\u0646\u0648\u0639",
+    "\u0631\u0646\u062C IP",
+    "\u06A9\u0644 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A",
+    "\u0641\u0639\u0627\u0644 / \u062A\u062D\u0648\u06CC\u0644",
+    "\u062F\u0631 \u062A\u0639\u0645\u06CC\u0631",
+    "\u0645\u0648\u062C\u0648\u062F \u0627\u0646\u0628\u0627\u0631",
+    "\u067E\u0631\u0633\u0646\u0644",
+    "\u067E\u0648\u0631\u062A \u0641\u0639\u0627\u0644",
+    "\u062A\u06CC\u06A9\u062A \u0628\u0627\u0632",
+    "\u0646\u0633\u062E\u0647 \u0628\u0631\u0646\u0627\u0645\u0647",
+    "\u0622\u062E\u0631\u06CC\u0646 \u062F\u0631\u06CC\u0627\u0641\u062A FTP"
+  ]);
+  headerRow.height = 26;
+  headerRow.eachCell((cell) => {
+    cell.font = { name: "B Titr", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF004F9E" } };
+    cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    cell.border = {
+      top: { style: "thin", color: { argb: "FFCBD5E1" } },
+      bottom: { style: "thin", color: { argb: "FFCBD5E1" } },
+      left: { style: "thin", color: { argb: "FFCBD5E1" } },
+      right: { style: "thin", color: { argb: "FFCBD5E1" } }
+    };
+  });
+  rowsToExport.forEach((b, idx) => {
+    const r = ws.addRow({
+      row: toPersianDigits(idx + 1),
+      code: b.branchCode,
+      name: formatBranchTitle(b.branchName),
+      type: b.isNativeHq ? "\u0627\u062F\u0627\u0631\u0647 \u06A9\u0644" : "\u0634\u0639\u0628\u0647 \u062A\u0627\u0628\u0639\u0647",
+      subnet: b.secondarySubnetPrefix ? `${b.subnetPrefix} / ${b.secondarySubnetPrefix}` : b.subnetPrefix || "\u2014",
+      totalAssets: b.totalAssets,
+      activeAssets: b.activeAssets,
+      repairAssets: b.repairAssets,
+      storageAssets: b.storageAssets,
+      employees: b.totalEmployees,
+      activeNodes: `${b.activeNodes} / ${b.totalNodes}`,
+      openTickets: b.openTickets,
+      appVersion: b.appVersion ? `v${b.appVersion}` : "\u2014",
+      lastSync: b.lastFtpSyncAt ? formatJalali(b.lastFtpSyncAt, true) : b.isNativeHq ? "\u0645\u062D\u0644\u06CC" : "\u2014"
+    });
+    r.height = 22;
+    r.eachCell((cell, colNumber) => {
+      const isLatin = colNumber === 2 || colNumber === 5 || colNumber === 11 || colNumber === 13;
+      cell.font = { name: isLatin ? "Calibri" : "B Nazanin", size: isLatin ? 10 : 11 };
+      cell.alignment = { horizontal: colNumber === 3 ? "right" : "center", vertical: "middle" };
+      if (idx % 2 === 1) {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
+      }
+      cell.border = {
+        top: { style: "thin", color: { argb: "FFE2E8F0" } },
+        bottom: { style: "thin", color: { argb: "FFE2E8F0" } },
+        left: { style: "thin", color: { argb: "FFE2E8F0" } },
+        right: { style: "thin", color: { argb: "FFE2E8F0" } }
+      };
+    });
+  });
+  const sumRow = ws.addRow({
+    row: "",
+    code: "\u062C\u0645\u0639 \u06A9\u0644",
+    name: `${toPersianDigits(overview.totals.branchCount)} \u0648\u0627\u062D\u062F`,
+    type: "",
+    subnet: "",
+    totalAssets: overview.totals.totalAssets,
+    activeAssets: overview.totals.activeAssets,
+    repairAssets: overview.totals.repairAssets,
+    storageAssets: overview.totals.storageAssets,
+    employees: overview.totals.totalEmployees,
+    activeNodes: `${overview.totals.activeNodes} / ${overview.totals.totalNodes}`,
+    openTickets: overview.totals.openTickets,
+    appVersion: "",
+    lastSync: ""
+  });
+  sumRow.height = 25;
+  sumRow.eachCell((cell) => {
+    cell.font = { name: "B Titr", size: 10, bold: true, color: { argb: "FF003B73" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE0F2FE" } };
+    cell.alignment = { horizontal: "center", vertical: "middle" };
+    cell.border = {
+      top: { style: "medium", color: { argb: "FF004F9E" } },
+      bottom: { style: "medium", color: { argb: "FF004F9E" } },
+      left: { style: "thin", color: { argb: "FFCBD5E1" } },
+      right: { style: "thin", color: { argb: "FFCBD5E1" } }
+    };
+  });
+  const wsCat = wb.addWorksheet("\u062A\u0641\u06A9\u06CC\u06A9 \u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC \u062A\u062C\u0647\u06CC\u0632\u0627\u062A", {
+    views: [{ rightToLeft: true }]
+  });
+  wsCat.columns = [
+    { header: "\u0631\u062F\u06CC\u0641", key: "row", width: 8 },
+    { header: "\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC \u062A\u062C\u0647\u06CC\u0632", key: "cat", width: 28 },
+    { header: "\u062A\u0639\u062F\u0627\u062F \u06A9\u0644", key: "count", width: 20 }
+  ];
+  const catHeader = wsCat.getRow(1);
+  catHeader.height = 24;
+  catHeader.eachCell((cell) => {
+    cell.font = { name: "B Titr", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF004F9E" } };
+    cell.alignment = { horizontal: "center", vertical: "middle" };
+  });
+  overview.categoryTotals.forEach((item, idx) => {
+    const r = wsCat.addRow({ row: toPersianDigits(idx + 1), cat: item.category, count: item.count });
+    r.height = 22;
+    r.eachCell((cell) => {
+      cell.font = { name: "B Nazanin", size: 11 };
+      cell.alignment = { horizontal: "center", vertical: "middle" };
+    });
+  });
+  const arrayBuffer = await wb.xlsx.writeBuffer();
+  return Buffer.from(arrayBuffer);
+}
+
+// server/excelService.ts
+var import_exceljs2 = __toESM(require_excel(), 1);
 var FONT_TITLE = "B Titr";
 var FONT_BODY = "B Nazanin";
 var FONT_LATIN = "Calibri";
@@ -97785,7 +101654,7 @@ function styleDataRow(row, rowIdxZeroBased, codeColIndexes, statusColIndexes) {
   autoFitRowHeight(row, 27);
 }
 async function generateAssetsReportBuffer(branch, assets, filterNote = "") {
-  const wb = new import_exceljs.default.Workbook();
+  const wb = new import_exceljs2.default.Workbook();
   wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
   wb.created = /* @__PURE__ */ new Date();
   const hasDualIp = Boolean((branch.secondarySubnetPrefix || "").trim()) || assets.some((a) => supportsDualIp(a.category, a.computerType) && Boolean((a.secondaryIpAddress || "").trim()));
@@ -97879,7 +101748,7 @@ async function generateAssetsReportBuffer(branch, assets, filterNote = "") {
   return Buffer.from(new Uint8Array(arrayBuffer));
 }
 async function generateHandoverReceiptBuffer(branch, employee, assets, documentNumber) {
-  const wb = new import_exceljs.default.Workbook();
+  const wb = new import_exceljs2.default.Workbook();
   wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
   wb.created = /* @__PURE__ */ new Date();
   const headerRowIdx = 10;
@@ -98103,7 +101972,7 @@ async function generateHandoverReceiptBuffer(branch, employee, assets, documentN
   return Buffer.from(new Uint8Array(arrayBuffer));
 }
 async function generateMaintenanceReportBuffer(branch, tickets, filterNote = "") {
-  const wb = new import_exceljs.default.Workbook();
+  const wb = new import_exceljs2.default.Workbook();
   wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
   wb.created = /* @__PURE__ */ new Date();
   const subtitle = [
@@ -98159,7 +102028,7 @@ async function generateMaintenanceReportBuffer(branch, tickets, filterNote = "")
   return Buffer.from(new Uint8Array(arrayBuffer));
 }
 async function generateNetworkReportBuffer(branch, nodes, filterNote = "") {
-  const wb = new import_exceljs.default.Workbook();
+  const wb = new import_exceljs2.default.Workbook();
   wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
   wb.created = /* @__PURE__ */ new Date();
   const hasDualIp = Boolean((branch.secondarySubnetPrefix || "").trim()) || nodes.some((n) => Boolean((n.secondaryIpAddress || "").trim()));
@@ -98222,7 +102091,7 @@ async function generateNetworkReportBuffer(branch, nodes, filterNote = "") {
   return Buffer.from(new Uint8Array(arrayBuffer));
 }
 async function generateConsumablesReportBuffer(branch, consumables, filterNote = "") {
-  const wb = new import_exceljs.default.Workbook();
+  const wb = new import_exceljs2.default.Workbook();
   wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
   wb.created = /* @__PURE__ */ new Date();
   const subtitle = [
@@ -98276,7 +102145,7 @@ async function generateConsumablesReportBuffer(branch, consumables, filterNote =
   return Buffer.from(new Uint8Array(arrayBuffer));
 }
 async function generateConsumableIssuesReportBuffer(branch, issues, filterEmployeeName, filterNote) {
-  const wb = new import_exceljs.default.Workbook();
+  const wb = new import_exceljs2.default.Workbook();
   wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
   wb.created = /* @__PURE__ */ new Date();
   const cleanEmpFilter = filterEmployeeName ? filterEmployeeName.trim() : "";
@@ -98363,7 +102232,7 @@ async function generateConsumableIssuesReportBuffer(branch, issues, filterEmploy
   return Buffer.from(new Uint8Array(arrayBuffer));
 }
 async function generateBranchReportBuffer(branch, assets, nodes, tickets, consumables, consumableIssues = [], meta) {
-  const wb = new import_exceljs.default.Workbook();
+  const wb = new import_exceljs2.default.Workbook();
   wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
   wb.created = /* @__PURE__ */ new Date();
   const hasDualAssetIp = Boolean((branch.secondarySubnetPrefix || "").trim()) || assets.some((a) => supportsDualIp(a.category, a.computerType) && Boolean((a.secondaryIpAddress || "").trim()));
@@ -98790,7 +102659,7 @@ async function generateBranchReportBuffer(branch, assets, nodes, tickets, consum
   return Buffer.from(new Uint8Array(arrayBuffer));
 }
 async function generateEmployeeTemplateBuffer(options) {
-  const wb = new import_exceljs.default.Workbook();
+  const wb = new import_exceljs2.default.Workbook();
   wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
   wb.created = /* @__PURE__ */ new Date();
   const uniqueLocations = Array.from(
@@ -98949,7 +102818,7 @@ function extractExcelCellText(val) {
   return String(val).trim();
 }
 async function parseEmployeesFromExcel(buffer) {
-  const wb = new import_exceljs.default.Workbook();
+  const wb = new import_exceljs2.default.Workbook();
   await wb.xlsx.load(buffer);
   const ws = wb.worksheets[0];
   if (!ws) return [];
@@ -99003,7 +102872,7 @@ function generateEmployeeCsvTemplateBuffer() {
   return Buffer.from("\uFEFF" + header + sample, "utf8");
 }
 async function generateEmployeesReportBuffer(branch, employees, assetCountByEmployeeId, filterNote = "") {
-  const wb = new import_exceljs.default.Workbook();
+  const wb = new import_exceljs2.default.Workbook();
   wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
   wb.created = /* @__PURE__ */ new Date();
   const subtitle = [
@@ -99046,7 +102915,7 @@ async function generateEmployeesReportBuffer(branch, employees, assetCountByEmpl
   return Buffer.from(new Uint8Array(arrayBuffer));
 }
 async function generateMaintenanceLogsReportBuffer(branch, logs, assetMetaByKey, filterNote = "") {
-  const wb = new import_exceljs.default.Workbook();
+  const wb = new import_exceljs2.default.Workbook();
   wb.creator = "\u062A\u0623\u0645\u06CC\u0646 \u0646\u062A";
   wb.created = /* @__PURE__ */ new Date();
   const subtitle = [
@@ -99327,7 +103196,7 @@ function sortJobRoleNamesByUnit(options) {
 
 // server.ts
 var import_meta2 = {};
-var CURRENT_DIR2 = typeof __dirname !== "undefined" ? __dirname : import_path2.default.dirname((0, import_url2.fileURLToPath)(import_meta2.url));
+var CURRENT_DIR2 = typeof __dirname !== "undefined" ? __dirname : import_path3.default.dirname((0, import_url2.fileURLToPath)(import_meta2.url));
 var app = (0, import_express.default)();
 app.use(import_express.default.json({ limit: "25mb" }));
 app.use(import_express.default.raw({ type: "application/octet-stream", limit: "15mb" }));
@@ -99367,6 +103236,15 @@ function getBranchIdParam(req, res) {
 app.get("/api/branches", (_req, res) => {
   const rows = db.prepare("SELECT * FROM branches ORDER BY id ASC").all();
   res.json(rows);
+});
+app.post("/api/branches/bootstrap-hq", (_req, res) => {
+  const { edition } = getAppEdition();
+  if (edition !== "HQ" && edition !== "DEV") {
+    return res.status(403).json({ error: "\u0627\u06CC\u062C\u0627\u062F \u062E\u0648\u062F\u06A9\u0627\u0631 \u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0627\u062F\u0627\u0631\u0647 \u06A9\u0644 \u0641\u0642\u0637 \u062F\u0631 \u0646\u0633\u062E\u0647 \u0627\u062F\u0627\u0631\u0647 \u06A9\u0644 \u0645\u062C\u0627\u0632 \u0627\u0633\u062A." });
+  }
+  const branch = ensureHqNativeBranchExists();
+  initSyncAgentBridge();
+  return res.status(201).json(branch);
 });
 app.post("/api/branches", (req, res) => {
   const branchCode = normalizeBranchCode(String(req.body?.branchCode ?? ""));
@@ -100215,12 +104093,101 @@ app.post("/api/assets/:id/transfer", (req, res) => {
   const toEmployeeId = req.body?.toEmployeeId ? Number(req.body.toEmployeeId) : null;
   const toEmployeeName = String(req.body?.toEmployeeName ?? "").trim();
   const toLocation = String(req.body?.toLocation ?? "").trim();
-  const transferReason = String(req.body?.transferReason ?? "").trim() || "\u062C\u0627\u0628\u062C\u0627\u06CC\u06CC \u0628\u06CC\u0646 \u0648\u0627\u062D\u062F\u0647\u0627";
+  const baseTransferReason = String(req.body?.transferReason ?? "").trim() || "\u062C\u0627\u0628\u062C\u0627\u06CC\u06CC \u0628\u06CC\u0646 \u0648\u0627\u062D\u062F\u0647\u0627";
   const documentNumber = toEnglishDigits(String(req.body?.documentNumber ?? "")).trim();
   const newStatus = String(req.body?.status ?? asset.status).trim();
   const transferDate = Number(req.body?.transferDate) || Date.now();
-  const returningToStorage = !toEmployeeId && !toEmployeeName && (newStatus === "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631" || newStatus === "\u0627\u0633\u0642\u0627\u0637\u06CC");
-  const nextSecondaryIp = supportsDualIp(asset.category, asset.computerType) ? asset.secondaryIpAddress || "" : "";
+  const returningToStorage = newStatus === "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631" || newStatus === "\u0627\u0633\u0642\u0627\u0637\u06CC";
+  const isRepairTransfer = newStatus === "\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u0639\u0645\u06CC\u0631" || newStatus === "\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631";
+  const isNetAsset = Boolean(asset.isNetworkEnabled);
+  const canHost = supportsHostName(asset.category, asset.computerType);
+  const canDual = supportsDualIp(asset.category, asset.computerType);
+  const isVoip = isVoipPhoneCategory(asset.category, asset.computerType);
+  const rawNodeAction = String(req.body?.nodeAction ?? "").trim().toUpperCase();
+  const nodeAction = returningToStorage ? "RELEASE" : rawNodeAction === "RELEASE" || rawNodeAction === "MOVE" || rawNodeAction === "KEEP" ? rawNodeAction : isRepairTransfer ? "KEEP" : "KEEP";
+  let nextNetworkNode = asset.networkNode || "";
+  if (isNetAsset) {
+    if (nodeAction === "RELEASE") {
+      nextNetworkNode = "";
+    } else if (nodeAction === "MOVE") {
+      nextNetworkNode = String(req.body?.newNetworkNode ?? "").trim().toUpperCase();
+    }
+  } else {
+    nextNetworkNode = "";
+  }
+  if (nextNetworkNode) {
+    if (returningToStorage) {
+      return res.status(400).json({ error: "\u062A\u062C\u0647\u06CC\u0632 \u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631 \u06CC\u0627 \u0627\u0633\u0642\u0627\u0637\u06CC \u0646\u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u062F \u0628\u0647 \u0646\u0648\u062F \u0634\u0628\u06A9\u0647 \u0645\u062A\u0635\u0644 \u0628\u0627\u0634\u062F." });
+    }
+    if (!toEmployeeId && !toEmployeeName && !isRepairTransfer) {
+      return res.status(400).json({ error: "\u062A\u062C\u0647\u06CC\u0632 \u0645\u062A\u0635\u0644 \u0628\u0647 \u0646\u0648\u062F \u0634\u0628\u06A9\u0647 \u0628\u0627\u06CC\u062F \u062F\u0627\u0631\u0627\u06CC \u0647\u0645\u06A9\u0627\u0631 \u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647 \u0628\u0627\u0634\u062F." });
+    }
+  }
+  const clearNetCreds = returningToStorage && req.body?.clearNetworkCredentials !== false;
+  const updateNetFields = Boolean(req.body?.updateNetworkFields);
+  let nextIp = asset.ipAddress || "";
+  let nextSecondaryIp = canDual ? asset.secondaryIpAddress || "" : "";
+  let nextHostName = canHost ? asset.hostName || "" : "";
+  let nextVoipExt = isVoip ? asset.voipExtension || "" : "";
+  if (clearNetCreds) {
+    nextIp = "";
+    nextSecondaryIp = "";
+    nextHostName = "";
+    nextVoipExt = "";
+  } else if (updateNetFields && isNetAsset) {
+    if (req.body?.ipAddress !== void 0) {
+      nextIp = normalizeIpValue(String(req.body.ipAddress));
+    }
+    if (canDual && req.body?.secondaryIpAddress !== void 0) {
+      const cleanSec = toEnglishDigits(String(req.body.secondaryIpAddress)).trim();
+      nextSecondaryIp = isDhcpIp(nextIp) || isDhcpIp(cleanSec) ? "" : cleanSec;
+    } else if (isDhcpIp(nextIp)) {
+      nextSecondaryIp = "";
+    }
+    if (canHost && req.body?.hostName !== void 0) {
+      nextHostName = normalizeHostName(String(req.body.hostName));
+    }
+    if (isVoip && req.body?.voipExtension !== void 0) {
+      nextVoipExt = toEnglishDigits(String(req.body.voipExtension)).trim();
+    }
+  }
+  const checkStaticConflict = (ipVal) => {
+    const clean = ipVal.trim();
+    if (!clean || isDhcpIp(clean)) return null;
+    const conflict = db.prepare(
+      "SELECT assetCode, currentEmployeeName FROM assets WHERE branchId = ? AND id != ? AND (TRIM(ipAddress) = ? OR TRIM(secondaryIpAddress) = ?)"
+    ).get(asset.branchId, asset.id, clean, clean);
+    if (conflict) {
+      return `\u0622\u062F\u0631\u0633 IP ${clean} \u0642\u0628\u0644\u0627\u064B \u0628\u0647 \u062A\u062C\u0647\u06CC\u0632 ${conflict.assetCode}${conflict.currentEmployeeName ? ` (${conflict.currentEmployeeName})` : ""} \u0627\u062E\u062A\u0635\u0627\u0635 \u06CC\u0627\u0641\u062A\u0647 \u0627\u0633\u062A.`;
+    }
+    return null;
+  };
+  if (isNetAsset && !returningToStorage) {
+    const ipErr = checkStaticConflict(nextIp) || checkStaticConflict(nextSecondaryIp);
+    if (ipErr) {
+      return res.status(409).json({ error: ipErr });
+    }
+  }
+  const netNotes = [];
+  if ((asset.networkNode || "") !== nextNetworkNode) {
+    if (!nextNetworkNode) {
+      netNotes.push(`\u0622\u0632\u0627\u062F\u0633\u0627\u0632\u06CC \u0646\u0648\u062F ${asset.networkNode}`);
+    } else if (!asset.networkNode) {
+      netNotes.push(`\u0627\u062A\u0635\u0627\u0644 \u0628\u0647 \u0646\u0648\u062F ${nextNetworkNode}`);
+    } else {
+      netNotes.push(`\u0646\u0648\u062F ${asset.networkNode} \u2190 ${nextNetworkNode}`);
+    }
+  }
+  if ((asset.ipAddress || "") !== nextIp) {
+    netNotes.push(nextIp ? `IP: ${nextIp}` : "\u067E\u0627\u06A9\u0633\u0627\u0632\u06CC IP");
+  }
+  if (canHost && (asset.hostName || "") !== nextHostName) {
+    netNotes.push(nextHostName ? `\u0646\u0627\u0645 \u0633\u06CC\u0633\u062A\u0645: ${nextHostName}` : "\u067E\u0627\u06A9\u0633\u0627\u0632\u06CC \u0646\u0627\u0645 \u0633\u06CC\u0633\u062A\u0645");
+  }
+  if (isVoip && (asset.voipExtension || "") !== nextVoipExt) {
+    netNotes.push(nextVoipExt ? `\u062F\u0627\u062E\u0644\u06CC: ${nextVoipExt}` : "\u067E\u0627\u06A9\u0633\u0627\u0632\u06CC \u062F\u0627\u062E\u0644\u06CC");
+  }
+  const fullReason = netNotes.length > 0 ? `${baseTransferReason} (${netNotes.join(" \xB7 ")})` : baseTransferReason;
   const tx = db.transaction(() => {
     db.prepare(
       `INSERT INTO asset_transfers (branchId, assetId, assetCode, fromEmployeeId, fromEmployeeName, toEmployeeId, toEmployeeName, fromLocation, toLocation, transferDate, transferReason, documentNumber)
@@ -100231,22 +104198,51 @@ app.post("/api/assets/:id/transfer", (req, res) => {
       asset.assetCode,
       asset.currentEmployeeId,
       asset.currentEmployeeName,
-      toEmployeeId,
-      toEmployeeName,
+      returningToStorage ? null : toEmployeeId,
+      returningToStorage ? "" : toEmployeeName,
       asset.currentLocationName,
-      toLocation,
+      returningToStorage ? toLocation || "\u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A" : toLocation,
       transferDate,
-      transferReason,
+      fullReason,
       documentNumber
     );
     if (returningToStorage) {
       db.prepare(
-        `UPDATE assets SET currentEmployeeId=NULL, currentEmployeeName='', currentLocationName=?, assignedDate=?, updatedAt=?, status=?, networkNode='', secondaryIpAddress='' WHERE id=?`
-      ).run(toLocation || "\u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A", transferDate, Date.now(), newStatus, asset.id);
+        `UPDATE assets
+         SET currentEmployeeId=NULL, currentEmployeeName='', currentLocationName=?, assignedDate=?, updatedAt=?, status=?,
+             networkNode='', ipAddress=?, secondaryIpAddress=?, hostName=?, voipExtension=?
+         WHERE id=?`
+      ).run(
+        toLocation || "\u0627\u0646\u0628\u0627\u0631 \u0641\u0646\u0627\u0648\u0631\u06CC \u0627\u0637\u0644\u0627\u0639\u0627\u062A",
+        transferDate,
+        Date.now(),
+        newStatus,
+        nextIp,
+        nextSecondaryIp,
+        nextHostName,
+        nextVoipExt,
+        asset.id
+      );
     } else {
       db.prepare(
-        `UPDATE assets SET currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?, assignedDate=?, updatedAt=?, status=?, secondaryIpAddress=? WHERE id=?`
-      ).run(toEmployeeId, toEmployeeName, toLocation, transferDate, Date.now(), newStatus, nextSecondaryIp, asset.id);
+        `UPDATE assets
+         SET currentEmployeeId=?, currentEmployeeName=?, currentLocationName=?, assignedDate=?, updatedAt=?, status=?,
+             networkNode=?, ipAddress=?, secondaryIpAddress=?, hostName=?, voipExtension=?
+         WHERE id=?`
+      ).run(
+        toEmployeeId,
+        toEmployeeName,
+        toLocation,
+        transferDate,
+        Date.now(),
+        newStatus,
+        nextNetworkNode,
+        nextIp,
+        nextSecondaryIp,
+        nextHostName,
+        nextVoipExt,
+        asset.id
+      );
     }
   });
   tx();
@@ -101491,7 +105487,7 @@ function getLocalSyncStatus() {
     version: "1.6",
     platform: "WINDOWS",
     schemaVersion: 9,
-    device: import_os2.default.hostname() || "Windows-PC",
+    device: import_os3.default.hostname() || "Windows-PC",
     branchCount,
     assetCount,
     pinRequired: false
@@ -101528,18 +105524,18 @@ function sleepMs(ms) {
 function findAdbBinary() {
   const exeName = process.platform === "win32" ? "adb.exe" : "adb";
   const candidates = [
-    import_path2.default.resolve(process.cwd(), "platform-tools", exeName),
-    import_path2.default.resolve(import_path2.default.dirname(process.execPath), "platform-tools", exeName),
-    import_path2.default.resolve(import_path2.default.dirname(process.execPath), "resources", "platform-tools", exeName)
+    import_path3.default.resolve(process.cwd(), "platform-tools", exeName),
+    import_path3.default.resolve(import_path3.default.dirname(process.execPath), "platform-tools", exeName),
+    import_path3.default.resolve(import_path3.default.dirname(process.execPath), "resources", "platform-tools", exeName)
   ];
   if (process.platform === "win32") {
     if (process.env.LOCALAPPDATA) {
-      candidates.push(import_path2.default.join(process.env.LOCALAPPDATA, "Android", "Sdk", "platform-tools", "adb.exe"));
+      candidates.push(import_path3.default.join(process.env.LOCALAPPDATA, "Android", "Sdk", "platform-tools", "adb.exe"));
     }
     candidates.push("C:\\platform-tools\\adb.exe");
   }
   for (const candidate of candidates) {
-    if (import_fs2.default.existsSync(candidate)) return candidate;
+    if (import_fs3.default.existsSync(candidate)) return candidate;
   }
   return "adb";
 }
@@ -101860,6 +105856,235 @@ app.post("/api/sync/adb/full-sync", async (req, res) => {
     });
   }
 });
+app.get("/api/storage/config", (_req, res) => {
+  res.json(getStorageConfigInfo());
+});
+app.post("/api/storage/test", (req, res) => {
+  const dataDir = String(req.body?.dataDir ?? "").trim();
+  const result = probeStorageDirectory(dataDir);
+  if (!result.valid) {
+    return res.status(400).json(result);
+  }
+  return res.json(result);
+});
+app.post("/api/storage/switch", async (req, res) => {
+  try {
+    const dataDir = String(req.body?.dataDir ?? "").trim();
+    const mode = req.body?.mode === "SHARED_SMB" || req.body?.mode === "PORTABLE" || req.body?.mode === "APPDATA" ? req.body.mode : void 0;
+    const copyCurrentIfMissing = req.body?.copyCurrentIfMissing !== false;
+    const info = await switchStorageDirectory(dataDir, { mode, copyCurrentIfMissing });
+    initSyncAgentBridge();
+    return res.json(info);
+  } catch (err) {
+    return res.status(400).json({
+      error: err instanceof Error ? err.message : "\u062A\u063A\u06CC\u06CC\u0631 \u0645\u0633\u06CC\u0631 \u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632\u06CC \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F."
+    });
+  }
+});
+app.get("/api/storage/heartbeat", (_req, res) => {
+  const changed = db.syncFromDiskIfChanged(true);
+  const info = getStorageConfigInfo();
+  res.json({
+    changed,
+    lastDbMtime: info.lastDbMtime,
+    isShared: info.isShared,
+    branchCount: info.branchCount
+  });
+});
+app.get("/api/ftp/settings", (_req, res) => {
+  const { edition, locked } = getAppEdition();
+  if (canEditionPullFtp(edition)) {
+    ingestPendingSyncInbox();
+  }
+  res.json({
+    settings: getSanitizedFtpSettings(),
+    agentStatus: getSyncAgentStatus(),
+    edition,
+    editionLocked: locked,
+    canPush: canEditionPushFtp(edition),
+    canPull: canEditionPullFtp(edition)
+  });
+});
+app.get("/api/ftp/agent-status", (_req, res) => {
+  const { edition } = getAppEdition();
+  if (canEditionPullFtp(edition)) {
+    ingestPendingSyncInbox();
+  }
+  res.json(getSyncAgentStatus());
+});
+app.put("/api/ftp/settings", (req, res) => {
+  try {
+    const body = req.body || {};
+    const updated = updateFtpSettings({
+      host: typeof body.host === "string" ? body.host : void 0,
+      port: body.port !== void 0 ? Number(body.port) : void 0,
+      username: typeof body.username === "string" ? body.username : void 0,
+      password: typeof body.password === "string" ? body.password : void 0,
+      clearPassword: Boolean(body.clearPassword),
+      remoteDir: typeof body.remoteDir === "string" ? body.remoteDir : void 0,
+      updateRemoteDir: typeof body.updateRemoteDir === "string" ? body.updateRemoteDir : void 0,
+      secure: typeof body.secure === "boolean" ? body.secure : void 0,
+      autoSyncEnabled: typeof body.autoSyncEnabled === "boolean" ? body.autoSyncEnabled : void 0,
+      autoSyncIntervalMinutes: body.autoSyncIntervalMinutes !== void 0 ? Number(body.autoSyncIntervalMinutes) : void 0,
+      hqNativeBranchCode: typeof body.hqNativeBranchCode === "string" ? body.hqNativeBranchCode : void 0
+    });
+    const { edition, locked } = getAppEdition();
+    return res.json({
+      settings: updated,
+      agentStatus: getSyncAgentStatus(),
+      edition,
+      editionLocked: locked,
+      canPush: canEditionPushFtp(edition),
+      canPull: canEditionPullFtp(edition)
+    });
+  } catch (err) {
+    return res.status(400).json({ error: err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u0630\u062E\u06CC\u0631\u0647 \u062A\u0646\u0638\u06CC\u0645\u0627\u062A FTP" });
+  }
+});
+app.post("/api/ftp/test", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const result = await testFtpConnection({
+      host: typeof body.host === "string" ? body.host : void 0,
+      port: body.port !== void 0 ? Number(body.port) : void 0,
+      username: typeof body.username === "string" ? body.username : void 0,
+      password: typeof body.password === "string" ? body.password : void 0,
+      remoteDir: typeof body.remoteDir === "string" ? body.remoteDir : void 0,
+      secure: typeof body.secure === "boolean" ? body.secure : void 0
+    });
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : "\u0627\u062A\u0635\u0627\u0644 \u0628\u0647 \u0633\u0631\u0648\u0631 FTP \u0628\u0631\u0642\u0631\u0627\u0631 \u0646\u0634\u062F."
+    });
+  }
+});
+app.post("/api/ftp/push", async (req, res) => {
+  const { edition } = getAppEdition();
+  if (!canEditionPushFtp(edition)) {
+    return res.status(403).json({
+      error: "\u062F\u0631 \u0646\u0633\u062E\u0647 \u0627\u062F\u0627\u0631\u0647 \u06A9\u0644 \u0627\u0633\u062A\u0627\u0646\u060C \u0627\u0631\u0633\u0627\u0644 \u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0628\u0647 FTP \u0634\u0639\u0628 \u0645\u062C\u0627\u0632 \u0646\u06CC\u0633\u062A."
+    });
+  }
+  const branchId = getBranchIdParam(req, res);
+  if (!branchId) return;
+  try {
+    const result = await pushBranchToFtp(branchId);
+    return res.json(result);
+  } catch (err) {
+    return res.status(502).json({
+      error: err instanceof Error ? err.message : "\u0627\u0631\u0633\u0627\u0644 \u0628\u0647 \u0633\u0631\u0648\u0631 FTP \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F."
+    });
+  }
+});
+app.get("/api/ftp/remote-files", async (_req, res) => {
+  const { edition } = getAppEdition();
+  if (!canEditionPullFtp(edition)) {
+    return res.status(403).json({
+      error: "\u062F\u0633\u062A\u0631\u0633\u06CC \u0645\u0634\u0627\u0647\u062F\u0647 \u0641\u0627\u06CC\u0644\u200C\u0647\u0627\u06CC \u0634\u0639\u0628 \u062F\u0631 \u0633\u0631\u0648\u0631 FTP \u0641\u0642\u0637 \u062F\u0631 \u0646\u0633\u062E\u0647 \u0627\u062F\u0627\u0631\u0647 \u06A9\u0644 \u0627\u0633\u062A\u0627\u0646 \u0645\u062C\u0627\u0632 \u0627\u0633\u062A."
+    });
+  }
+  try {
+    const files = await listRemoteFtpBranchFiles();
+    return res.json({ files });
+  } catch (err) {
+    return res.status(502).json({
+      error: err instanceof Error ? err.message : "\u062E\u0648\u0627\u0646\u062F\u0646 \u0641\u0647\u0631\u0633\u062A \u0641\u0627\u06CC\u0644\u200C\u0647\u0627\u06CC FTP \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F."
+    });
+  }
+});
+app.post("/api/ftp/pull", async (req, res) => {
+  const { edition } = getAppEdition();
+  if (!canEditionPullFtp(edition)) {
+    return res.status(403).json({
+      error: "\u062F\u0631\u06CC\u0627\u0641\u062A \u0648 \u0627\u062F\u063A\u0627\u0645 \u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0634\u0639\u0628 \u0641\u0642\u0637 \u062F\u0631 \u0646\u0633\u062E\u0647 \u0627\u062F\u0627\u0631\u0647 \u06A9\u0644 \u0627\u0633\u062A\u0627\u0646 \u0645\u062C\u0627\u0632 \u0627\u0633\u062A."
+    });
+  }
+  try {
+    const fileNames = Array.isArray(req.body?.fileNames) ? req.body.fileNames.map((f) => String(f)) : void 0;
+    const result = await pullBranchesFromFtp(fileNames);
+    return res.json(result);
+  } catch (err) {
+    return res.status(502).json({
+      error: err instanceof Error ? err.message : "\u062F\u0631\u06CC\u0627\u0641\u062A \u0627\u0632 \u0633\u0631\u0648\u0631 FTP \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F."
+    });
+  }
+});
+app.get("/api/updates/check", async (_req, res) => {
+  try {
+    const result = await checkFtpAppUpdate();
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      error: err instanceof Error ? err.message : "\u0628\u0631\u0631\u0633\u06CC \u0646\u0633\u062E\u0647 \u062C\u062F\u06CC\u062F \u0627\u0632 \u0633\u0631\u0648\u0631 FTP \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F."
+    });
+  }
+});
+app.post("/api/updates/download", async (_req, res) => {
+  try {
+    const result = await downloadFtpAppUpdate();
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      error: err instanceof Error ? err.message : "\u062F\u0627\u0646\u0644\u0648\u062F \u0646\u0633\u062E\u0647 \u062C\u062F\u06CC\u062F \u0627\u0632 \u0633\u0631\u0648\u0631 FTP \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F."
+    });
+  }
+});
+function parseSelectedBranchIdsParam(raw) {
+  const str = String(raw || "").trim();
+  if (!str) return void 0;
+  const ids = str.split(",").map((part) => parsePositiveInt(part.trim())).filter((id) => id !== null);
+  return ids.length > 0 ? Array.from(new Set(ids)) : void 0;
+}
+app.get("/api/provincial/overview", (req, res) => {
+  const { edition } = getAppEdition();
+  if (!canEditionPullFtp(edition)) {
+    return res.status(403).json({
+      error: "\u06AF\u0632\u0627\u0631\u0634 \u062A\u062C\u0645\u06CC\u0639\u06CC \u0627\u0633\u062A\u0627\u0646 \u0641\u0642\u0637 \u062F\u0631 \u0646\u0633\u062E\u0647 \u0627\u062F\u0627\u0631\u0647 \u06A9\u0644 \u0627\u0633\u062A\u0627\u0646 \u0641\u0639\u0627\u0644 \u0627\u0633\u062A."
+    });
+  }
+  ingestPendingSyncInbox();
+  const rawScope = String(req.query.scope || "ALL").toUpperCase();
+  const scope = rawScope === "SUBORDINATE" ? "SUBORDINATE" : "ALL";
+  const branchIds = parseSelectedBranchIdsParam(req.query.branchIds);
+  res.json(buildProvincialOverview(scope, branchIds));
+});
+app.get("/api/provincial/search", (req, res) => {
+  const { edition } = getAppEdition();
+  if (!canEditionPullFtp(edition)) {
+    return res.status(403).json({
+      error: "\u062C\u0633\u062A\u062C\u0648\u06CC \u0633\u0631\u0627\u0633\u0631\u06CC \u0627\u0633\u062A\u0627\u0646 \u0641\u0642\u0637 \u062F\u0631 \u0646\u0633\u062E\u0647 \u0627\u062F\u0627\u0631\u0647 \u06A9\u0644 \u0627\u0633\u062A\u0627\u0646 \u0641\u0639\u0627\u0644 \u0627\u0633\u062A."
+    });
+  }
+  const q = String(req.query.q || "").trim();
+  const limit = Number(req.query.limit) || 60;
+  const branchIds = parseSelectedBranchIdsParam(req.query.branchIds);
+  res.json({ results: searchProvincialAssets(q, limit, branchIds) });
+});
+app.get("/api/reports/provincial-excel", async (req, res) => {
+  const { edition } = getAppEdition();
+  if (!canEditionPullFtp(edition)) {
+    return res.status(403).json({
+      error: "\u062E\u0631\u0648\u062C\u06CC \u0627\u06A9\u0633\u0644 \u062A\u062C\u0645\u06CC\u0639\u06CC \u0627\u0633\u062A\u0627\u0646 \u0641\u0642\u0637 \u062F\u0631 \u0646\u0633\u062E\u0647 \u0627\u062F\u0627\u0631\u0647 \u06A9\u0644 \u0627\u0633\u062A\u0627\u0646 \u0641\u0639\u0627\u0644 \u0627\u0633\u062A."
+    });
+  }
+  try {
+    const rawScope = String(req.query.scope || "ALL").toUpperCase();
+    const scope = rawScope === "SUBORDINATE" ? "SUBORDINATE" : "ALL";
+    const branchIds = parseSelectedBranchIdsParam(req.query.branchIds);
+    const buf = await generateProvincialSummaryExcel(scope, branchIds);
+    const suffix = branchIds && branchIds.length > 0 ? `SELECTED_${branchIds.length}` : scope;
+    const filename = `TaminNet_Provincial_Summary_${suffix}.xlsx`;
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    return res.send(buf);
+  } catch (err) {
+    return res.status(500).json({
+      error: err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062A\u0648\u0644\u06CC\u062F \u06AF\u0632\u0627\u0631\u0634 \u0627\u06A9\u0633\u0644 \u062A\u062C\u0645\u06CC\u0639\u06CC \u0627\u0633\u062A\u0627\u0646."
+    });
+  }
+});
 app.all("/api/*", (_req, res) => {
   res.status(404).json({ error: "\u0645\u0633\u06CC\u0631 API \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." });
 });
@@ -101873,6 +106098,8 @@ app.use((err, req, res, next) => {
 });
 async function startServer(requestedPort) {
   await initDatabase();
+  initSyncAgentBridge();
+  startFtpAutoSyncScheduler();
   const port = requestedPort ?? (Number(process.env.PORT) || 3e3);
   if (process.env.NODE_ENV !== "production" && process.env.TAMINNET_EMBEDDED !== "1") {
     const { createServer: createViteServer } = await import("vite");
@@ -101882,10 +106109,10 @@ async function startServer(requestedPort) {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = process.env.TAMINNET_DIST_DIR ? import_path2.default.resolve(process.env.TAMINNET_DIST_DIR) : import_path2.default.resolve(CURRENT_DIR2, "dist");
+    const distPath = process.env.TAMINNET_DIST_DIR ? import_path3.default.resolve(process.env.TAMINNET_DIST_DIR) : import_path3.default.resolve(CURRENT_DIR2, "dist");
     app.use(import_express.default.static(distPath));
     app.get("*", (_req, res) => {
-      res.sendFile(import_path2.default.join(distPath, "index.html"));
+      res.sendFile(import_path3.default.join(distPath, "index.html"));
     });
   }
   return new Promise((resolve, reject) => {
@@ -101899,11 +106126,30 @@ async function startServer(requestedPort) {
     server.on("error", reject);
   });
 }
-if (process.env.TAMINNET_EMBEDDED !== "1") {
+async function runSyncWorker(mode) {
+  await initDatabase();
+  await runHeadlessFtpSyncWorker(mode);
+}
+var syncWorkerArg = process.argv.find((a) => a.startsWith("--sync-worker="));
+if (syncWorkerArg && process.env.TAMINNET_EMBEDDED !== "1") {
+  const modeVal = syncWorkerArg.split("=")[1]?.trim().toLowerCase();
+  if (modeVal === "branch" || modeVal === "hq") {
+    process.env.TAMINNET_EDITION = modeVal === "hq" ? "HQ" : "BRANCH";
+    process.env.TAMINNET_EDITION_LOCKED = "1";
+    runSyncWorker(modeVal).then(() => process.exit(0)).catch((err) => {
+      console.error("[TaminNet Sync Worker] Error:", err instanceof Error ? err.message : err);
+      process.exit(1);
+    });
+  } else {
+    console.error("Invalid --sync-worker mode. Use --sync-worker=branch or --sync-worker=hq");
+    process.exit(1);
+  }
+} else if (process.env.TAMINNET_EMBEDDED !== "1") {
   startServer();
 }
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
+  runSyncWorker,
   startServer
 });
 /*! Bundled license information:

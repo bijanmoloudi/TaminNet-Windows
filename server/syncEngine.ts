@@ -1,5 +1,5 @@
 import os from 'os';
-import { db, ensureConfigOption, seedBranchDefaults } from './database';
+import { APP_VERSION, db, ensureConfigOption, seedBranchDefaults } from './database';
 import type {
   Asset,
   AssetTransfer,
@@ -296,6 +296,7 @@ export function exportFullSyncPackage(branchId?: number): TaminNetSyncPackage {
   return {
     packageType: 'TAMIN_NET_USB_SYNC',
     schemaVersion: 9,
+    appVersion: APP_VERSION,
     exportedAt: Date.now(),
     sourcePlatform: 'WINDOWS',
     sourceDevice: deviceName,

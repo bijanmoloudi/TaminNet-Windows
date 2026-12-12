@@ -1,0 +1,565 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ArrowUpLeft,
+  Building2,
+  CheckSquare,
+  CloudDownload,
+  FileSpreadsheet,
+  HardDrive,
+  Network,
+  RefreshCw,
+  Search,
+  Users,
+  Wrench,
+  X,
+} from 'lucide-react';
+import { api } from '../api/client';
+import type { ProvincialGlobalAssetHit, ProvincialOverviewData } from '../types/taminnet';
+import { formatBranchTitle, formatIpDisplay } from '../utils/format';
+import { formatJalaliDateTime, toPersianDigits } from '../utils/jalali';
+
+interface ProvincialOverviewViewProps {
+  onSwitchToBranch: (branchId: number) => void;
+  onNavigateSync: () => void;
+  onToast: (message: string, type?: 'success' | 'error') => void;
+}
+
+type ScopeKey = 'ALL' | 'SUBORDINATE';
+
+const SCOPE_OPTIONS: Array<{ key: ScopeKey; label: string }> = [
+  { key: 'ALL', label: 'کل استان (اداره کل و شعب)' },
+  { key: 'SUBORDINATE', label: 'فقط شعب تابعه' },
+];
+
+export function ProvincialOverviewView({
+  onSwitchToBranch,
+  onNavigateSync,
+  onToast,
+}: ProvincialOverviewViewProps) {
+  const [scope, setScope] = useState<ScopeKey>('ALL');
+  const [selectedBranchIds, setSelectedBranchIds] = useState<number[]>([]);
+  const [data, setData] = useState<ProvincialOverviewData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
+
+  const [globalQuery, setGlobalQuery] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [searchResults, setSearchResults] = useState<ProvincialGlobalAssetHit[]>([]);
+
+  const loadOverview = useCallback(
+    async (targetScope: ScopeKey, branchIds: number[]) => {
+      setLoading(true);
+      try {
+        const res = await api.getProvincialOverview(
+          targetScope,
+          branchIds.length > 0 ? branchIds : undefined
+        );
+        setData(res);
+      } catch (err) {
+        onToast(err instanceof Error ? err.message : 'خطا در دریافت نمای تجمیعی استان', 'error');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [onToast]
+  );
+
+  useEffect(() => {
+    loadOverview(scope, selectedBranchIds);
+  }, [scope, selectedBranchIds, loadOverview]);
+
+  useEffect(() => {
+    const clean = globalQuery.trim();
+    if (clean.length < 2) {
+      setSearchResults([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const res = await api.searchProvincialAssets(
+          clean,
+          selectedBranchIds.length > 0 ? selectedBranchIds : undefined
+        );
+        setSearchResults(res.results);
+      } catch {
+        setSearchResults([]);
+      } finally {
+        setSearching(false);
+      }
+    }, 260);
+    return () => clearTimeout(timer);
+  }, [globalQuery, selectedBranchIds]);
+
+  const allVisibleIds = useMemo(() => (data?.branches || []).map((b) => b.branchId), [data]);
+  const selectedSet = useMemo(() => new Set(selectedBranchIds), [selectedBranchIds]);
+  const allChecked = allVisibleIds.length > 0 && allVisibleIds.every((id) => selectedSet.has(id));
+
+  const handleToggleBranch = (branchId: number) => {
+    setSelectedBranchIds((prev) =>
+      prev.includes(branchId) ? prev.filter((id) => id !== branchId) : [...prev, branchId]
+    );
+  };
+
+  const handleToggleAll = () => {
+    if (allChecked || selectedBranchIds.length > 0) {
+      setSelectedBranchIds([]);
+    } else {
+      setSelectedBranchIds(allVisibleIds);
+    }
+  };
+
+  const handleChangeScope = (nextScope: ScopeKey) => {
+    setScope(nextScope);
+    setSelectedBranchIds([]);
+  };
+
+  const handleDownloadProvincialExcel = async () => {
+    setExporting(true);
+    try {
+      await api.downloadProvincialReport(
+        scope,
+        selectedBranchIds.length > 0 ? selectedBranchIds : undefined
+      );
+      onToast(
+        selectedBranchIds.length > 0
+          ? `گزارش اکسل تجمیعی برای ${toPersianDigits(selectedBranchIds.length)} واحد انتخاب‌شده دانلود شد.`
+          : 'گزارش اکسل تجمیعی استان با موفقیت دانلود شد.'
+      );
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در تهیه گزارش اکسل تجمیعی', 'error');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const totals = data?.totals;
+
+  return (
+    <div className="space-y-6">
+      {/* Header & Primary Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-[1.43rem] font-bold">نمای تجمیعی استان</h2>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            پایش یکپارچه آمار تجهیزات، پرسنل، شبکه و تعمیرات اداره کل و شعب تابعه
+            {data?.hqNativeBranchCode ? ` · کد اداره کل: ${toPersianDigits(data.hqNativeBranchCode)}` : ''}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Scope Segmented Control */}
+          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 dark:border-slate-800 dark:bg-slate-900">
+            {SCOPE_OPTIONS.map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => handleChangeScope(opt.key)}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  scope === opt.key
+                    ? 'bg-white text-[var(--tamin-primary)] shadow-xs dark:bg-slate-800 dark:text-white'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => loadOverview(scope, selectedBranchIds)}
+            disabled={loading}
+            className="btn-secondary inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold whitespace-nowrap"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            بروزرسانی
+          </button>
+
+          <button
+            type="button"
+            onClick={onNavigateSync}
+            className="btn-secondary inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold whitespace-nowrap"
+          >
+            <CloudDownload className="h-3.5 w-3.5 text-[var(--tamin-primary)]" />
+            دریافت FTP شعب
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDownloadProvincialExcel}
+            disabled={exporting || !data || data.branches.length === 0}
+            className="btn-primary inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold whitespace-nowrap disabled:opacity-60"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            {exporting
+              ? 'در حال تولید...'
+              : selectedBranchIds.length > 0
+                ? `اکسل تجمیعی (${toPersianDigits(selectedBranchIds.length)} واحد منتخب)`
+                : 'گزارش اکسل تجمیعی استان'}
+          </button>
+        </div>
+      </div>
+
+      {/* Multi-Branch Active Selection Banner */}
+      {selectedBranchIds.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--tamin-primary)]/30 bg-[var(--tamin-primary-soft)] px-4 py-2.5 text-xs">
+          <div className="flex items-center gap-2 font-semibold text-[var(--tamin-primary)]">
+            <CheckSquare className="h-4 w-4 shrink-0" />
+            <span>
+              {toPersianDigits(selectedBranchIds.length)} واحد از جدول انتخاب شده است — آمار کارت‌ها، توزیع دسته‌بندی، جستجو و خروجی اکسل بر اساس همین واحدهای منتخب محاسبه می‌شود.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSelectedBranchIds([])}
+            className="inline-flex items-center gap-1 rounded-md border border-[var(--tamin-primary)]/30 bg-white px-2.5 py-1 text-[11px] font-semibold text-[var(--tamin-primary)] hover:bg-slate-50 dark:bg-slate-900 whitespace-nowrap"
+          >
+            <X className="h-3 w-3" />
+            لغو انتخاب و نمایش همه
+          </button>
+        </div>
+      )}
+
+      {/* Primary KPI Strip */}
+      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="surface-panel rounded-xl p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>تعداد واحدها</span>
+            <Building2 className="h-4 w-4 text-[var(--tamin-primary)]" />
+          </div>
+          <div className="mt-2 text-2xl font-bold tabular-nums">{toPersianDigits(totals?.branchCount ?? 0)}</div>
+          <div className="mt-1 text-[11px] text-slate-500">
+            {selectedBranchIds.length > 0 ? 'واحد انتخاب‌شده' : 'واحد سازمانی در دامنه'}
+          </div>
+        </div>
+
+        <div className="surface-panel rounded-xl p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>کل تجهیزات</span>
+            <HardDrive className="h-4 w-4 text-[var(--tamin-primary)]" />
+          </div>
+          <div className="mt-2 text-2xl font-bold tabular-nums">{toPersianDigits(totals?.totalAssets ?? 0)}</div>
+          <div className="mt-1 text-[11px] text-emerald-700 dark:text-emerald-400">
+            فعال: {toPersianDigits(totals?.activeAssets ?? 0)}
+          </div>
+        </div>
+
+        <div className="surface-panel rounded-xl p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>موجود در انبار</span>
+            <HardDrive className="h-4 w-4 text-slate-400" />
+          </div>
+          <div className="mt-2 text-2xl font-bold tabular-nums">{toPersianDigits(totals?.storageAssets ?? 0)}</div>
+          <div className="mt-1 text-[11px] text-slate-500">آماده تخصیص</div>
+        </div>
+
+        <div className="surface-panel rounded-xl p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>تیکت‌های باز</span>
+            <Wrench className="h-4 w-4 text-amber-600" />
+          </div>
+          <div className="mt-2 text-2xl font-bold tabular-nums">{toPersianDigits(totals?.openTickets ?? 0)}</div>
+          <div className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
+            در تعمیر: {toPersianDigits(totals?.repairAssets ?? 0)} تجهیز
+          </div>
+        </div>
+
+        <div className="surface-panel rounded-xl p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>کل پرسنل</span>
+            <Users className="h-4 w-4 text-slate-400" />
+          </div>
+          <div className="mt-2 text-2xl font-bold tabular-nums">{toPersianDigits(totals?.totalEmployees ?? 0)}</div>
+          <div className="mt-1 text-[11px] text-slate-500">ثبت‌شده در دامنه</div>
+        </div>
+
+        <div className="surface-panel rounded-xl p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>پورت فعال شبکه</span>
+            <Network className="h-4 w-4 text-teal-600" />
+          </div>
+          <div className="mt-2 text-2xl font-bold tabular-nums">{toPersianDigits(totals?.activeNodes ?? 0)}</div>
+          <div className="mt-1 text-[11px] text-slate-500">
+            از {toPersianDigits(totals?.totalNodes ?? 0)} پورت کل
+          </div>
+        </div>
+      </div>
+
+      {/* Cross-Branch Global Asset Search */}
+      <section className="surface-panel rounded-xl p-5 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold">
+              {selectedBranchIds.length > 0
+                ? `جستجوی سراسری تجهیزات در ${toPersianDigits(selectedBranchIds.length)} واحد انتخاب‌شده`
+                : 'جستجوی سراسری تجهیزات در کل استان'}
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              جستجوی مستقیم در میان تمام تجهیزات ثبت‌شده
+            </p>
+          </div>
+          {searching && <span className="text-xs text-slate-500">در حال جستجو...</span>}
+        </div>
+
+        <div className="relative">
+          <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={globalQuery}
+            onChange={(e) => setGlobalQuery(e.target.value)}
+            placeholder="جستجو بر اساس کد اموال، شماره سریال، آدرس IP، نام کامپیوتر، برند، مدل، نام همکار یا واحد..."
+            className="input-field h-10 w-full rounded-lg pl-4 pr-10 text-sm"
+          />
+        </div>
+
+        {globalQuery.trim().length >= 2 && (
+          <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
+            {searchResults.length === 0 && !searching ? (
+              <p className="py-4 text-center text-xs text-slate-500">
+                تجهیزی با عبارت «{globalQuery.trim()}» در دامنه انتخابی یافت نشد.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-right text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-[11px] font-semibold text-slate-500 dark:border-slate-800">
+                      <th className="px-3 py-2">واحد / شعبه</th>
+                      <th className="px-3 py-2">کد اموال</th>
+                      <th className="px-3 py-2">تجهیز و مدل</th>
+                      <th className="px-3 py-2">تحویل‌گیرنده / واحد و اتاق</th>
+                      <th className="px-3 py-2">شبکه / IP</th>
+                      <th className="px-3 py-2">وضعیت</th>
+                      <th className="px-3 py-2 text-left">ورود</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                    {searchResults.map((hit) => (
+                      <tr key={`${hit.branchId}-${hit.assetId}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <td className="px-3 py-2.5 font-semibold whitespace-nowrap">
+                          {formatBranchTitle(hit.branchName)}{' '}
+                          <span className="font-code text-[11px] text-slate-500">({hit.branchCode})</span>
+                        </td>
+                        <td className="font-code px-3 py-2.5 font-bold text-[var(--tamin-primary)] whitespace-nowrap" dir="ltr">
+                          {hit.assetCode}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <div className="font-semibold text-slate-800 dark:text-slate-100">
+                            {[hit.category, hit.brand, hit.model].filter(Boolean).join(' · ')}
+                          </div>
+                          {hit.serialNumber && (
+                            <div className="font-code text-[11px] text-slate-500" dir="ltr">
+                              S/N: {hit.serialNumber}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          {[hit.currentEmployeeName, hit.currentLocationName].filter(Boolean).join(' · ') || '—'}
+                        </td>
+                        <td className="font-code px-3 py-2.5 text-slate-600 dark:text-slate-300" dir="ltr">
+                          {[hit.ipAddress ? formatIpDisplay(hit.ipAddress) : '', hit.hostName]
+                            .filter(Boolean)
+                            .join(' | ') || '—'}
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap">{hit.status}</td>
+                        <td className="px-3 py-2.5 text-left">
+                          <button
+                            type="button"
+                            onClick={() => onSwitchToBranch(hit.branchId)}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--tamin-primary)] hover:underline whitespace-nowrap"
+                          >
+                            ورود
+                            <ArrowUpLeft className="h-3 w-3" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* Category Distribution + Branch Comparison Table */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Branch Comparison Table */}
+        <section className="surface-panel overflow-hidden rounded-xl lg:col-span-9">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+            <div>
+              <h3 className="text-sm font-bold">جدول مقایسه‌ای اداره کل و شعب استان</h3>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                برای آمار و خروجی اکسل ترکیبی، یک یا چند شعبه را با تیک کنار هر ردیف انتخاب کنید.
+              </p>
+            </div>
+            <div className="flex items-center gap-3 text-xs">
+              {selectedBranchIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedBranchIds([])}
+                  className="font-semibold text-[var(--tamin-primary)] hover:underline"
+                >
+                  لغو انتخاب ({toPersianDigits(selectedBranchIds.length)})
+                </button>
+              )}
+              <span className="font-semibold text-slate-500 tabular-nums">
+                {toPersianDigits(data?.branches.length ?? 0)} واحد
+              </span>
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="py-12 text-center text-xs text-slate-500">در حال محاسبه آمار تجمیعی استان...</div>
+          ) : !data || data.branches.length === 0 ? (
+            <div className="py-12 text-center text-xs text-slate-500">
+              واحدی در این دامنه ثبت نشده است. از بخش «همگام‌سازی و FTP» بکاپ شعب تابعه را دریافت کنید.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-right text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300">
+                    <th className="w-10 px-3 py-3 text-center">
+                      <input
+                        type="checkbox"
+                        checked={allChecked}
+                        onChange={handleToggleAll}
+                        aria-label="انتخاب همه واحدها"
+                        className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-[var(--tamin-primary)]"
+                      />
+                    </th>
+                    <th className="px-3 py-3 whitespace-nowrap">کد و نام واحد / شعبه</th>
+                    <th className="px-2.5 py-3 text-center whitespace-nowrap">کل اموال</th>
+                    <th className="px-2.5 py-3 text-center whitespace-nowrap">فعال</th>
+                    <th className="px-2.5 py-3 text-center whitespace-nowrap">انبار</th>
+                    <th className="px-2.5 py-3 text-center whitespace-nowrap">تعمیر</th>
+                    <th className="px-2.5 py-3 text-center whitespace-nowrap">پرسنل</th>
+                    <th className="px-2.5 py-3 text-center whitespace-nowrap">پورت فعال</th>
+                    <th className="px-2.5 py-3 text-center whitespace-nowrap">تیکت باز</th>
+                    <th className="px-2.5 py-3 text-center whitespace-nowrap">نسخه</th>
+                    <th className="px-2.5 py-3 whitespace-nowrap">آخرین همگام‌سازی</th>
+                    <th className="px-3 py-3 text-left whitespace-nowrap">عملیات</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  {data.branches.map((b) => {
+                    const isChecked = selectedSet.has(b.branchId);
+                    return (
+                      <tr
+                        key={b.branchId}
+                        className={`transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40 ${
+                          isChecked ? 'bg-[var(--tamin-primary-soft)]/50' : ''
+                        }`}
+                      >
+                        <td className="px-3 py-3 text-center">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => handleToggleBranch(b.branchId)}
+                            aria-label={`انتخاب ${formatBranchTitle(b.branchName)}`}
+                            className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-[var(--tamin-primary)]"
+                          />
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="flex items-center gap-2">
+                            <span className="font-code font-bold text-[var(--tamin-primary)]">{b.branchCode}</span>
+                            <span className="font-semibold text-slate-800 dark:text-slate-100">
+                              {formatBranchTitle(b.branchName)}
+                            </span>
+                            {b.isNativeHq && (
+                              <span className="rounded border border-[var(--tamin-primary)]/30 bg-[var(--tamin-primary-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--tamin-primary)]">
+                                اداره کل
+                              </span>
+                            )}
+                          </div>
+                          {b.city && <div className="mt-0.5 text-[11px] text-slate-500">{b.city}</div>}
+                        </td>
+                        <td className="px-2.5 py-3 text-center font-bold tabular-nums">
+                          {toPersianDigits(b.totalAssets)}
+                        </td>
+                        <td className="px-2.5 py-3 text-center font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
+                          {toPersianDigits(b.activeAssets)}
+                        </td>
+                        <td className="px-2.5 py-3 text-center tabular-nums text-slate-600 dark:text-slate-300">
+                          {toPersianDigits(b.storageAssets)}
+                        </td>
+                        <td className="px-2.5 py-3 text-center tabular-nums text-amber-700 dark:text-amber-400">
+                          {toPersianDigits(b.repairAssets)}
+                        </td>
+                        <td className="px-2.5 py-3 text-center tabular-nums">{toPersianDigits(b.totalEmployees)}</td>
+                        <td className="px-2.5 py-3 text-center tabular-nums">
+                          {toPersianDigits(b.activeNodes)} / {toPersianDigits(b.totalNodes)}
+                        </td>
+                        <td className="px-2.5 py-3 text-center tabular-nums">
+                          <span
+                            className={
+                              b.openTickets > 0
+                                ? 'font-bold text-red-600 dark:text-red-400'
+                                : 'text-slate-400'
+                            }
+                          >
+                            {toPersianDigits(b.openTickets)}
+                          </span>
+                        </td>
+                        <td className="font-code px-2.5 py-3 text-center text-[11px] text-slate-500 whitespace-nowrap">
+                          {b.appVersion ? `v${b.appVersion}` : '—'}
+                        </td>
+                        <td className="px-2.5 py-3 text-[11px] text-slate-500 tabular-nums whitespace-nowrap">
+                          {b.lastFtpSyncAt ? formatJalaliDateTime(b.lastFtpSyncAt) : 'داده محلی'}
+                        </td>
+                        <td className="px-3 py-3 text-left">
+                          <button
+                            type="button"
+                            onClick={() => onSwitchToBranch(b.branchId)}
+                            className="btn-secondary inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap"
+                          >
+                            مشاهده
+                            <ArrowUpLeft className="h-3 w-3" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        {/* Category Distribution Sidebar */}
+        <section className="surface-panel rounded-xl p-5 lg:col-span-3">
+          <h3 className="text-sm font-bold">
+            {selectedBranchIds.length > 0 ? 'توزیع دسته‌بندی واحدهای منتخب' : 'توزیع دسته‌بندی کل استان'}
+          </h3>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">مجموع تجهیزات ثبت‌شده به تفکیک دسته</p>
+
+          <div className="mt-4 space-y-3">
+            {!data || data.categoryTotals.length === 0 ? (
+              <p className="py-6 text-center text-xs text-slate-400">داده‌ای ثبت نشده است.</p>
+            ) : (
+              data.categoryTotals.map((cat) => {
+                const maxVal = data.categoryTotals[0]?.count || 1;
+                const pct = Math.max(4, Math.round((cat.count / maxVal) * 100));
+                return (
+                  <div key={cat.category} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-slate-700 dark:text-slate-200">{cat.category}</span>
+                      <span className="font-bold tabular-nums">{toPersianDigits(cat.count)}</span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                      <div
+                        className="h-full rounded-full bg-[var(--tamin-primary)]"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
