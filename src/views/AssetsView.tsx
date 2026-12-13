@@ -16,6 +16,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Tag,
   Trash2,
@@ -31,6 +32,7 @@ import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DesktopModal } from '../components/DesktopModal';
 import { EmployeePickerModal } from '../components/EmployeePickerModal';
+import { FilterSelect } from '../components/FilterSelect';
 import { RowActionMenu } from '../components/RowActionMenu';
 import {
   BRANDS_BY_CATEGORY,
@@ -163,12 +165,49 @@ export function AssetsView({
   const [locationFilter, setLocationFilter] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<'newest' | 'code' | 'category' | 'location' | 'status'>('newest');
 
+  // Dynamic context-aware technical filters (shown only when a specific category is selected)
+  const [subTypeFilter, setSubTypeFilter] = useState<string>('ALL');
+  const [brandFilter, setBrandFilter] = useState<string>('ALL');
+  const [cpuFilter, setCpuFilter] = useState<string>('ALL');
+  const [ramFilter, setRamFilter] = useState<string>('ALL');
+  const [storageFilter, setStorageFilter] = useState<string>('ALL');
+  const [screenSizeFilter, setScreenSizeFilter] = useState<string>('ALL');
+  const [powerRatingFilter, setPowerRatingFilter] = useState<string>('ALL');
+
+  const clearTechFilters = () => {
+    setSubTypeFilter('ALL');
+    setBrandFilter('ALL');
+    setCpuFilter('ALL');
+    setRamFilter('ALL');
+    setStorageFilter('ALL');
+    setScreenSizeFilter('ALL');
+    setPowerRatingFilter('ALL');
+  };
+
+  const handleSelectCategoryFilter = (cat: string) => {
+    if (cat !== categoryFilter) {
+      setCategoryFilter(cat);
+      clearTechFilters();
+    }
+  };
+
+  const hasTechFilters = Boolean(
+    subTypeFilter !== 'ALL' ||
+      brandFilter !== 'ALL' ||
+      cpuFilter !== 'ALL' ||
+      ramFilter !== 'ALL' ||
+      storageFilter !== 'ALL' ||
+      screenSizeFilter !== 'ALL' ||
+      powerRatingFilter !== 'ALL'
+  );
+
   const hasActiveFilters = Boolean(
     search.trim() ||
       categoryFilter !== 'ALL' ||
       statusFilter !== 'ALL' ||
       tagFilter !== 'ALL' ||
-      locationFilter !== 'ALL'
+      locationFilter !== 'ALL' ||
+      hasTechFilters
   );
 
   const clearAllFilters = () => {
@@ -177,6 +216,7 @@ export function AssetsView({
     setStatusFilter('ALL');
     setTagFilter('ALL');
     setLocationFilter('ALL');
+    clearTechFilters();
   };
 
   const [formOpen, setFormOpen] = useState(false);
@@ -267,12 +307,121 @@ export function AssetsView({
     return { taggedCount: tagged, untaggedCount: untagged };
   }, [assets]);
 
+  const techFilterOptions = useMemo(() => {
+    const distinctSorted = (values: Array<string | undefined | null>) => {
+      const seen = new Map<string, string>();
+      for (const raw of values) {
+        const clean = (raw || '').trim();
+        if (!clean) continue;
+        const key = clean.toLowerCase();
+        if (!seen.has(key)) seen.set(key, clean);
+      }
+      return Array.from(seen.values()).sort((a, b) => a.localeCompare(b, 'fa', { numeric: true }));
+    };
+
+    if (categoryFilter === 'ALL') {
+      return {
+        subTypes: [] as string[],
+        brands: [] as string[],
+        cpus: [] as string[],
+        rams: [] as string[],
+        storages: [] as string[],
+        screenSizes: [] as string[],
+        powerRatings: [] as string[],
+      };
+    }
+
+    const catAssets = assets.filter((a) => a.category === categoryFilter);
+    return {
+      subTypes: distinctSorted(catAssets.map((a) => a.computerType)),
+      brands: distinctSorted(catAssets.map((a) => a.brand)),
+      cpus: distinctSorted(catAssets.map((a) => a.cpuType)),
+      rams: distinctSorted(catAssets.map((a) => a.ramSize)),
+      storages: distinctSorted(catAssets.map((a) => a.storageDetails)),
+      screenSizes: distinctSorted(catAssets.map((a) => a.screenSize)),
+      powerRatings: distinctSorted(catAssets.map((a) => a.powerRating)),
+    };
+  }, [assets, categoryFilter]);
+
+  const activeCategoryTechFields = useMemo(() => {
+    if (categoryFilter === 'ALL') return [];
+    const fields: Array<{
+      key: string;
+      label: string;
+      value: string;
+      onChange: (val: string) => void;
+      options: string[];
+    }> = [];
+
+    const addIfPresent = (
+      key: string,
+      label: string,
+      value: string,
+      onChange: (val: string) => void,
+      options: string[]
+    ) => {
+      if (options.length > 0 || value !== 'ALL') {
+        fields.push({ key, label, value, onChange, options });
+      }
+    };
+
+    if (categoryFilter === 'کامپیوتر') {
+      addIfPresent('subType', 'همه انواع سیستم', subTypeFilter, setSubTypeFilter, techFilterOptions.subTypes);
+      addIfPresent('cpu', 'همه پردازنده‌ها', cpuFilter, setCpuFilter, techFilterOptions.cpus);
+      addIfPresent('ram', 'همه رم‌ها', ramFilter, setRamFilter, techFilterOptions.rams);
+      addIfPresent('storage', 'همه حافظه‌ها', storageFilter, setStorageFilter, techFilterOptions.storages);
+      addIfPresent('brand', 'همه برندها', brandFilter, setBrandFilter, techFilterOptions.brands);
+    } else if (categoryFilter === 'مانیتور') {
+      addIfPresent('screenSize', 'همه سایزهای نمایشگر', screenSizeFilter, setScreenSizeFilter, techFilterOptions.screenSizes);
+      addIfPresent('brand', 'همه برندها', brandFilter, setBrandFilter, techFilterOptions.brands);
+    } else if (categoryFilter === 'یو‌پی‌اس' || categoryFilter === 'UPS') {
+      addIfPresent('powerRating', 'همه توان‌ها', powerRatingFilter, setPowerRatingFilter, techFilterOptions.powerRatings);
+      addIfPresent('brand', 'همه برندها', brandFilter, setBrandFilter, techFilterOptions.brands);
+    } else if (categoryFilter === 'موبایل و تبلت' || categoryFilter === 'تبلت و لپ‌تاپ') {
+      addIfPresent('subType', 'همه انواع', subTypeFilter, setSubTypeFilter, techFilterOptions.subTypes);
+      addIfPresent('cpu', 'همه پردازنده‌ها', cpuFilter, setCpuFilter, techFilterOptions.cpus);
+      addIfPresent('ram', 'همه رم‌ها', ramFilter, setRamFilter, techFilterOptions.rams);
+      addIfPresent('brand', 'همه برندها', brandFilter, setBrandFilter, techFilterOptions.brands);
+    } else if (categoryFilter === 'ذخیره‌ساز' || categoryFilter === 'ذخیره‌سازی و درایو اکسترنال') {
+      addIfPresent('subType', 'همه انواع', subTypeFilter, setSubTypeFilter, techFilterOptions.subTypes);
+      addIfPresent('storage', 'همه ظرفیت‌ها', storageFilter, setStorageFilter, techFilterOptions.storages);
+      addIfPresent('brand', 'همه برندها', brandFilter, setBrandFilter, techFilterOptions.brands);
+    } else if (categoryFilter === 'نظارتی' || categoryFilter === 'صوتی، تصویری و نظارتی') {
+      addIfPresent('subType', 'همه انواع', subTypeFilter, setSubTypeFilter, techFilterOptions.subTypes);
+      addIfPresent('screenSize', 'همه سایزها', screenSizeFilter, setScreenSizeFilter, techFilterOptions.screenSizes);
+      addIfPresent('storage', 'همه حافظه‌ها', storageFilter, setStorageFilter, techFilterOptions.storages);
+      addIfPresent('brand', 'همه برندها', brandFilter, setBrandFilter, techFilterOptions.brands);
+    } else {
+      addIfPresent('subType', 'همه انواع', subTypeFilter, setSubTypeFilter, techFilterOptions.subTypes);
+      addIfPresent('brand', 'همه برندها', brandFilter, setBrandFilter, techFilterOptions.brands);
+    }
+
+    return fields;
+  }, [
+    categoryFilter,
+    techFilterOptions,
+    subTypeFilter,
+    brandFilter,
+    cpuFilter,
+    ramFilter,
+    storageFilter,
+    screenSizeFilter,
+    powerRatingFilter,
+  ]);
+
   const filteredAssets = useMemo(() => {
     const q = toEnglishDigits(search).trim().toLowerCase();
     const list = assets.filter((a) => {
       if (categoryFilter !== 'ALL' && a.category !== categoryFilter) return false;
       if (statusFilter !== 'ALL' && a.status !== statusFilter) return false;
       if (locationFilter !== 'ALL' && a.currentLocationName !== locationFilter) return false;
+      if (subTypeFilter !== 'ALL' && (a.computerType || '').trim().toLowerCase() !== subTypeFilter.toLowerCase()) return false;
+      if (brandFilter !== 'ALL' && (a.brand || '').trim().toLowerCase() !== brandFilter.toLowerCase()) return false;
+      if (cpuFilter !== 'ALL' && (a.cpuType || '').trim().toLowerCase() !== cpuFilter.toLowerCase()) return false;
+      if (ramFilter !== 'ALL' && (a.ramSize || '').trim().toLowerCase() !== ramFilter.toLowerCase()) return false;
+      if (storageFilter !== 'ALL' && (a.storageDetails || '').trim().toLowerCase() !== storageFilter.toLowerCase()) return false;
+      if (screenSizeFilter !== 'ALL' && (a.screenSize || '').trim().toLowerCase() !== screenSizeFilter.toLowerCase()) return false;
+      if (powerRatingFilter !== 'ALL' && (a.powerRating || '').trim().toLowerCase() !== powerRatingFilter.toLowerCase()) return false;
       const unlabeled = isUnlabeledAsset(a);
       if (tagFilter === 'TAGGED' && unlabeled) return false;
       if (tagFilter === 'UNTAGGED' && !unlabeled) return false;
@@ -287,6 +436,11 @@ export function AssetsView({
         a.caseName,
         a.motherboard,
         a.cpuType,
+        a.cpuSeries || '',
+        a.ramSize || '',
+        a.storageDetails || '',
+        a.screenSize || '',
+        a.powerRating || '',
         a.serialNumber,
         a.networkNode,
         a.hostName || '',
@@ -295,6 +449,7 @@ export function AssetsView({
         a.voipExtension || '',
         a.currentEmployeeName,
         a.currentLocationName,
+        a.notes || '',
       ]
         .join(' ')
         .toLowerCase();
@@ -313,7 +468,22 @@ export function AssetsView({
       sorted.sort((a, b) => b.id - a.id);
     }
     return sorted;
-  }, [assets, search, categoryFilter, statusFilter, tagFilter, locationFilter, sortBy]);
+  }, [
+    assets,
+    search,
+    categoryFilter,
+    statusFilter,
+    tagFilter,
+    locationFilter,
+    subTypeFilter,
+    brandFilter,
+    cpuFilter,
+    ramFilter,
+    storageFilter,
+    screenSizeFilter,
+    powerRatingFilter,
+    sortBy,
+  ]);
 
   useEffect(() => {
     if (!initialSearch?.query) return;
@@ -321,6 +491,7 @@ export function AssetsView({
     setStatusFilter('ALL');
     setTagFilter('ALL');
     setLocationFilter('ALL');
+    clearTechFilters();
     setSearch(initialSearch.query);
   }, [initialSearch?.token, initialSearch?.query]);
 
@@ -759,6 +930,13 @@ export function AssetsView({
     try {
       const filterParts: string[] = [];
       if (categoryFilter !== 'ALL') filterParts.push(`دسته: ${categoryFilter}`);
+      if (subTypeFilter !== 'ALL') filterParts.push(`نوع: ${subTypeFilter}`);
+      if (brandFilter !== 'ALL') filterParts.push(`برند: ${brandFilter}`);
+      if (cpuFilter !== 'ALL') filterParts.push(`پردازنده: ${cpuFilter}`);
+      if (ramFilter !== 'ALL') filterParts.push(`رم: ${ramFilter}`);
+      if (storageFilter !== 'ALL') filterParts.push(`حافظه: ${storageFilter}`);
+      if (screenSizeFilter !== 'ALL') filterParts.push(`سایز نمایشگر: ${screenSizeFilter}`);
+      if (powerRatingFilter !== 'ALL') filterParts.push(`توان یو‌پی‌اس: ${powerRatingFilter}`);
       if (statusFilter !== 'ALL') filterParts.push(`وضعیت: ${statusFilter}`);
       if (locationFilter !== 'ALL') filterParts.push(`واحد: ${locationFilter}`);
       if (tagFilter === 'TAGGED') filterParts.push('دارای برچسب اموال');
@@ -923,23 +1101,19 @@ export function AssetsView({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="جستجو با کد اموال، برند، مدل، IP، نود، همکار یا واحد و اتاق..."
+              placeholder="جستجو با کد اموال، برند، مدل، مشخصات فنی (رم، سایز، پردازنده...)، IP، نود، همکار یا واحد..."
               className="input-field h-[38px] w-full rounded-lg pl-3 pr-9 text-xs"
             />
           </div>
 
-          <select
+          <FilterSelect
+            size="lg"
             value={locationFilter}
-            onChange={(e) => setLocationFilter(e.target.value)}
-            className="input-field h-[38px] rounded-lg px-3 text-xs font-medium"
-          >
-            <option value="ALL">همه واحدها و اتاق‌ها</option>
-            {locations.map((loc) => (
-              <option key={loc.id} value={loc.name}>
-                {loc.name}
-              </option>
-            ))}
-          </select>
+            onChange={setLocationFilter}
+            allLabel="همه واحدها و اتاق‌ها"
+            options={locations.map((loc) => loc.name)}
+            active={locationFilter !== 'ALL'}
+          />
 
           <select
             value={statusFilter}
@@ -1026,7 +1200,7 @@ export function AssetsView({
             <button
               key={cat}
               type="button"
-              onClick={() => setCategoryFilter(cat)}
+              onClick={() => handleSelectCategoryFilter(cat)}
               className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                 categoryFilter === cat
                   ? 'bg-[var(--tamin-primary)] text-white shadow-xs'
@@ -1037,6 +1211,42 @@ export function AssetsView({
             </button>
           ))}
         </div>
+
+        {/* Dynamic Context-Aware Technical Filters (shown only when a specific category is selected) */}
+        {categoryFilter !== 'ALL' && activeCategoryTechFields.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-800/80">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--tamin-primary)]" />
+              فیلتر فنی {categoryFilter}:
+            </span>
+            {activeCategoryTechFields.map((field) => (
+              <FilterSelect
+                key={field.key}
+                value={field.value}
+                onChange={field.onChange}
+                allLabel={field.label}
+                options={field.options}
+                active={field.value !== 'ALL'}
+              />
+            ))}
+
+            {hasTechFilters && (
+              <div className="mr-auto flex items-center gap-2">
+                <span className="text-[11px] font-bold text-[var(--tamin-primary)] tabular-nums whitespace-nowrap">
+                  نتیجه فیلتر فنی: {toPersianDigits(filteredAssets.length)} دستگاه
+                </span>
+                <button
+                  type="button"
+                  onClick={clearTechFilters}
+                  className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                >
+                  <X className="h-3 w-3" />
+                  حذف فیلتر فنی
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Assets Data Table */}
@@ -1523,125 +1733,150 @@ export function AssetsView({
                       addSuggestion(branch.secondaryBranchCode, 'شعبه ادغامی');
                       addSuggestion('8670', 'اداره کل');
 
-                      return (
-                        <div className="space-y-2.5">
-                          <label className="block text-xs font-bold text-slate-800 dark:text-slate-100">
-                            کد برچسب اموال
-                            {form.hasAssetTag !== false && <span className="mr-1 text-red-600">*</span>}
-                          </label>
-                          <div className="flex flex-wrap items-center gap-3">
-                            {form.hasAssetTag === false ? (
-                              <div className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 text-xs font-medium text-amber-800 sm:w-64 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
-                                {editingId && (form.assetCode || '').toUpperCase().startsWith('NT-') ? (
-                                  <>
-                                    <span className="truncate">شناسه موقت</span>
-                                    <span className="font-code shrink-0 font-bold" dir="ltr">
-                                      {form.assetCode}
-                                    </span>
-                                  </>
-                                ) : (
-                                  <span className="truncate">شناسه NT- خودکار صادر می‌شود</span>
-                                )}
-                              </div>
-                            ) : (
-                              <div className="flex h-10 w-full items-stretch sm:w-64" dir="ltr">
-                                <input
-                                  type="text"
-                                  dir="ltr"
-                                  inputMode="numeric"
-                                  maxLength={4}
-                                  value={tagPrefix}
-                                  onChange={(e) => {
-                                    const val = toEnglishDigits(e.target.value);
-                                    if (val.includes('/')) {
-                                      const [left, right] = val.split('/', 2);
-                                      updateTagParts(left, right || tagSuffix);
-                                      tagSuffixInputRef.current?.focus();
-                                      return;
-                                    }
-                                    const cleanPre = normalizeBranchCode(val);
-                                    updateTagParts(cleanPre, tagSuffix);
-                                    if (cleanPre.length === 4) {
-                                      tagSuffixInputRef.current?.focus();
-                                    }
-                                  }}
-                                  onPaste={(e) => {
-                                    const pasted = toEnglishDigits(e.clipboardData.getData('text')).trim();
-                                    if (pasted.includes('/')) {
-                                      e.preventDefault();
-                                      const [left, right] = pasted.split('/', 2);
-                                      updateTagParts(left, right || '');
-                                      tagSuffixInputRef.current?.focus();
-                                    }
-                                  }}
-                                  placeholder={branch.branchCode || '6810'}
-                                  aria-label="پیشوند ۴ رقمی کد اموال"
-                                  className="input-field font-code w-[74px] shrink-0 rounded-l-lg rounded-r-none border-r-0 bg-white px-2 text-center text-sm font-bold dark:bg-slate-950"
-                                />
-                                <span className="font-code flex items-center justify-center border-y border-slate-300 bg-slate-100 px-2.5 text-sm font-bold text-slate-500 select-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
-                                  /
-                                </span>
-                                <input
-                                  ref={tagSuffixInputRef}
-                                  type="text"
-                                  dir="ltr"
-                                  value={tagSuffix}
-                                  onChange={(e) => {
-                                    const val = toEnglishDigits(e.target.value);
-                                    if (val.includes('/')) {
-                                      const [left, right] = val.split('/', 2);
-                                      updateTagParts(left || tagPrefix, right || '');
-                                      return;
-                                    }
-                                    updateTagParts(tagPrefix, val);
-                                  }}
-                                  onPaste={(e) => {
-                                    const pasted = toEnglishDigits(e.clipboardData.getData('text')).trim();
-                                    if (pasted.includes('/')) {
-                                      e.preventDefault();
-                                      const [left, right] = pasted.split('/', 2);
-                                      updateTagParts(left, right || '');
-                                    }
-                                  }}
-                                  placeholder="0189"
-                                  aria-label="شماره برچسب اموال"
-                                  className="input-field font-code min-w-0 flex-1 rounded-l-none rounded-r-lg border-l-0 bg-white px-3 text-left text-sm font-bold dark:bg-slate-950"
-                                />
-                              </div>
-                            )}
+                      const toggleUnlabeled = (isUnlabeled: boolean) => {
+                        setForm((prev) => {
+                          const prevCode = (prev.assetCode || '').trim();
+                          const nextCode = isUnlabeled
+                            ? prevCode
+                            : prevCode.toUpperCase().startsWith('NT-') || !prevCode
+                              ? branch.branchCode
+                                ? `${branch.branchCode}/`
+                                : ''
+                              : prevCode;
+                          return { ...prev, hasAssetTag: !isUnlabeled, assetCode: nextCode };
+                        });
+                      };
 
-                            <label
-                              className={`inline-flex h-10 cursor-pointer items-center gap-2.5 rounded-lg border px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                                form.hasAssetTag === false
-                                  ? 'border-amber-300 bg-amber-50/80 text-amber-900 dark:border-amber-800 dark:bg-amber-950/35 dark:text-amber-200'
-                                  : 'border-slate-200 bg-slate-50/70 text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
-                              }`}
+                      const isUnlabeled = form.hasAssetTag === false;
+
+                      return (
+                        <div className="rounded-xl border border-slate-200/85 bg-slate-50/55 px-4 py-3.5 space-y-3 dark:border-slate-800 dark:bg-slate-900/40">
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            {/* Right: Label + Unified Asset Code Input */}
+                            <div className="flex flex-wrap items-center gap-3">
+                              <label className="text-xs font-bold text-slate-800 whitespace-nowrap dark:text-slate-100">
+                                کد برچسب اموال
+                                {!isUnlabeled && <span className="mr-1 text-red-600">*</span>}
+                              </label>
+
+                              {isUnlabeled ? (
+                                <div className="flex h-10 w-64 items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/90 px-3.5 text-xs font-medium text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
+                                  {editingId && (form.assetCode || '').toUpperCase().startsWith('NT-') ? (
+                                    <>
+                                      <span className="truncate">شناسه موقت</span>
+                                      <span className="font-code shrink-0 font-bold" dir="ltr">
+                                        {form.assetCode}
+                                      </span>
+                                    </>
+                                  ) : (
+                                    <span className="truncate">شناسه NT- خودکار صادر می‌شود</span>
+                                  )}
+                                </div>
+                              ) : (
+                                <div
+                                  className="flex h-10 w-64 items-stretch overflow-hidden rounded-lg border border-slate-300 bg-white transition-all focus-within:border-[var(--tamin-primary)] focus-within:ring-2 focus-within:ring-[var(--tamin-primary-ring)] dark:border-slate-700 dark:bg-slate-950"
+                                  dir="ltr"
+                                >
+                                  <input
+                                    type="text"
+                                    dir="ltr"
+                                    inputMode="numeric"
+                                    maxLength={4}
+                                    value={tagPrefix}
+                                    onChange={(e) => {
+                                      const val = toEnglishDigits(e.target.value);
+                                      if (val.includes('/')) {
+                                        const [left, right] = val.split('/', 2);
+                                        updateTagParts(left, right || tagSuffix);
+                                        tagSuffixInputRef.current?.focus();
+                                        return;
+                                      }
+                                      const cleanPre = normalizeBranchCode(val);
+                                      updateTagParts(cleanPre, tagSuffix);
+                                      if (cleanPre.length === 4) {
+                                        tagSuffixInputRef.current?.focus();
+                                      }
+                                    }}
+                                    onPaste={(e) => {
+                                      const pasted = toEnglishDigits(e.clipboardData.getData('text')).trim();
+                                      if (pasted.includes('/')) {
+                                        e.preventDefault();
+                                        const [left, right] = pasted.split('/', 2);
+                                        updateTagParts(left, right || '');
+                                        tagSuffixInputRef.current?.focus();
+                                      }
+                                    }}
+                                    placeholder={branch.branchCode || '6810'}
+                                    aria-label="پیشوند ۴ رقمی کد اموال"
+                                    className="font-code w-[74px] shrink-0 bg-transparent px-2 text-center text-sm font-bold text-slate-900 outline-none placeholder:font-normal placeholder:text-slate-400 dark:text-slate-100"
+                                  />
+                                  <span className="font-code flex items-center justify-center border-x border-slate-200 bg-slate-100/80 px-2.5 text-sm font-bold text-slate-400 select-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-500">
+                                    /
+                                  </span>
+                                  <input
+                                    ref={tagSuffixInputRef}
+                                    type="text"
+                                    dir="ltr"
+                                    value={tagSuffix}
+                                    onChange={(e) => {
+                                      const val = toEnglishDigits(e.target.value);
+                                      if (val.includes('/')) {
+                                        const [left, right] = val.split('/', 2);
+                                        updateTagParts(left || tagPrefix, right || '');
+                                        return;
+                                      }
+                                      updateTagParts(tagPrefix, val);
+                                    }}
+                                    onPaste={(e) => {
+                                      const pasted = toEnglishDigits(e.clipboardData.getData('text')).trim();
+                                      if (pasted.includes('/')) {
+                                        e.preventDefault();
+                                        const [left, right] = pasted.split('/', 2);
+                                        updateTagParts(left, right || '');
+                                      }
+                                    }}
+                                    placeholder="0189"
+                                    aria-label="شماره برچسب اموال"
+                                    className="font-code min-w-0 flex-1 bg-transparent px-3 text-center text-sm font-bold text-slate-900 outline-none placeholder:font-normal placeholder:text-slate-400 dark:text-slate-100"
+                                  />
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Left: Clean Inline Toggle Switch for Unlabeled Asset */}
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={isUnlabeled}
+                              onClick={() => toggleUnlabeled(!isUnlabeled)}
+                              className="group inline-flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors hover:bg-slate-200/50 dark:hover:bg-slate-800/60 whitespace-nowrap"
                             >
-                              <input
-                                type="checkbox"
-                                checked={form.hasAssetTag === false}
-                                onChange={(e) => {
-                                  const isUnlabeled = e.target.checked;
-                                  setForm((prev) => {
-                                    const prevCode = (prev.assetCode || '').trim();
-                                    const nextCode = isUnlabeled
-                                      ? prevCode
-                                      : prevCode.toUpperCase().startsWith('NT-') || !prevCode
-                                        ? branch.branchCode
-                                          ? `${branch.branchCode}/`
-                                          : ''
-                                        : prevCode;
-                                    return { ...prev, hasAssetTag: !isUnlabeled, assetCode: nextCode };
-                                  });
-                                }}
-                                className="h-4 w-4 rounded accent-amber-600"
-                              />
-                              <span>فاقد برچسب اموال</span>
-                            </label>
+                              <span
+                                className={
+                                  isUnlabeled
+                                    ? 'text-amber-700 dark:text-amber-300'
+                                    : 'text-slate-600 group-hover:text-slate-900 dark:text-slate-300'
+                                }
+                              >
+                                فاقد برچسب اموال
+                              </span>
+                              <span
+                                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                                  isUnlabeled ? 'bg-amber-500' : 'bg-slate-300 dark:bg-slate-700'
+                                }`}
+                              >
+                                <span
+                                  className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform ${
+                                    isUnlabeled ? '-translate-x-[18px]' : '-translate-x-[4px]'
+                                  }`}
+                                />
+                              </span>
+                            </button>
                           </div>
 
-                          {form.hasAssetTag !== false && prefixSuggestions.length > 0 && (
-                            <div className="flex flex-wrap items-center gap-1.5">
+                          {/* Right-Aligned Prefix Suggestions */}
+                          {!isUnlabeled && prefixSuggestions.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-2.5 dark:border-slate-800/70">
                               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                                 پیشوند پیشنهادی:
                               </span>
@@ -1657,8 +1892,8 @@ export function AssetsView({
                                     }}
                                     className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${
                                       selected
-                                        ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
-                                        : 'border-slate-200 bg-slate-50/70 text-slate-600 hover:border-slate-300 hover:bg-slate-100/70 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:bg-slate-800'
+                                        ? 'border-[var(--tamin-primary)] bg-white text-[var(--tamin-primary)] shadow-2xs dark:bg-slate-950'
+                                        : 'border-slate-200 bg-white/70 text-slate-600 hover:border-slate-300 hover:bg-white dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:bg-slate-800'
                                     }`}
                                   >
                                     <span className="font-code font-bold" dir="ltr">

@@ -288,6 +288,31 @@ export function isolateLtr(raw?: string | null): string {
   return `\u2066${clean}\u2069`;
 }
 
+const PERSIAN_SCRIPT_RE = /[\u0600-\u06FF]/;
+const LATIN_OR_DIGIT_RE = /[A-Za-z0-9]/;
+
+/**
+ * Returns true when text contains no Persian/Arabic script and has Latin letters or digits
+ * (e.g. `16 GB`, `24"`, `2 kVA`, `Intel Core i5`, `Samsung`, `Rack 1`).
+ */
+export function isLtrText(raw?: string | null): boolean {
+  const clean = (raw || '').trim();
+  if (!clean) return false;
+  if (PERSIAN_SCRIPT_RE.test(clean)) return false;
+  return LATIN_OR_DIGIT_RE.test(clean);
+}
+
+/**
+ * Ensures LTR tokens inside native RTL `<select>` elements never reverse character order
+ * (e.g. prevents `16 GB` from rendering as `GB 16` or `24"` as `"24`).
+ */
+export function formatBidiLabel(raw?: string | null): string {
+  const clean = (raw || '').trim();
+  if (!clean) return '';
+  if (isLtrText(clean)) return `\u200E${clean}\u200E`;
+  return clean;
+}
+
 export function buildAssetDisplayTitle(asset: Pick<
   Asset,
   | 'category'

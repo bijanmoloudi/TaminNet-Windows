@@ -6,6 +6,7 @@ import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DesktopModal } from '../components/DesktopModal';
 import { EmployeePickerModal } from '../components/EmployeePickerModal';
+import { FilterSelect } from '../components/FilterSelect';
 import { RichAssetSelect } from '../components/RichAssetSelect';
 import type { Asset, Branch, ConfigOption, Employee, NetworkNode } from '../types/taminnet';
 import {
@@ -524,18 +525,14 @@ export function NetworkView({
             />
           </div>
 
-          <select
+          <FilterSelect
+            size="lg"
             value={rackFilter}
-            onChange={(e) => setRackFilter(e.target.value)}
-            className="input-field h-[38px] rounded-lg px-3 text-xs font-medium"
-          >
-            <option value="ALL">همه رک‌ها</option>
-            {racks.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
+            onChange={setRackFilter}
+            allLabel="همه رک‌ها"
+            options={racks}
+            active={rackFilter !== 'ALL'}
+          />
 
           <select
             value={statusFilter}

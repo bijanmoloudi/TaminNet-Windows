@@ -101145,44 +101145,219 @@ function buildProvincialOverview(scope = "ALL", selectedBranchIds) {
     branches: scopedBranches
   };
 }
-function searchProvincialAssets(query, limit = 60, selectedBranchIds) {
+function resolveTargetBranches(scope = "ALL", selectedBranchIds) {
+  const ftpCfg = readStoredFtpConfig();
+  const hqNativeBranchCode = (ftpCfg.hqNativeBranchCode || "8670").trim();
+  const allBranches = db.prepare("SELECT id, branchCode, branchName FROM branches ORDER BY branchCode ASC, id ASC").all();
+  const cleanSelection = sanitizeBranchIds(selectedBranchIds);
+  const selectedSet = cleanSelection.length > 0 ? new Set(cleanSelection) : null;
+  const branchMetaById = /* @__PURE__ */ new Map();
+  const targetIds = [];
+  for (const br of allBranches) {
+    const cleanCode = String(br.branchCode || "").replace(/\D/g, "");
+    const isNativeHq = Boolean(hqNativeBranchCode && cleanCode === hqNativeBranchCode);
+    if (scope === "SUBORDINATE" && isNativeHq) continue;
+    if (selectedSet && !selectedSet.has(br.id)) continue;
+    targetIds.push(br.id);
+    branchMetaById.set(br.id, { branchCode: br.branchCode, branchName: br.branchName, isNativeHq });
+  }
+  return { hqNativeBranchCode, targetIds, branchMetaById };
+}
+function buildSpecWhereClauses(filter) {
+  const clauses = [];
+  const params = [];
+  if (!filter) return { clauses, params };
+  const specColumns = [
+    ["category", "a.category"],
+    ["computerType", "a.computerType"],
+    ["brand", "a.brand"],
+    ["cpuType", "a.cpuType"],
+    ["ramSize", "a.ramSize"],
+    ["storageDetails", "a.storageDetails"],
+    ["screenSize", "a.screenSize"],
+    ["powerRating", "a.powerRating"],
+    ["status", "a.status"]
+  ];
+  for (const [key, col] of specColumns) {
+    const val = String(filter[key] || "").trim();
+    if (!val || val === "ALL") continue;
+    clauses.push(`LOWER(TRIM(COALESCE(${col}, ''))) = LOWER(TRIM(?))`);
+    params.push(val);
+  }
+  return { clauses, params };
+}
+function distinctSortedStrings(rows) {
+  const seen = /* @__PURE__ */ new Map();
+  for (const row of rows) {
+    const clean = String(row.v || "").trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) seen.set(key, clean);
+  }
+  return Array.from(seen.values()).sort((a, b) => a.localeCompare(b, "fa", { numeric: true }));
+}
+function searchProvincialAssets(query, limit = 60, selectedBranchIds, scope = "ALL") {
   const q = String(query || "").trim();
   if (!q) return [];
   const like = `%${q}%`;
-  const cleanIds = sanitizeBranchIds(selectedBranchIds);
+  const { targetIds } = resolveTargetBranches(scope, selectedBranchIds);
+  if (targetIds.length === 0) return [];
   const safeLimit = Math.min(200, Math.max(10, limit));
-  if (cleanIds.length > 0) {
-    const placeholders = cleanIds.map(() => "?").join(",");
-    return db.prepare(
-      `SELECT
-          a.branchId, b.branchCode, b.branchName,
-          a.id AS assetId, a.assetCode, a.category, a.computerType,
-          a.brand, a.model, a.serialNumber, a.ipAddress, a.hostName,
-          a.status, a.currentEmployeeName, a.currentLocationName
-         FROM assets a
-         JOIN branches b ON b.id = a.branchId
-         WHERE a.branchId IN (${placeholders})
-           AND (a.assetCode LIKE ? OR a.serialNumber LIKE ? OR a.ipAddress LIKE ?
-                OR a.hostName LIKE ? OR a.brand LIKE ? OR a.model LIKE ?
-                OR a.currentEmployeeName LIKE ? OR a.currentLocationName LIKE ?)
-         ORDER BY b.branchCode ASC, a.id DESC
-         LIMIT ?`
-    ).all(...cleanIds, like, like, like, like, like, like, like, like, safeLimit);
-  }
+  const placeholders = targetIds.map(() => "?").join(",");
   return db.prepare(
     `SELECT
         a.branchId, b.branchCode, b.branchName,
         a.id AS assetId, a.assetCode, a.category, a.computerType,
-        a.brand, a.model, a.serialNumber, a.ipAddress, a.hostName,
+        a.brand, a.model, a.cpuType, a.ramSize, a.storageDetails, a.screenSize, a.powerRating,
+        a.serialNumber, a.ipAddress, a.hostName,
         a.status, a.currentEmployeeName, a.currentLocationName
        FROM assets a
        JOIN branches b ON b.id = a.branchId
-       WHERE a.assetCode LIKE ? OR a.serialNumber LIKE ? OR a.ipAddress LIKE ?
-          OR a.hostName LIKE ? OR a.brand LIKE ? OR a.model LIKE ?
-          OR a.currentEmployeeName LIKE ? OR a.currentLocationName LIKE ?
+       WHERE a.branchId IN (${placeholders})
+         AND (a.assetCode LIKE ? OR a.serialNumber LIKE ? OR a.ipAddress LIKE ?
+              OR a.hostName LIKE ? OR a.category LIKE ? OR a.computerType LIKE ?
+              OR a.brand LIKE ? OR a.model LIKE ?
+              OR a.cpuType LIKE ? OR a.cpuSeries LIKE ? OR a.ramSize LIKE ?
+              OR a.storageDetails LIKE ? OR a.screenSize LIKE ? OR a.powerRating LIKE ?
+              OR a.currentEmployeeName LIKE ? OR a.currentLocationName LIKE ?)
        ORDER BY b.branchCode ASC, a.id DESC
        LIMIT ?`
-  ).all(like, like, like, like, like, like, like, like, safeLimit);
+  ).all(
+    ...targetIds,
+    like,
+    like,
+    like,
+    like,
+    like,
+    like,
+    like,
+    like,
+    like,
+    like,
+    like,
+    like,
+    like,
+    like,
+    like,
+    like,
+    safeLimit
+  );
+}
+function getProvincialSpecOptions(scope = "ALL", selectedBranchIds, category) {
+  const empty = {
+    categories: [],
+    computerTypes: [],
+    brands: [],
+    cpuTypes: [],
+    ramSizes: [],
+    storageDetails: [],
+    screenSizes: [],
+    powerRatings: [],
+    statuses: []
+  };
+  const { targetIds } = resolveTargetBranches(scope, selectedBranchIds);
+  if (targetIds.length === 0) return empty;
+  const placeholders = targetIds.map(() => "?").join(",");
+  const categories = distinctSortedStrings(
+    db.prepare(`SELECT DISTINCT category AS v FROM assets WHERE branchId IN (${placeholders})`).all(...targetIds)
+  );
+  const cleanCat = String(category || "").trim();
+  const useCat = Boolean(cleanCat && cleanCat !== "ALL");
+  const baseWhere = useCat ? `branchId IN (${placeholders}) AND LOWER(TRIM(COALESCE(category, ''))) = LOWER(TRIM(?))` : `branchId IN (${placeholders})`;
+  const baseParams = useCat ? [...targetIds, cleanCat] : [...targetIds];
+  const fetchDistinct = (col) => distinctSortedStrings(
+    db.prepare(`SELECT DISTINCT ${col} AS v FROM assets WHERE ${baseWhere}`).all(...baseParams)
+  );
+  return {
+    categories,
+    computerTypes: fetchDistinct("computerType"),
+    brands: fetchDistinct("brand"),
+    cpuTypes: fetchDistinct("cpuType"),
+    ramSizes: fetchDistinct("ramSize"),
+    storageDetails: fetchDistinct("storageDetails"),
+    screenSizes: fetchDistinct("screenSize"),
+    powerRatings: fetchDistinct("powerRating"),
+    statuses: fetchDistinct("status")
+  };
+}
+function queryProvincialSpecStats(scope = "ALL", selectedBranchIds, filter, itemLimit = 300) {
+  const { targetIds, branchMetaById } = resolveTargetBranches(scope, selectedBranchIds);
+  if (targetIds.length === 0) {
+    return {
+      totalMatched: 0,
+      activeMatched: 0,
+      storageMatched: 0,
+      repairMatched: 0,
+      matchedBranchCount: 0,
+      byBranch: [],
+      items: [],
+      itemsTruncated: false
+    };
+  }
+  const placeholders = targetIds.map(() => "?").join(",");
+  const { clauses, params } = buildSpecWhereClauses(filter);
+  const whereSql = [`a.branchId IN (${placeholders})`, ...clauses].join(" AND ");
+  const allParams = [...targetIds, ...params];
+  const groupedRows = db.prepare(
+    `SELECT
+        a.branchId,
+        COUNT(*) AS count,
+        SUM(CASE WHEN a.status = '\u0641\u0639\u0627\u0644 - \u062A\u062D\u0648\u06CC\u0644' THEN 1 ELSE 0 END) AS activeCount,
+        SUM(CASE WHEN a.status = '\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631' THEN 1 ELSE 0 END) AS storageCount,
+        SUM(CASE WHEN a.status IN ('\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u0639\u0645\u06CC\u0631', '\u062F\u0631 \u062D\u0627\u0644 \u062A\u0639\u0645\u06CC\u0631') THEN 1 ELSE 0 END) AS repairCount
+       FROM assets a
+       WHERE ${whereSql}
+       GROUP BY a.branchId`
+  ).all(...allParams);
+  const byBranch = groupedRows.map((r) => {
+    const meta = branchMetaById.get(r.branchId);
+    return {
+      branchId: r.branchId,
+      branchCode: meta?.branchCode || "",
+      branchName: meta?.branchName || "",
+      isNativeHq: Boolean(meta?.isNativeHq),
+      count: Number(r.count) || 0,
+      activeCount: Number(r.activeCount) || 0,
+      storageCount: Number(r.storageCount) || 0,
+      repairCount: Number(r.repairCount) || 0
+    };
+  }).sort((a, b) => b.count - a.count || a.branchCode.localeCompare(b.branchCode, "en", { numeric: true }));
+  let totalMatched = 0;
+  let activeMatched = 0;
+  let storageMatched = 0;
+  let repairMatched = 0;
+  for (const b of byBranch) {
+    totalMatched += b.count;
+    activeMatched += b.activeCount;
+    storageMatched += b.storageCount;
+    repairMatched += b.repairCount;
+  }
+  const safeLimit = itemLimit > 0 ? Math.min(5e3, itemLimit) : 0;
+  const limitSql = safeLimit > 0 ? "LIMIT ?" : "";
+  const itemsParams = safeLimit > 0 ? [...allParams, safeLimit] : allParams;
+  const items = db.prepare(
+    `SELECT
+        a.branchId, b.branchCode, b.branchName,
+        a.id AS assetId, a.assetCode, a.category, a.computerType,
+        a.brand, a.model, a.cpuType, a.ramSize, a.storageDetails,
+        a.screenSize, a.powerRating, a.serialNumber, a.ipAddress,
+        a.status, a.currentEmployeeName, a.currentLocationName
+       FROM assets a
+       JOIN branches b ON b.id = a.branchId
+       WHERE ${whereSql}
+       ORDER BY b.branchCode ASC, a.assetCode ASC, a.id DESC
+       ${limitSql}`
+  ).all(...itemsParams);
+  return {
+    totalMatched,
+    activeMatched,
+    storageMatched,
+    repairMatched,
+    matchedBranchCount: byBranch.length,
+    byBranch,
+    items,
+    itemsTruncated: safeLimit > 0 && totalMatched > items.length
+  };
 }
 async function generateProvincialSummaryExcel(scope = "ALL", selectedBranchIds) {
   const cleanSelection = sanitizeBranchIds(selectedBranchIds);
@@ -101336,6 +101511,225 @@ async function generateProvincialSummaryExcel(scope = "ALL", selectedBranchIds) 
     r.eachCell((cell) => {
       cell.font = { name: "B Nazanin", size: 11 };
       cell.alignment = { horizontal: "center", vertical: "middle" };
+    });
+  });
+  const arrayBuffer = await wb.xlsx.writeBuffer();
+  return Buffer.from(arrayBuffer);
+}
+async function generateProvincialSpecExcel(scope = "ALL", selectedBranchIds, filter) {
+  const stats = queryProvincialSpecStats(scope, selectedBranchIds, filter, 0);
+  const wb = new import_exceljs.default.Workbook();
+  wb.creator = `TaminNet Desktop v${APP_VERSION}`;
+  wb.created = /* @__PURE__ */ new Date();
+  const filterSummaryParts = [];
+  if (filter?.category && filter.category !== "ALL") filterSummaryParts.push(`\u062F\u0633\u062A\u0647: ${filter.category}`);
+  if (filter?.computerType && filter.computerType !== "ALL") filterSummaryParts.push(`\u0646\u0648\u0639: ${filter.computerType}`);
+  if (filter?.screenSize && filter.screenSize !== "ALL") filterSummaryParts.push(`\u0633\u0627\u06CC\u0632 \u0646\u0645\u0627\u06CC\u0634\u06AF\u0631: ${filter.screenSize}`);
+  if (filter?.cpuType && filter.cpuType !== "ALL") filterSummaryParts.push(`\u067E\u0631\u062F\u0627\u0632\u0646\u062F\u0647: ${filter.cpuType}`);
+  if (filter?.ramSize && filter.ramSize !== "ALL") filterSummaryParts.push(`\u0631\u0645: ${filter.ramSize}`);
+  if (filter?.storageDetails && filter.storageDetails !== "ALL") filterSummaryParts.push(`\u062D\u0627\u0641\u0638\u0647: ${filter.storageDetails}`);
+  if (filter?.powerRating && filter.powerRating !== "ALL") filterSummaryParts.push(`\u062A\u0648\u0627\u0646 \u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633: ${filter.powerRating}`);
+  if (filter?.brand && filter.brand !== "ALL") filterSummaryParts.push(`\u0628\u0631\u0646\u062F: ${filter.brand}`);
+  if (filter?.status && filter.status !== "ALL") filterSummaryParts.push(`\u0648\u0636\u0639\u06CC\u062A: ${filter.status}`);
+  const filterNote = filterSummaryParts.length > 0 ? filterSummaryParts.join(" | ") : "\u0647\u0645\u0647 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0628\u062F\u0648\u0646 \u0641\u06CC\u0644\u062A\u0631 \u0641\u0646\u06CC";
+  const cleanSelection = sanitizeBranchIds(selectedBranchIds);
+  const scopeLabel = cleanSelection.length > 0 ? `${toPersianDigits(cleanSelection.length)} \u0648\u0627\u062D\u062F \u0645\u0646\u062A\u062E\u0628 \u0627\u0633\u062A\u0627\u0646` : scope === "SUBORDINATE" ? "\u0634\u0639\u0628 \u062A\u0627\u0628\u0639\u0647 \u0627\u0633\u062A\u0627\u0646" : "\u06A9\u0644 \u0627\u0633\u062A\u0627\u0646 (\u0627\u062F\u0627\u0631\u0647 \u06A9\u0644 \u0648 \u0634\u0639\u0628)";
+  const ws = wb.addWorksheet("\u0622\u0645\u0627\u0631 \u0641\u0646\u06CC \u0628\u0647 \u062A\u0641\u06A9\u06CC\u06A9 \u0634\u0639\u0628\u0647", {
+    views: [{ rightToLeft: true, state: "frozen", ySplit: 4 }],
+    pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+  });
+  ws.columns = [
+    { key: "row", width: 8 },
+    { key: "code", width: 12 },
+    { key: "name", width: 28 },
+    { key: "type", width: 14 },
+    { key: "count", width: 16 },
+    { key: "active", width: 14 },
+    { key: "storage", width: 14 },
+    { key: "repair", width: 14 }
+  ];
+  ws.mergeCells("A1:H1");
+  const titleCell = ws.getCell("A1");
+  titleCell.value = `\u0633\u0627\u0632\u0645\u0627\u0646 \u062A\u0623\u0645\u06CC\u0646 \u0627\u062C\u062A\u0645\u0627\u0639\u06CC \u2014 \u06AF\u0632\u0627\u0631\u0634 \u0622\u0645\u0627\u0631\u06AF\u06CC\u0631\u06CC \u0641\u0646\u06CC \u062A\u062C\u0647\u06CC\u0632\u0627\u062A (${scopeLabel})`;
+  titleCell.font = { name: "B Titr", size: 13, bold: true, color: { argb: "FF003B73" } };
+  titleCell.alignment = { horizontal: "center", vertical: "middle" };
+  ws.getRow(1).height = 28;
+  ws.mergeCells("A2:H2");
+  const metaCell = ws.getCell("A2");
+  metaCell.value = `\u0641\u06CC\u0644\u062A\u0631\u0647\u0627\u06CC \u0641\u0639\u0627\u0644: ${filterNote} | \u0645\u062C\u0645\u0648\u0639 \u06A9\u0644: ${toPersianDigits(stats.totalMatched)} \u062F\u0633\u062A\u06AF\u0627\u0647 | \u062A\u0627\u0631\u06CC\u062E: ${formatJalali(Date.now(), true)}`;
+  metaCell.font = { name: "B Nazanin", size: 11, bold: true, color: { argb: "FF334155" } };
+  metaCell.alignment = { horizontal: "center", vertical: "middle" };
+  ws.getRow(2).height = 22;
+  ws.addRow([]);
+  const headerRow = ws.addRow([
+    "\u0631\u062F\u06CC\u0641",
+    "\u06A9\u062F",
+    "\u0646\u0627\u0645 \u0648\u0627\u062D\u062F / \u0634\u0639\u0628\u0647",
+    "\u0646\u0648\u0639 \u0648\u0627\u062D\u062F",
+    "\u062A\u0639\u062F\u0627\u062F \u06A9\u0644 \u0645\u0646\u0637\u0628\u0642",
+    "\u0641\u0639\u0627\u0644 / \u062A\u062D\u0648\u06CC\u0644",
+    "\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631",
+    "\u062F\u0631 \u062A\u0639\u0645\u06CC\u0631"
+  ]);
+  headerRow.height = 25;
+  headerRow.eachCell((cell) => {
+    cell.font = { name: "B Titr", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF004F9E" } };
+    cell.alignment = { horizontal: "center", vertical: "middle" };
+    cell.border = {
+      top: { style: "thin", color: { argb: "FFCBD5E1" } },
+      bottom: { style: "thin", color: { argb: "FFCBD5E1" } },
+      left: { style: "thin", color: { argb: "FFCBD5E1" } },
+      right: { style: "thin", color: { argb: "FFCBD5E1" } }
+    };
+  });
+  stats.byBranch.forEach((b, idx) => {
+    const r = ws.addRow({
+      row: toPersianDigits(idx + 1),
+      code: b.branchCode,
+      name: formatBranchTitle(b.branchName),
+      type: b.isNativeHq ? "\u0627\u062F\u0627\u0631\u0647 \u06A9\u0644" : "\u0634\u0639\u0628\u0647 \u062A\u0627\u0628\u0639\u0647",
+      count: b.count,
+      active: b.activeCount,
+      storage: b.storageCount,
+      repair: b.repairCount
+    });
+    r.height = 22;
+    r.eachCell((cell, colNumber) => {
+      const isLatin = colNumber === 2;
+      cell.font = { name: isLatin ? "Calibri" : "B Nazanin", size: isLatin ? 10 : 11, bold: colNumber === 5 };
+      cell.alignment = { horizontal: colNumber === 3 ? "right" : "center", vertical: "middle" };
+      if (idx % 2 === 1) {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
+      }
+      cell.border = {
+        top: { style: "thin", color: { argb: "FFE2E8F0" } },
+        bottom: { style: "thin", color: { argb: "FFE2E8F0" } },
+        left: { style: "thin", color: { argb: "FFE2E8F0" } },
+        right: { style: "thin", color: { argb: "FFE2E8F0" } }
+      };
+    });
+  });
+  const sumRow = ws.addRow({
+    row: "",
+    code: "\u062C\u0645\u0639 \u06A9\u0644",
+    name: `${toPersianDigits(stats.matchedBranchCount)} \u0648\u0627\u062D\u062F \u062F\u0627\u0631\u0627\u06CC \u062A\u062C\u0647\u06CC\u0632 \u0645\u0646\u0637\u0628\u0642`,
+    type: "",
+    count: stats.totalMatched,
+    active: stats.activeMatched,
+    storage: stats.storageMatched,
+    repair: stats.repairMatched
+  });
+  sumRow.height = 25;
+  sumRow.eachCell((cell) => {
+    cell.font = { name: "B Titr", size: 10, bold: true, color: { argb: "FF003B73" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE0F2FE" } };
+    cell.alignment = { horizontal: "center", vertical: "middle" };
+    cell.border = {
+      top: { style: "medium", color: { argb: "FF004F9E" } },
+      bottom: { style: "medium", color: { argb: "FF004F9E" } },
+      left: { style: "thin", color: { argb: "FFCBD5E1" } },
+      right: { style: "thin", color: { argb: "FFCBD5E1" } }
+    };
+  });
+  const wsItems = wb.addWorksheet("\u0641\u0647\u0631\u0633\u062A \u0631\u06CC\u0632 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0645\u0646\u0637\u0628\u0642", {
+    views: [{ rightToLeft: true, state: "frozen", ySplit: 3 }],
+    pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+  });
+  wsItems.columns = [
+    { key: "row", width: 7 },
+    { key: "branchCode", width: 10 },
+    { key: "branchName", width: 22 },
+    { key: "assetCode", width: 14 },
+    { key: "category", width: 14 },
+    { key: "computerType", width: 14 },
+    { key: "brand", width: 14 },
+    { key: "model", width: 18 },
+    { key: "cpuType", width: 16 },
+    { key: "ramSize", width: 10 },
+    { key: "storageDetails", width: 18 },
+    { key: "screenSize", width: 12 },
+    { key: "powerRating", width: 12 },
+    { key: "serialNumber", width: 16 },
+    { key: "ipAddress", width: 16 },
+    { key: "status", width: 15 },
+    { key: "employee", width: 18 },
+    { key: "location", width: 18 }
+  ];
+  wsItems.mergeCells("A1:R1");
+  const t2 = wsItems.getCell("A1");
+  t2.value = `\u0641\u0647\u0631\u0633\u062A \u0631\u06CC\u0632 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0645\u0646\u0637\u0628\u0642 (${toPersianDigits(stats.items.length)} \u062F\u0633\u062A\u06AF\u0627\u0647) \u2014 ${filterNote}`;
+  t2.font = { name: "B Titr", size: 12, bold: true, color: { argb: "FF003B73" } };
+  t2.alignment = { horizontal: "center", vertical: "middle" };
+  wsItems.getRow(1).height = 26;
+  wsItems.addRow([]);
+  const h2 = wsItems.addRow([
+    "\u0631\u062F\u06CC\u0641",
+    "\u06A9\u062F \u0634\u0639\u0628\u0647",
+    "\u0646\u0627\u0645 \u0648\u0627\u062D\u062F / \u0634\u0639\u0628\u0647",
+    "\u06A9\u062F \u0627\u0645\u0648\u0627\u0644",
+    "\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC",
+    "\u0646\u0648\u0639",
+    "\u0628\u0631\u0646\u062F",
+    "\u0645\u062F\u0644",
+    "\u067E\u0631\u062F\u0627\u0632\u0646\u062F\u0647",
+    "\u0631\u0645",
+    "\u062D\u0627\u0641\u0638\u0647",
+    "\u0633\u0627\u06CC\u0632 \u0646\u0645\u0627\u06CC\u0634\u06AF\u0631",
+    "\u062A\u0648\u0627\u0646 \u06CC\u0648\u200C\u067E\u06CC\u200C\u0627\u0633",
+    "\u0633\u0631\u06CC\u0627\u0644",
+    "\u0622\u062F\u0631\u0633 IP",
+    "\u0648\u0636\u0639\u06CC\u062A",
+    "\u062A\u062D\u0648\u06CC\u0644\u200C\u06AF\u06CC\u0631\u0646\u062F\u0647",
+    "\u0648\u0627\u062D\u062F / \u0627\u062A\u0627\u0642"
+  ]);
+  h2.height = 24;
+  h2.eachCell((cell) => {
+    cell.font = { name: "B Titr", size: 9.5, bold: true, color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF004F9E" } };
+    cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    cell.border = {
+      top: { style: "thin", color: { argb: "FFCBD5E1" } },
+      bottom: { style: "thin", color: { argb: "FFCBD5E1" } },
+      left: { style: "thin", color: { argb: "FFCBD5E1" } },
+      right: { style: "thin", color: { argb: "FFCBD5E1" } }
+    };
+  });
+  stats.items.forEach((it, idx) => {
+    const r = wsItems.addRow({
+      row: toPersianDigits(idx + 1),
+      branchCode: it.branchCode,
+      branchName: formatBranchTitle(it.branchName),
+      assetCode: it.assetCode,
+      category: it.category || "\u2014",
+      computerType: it.computerType || "\u2014",
+      brand: it.brand || "\u2014",
+      model: it.model || "\u2014",
+      cpuType: it.cpuType || "\u2014",
+      ramSize: it.ramSize || "\u2014",
+      storageDetails: it.storageDetails || "\u2014",
+      screenSize: it.screenSize || "\u2014",
+      powerRating: it.powerRating || "\u2014",
+      serialNumber: it.serialNumber || "\u2014",
+      ipAddress: it.ipAddress ? formatIpDisplay(it.ipAddress) : "\u2014",
+      status: it.status || "\u2014",
+      employee: it.currentEmployeeName || "\u2014",
+      location: it.currentLocationName || "\u2014"
+    });
+    r.height = 21;
+    r.eachCell((cell, colNumber) => {
+      const isLatin = [2, 4, 8, 9, 10, 11, 12, 13, 14, 15].includes(colNumber);
+      cell.font = { name: isLatin ? "Calibri" : "B Nazanin", size: isLatin ? 9.5 : 10.5 };
+      cell.alignment = { horizontal: colNumber === 3 ? "right" : "center", vertical: "middle" };
+      if (idx % 2 === 1) {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
+      }
+      cell.border = {
+        top: { style: "thin", color: { argb: "FFE2E8F0" } },
+        bottom: { style: "thin", color: { argb: "FFE2E8F0" } },
+        left: { style: "thin", color: { argb: "FFE2E8F0" } },
+        right: { style: "thin", color: { argb: "FFE2E8F0" } }
+      };
     });
   });
   const arrayBuffer = await wb.xlsx.writeBuffer();
@@ -106050,6 +106444,23 @@ app.get("/api/provincial/overview", (req, res) => {
   const branchIds = parseSelectedBranchIdsParam(req.query.branchIds);
   res.json(buildProvincialOverview(scope, branchIds));
 });
+function parseSpecFilterFromQuery(query) {
+  const clean = (val) => {
+    const s = String(val || "").trim();
+    return s && s !== "ALL" ? s : void 0;
+  };
+  return {
+    category: clean(query.category),
+    computerType: clean(query.computerType),
+    brand: clean(query.brand),
+    cpuType: clean(query.cpuType),
+    ramSize: clean(query.ramSize),
+    storageDetails: clean(query.storageDetails),
+    screenSize: clean(query.screenSize),
+    powerRating: clean(query.powerRating),
+    status: clean(query.status)
+  };
+}
 app.get("/api/provincial/search", (req, res) => {
   const { edition } = getAppEdition();
   if (!canEditionPullFtp(edition)) {
@@ -106059,8 +106470,60 @@ app.get("/api/provincial/search", (req, res) => {
   }
   const q = String(req.query.q || "").trim();
   const limit = Number(req.query.limit) || 60;
+  const rawScope = String(req.query.scope || "ALL").toUpperCase();
+  const scope = rawScope === "SUBORDINATE" ? "SUBORDINATE" : "ALL";
   const branchIds = parseSelectedBranchIdsParam(req.query.branchIds);
-  res.json({ results: searchProvincialAssets(q, limit, branchIds) });
+  res.json({ results: searchProvincialAssets(q, limit, branchIds, scope) });
+});
+app.get("/api/provincial/spec-options", (req, res) => {
+  const { edition } = getAppEdition();
+  if (!canEditionPullFtp(edition)) {
+    return res.status(403).json({
+      error: "\u0622\u0645\u0627\u0631\u06AF\u06CC\u0631\u06CC \u0641\u0646\u06CC \u0627\u0633\u062A\u0627\u0646 \u0641\u0642\u0637 \u062F\u0631 \u0646\u0633\u062E\u0647 \u0627\u062F\u0627\u0631\u0647 \u06A9\u0644 \u0627\u0633\u062A\u0627\u0646 \u0641\u0639\u0627\u0644 \u0627\u0633\u062A."
+    });
+  }
+  const rawScope = String(req.query.scope || "ALL").toUpperCase();
+  const scope = rawScope === "SUBORDINATE" ? "SUBORDINATE" : "ALL";
+  const branchIds = parseSelectedBranchIdsParam(req.query.branchIds);
+  const category = String(req.query.category || "").trim() || void 0;
+  res.json(getProvincialSpecOptions(scope, branchIds, category));
+});
+app.get("/api/provincial/spec-stats", (req, res) => {
+  const { edition } = getAppEdition();
+  if (!canEditionPullFtp(edition)) {
+    return res.status(403).json({
+      error: "\u0622\u0645\u0627\u0631\u06AF\u06CC\u0631\u06CC \u0641\u0646\u06CC \u0627\u0633\u062A\u0627\u0646 \u0641\u0642\u0637 \u062F\u0631 \u0646\u0633\u062E\u0647 \u0627\u062F\u0627\u0631\u0647 \u06A9\u0644 \u0627\u0633\u062A\u0627\u0646 \u0641\u0639\u0627\u0644 \u0627\u0633\u062A."
+    });
+  }
+  const rawScope = String(req.query.scope || "ALL").toUpperCase();
+  const scope = rawScope === "SUBORDINATE" ? "SUBORDINATE" : "ALL";
+  const branchIds = parseSelectedBranchIdsParam(req.query.branchIds);
+  const filter = parseSpecFilterFromQuery(req.query);
+  res.json(queryProvincialSpecStats(scope, branchIds, filter, 300));
+});
+app.get("/api/reports/provincial-spec-excel", async (req, res) => {
+  const { edition } = getAppEdition();
+  if (!canEditionPullFtp(edition)) {
+    return res.status(403).json({
+      error: "\u062E\u0631\u0648\u062C\u06CC \u0627\u06A9\u0633\u0644 \u0622\u0645\u0627\u0631 \u0641\u0646\u06CC \u0627\u0633\u062A\u0627\u0646 \u0641\u0642\u0637 \u062F\u0631 \u0646\u0633\u062E\u0647 \u0627\u062F\u0627\u0631\u0647 \u06A9\u0644 \u0627\u0633\u062A\u0627\u0646 \u0641\u0639\u0627\u0644 \u0627\u0633\u062A."
+    });
+  }
+  try {
+    const rawScope = String(req.query.scope || "ALL").toUpperCase();
+    const scope = rawScope === "SUBORDINATE" ? "SUBORDINATE" : "ALL";
+    const branchIds = parseSelectedBranchIdsParam(req.query.branchIds);
+    const filter = parseSpecFilterFromQuery(req.query);
+    const buf = await generateProvincialSpecExcel(scope, branchIds, filter);
+    const suffix = branchIds && branchIds.length > 0 ? `SELECTED_${branchIds.length}` : scope;
+    const filename = `TaminNet_Provincial_TechStats_${suffix}.xlsx`;
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    return res.send(buf);
+  } catch (err) {
+    return res.status(500).json({
+      error: err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062A\u0648\u0644\u06CC\u062F \u06AF\u0632\u0627\u0631\u0634 \u0627\u06A9\u0633\u0644 \u0622\u0645\u0627\u0631 \u0641\u0646\u06CC \u0627\u0633\u062A\u0627\u0646."
+    });
+  }
 });
 app.get("/api/reports/provincial-excel", async (req, res) => {
   const { edition } = getAppEdition();

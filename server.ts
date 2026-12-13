@@ -38,7 +38,10 @@ import {
 } from './server/ftpSyncService';
 import {
   buildProvincialOverview,
+  generateProvincialSpecExcel,
   generateProvincialSummaryExcel,
+  getProvincialSpecOptions,
+  queryProvincialSpecStats,
   searchProvincialAssets,
 } from './server/provincialService';
 import { resolveBrandItemGroup, resolveModelItemGroup } from './src/constants/branchPresets';
@@ -3733,6 +3736,24 @@ app.get('/api/provincial/overview', (req, res) => {
   res.json(buildProvincialOverview(scope, branchIds));
 });
 
+function parseSpecFilterFromQuery(query: express.Request['query']) {
+  const clean = (val: unknown) => {
+    const s = String(val || '').trim();
+    return s && s !== 'ALL' ? s : undefined;
+  };
+  return {
+    category: clean(query.category),
+    computerType: clean(query.computerType),
+    brand: clean(query.brand),
+    cpuType: clean(query.cpuType),
+    ramSize: clean(query.ramSize),
+    storageDetails: clean(query.storageDetails),
+    screenSize: clean(query.screenSize),
+    powerRating: clean(query.powerRating),
+    status: clean(query.status),
+  };
+}
+
 app.get('/api/provincial/search', (req, res) => {
   const { edition } = getAppEdition();
   if (!canEditionPullFtp(edition)) {
@@ -3742,8 +3763,63 @@ app.get('/api/provincial/search', (req, res) => {
   }
   const q = String(req.query.q || '').trim();
   const limit = Number(req.query.limit) || 60;
+  const rawScope = String(req.query.scope || 'ALL').toUpperCase();
+  const scope = rawScope === 'SUBORDINATE' ? 'SUBORDINATE' : 'ALL';
   const branchIds = parseSelectedBranchIdsParam(req.query.branchIds);
-  res.json({ results: searchProvincialAssets(q, limit, branchIds) });
+  res.json({ results: searchProvincialAssets(q, limit, branchIds, scope) });
+});
+
+app.get('/api/provincial/spec-options', (req, res) => {
+  const { edition } = getAppEdition();
+  if (!canEditionPullFtp(edition)) {
+    return res.status(403).json({
+      error: 'آمارگیری فنی استان فقط در نسخه اداره کل استان فعال است.',
+    });
+  }
+  const rawScope = String(req.query.scope || 'ALL').toUpperCase();
+  const scope = rawScope === 'SUBORDINATE' ? 'SUBORDINATE' : 'ALL';
+  const branchIds = parseSelectedBranchIdsParam(req.query.branchIds);
+  const category = String(req.query.category || '').trim() || undefined;
+  res.json(getProvincialSpecOptions(scope, branchIds, category));
+});
+
+app.get('/api/provincial/spec-stats', (req, res) => {
+  const { edition } = getAppEdition();
+  if (!canEditionPullFtp(edition)) {
+    return res.status(403).json({
+      error: 'آمارگیری فنی استان فقط در نسخه اداره کل استان فعال است.',
+    });
+  }
+  const rawScope = String(req.query.scope || 'ALL').toUpperCase();
+  const scope = rawScope === 'SUBORDINATE' ? 'SUBORDINATE' : 'ALL';
+  const branchIds = parseSelectedBranchIdsParam(req.query.branchIds);
+  const filter = parseSpecFilterFromQuery(req.query);
+  res.json(queryProvincialSpecStats(scope, branchIds, filter, 300));
+});
+
+app.get('/api/reports/provincial-spec-excel', async (req, res) => {
+  const { edition } = getAppEdition();
+  if (!canEditionPullFtp(edition)) {
+    return res.status(403).json({
+      error: 'خروجی اکسل آمار فنی استان فقط در نسخه اداره کل استان فعال است.',
+    });
+  }
+  try {
+    const rawScope = String(req.query.scope || 'ALL').toUpperCase();
+    const scope = rawScope === 'SUBORDINATE' ? 'SUBORDINATE' : 'ALL';
+    const branchIds = parseSelectedBranchIdsParam(req.query.branchIds);
+    const filter = parseSpecFilterFromQuery(req.query);
+    const buf = await generateProvincialSpecExcel(scope, branchIds, filter);
+    const suffix = branchIds && branchIds.length > 0 ? `SELECTED_${branchIds.length}` : scope;
+    const filename = `TaminNet_Provincial_TechStats_${suffix}.xlsx`;
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    return res.send(buf);
+  } catch (err) {
+    return res.status(500).json({
+      error: err instanceof Error ? err.message : 'خطا در تولید گزارش اکسل آمار فنی استان.',
+    });
+  }
 });
 
 app.get('/api/reports/provincial-excel', async (req, res) => {

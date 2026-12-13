@@ -3,18 +3,28 @@ import {
   ArrowUpLeft,
   Building2,
   CheckSquare,
+  ChevronDown,
+  ChevronUp,
   CloudDownload,
   FileSpreadsheet,
   HardDrive,
   Network,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   Users,
   Wrench,
   X,
 } from 'lucide-react';
 import { api } from '../api/client';
-import type { ProvincialGlobalAssetHit, ProvincialOverviewData } from '../types/taminnet';
+import { FilterSelect } from '../components/FilterSelect';
+import type {
+  ProvincialGlobalAssetHit,
+  ProvincialOverviewData,
+  ProvincialSpecFilter,
+  ProvincialSpecOptions,
+  ProvincialSpecStatsResult,
+} from '../types/taminnet';
 import { formatBranchTitle, formatIpDisplay } from '../utils/format';
 import { formatJalaliDateTime, toPersianDigits } from '../utils/jalali';
 
@@ -46,6 +56,48 @@ export function ProvincialOverviewView({
   const [searching, setSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<ProvincialGlobalAssetHit[]>([]);
 
+  // Provincial Technical Spec Stats Builder
+  const [specFilter, setSpecFilter] = useState<ProvincialSpecFilter>({});
+  const [specOptions, setSpecOptions] = useState<ProvincialSpecOptions>({
+    categories: [],
+    computerTypes: [],
+    brands: [],
+    cpuTypes: [],
+    ramSizes: [],
+    storageDetails: [],
+    screenSizes: [],
+    powerRatings: [],
+    statuses: [],
+  });
+  const [specStats, setSpecStats] = useState<ProvincialSpecStatsResult | null>(null);
+  const [specLoading, setSpecLoading] = useState(false);
+  const [specExporting, setSpecExporting] = useState(false);
+  const [showSpecItems, setShowSpecItems] = useState(false);
+
+  const hasActiveSpecFilter = useMemo(
+    () => Object.values(specFilter).some((v) => Boolean(v && v !== 'ALL')),
+    [specFilter]
+  );
+
+  const clearSpecFilter = () => {
+    setSpecFilter({});
+    setSpecStats(null);
+    setShowSpecItems(false);
+  };
+
+  const handleSpecCategoryChange = (nextCategory: string) => {
+    const clean = nextCategory === 'ALL' ? undefined : nextCategory;
+    setSpecFilter(clean ? { category: clean } : {});
+    setShowSpecItems(false);
+  };
+
+  const updateSpecField = (key: keyof ProvincialSpecFilter, value: string) => {
+    setSpecFilter((prev) => ({
+      ...prev,
+      [key]: value === 'ALL' ? undefined : value,
+    }));
+  };
+
   const loadOverview = useCallback(
     async (targetScope: ScopeKey, branchIds: number[]) => {
       setLoading(true);
@@ -69,6 +121,104 @@ export function ProvincialOverviewView({
   }, [scope, selectedBranchIds, loadOverview]);
 
   useEffect(() => {
+    let cancelled = false;
+    api
+      .getProvincialSpecOptions(
+        scope,
+        selectedBranchIds.length > 0 ? selectedBranchIds : undefined,
+        specFilter.category
+      )
+      .then((opts) => {
+        if (!cancelled) setSpecOptions(opts);
+      })
+      .catch(() => {
+        // ignore transient option fetch failures
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [scope, selectedBranchIds, specFilter.category]);
+
+  useEffect(() => {
+    if (!hasActiveSpecFilter) {
+      setSpecStats(null);
+      return;
+    }
+    let cancelled = false;
+    setSpecLoading(true);
+    api
+      .getProvincialSpecStats(
+        scope,
+        selectedBranchIds.length > 0 ? selectedBranchIds : undefined,
+        specFilter
+      )
+      .then((res) => {
+        if (!cancelled) setSpecStats(res);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          onToast(err instanceof Error ? err.message : 'خطا در محاسبه آمار فنی استان', 'error');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setSpecLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [scope, selectedBranchIds, specFilter, hasActiveSpecFilter, onToast]);
+
+  const activeSpecDropdowns = useMemo(() => {
+    const cat = specFilter.category || '';
+    if (!cat) return [];
+    const fields: Array<{
+      key: keyof ProvincialSpecFilter;
+      label: string;
+      options: string[];
+    }> = [];
+
+    const addIfPresent = (key: keyof ProvincialSpecFilter, label: string, options: string[]) => {
+      if (options.length > 0 || Boolean(specFilter[key])) {
+        fields.push({ key, label, options });
+      }
+    };
+
+    if (cat === 'کامپیوتر') {
+      addIfPresent('computerType', 'همه انواع سیستم', specOptions.computerTypes);
+      addIfPresent('cpuType', 'همه پردازنده‌ها', specOptions.cpuTypes);
+      addIfPresent('ramSize', 'همه رم‌ها', specOptions.ramSizes);
+      addIfPresent('storageDetails', 'همه حافظه‌ها', specOptions.storageDetails);
+      addIfPresent('brand', 'همه برندها', specOptions.brands);
+    } else if (cat === 'مانیتور') {
+      addIfPresent('screenSize', 'همه سایزهای نمایشگر', specOptions.screenSizes);
+      addIfPresent('brand', 'همه برندها', specOptions.brands);
+    } else if (cat === 'یو‌پی‌اس' || cat === 'UPS') {
+      addIfPresent('powerRating', 'همه توان‌ها', specOptions.powerRatings);
+      addIfPresent('brand', 'همه برندها', specOptions.brands);
+    } else if (cat === 'موبایل و تبلت' || cat === 'تبلت و لپ‌تاپ') {
+      addIfPresent('computerType', 'همه انواع', specOptions.computerTypes);
+      addIfPresent('cpuType', 'همه پردازنده‌ها', specOptions.cpuTypes);
+      addIfPresent('ramSize', 'همه رم‌ها', specOptions.ramSizes);
+      addIfPresent('brand', 'همه برندها', specOptions.brands);
+    } else if (cat === 'ذخیره‌ساز' || cat === 'ذخیره‌سازی و درایو اکسترنال') {
+      addIfPresent('computerType', 'همه انواع', specOptions.computerTypes);
+      addIfPresent('storageDetails', 'همه ظرفیت‌ها', specOptions.storageDetails);
+      addIfPresent('brand', 'همه برندها', specOptions.brands);
+    } else if (cat === 'نظارتی' || cat === 'صوتی، تصویری و نظارتی') {
+      addIfPresent('computerType', 'همه انواع', specOptions.computerTypes);
+      addIfPresent('screenSize', 'همه سایزها', specOptions.screenSizes);
+      addIfPresent('storageDetails', 'همه حافظه‌ها', specOptions.storageDetails);
+      addIfPresent('brand', 'همه برندها', specOptions.brands);
+    } else {
+      addIfPresent('computerType', 'همه انواع', specOptions.computerTypes);
+      addIfPresent('brand', 'همه برندها', specOptions.brands);
+    }
+
+    addIfPresent('status', 'همه وضعیت‌ها', specOptions.statuses);
+    return fields;
+  }, [specFilter, specOptions]);
+
+  useEffect(() => {
     const clean = globalQuery.trim();
     if (clean.length < 2) {
       setSearchResults([]);
@@ -79,7 +229,8 @@ export function ProvincialOverviewView({
       try {
         const res = await api.searchProvincialAssets(
           clean,
-          selectedBranchIds.length > 0 ? selectedBranchIds : undefined
+          selectedBranchIds.length > 0 ? selectedBranchIds : undefined,
+          scope
         );
         setSearchResults(res.results);
       } catch {
@@ -89,7 +240,7 @@ export function ProvincialOverviewView({
       }
     }, 260);
     return () => clearTimeout(timer);
-  }, [globalQuery, selectedBranchIds]);
+  }, [globalQuery, selectedBranchIds, scope]);
 
   const allVisibleIds = useMemo(() => (data?.branches || []).map((b) => b.branchId), [data]);
   const selectedSet = useMemo(() => new Set(selectedBranchIds), [selectedBranchIds]);
@@ -130,6 +281,22 @@ export function ProvincialOverviewView({
       onToast(err instanceof Error ? err.message : 'خطا در تهیه گزارش اکسل تجمیعی', 'error');
     } finally {
       setExporting(false);
+    }
+  };
+
+  const handleDownloadSpecExcel = async () => {
+    setSpecExporting(true);
+    try {
+      await api.downloadProvincialSpecReport(
+        scope,
+        selectedBranchIds.length > 0 ? selectedBranchIds : undefined,
+        specFilter
+      );
+      onToast('گزارش اکسل آمار فنی تجهیزات استان با موفقیت دانلود شد.');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'خطا در تهیه گزارش اکسل آمار فنی', 'error');
+    } finally {
+      setSpecExporting(false);
     }
   };
 
@@ -308,7 +475,7 @@ export function ProvincialOverviewView({
             type="text"
             value={globalQuery}
             onChange={(e) => setGlobalQuery(e.target.value)}
-            placeholder="جستجو بر اساس کد اموال، شماره سریال، آدرس IP، نام کامپیوتر، برند، مدل، نام همکار یا واحد..."
+            placeholder="جستجو بر اساس کد اموال، شماره سریال، آدرس IP، نام کامپیوتر، برند، مدل، مشخصات فنی (رم، سایز، پردازنده...)، همکار یا واحد..."
             className="input-field h-10 w-full rounded-lg pl-4 pr-10 text-sm"
           />
         </div>
@@ -326,7 +493,7 @@ export function ProvincialOverviewView({
                     <tr className="border-b border-slate-200 text-[11px] font-semibold text-slate-500 dark:border-slate-800">
                       <th className="px-3 py-2">واحد / شعبه</th>
                       <th className="px-3 py-2">کد اموال</th>
-                      <th className="px-3 py-2">تجهیز و مدل</th>
+                      <th className="px-3 py-2">تجهیز و مشخصات</th>
                       <th className="px-3 py-2">تحویل‌گیرنده / واحد و اتاق</th>
                       <th className="px-3 py-2">شبکه / IP</th>
                       <th className="px-3 py-2">وضعیت</th>
@@ -334,49 +501,301 @@ export function ProvincialOverviewView({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                    {searchResults.map((hit) => (
-                      <tr key={`${hit.branchId}-${hit.assetId}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                        <td className="px-3 py-2.5 font-semibold whitespace-nowrap">
-                          {formatBranchTitle(hit.branchName)}{' '}
-                          <span className="font-code text-[11px] text-slate-500">({hit.branchCode})</span>
-                        </td>
-                        <td className="font-code px-3 py-2.5 font-bold text-[var(--tamin-primary)] whitespace-nowrap" dir="ltr">
-                          {hit.assetCode}
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <div className="font-semibold text-slate-800 dark:text-slate-100">
-                            {[hit.category, hit.brand, hit.model].filter(Boolean).join(' · ')}
-                          </div>
-                          {hit.serialNumber && (
-                            <div className="font-code text-[11px] text-slate-500" dir="ltr">
-                              S/N: {hit.serialNumber}
+                    {searchResults.map((hit) => {
+                      const specsLine = [
+                        hit.computerType,
+                        hit.cpuType,
+                        hit.ramSize ? `RAM ${hit.ramSize}` : '',
+                        hit.screenSize,
+                        hit.powerRating,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ');
+                      return (
+                        <tr key={`${hit.branchId}-${hit.assetId}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                          <td className="px-3 py-2.5 font-semibold whitespace-nowrap">
+                            {formatBranchTitle(hit.branchName)}{' '}
+                            <span className="font-code text-[11px] text-slate-500">({hit.branchCode})</span>
+                          </td>
+                          <td className="font-code px-3 py-2.5 font-bold text-[var(--tamin-primary)] whitespace-nowrap" dir="ltr">
+                            {hit.assetCode}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <div className="font-semibold text-slate-800 dark:text-slate-100">
+                              {[hit.category, hit.brand, hit.model].filter(Boolean).join(' · ')}
                             </div>
-                          )}
-                        </td>
-                        <td className="px-3 py-2.5">
-                          {[hit.currentEmployeeName, hit.currentLocationName].filter(Boolean).join(' · ') || '—'}
-                        </td>
-                        <td className="font-code px-3 py-2.5 text-slate-600 dark:text-slate-300" dir="ltr">
-                          {[hit.ipAddress ? formatIpDisplay(hit.ipAddress) : '', hit.hostName]
-                            .filter(Boolean)
-                            .join(' | ') || '—'}
-                        </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap">{hit.status}</td>
-                        <td className="px-3 py-2.5 text-left">
-                          <button
-                            type="button"
-                            onClick={() => onSwitchToBranch(hit.branchId)}
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--tamin-primary)] hover:underline whitespace-nowrap"
-                          >
-                            ورود
-                            <ArrowUpLeft className="h-3 w-3" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                            {specsLine && (
+                              <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                {specsLine}
+                              </div>
+                            )}
+                            {hit.serialNumber && (
+                              <div className="font-code text-[11px] text-slate-500" dir="ltr">
+                                S/N: {hit.serialNumber}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            {[hit.currentEmployeeName, hit.currentLocationName].filter(Boolean).join(' · ') || '—'}
+                          </td>
+                          <td className="font-code px-3 py-2.5 text-slate-600 dark:text-slate-300" dir="ltr">
+                            {[hit.ipAddress ? formatIpDisplay(hit.ipAddress) : '', hit.hostName]
+                              .filter(Boolean)
+                              .join(' | ') || '—'}
+                          </td>
+                          <td className="px-3 py-2.5 whitespace-nowrap">{hit.status}</td>
+                          <td className="px-3 py-2.5 text-left">
+                            <button
+                              type="button"
+                              onClick={() => onSwitchToBranch(hit.branchId)}
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--tamin-primary)] hover:underline whitespace-nowrap"
+                            >
+                              ورود
+                              <ArrowUpLeft className="h-3 w-3" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* Provincial Technical Specification Stats & Excel Report Builder */}
+      <section className="surface-panel rounded-xl p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <SlidersHorizontal className="h-4 w-4 text-[var(--tamin-primary)]" />
+              <h3 className="text-sm font-bold">
+                {selectedBranchIds.length > 0
+                  ? `آمارگیری فنی تجهیزات در ${toPersianDigits(selectedBranchIds.length)} واحد انتخاب‌شده`
+                  : 'آمارگیری و گزارش فنی تجهیزات در استان'}
+              </h3>
+            </div>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              دسته‌بندی و مشخصات فنی (مانند سایز نمایشگر، رم کامپیوتر، پردازنده یا توان یو‌پی‌اس) را انتخاب کنید تا آمار دقیق به تفکیک هر شعبه و خروجی اکسل تولید شود.
+            </p>
+          </div>
+
+          {hasActiveSpecFilter && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={clearSpecFilter}
+                className="btn-secondary inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold whitespace-nowrap"
+              >
+                <X className="h-3.5 w-3.5" />
+                پاک‌سازی
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadSpecExcel}
+                disabled={specExporting || specLoading || !specStats || specStats.totalMatched === 0}
+                className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold whitespace-nowrap disabled:opacity-60"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+                {specExporting ? 'در حال تولید...' : 'خروجی اکسل آمار فنی'}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Dynamic Technical Filter Dropdowns */}
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterSelect
+            size="md"
+            value={specFilter.category || 'ALL'}
+            onChange={handleSpecCategoryChange}
+            allLabel="انتخاب دسته‌بندی تجهیز (کامپیوتر، مانیتور، یو‌پی‌اس...)"
+            options={specOptions.categories}
+            active={Boolean(specFilter.category)}
+          />
+
+          {activeSpecDropdowns.map((field) => {
+            const currentVal = specFilter[field.key] || 'ALL';
+            return (
+              <FilterSelect
+                key={field.key}
+                size="md"
+                value={currentVal}
+                onChange={(val) => updateSpecField(field.key, val)}
+                allLabel={field.label}
+                options={field.options}
+                active={currentVal !== 'ALL'}
+              />
+            );
+          })}
+        </div>
+
+        {/* Technical Stats Results */}
+        {hasActiveSpecFilter && (
+          <div className="border-t border-slate-200 pt-4 space-y-4 dark:border-slate-800">
+            {specLoading ? (
+              <div className="py-6 text-center text-xs text-slate-500">در حال محاسبه آمار فنی در سطح استان...</div>
+            ) : !specStats || specStats.totalMatched === 0 ? (
+              <div className="py-6 text-center text-xs text-slate-500">
+                تجهیزی مطابق با ترکیب فیلتر فنی انتخاب‌شده در این دامنه ثبت نشده است.
+              </div>
+            ) : (
+              <>
+                {/* Compact Result Summary Strip */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-xs dark:border-slate-800 dark:bg-slate-900/50">
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+                    <div>
+                      <span className="text-slate-500">مجموع کل منطبق: </span>
+                      <span className="text-sm font-extrabold text-[var(--tamin-primary)] tabular-nums">
+                        {toPersianDigits(specStats.totalMatched)} دستگاه
+                      </span>
+                      <span className="mr-1.5 text-slate-500">
+                        (در {toPersianDigits(specStats.matchedBranchCount)} واحد)
+                      </span>
+                    </div>
+                    <div className="text-emerald-700 dark:text-emerald-400 tabular-nums">
+                      فعال: <span className="font-bold">{toPersianDigits(specStats.activeMatched)}</span>
+                    </div>
+                    <div className="text-slate-600 dark:text-slate-300 tabular-nums">
+                      انبار: <span className="font-bold">{toPersianDigits(specStats.storageMatched)}</span>
+                    </div>
+                    <div className="text-amber-700 dark:text-amber-400 tabular-nums">
+                      در تعمیر: <span className="font-bold">{toPersianDigits(specStats.repairMatched)}</span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowSpecItems((v) => !v)}
+                    className="inline-flex items-center gap-1 font-semibold text-[var(--tamin-primary)] hover:underline whitespace-nowrap"
+                  >
+                    {showSpecItems ? (
+                      <>
+                        بستن لیست ریز تجهیزات
+                        <ChevronUp className="h-3.5 w-3.5" />
+                      </>
+                    ) : (
+                      <>
+                        مشاهده لیست ریز تجهیزات ({toPersianDigits(specStats.totalMatched)})
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {/* Per-Branch Breakdown Table */}
+                <div className="overflow-x-auto rounded-lg border border-slate-200/80 dark:border-slate-800">
+                  <table className="w-full border-collapse text-right text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300">
+                        <th className="px-3.5 py-2.5">کد و نام واحد / شعبه</th>
+                        <th className="px-3 py-2.5 text-center">تعداد منطبق</th>
+                        <th className="px-3 py-2.5 text-center">فعال / تحویل</th>
+                        <th className="px-3 py-2.5 text-center">موجود انبار</th>
+                        <th className="px-3 py-2.5 text-center">در تعمیر</th>
+                        <th className="px-3.5 py-2.5 text-left">ورود</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                      {specStats.byBranch.map((row) => (
+                        <tr key={row.branchId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                          <td className="px-3.5 py-2.5 font-semibold">
+                            <span className="font-code ml-1.5 font-bold text-[var(--tamin-primary)]">
+                              {row.branchCode}
+                            </span>
+                            {formatBranchTitle(row.branchName)}
+                          </td>
+                          <td className="px-3 py-2.5 text-center font-extrabold text-[var(--tamin-primary)] tabular-nums">
+                            {toPersianDigits(row.count)}
+                          </td>
+                          <td className="px-3 py-2.5 text-center font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
+                            {toPersianDigits(row.activeCount)}
+                          </td>
+                          <td className="px-3 py-2.5 text-center tabular-nums text-slate-600 dark:text-slate-300">
+                            {toPersianDigits(row.storageCount)}
+                          </td>
+                          <td className="px-3 py-2.5 text-center tabular-nums text-amber-700 dark:text-amber-400">
+                            {toPersianDigits(row.repairCount)}
+                          </td>
+                          <td className="px-3.5 py-2.5 text-left">
+                            <button
+                              type="button"
+                              onClick={() => onSwitchToBranch(row.branchId)}
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--tamin-primary)] hover:underline whitespace-nowrap"
+                            >
+                              ورود
+                              <ArrowUpLeft className="h-3 w-3" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Collapsible Detailed Asset List */}
+                {showSpecItems && (
+                  <div className="space-y-2">
+                    {specStats.itemsTruncated && (
+                      <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                        برای سرعت بیشتر، {toPersianDigits(specStats.items.length)} ردیف اول نمایش داده شده است. فهرست کامل تمام {toPersianDigits(specStats.totalMatched)} دستگاه در فایل «خروجی اکسل آمار فنی» قرار دارد.
+                      </p>
+                    )}
+                    <div className="max-h-80 overflow-auto rounded-lg border border-slate-200/80 dark:border-slate-800">
+                      <table className="w-full border-collapse text-right text-xs">
+                        <thead className="sticky top-0 bg-slate-50 dark:bg-slate-900">
+                          <tr className="border-b border-slate-200 text-[11px] font-semibold text-slate-600 dark:border-slate-800 dark:text-slate-300">
+                            <th className="px-3 py-2">واحد / شعبه</th>
+                            <th className="px-3 py-2">کد اموال</th>
+                            <th className="px-3 py-2">شرح و مشخصات فنی</th>
+                            <th className="px-3 py-2">تحویل‌گیرنده / واحد</th>
+                            <th className="px-3 py-2">وضعیت</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                          {specStats.items.map((it) => {
+                            const specText = [
+                              it.computerType,
+                              it.cpuType,
+                              it.ramSize ? `RAM ${it.ramSize}` : '',
+                              it.storageDetails,
+                              it.screenSize,
+                              it.powerRating,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ');
+                            return (
+                              <tr key={`${it.branchId}-${it.assetId}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                                <td className="px-3 py-2 font-medium whitespace-nowrap">
+                                  {formatBranchTitle(it.branchName)}{' '}
+                                  <span className="font-code text-[11px] text-slate-500">({it.branchCode})</span>
+                                </td>
+                                <td className="font-code px-3 py-2 font-bold text-[var(--tamin-primary)] whitespace-nowrap" dir="ltr">
+                                  {it.assetCode}
+                                </td>
+                                <td className="px-3 py-2">
+                                  <div className="font-semibold text-slate-800 dark:text-slate-100">
+                                    {[it.brand, it.model].filter(Boolean).join(' ') || it.category}
+                                  </div>
+                                  {specText && (
+                                    <div className="text-[11px] text-slate-500 dark:text-slate-400">{specText}</div>
+                                  )}
+                                </td>
+                                <td className="px-3 py-2">
+                                  {[it.currentEmployeeName, it.currentLocationName].filter(Boolean).join(' · ') || '—'}
+                                </td>
+                                <td className="px-3 py-2 whitespace-nowrap">{it.status}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
@@ -541,10 +960,28 @@ export function ProvincialOverviewView({
               data.categoryTotals.map((cat) => {
                 const maxVal = data.categoryTotals[0]?.count || 1;
                 const pct = Math.max(4, Math.round((cat.count / maxVal) * 100));
+                const isSelectedCat = specFilter.category === cat.category;
                 return (
-                  <div key={cat.category} className="space-y-1">
+                  <button
+                    key={cat.category}
+                    type="button"
+                    onClick={() => handleSpecCategoryChange(isSelectedCat ? 'ALL' : cat.category)}
+                    className={`block w-full space-y-1 rounded-lg p-1.5 text-right transition-colors ${
+                      isSelectedCat
+                        ? 'bg-[var(--tamin-primary-soft)]'
+                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                    }`}
+                  >
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-slate-700 dark:text-slate-200">{cat.category}</span>
+                      <span
+                        className={`font-medium ${
+                          isSelectedCat
+                            ? 'font-bold text-[var(--tamin-primary)]'
+                            : 'text-slate-700 dark:text-slate-200'
+                        }`}
+                      >
+                        {cat.category}
+                      </span>
                       <span className="font-bold tabular-nums">{toPersianDigits(cat.count)}</span>
                     </div>
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
@@ -553,7 +990,7 @@ export function ProvincialOverviewView({
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                  </div>
+                  </button>
                 );
               })
             )}

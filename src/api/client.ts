@@ -19,6 +19,9 @@ import type {
   NetworkNode,
   ProvincialGlobalAssetHit,
   ProvincialOverviewData,
+  ProvincialSpecFilter,
+  ProvincialSpecOptions,
+  ProvincialSpecStatsResult,
   StorageConfigInfo,
   StorageMode,
   SyncAgentStatusInfo,
@@ -566,10 +569,52 @@ export const api = {
     if (branchIds && branchIds.length > 0) qs.set('branchIds', branchIds.join(','));
     return request<ProvincialOverviewData>(`/api/provincial/overview?${qs.toString()}`);
   },
-  searchProvincialAssets: (query: string, branchIds?: number[]) => {
-    const qs = new URLSearchParams({ q: query });
+  searchProvincialAssets: (query: string, branchIds?: number[], scope: 'ALL' | 'SUBORDINATE' = 'ALL') => {
+    const qs = new URLSearchParams({ q: query, scope });
     if (branchIds && branchIds.length > 0) qs.set('branchIds', branchIds.join(','));
     return request<{ results: ProvincialGlobalAssetHit[] }>(`/api/provincial/search?${qs.toString()}`);
+  },
+  getProvincialSpecOptions: (
+    scope: 'ALL' | 'SUBORDINATE' = 'ALL',
+    branchIds?: number[],
+    category?: string
+  ) => {
+    const qs = new URLSearchParams({ scope });
+    if (branchIds && branchIds.length > 0) qs.set('branchIds', branchIds.join(','));
+    if (category && category !== 'ALL') qs.set('category', category);
+    return request<ProvincialSpecOptions>(`/api/provincial/spec-options?${qs.toString()}`);
+  },
+  getProvincialSpecStats: (
+    scope: 'ALL' | 'SUBORDINATE' = 'ALL',
+    branchIds?: number[],
+    filter?: ProvincialSpecFilter
+  ) => {
+    const qs = new URLSearchParams({ scope });
+    if (branchIds && branchIds.length > 0) qs.set('branchIds', branchIds.join(','));
+    if (filter) {
+      for (const [k, v] of Object.entries(filter)) {
+        if (v && v !== 'ALL') qs.set(k, v);
+      }
+    }
+    return request<ProvincialSpecStatsResult>(`/api/provincial/spec-stats?${qs.toString()}`);
+  },
+  downloadProvincialSpecReport: (
+    scope: 'ALL' | 'SUBORDINATE' = 'ALL',
+    branchIds?: number[],
+    filter?: ProvincialSpecFilter
+  ) => {
+    const qs = new URLSearchParams({ scope });
+    if (branchIds && branchIds.length > 0) qs.set('branchIds', branchIds.join(','));
+    if (filter) {
+      for (const [k, v] of Object.entries(filter)) {
+        if (v && v !== 'ALL') qs.set(k, v);
+      }
+    }
+    const suffix = branchIds && branchIds.length > 0 ? `SELECTED_${branchIds.length}` : scope;
+    return downloadFile(
+      `/api/reports/provincial-spec-excel?${qs.toString()}`,
+      `TaminNet_Provincial_TechStats_${suffix}.xlsx`
+    );
   },
   downloadProvincialReport: (scope: 'ALL' | 'SUBORDINATE' = 'ALL', branchIds?: number[]) => {
     const qs = new URLSearchParams({ scope });

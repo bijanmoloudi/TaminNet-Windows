@@ -462,12 +462,85 @@ export interface ProvincialGlobalAssetHit {
   computerType: string;
   brand: string;
   model: string;
+  cpuType?: string;
+  ramSize?: string;
+  storageDetails?: string;
+  screenSize?: string;
+  powerRating?: string;
   serialNumber: string;
   ipAddress: string;
   hostName: string;
   status: string;
   currentEmployeeName: string;
   currentLocationName: string;
+}
+
+export interface ProvincialSpecFilter {
+  category?: string;
+  computerType?: string;
+  brand?: string;
+  cpuType?: string;
+  ramSize?: string;
+  storageDetails?: string;
+  screenSize?: string;
+  powerRating?: string;
+  status?: string;
+}
+
+export interface ProvincialSpecOptions {
+  categories: string[];
+  computerTypes: string[];
+  brands: string[];
+  cpuTypes: string[];
+  ramSizes: string[];
+  storageDetails: string[];
+  screenSizes: string[];
+  powerRatings: string[];
+  statuses: string[];
+}
+
+export interface ProvincialSpecBranchRow {
+  branchId: number;
+  branchCode: string;
+  branchName: string;
+  isNativeHq: boolean;
+  count: number;
+  activeCount: number;
+  storageCount: number;
+  repairCount: number;
+}
+
+export interface ProvincialSpecAssetRow {
+  branchId: number;
+  branchCode: string;
+  branchName: string;
+  assetId: number;
+  assetCode: string;
+  category: string;
+  computerType: string;
+  brand: string;
+  model: string;
+  cpuType: string;
+  ramSize: string;
+  storageDetails: string;
+  screenSize: string;
+  powerRating: string;
+  serialNumber: string;
+  ipAddress: string;
+  status: string;
+  currentEmployeeName: string;
+  currentLocationName: string;
+}
+
+export interface ProvincialSpecStatsResult {
+  totalMatched: number;
+  activeMatched: number;
+  storageMatched: number;
+  repairMatched: number;
+  matchedBranchCount: number;
+  byBranch: ProvincialSpecBranchRow[];
+  items: ProvincialSpecAssetRow[];
+  itemsTruncated: boolean;
 }
 
 export interface ProvincialOverviewData {

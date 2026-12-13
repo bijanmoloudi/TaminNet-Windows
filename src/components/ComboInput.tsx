@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Plus, X } from 'lucide-react';
+import { isLtrText } from '../utils/format';
 
 interface ComboInputProps {
   value: string;
@@ -200,9 +201,8 @@ export function ComboInput({
   };
 
   const hasValue = value.trim().length > 0;
-  const valueIsPersian = hasValue && HAS_PERSIAN_RE.test(value);
   const placeholderIsPersian = !hasValue && HAS_PERSIAN_RE.test(placeholder);
-  const useLtrInput = ltr && !valueIsPersian && !placeholderIsPersian;
+  const useLtrInput = hasValue ? isLtrText(value) : ltr && !placeholderIsPersian;
 
   const portalMenu =
     open && menuPos && typeof document !== 'undefined'
@@ -223,25 +223,30 @@ export function ComboInput({
               filtered.map((opt, idx) => {
                 const selected = opt.toLowerCase() === value.trim().toLowerCase();
                 const highlighted = idx === highlightIndex;
-                const optIsLtr = ltr && !HAS_PERSIAN_RE.test(opt);
+                const optIsLtr = isLtrText(opt);
                 return (
                   <button
                     key={opt}
                     type="button"
+                    dir="rtl"
                     onMouseDown={(e) => {
                       e.preventDefault();
                       selectValue(opt);
                     }}
                     onMouseEnter={() => setHighlightIndex(idx)}
-                    className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-xs transition-colors ${
-                      optIsLtr ? 'font-code text-left' : 'font-persian text-right'
-                    } ${
+                    className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-right text-xs transition-colors ${
                       highlighted
                         ? 'bg-[var(--tamin-primary-soft)] font-semibold text-[var(--tamin-primary)]'
                         : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800/70'
                     }`}
                   >
-                    <span className="truncate">{opt}</span>
+                    <span
+                      dir={optIsLtr ? 'ltr' : 'rtl'}
+                      className={`truncate ${optIsLtr ? 'font-code' : 'font-persian'}`}
+                      style={{ unicodeBidi: 'isolate' }}
+                    >
+                      {opt}
+                    </span>
                     {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[var(--tamin-primary)]" />}
                   </button>
                 );
