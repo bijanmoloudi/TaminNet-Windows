@@ -15,15 +15,16 @@ if %errorlevel% neq 0 (
 )
 
 node -e "const fs=require('fs'),p=require('./package.json');const deps=Object.keys({...p.dependencies,...p.devDependencies});process.exit(deps.every(d=>fs.existsSync('node_modules/'+d))?0:1)"
+if %errorlevel% equ 0 goto :start_app
+echo Installing missing or updated packages...
+call npm install --prefer-offline --legacy-peer-deps
 if %errorlevel% neq 0 (
-    echo Installing missing or updated packages...
-    call npm install --prefer-offline --legacy-peer-deps
-    if %errorlevel% neq 0 (
-        echo [ERROR] npm install failed.
-        pause
-        exit /b 1
-    )
+    echo [ERROR] npm install failed.
+    pause
+    exit /b 1
 )
+
+:start_app
 
 echo Starting TaminNet Desktop on http://127.0.0.1:3000 ...
 start "" http://127.0.0.1:3000
