@@ -163,9 +163,7 @@ namespace TaminNetSyncAgent
             }
 
             string[] files = Directory.GetFiles(outboxDir, "Branch-*.json");
-            Dictionary<string, string> state = ReadStateMap(Path.Combine(dataDir, "sync-agent-state.json"));
             int uploaded = 0;
-            int unchanged = 0;
 
             string remoteDir = NormalizeRemoteDir(cfg.remoteDir);
 
@@ -175,31 +173,20 @@ namespace TaminNetSyncAgent
                 if (!BranchFileRegex.IsMatch(fileName)) continue;
 
                 byte[] payload = File.ReadAllBytes(fullPath);
-                string hash = ComputeSha256Hex(payload);
-                string prevHash;
-                if (state.TryGetValue(fileName, out prevHash) && string.Equals(prevHash, hash, StringComparison.OrdinalIgnoreCase))
-                {
-                    unchanged++;
-                    continue;
-                }
-
+                // Always upload nightly so HQ immediately sees daily liveness for all branches
                 UploadFileFtp(cfg, password, remoteDir, fileName, payload);
-                state[fileName] = hash;
                 uploaded++;
-                Log("INFO", string.Format("Uploaded {0} ({1} bytes)", fileName, payload.Length));
+                Log("INFO", string.Format("Uploaded {0} ({1} bytes) [nightly guaranteed sync]", fileName, payload.Length));
             }
 
             if (uploaded > 0)
             {
-                WriteStateMap(Path.Combine(dataDir, "sync-agent-state.json"), state);
-                string msg = string.Format("{0} فایل شعبه با موفقیت به FTP استان ارسال شد.", uploaded);
+                string msg = string.Format("{0} فایل شعبه با موفقیت به FTP استان ارسال شد (ارسال قطعی شبانه).", uploaded);
                 WriteStatus(dataDir, "branch", "success", msg, uploaded);
             }
             else
             {
-                string msg = unchanged > 0
-                    ? "تغییر جدیدی نسبت به آخرین ارسال ثبت نشده بود (ارسال تکراری انجام نشد)."
-                    : "هیچ فایل شعبه‌ای برای ارسال یافت نشد.";
+                string msg = "هیچ فایل شعبه‌ای برای ارسال یافت نشد.";
                 Log("INFO", msg);
                 WriteStatus(dataDir, "branch", "skipped", msg, 0);
             }
@@ -216,8 +203,11 @@ namespace TaminNetSyncAgent
             string nativeCode = (cfg.hqNativeBranchCode ?? "").Trim();
             List<string> remoteNames = ListRemoteFilesFtp(cfg, password, remoteDir);
 
+            string remoteTimesPath = Path.Combine(inboxDir, ".remote-times.json");
+            Dictionary<string, long> remoteTimes = ReadLongMap(remoteTimesPath);
+
             int downloaded = 0;
-            int unchanged = 0;
+            int refreshedTimestamps = 0;
 
             foreach (string fileName in remoteNames)
             {
@@ -227,6 +217,17 @@ namespace TaminNetSyncAgent
                 if (!string.IsNullOrEmpty(nativeCode) && code == nativeCode)
                 {
                     continue; // Protect HQ's own native record
+                }
+
+                long remoteTs = GetRemoteTimestampMs(cfg, password, remoteDir, fileName);
+                if (remoteTs > 0)
+                {
+                    long prevTs;
+                    if (!remoteTimes.TryGetValue(fileName, out prevTs) || remoteTs > prevTs)
+                    {
+                        remoteTimes[fileName] = remoteTs;
+                        refreshedTimestamps++;
+                    }
                 }
 
                 byte[] bytes = DownloadFileFtp(cfg, password, remoteDir, fileName);
@@ -239,7 +240,6 @@ namespace TaminNetSyncAgent
                     string existingHash = ComputeSha256Hex(File.ReadAllBytes(destPath));
                     if (string.Equals(existingHash, newHash, StringComparison.OrdinalIgnoreCase))
                     {
-                        unchanged++;
                         continue;
                     }
                 }
@@ -249,21 +249,77 @@ namespace TaminNetSyncAgent
                 Log("INFO", string.Format("Downloaded {0} ({1} bytes) into sync-inbox", fileName, bytes.Length));
             }
 
+            if (remoteTimes.Count > 0)
+            {
+                WriteBytesAtomic(remoteTimesPath, Encoding.UTF8.GetBytes(Json.Serialize(remoteTimes)));
+            }
+
             if (downloaded > 0)
             {
-                string msg = string.Format("{0} فایل جدید از شعب دریافت شد و آماده ادغام خودکار در اداره کل است.", downloaded);
+                string msg = string.Format("{0} فایل به‌روزشده از شعب دریافت شد و آماده ادغام خودکار در اداره کل است.", downloaded);
                 WriteStatus(dataDir, "hq", "success", msg, downloaded);
+            }
+            else if (refreshedTimestamps > 0)
+            {
+                string msg = string.Format("اتصال شبانه {0} شعبه تأیید شد (بدون تغییر جدید در رکوردها).", refreshedTimestamps);
+                Log("INFO", msg);
+                WriteStatus(dataDir, "hq", "success", msg, refreshedTimestamps);
             }
             else
             {
-                string msg = unchanged > 0
-                    ? "فایل‌های شعب روی FTP بدون تغییر جدید بودند."
-                    : "هیچ فایل شعبه‌ای در پوشه FTP یافت نشد.";
+                string msg = "فایل‌های شعب روی FTP بررسی شدند (ارسال جدیدی ثبت نشده بود).";
                 Log("INFO", msg);
                 WriteStatus(dataDir, "hq", "skipped", msg, 0);
             }
 
             return 0;
+        }
+
+        private static long GetRemoteTimestampMs(AgentConfig cfg, string password, string remoteDir, string fileName)
+        {
+            try
+            {
+                string uri = BuildFtpUri(cfg, remoteDir, fileName);
+                FtpWebRequest req = CreateFtpRequest(cfg, password, uri, WebRequestMethods.Ftp.GetDateTimestamp);
+                using (FtpWebResponse resp = (FtpWebResponse)req.GetResponse())
+                {
+                    DateTime utc = resp.LastModified.Kind == DateTimeKind.Utc
+                        ? resp.LastModified
+                        : resp.LastModified.ToUniversalTime();
+                    long ms = (long)(utc - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
+                    if (ms > 1577836800000L) return ms; // sanity check (> 2020-01-01)
+                }
+            }
+            catch
+            {
+                // Some FTP servers disable MDTM; ignore cleanly
+            }
+            return 0;
+        }
+
+        private static Dictionary<string, long> ReadLongMap(string mapPath)
+        {
+            var result = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                if (File.Exists(mapPath))
+                {
+                    var raw = Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(mapPath, Encoding.UTF8));
+                    if (raw != null)
+                    {
+                        foreach (var kv in raw)
+                        {
+                            long val;
+                            if (kv.Value != null && long.TryParse(kv.Value.ToString(), out val))
+                            {
+                                result[kv.Key] = val;
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+            return result;
         }
 
         private static string BuildFtpUri(AgentConfig cfg, string remoteDir, string fileName)

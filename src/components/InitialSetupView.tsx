@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, CheckCircle2, FolderOpen, HardDrive, Network, Shield, Upload } from 'lucide-react';
+import { ArrowRight, CheckCircle2, FolderOpen, HardDrive, KeyRound, Network, Shield, Upload } from 'lucide-react';
 import { api } from '../api/client';
 import { ComboInput } from './ComboInput';
+import { SmbAuthInlineForm } from './SmbAuthInlineForm';
 import { IP_PREFIX_PRESETS } from '../constants/branchPresets';
 import type { Branch, StorageConfigInfo } from '../types/taminnet';
 import { normalizeBranchCode, normalizeSubnetPrefix } from '../utils/format';
@@ -31,8 +32,11 @@ export function InitialSetupView({
     valid: boolean;
     writable: boolean;
     hasExistingDb: boolean;
+    needsAuth?: boolean;
+    serverHost?: string;
     error?: string;
   } | null>(null);
+  const [showSmbAuth, setShowSmbAuth] = useState(false);
 
   const [branchCode, setBranchCode] = useState('');
   const [branchName, setBranchName] = useState('');
@@ -75,9 +79,17 @@ export function InitialSetupView({
       setProbeResult(res);
       if (!res.valid || !res.writable) {
         setError(res.error || 'دسترسی خواندن و نوشتن به پوشه انتخاب‌شده برقرار نشد.');
+        if (res.needsAuth || res.isShared) {
+          setShowSmbAuth(true);
+        }
+      } else {
+        setShowSmbAuth(false);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'خطا در بررسی پوشه شبکه');
+      if (sharedPath.trim().startsWith('\\\\') || sharedPath.trim().startsWith('//')) {
+        setShowSmbAuth(true);
+      }
     } finally {
       setTestingPath(false);
     }
@@ -121,6 +133,9 @@ export function InitialSetupView({
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'خطا در اتصال به پوشه اشتراکی');
+      if (sharedPath.trim().startsWith('\\\\') || sharedPath.trim().startsWith('//')) {
+        setShowSmbAuth(true);
+      }
     } finally {
       setSwitchingPath(false);
     }
@@ -377,7 +392,33 @@ export function InitialSetupView({
                   </div>
                 )}
 
-                <div className="flex items-center justify-end border-t border-slate-200/80 pt-3 dark:border-slate-800">
+                {showSmbAuth && (sharedPath.trim().startsWith('\\\\') || sharedPath.trim().startsWith('//')) && (
+                  <SmbAuthInlineForm
+                    targetPath={sharedPath.trim()}
+                    serverHost={probeResult?.serverHost}
+                    compact
+                    submitLabel="احراز هویت و بررسی مجدد پوشه"
+                    onAuthenticated={async (res) => {
+                      setError('');
+                      setShowSmbAuth(false);
+                      setProbeResult({
+                        valid: true,
+                        writable: true,
+                        hasExistingDb: res.hasExistingDb,
+                      });
+                    }}
+                  />
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-3 dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setShowSmbAuth((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--tamin-primary)] hover:underline"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                    {showSmbAuth ? 'بستن فرم احراز هویت شبکه' : 'ورود با کاربری Active Directory (در صورت اتصال VPN)'}
+                  </button>
                   <button
                     type="button"
                     disabled={switchingPath || saving}

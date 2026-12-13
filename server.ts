@@ -5,6 +5,8 @@ import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import {
+  authenticateSmbShare,
+  checkActiveSharedStorageHealth,
   createPatchPanelPorts,
   db,
   ensureConfigOption,
@@ -12,7 +14,9 @@ import {
   getAppEdition,
   getStorageConfigInfo,
   initDatabase,
+  isSharedStorageBlocked,
   probeStorageDirectory,
+  reconnectConfiguredStorage,
   resetConfigOptionsToDefaults,
   seedBranchDefaults,
   seedStandardLocationsForBranch,
@@ -104,6 +108,31 @@ const CURRENT_DIR =
 const app = express();
 app.use(express.json({ limit: '25mb' }));
 app.use(express.raw({ type: 'application/octet-stream', limit: '15mb' }));
+
+let runtimeServicesStarted = false;
+function ensureRuntimeServicesStarted(): void {
+  if (isSharedStorageBlocked()) return;
+  initSyncAgentBridge();
+  if (!runtimeServicesStarted) {
+    startFtpAutoSyncScheduler();
+    runtimeServicesStarted = true;
+  }
+}
+
+// Guard: never serve or mutate data against a silent local fallback when Server 16 SMB share is offline
+app.use('/api', (req, res, next) => {
+  if (req.path.startsWith('/storage/')) {
+    return next();
+  }
+  if (isSharedStorageBlocked()) {
+    return res.status(503).json({
+      code: 'SHARED_STORAGE_OFFLINE',
+      error: 'اتصال به پوشه اشتراکی سرور ۱۶ برقرار نیست. لطفاً ابتدا احراز هویت شبکه یا اتصال سرور را برقرار کنید.',
+      storage: getStorageConfigInfo(),
+    });
+  }
+  return next();
+});
 
 // Strict allowlisted loopback ports for Android ADB Bridge (v1.1-v1.4: 18475, legacy/v1.0: 8765)
 const ADB_BRIDGE_PORT = 18475;
@@ -3531,7 +3560,7 @@ app.post('/api/storage/switch', async (req, res) => {
       : undefined;
     const copyCurrentIfMissing = req.body?.copyCurrentIfMissing !== false;
     const info = await switchStorageDirectory(dataDir, { mode, copyCurrentIfMissing });
-    initSyncAgentBridge();
+    ensureRuntimeServicesStarted();
     return res.json(info);
   } catch (err) {
     return res.status(400).json({
@@ -3540,7 +3569,56 @@ app.post('/api/storage/switch', async (req, res) => {
   }
 });
 
+app.post('/api/storage/reconnect', async (_req, res) => {
+  try {
+    const info = await reconnectConfiguredStorage();
+    ensureRuntimeServicesStarted();
+    return res.json(info);
+  } catch (err) {
+    return res.status(400).json({
+      error: err instanceof Error ? err.message : 'اتصال مجدد به پوشه اشتراکی سرور ۱۶ برقرار نشد.',
+      storage: getStorageConfigInfo(),
+    });
+  }
+});
+
+app.post('/api/storage/smb-connect', async (req, res) => {
+  try {
+    const targetPath = typeof req.body?.targetPath === 'string' ? req.body.targetPath.trim() : undefined;
+    const username = String(req.body?.username ?? '').trim();
+    const password = String(req.body?.password ?? '');
+    const rememberInWindows = Boolean(req.body?.rememberInWindows);
+    const result = await authenticateSmbShare({
+      targetPath,
+      username,
+      password,
+      rememberInWindows,
+    });
+    if (result.reconnected) {
+      ensureRuntimeServicesStarted();
+    }
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      error: err instanceof Error ? err.message : 'احراز هویت شبکه به سرور ۱۶ ناموفق بود.',
+      storage: getStorageConfigInfo(),
+    });
+  }
+});
+
 app.get('/api/storage/heartbeat', (_req, res) => {
+  const health = checkActiveSharedStorageHealth();
+  if (health.offline) {
+    const info = getStorageConfigInfo();
+    return res.json({
+      changed: false,
+      lastDbMtime: info.lastDbMtime,
+      isShared: info.isShared,
+      branchCount: info.branchCount,
+      sharedOffline: true,
+      sharedError: health.error || info.sharedError,
+    });
+  }
   const changed = db.syncFromDiskIfChanged(true);
   const info = getStorageConfigInfo();
   res.json({
@@ -3548,6 +3626,7 @@ app.get('/api/storage/heartbeat', (_req, res) => {
     lastDbMtime: info.lastDbMtime,
     isShared: info.isShared,
     branchCount: info.branchCount,
+    sharedOffline: false,
   });
 });
 
@@ -3870,9 +3949,10 @@ app.use((err: unknown, req: express.Request, res: express.Response, next: expres
 // Vite Dev Middleware / Production Static Serving / Headless .16 Sync Worker
 // ---------------------------------------------------------------------------
 export async function startServer(requestedPort?: number): Promise<{ port: number }> {
-  await initDatabase();
-  initSyncAgentBridge();
-  startFtpAutoSyncScheduler();
+  if (!isSharedStorageBlocked()) {
+    await initDatabase();
+    ensureRuntimeServicesStarted();
+  }
   const port = requestedPort ?? (Number(process.env.PORT) || 3000);
 
   if (process.env.NODE_ENV !== 'production' && process.env.TAMINNET_EMBEDDED !== '1') {

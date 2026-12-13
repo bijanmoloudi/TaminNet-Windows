@@ -24,9 +24,11 @@ import { api } from './api/client';
 import { DesktopModal } from './components/DesktopModal';
 import { DesktopTour } from './components/DesktopTour';
 import { InitialSetupView } from './components/InitialSetupView';
+import { SharedStorageGuard } from './components/SharedStorageGuard';
 import { TruncatedTooltipLayer } from './components/TruncatedTooltipLayer';
 import { ThemeProvider } from './context/ThemeContext';
 import type {
+  AppUpdateCheckResult,
   Asset,
   Branch,
   ConfigOption,
@@ -124,6 +126,9 @@ function TaminNetShell() {
   const [consumableIssues, setConsumableIssues] = useState<ConsumableIssue[]>([]);
   const [configOptions, setConfigOptions] = useState<ConfigOption[]>([]);
   const [storageConfig, setStorageConfig] = useState<StorageConfigInfo | null>(null);
+  const [branchSyncReminder, setBranchSyncReminder] = useState<string | null>(null);
+  const [reminderDismissed, setReminderDismissed] = useState(false);
+  const [mandatoryUpdateInfo, setMandatoryUpdateInfo] = useState<AppUpdateCheckResult | null>(null);
   const [loadingBranchData, setLoadingBranchData] = useState(false);
 
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
@@ -167,15 +172,18 @@ function TaminNetShell() {
   }, [toast]);
 
   const loadBranchesAndOptions = useCallback(async () => {
-    const [bList, opts, uiSettings, storageCfg] = await Promise.all([
+    const storageCfg = await api.getStorageConfig().catch(() => null);
+    if (storageCfg) setStorageConfig(storageCfg);
+    if (storageCfg?.sharedOffline) {
+      return [];
+    }
+    const [bList, opts, uiSettings] = await Promise.all([
       api.getBranches(),
       api.getConfigOptions(),
       api.getUiSettings().catch(() => null),
-      api.getStorageConfig().catch(() => null),
     ]);
     setBranches(bList);
     setConfigOptions(opts);
-    if (storageCfg) setStorageConfig(storageCfg);
     if (uiSettings && typeof uiSettings.sidebarCollapsed === 'boolean') {
       setSidebarCollapsed(uiSettings.sidebarCollapsed);
       localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE, uiSettings.sidebarCollapsed ? '1' : '0');
@@ -251,14 +259,21 @@ function TaminNetShell() {
     }
   }, [activeBranchId, loadBranchesAndOptions, loadBranchData]);
 
-  // Multi-user SMB (.16) live auto-refresh heartbeat when colleagues save changes
+  // Multi-user SMB (.16) live auto-refresh heartbeat & mid-session disconnect guard
   useEffect(() => {
-    if (!storageConfig?.isShared || !activeBranchId) return;
+    if (!storageConfig?.isShared || storageConfig.sharedOffline || !activeBranchId) return;
     let cancelled = false;
     const timer = setInterval(async () => {
       try {
         const hb = await api.getStorageHeartbeat();
-        if (!cancelled && hb.changed) {
+        if (cancelled) return;
+        if (hb.sharedOffline) {
+          setStorageConfig((prev) =>
+            prev ? { ...prev, sharedOffline: true, sharedError: hb.sharedError } : prev
+          );
+          return;
+        }
+        if (hb.changed) {
           await refreshActiveBranch();
         }
       } catch {
@@ -269,11 +284,63 @@ function TaminNetShell() {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [storageConfig?.isShared, activeBranchId, refreshActiveBranch]);
+  }, [storageConfig?.isShared, storageConfig?.sharedOffline, activeBranchId, refreshActiveBranch]);
 
   const isHqEdition = storageConfig?.edition === 'HQ';
   const isHqCapable = isHqEdition || storageConfig?.edition === 'DEV';
   const brandSubtitle = isHqEdition ? 'فناوری اطلاعات اداره کل' : 'فناوری اطلاعات شعبه';
+
+  // Soft 7-day FTP sync reminder for Branch edition + silent check for mandatory FTP update
+  useEffect(() => {
+    if (!storageConfig || storageConfig.sharedOffline || !activeBranchId) return;
+    let cancelled = false;
+    api
+      .getFtpSettings()
+      .then((res) => {
+        if (cancelled) return;
+        const ftp = res.settings;
+        const agent = res.agentStatus;
+        if (storageConfig.edition === 'BRANCH') {
+          if (!ftp.host || !ftp.host.trim()) {
+            setBranchSyncReminder(
+              'اتصال سرور FTP استان هنوز تنظیم نشده است. برای ارسال شبانه آمار شعبه به اداره کل، تنظیمات FTP را تکمیل کنید.'
+            );
+          } else {
+            const lastOkSync = Math.max(
+              ftp.lastSyncStatus === 'success' && ftp.lastSyncAt ? ftp.lastSyncAt : 0,
+              agent && agent.status === 'success' && agent.lastRunAt ? agent.lastRunAt : 0
+            );
+            const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+            if (!lastOkSync || Date.now() - lastOkSync > sevenDaysMs) {
+              setBranchSyncReminder(
+                'بیش از ۷ روز از آخرین ارسال موفق آمار شعبه به سرور FTP استان گذشته است. لطفاً وضعیت ارسال یا تسک سرور ۱۶ را بررسی کنید.'
+              );
+            } else {
+              setBranchSyncReminder(null);
+            }
+          }
+        } else {
+          setBranchSyncReminder(null);
+        }
+
+        if (ftp.host && ftp.host.trim()) {
+          api
+            .checkFtpUpdate()
+            .then((upd) => {
+              if (!cancelled && upd.mandatoryUpdate) {
+                setMandatoryUpdateInfo(upd);
+              }
+            })
+            .catch(() => {
+              // Silent background check; ignore if update manifest is not published yet
+            });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [storageConfig, activeBranchId]);
 
   useEffect(() => {
     document.title = `تأمین نت | ${brandSubtitle}`;
@@ -423,6 +490,35 @@ function TaminNetShell() {
       <div className="flex min-h-screen items-center justify-center text-sm text-slate-500">
         در حال بارگذاری سامانه تأمین نت...
       </div>
+    );
+  }
+
+  // Zero Silent Fallback: Protect against split-brain local edits when Server 16 SMB share requires AD/VPN auth
+  if (storageConfig?.sharedOffline) {
+    return (
+      <>
+        <SharedStorageGuard
+          storageConfig={storageConfig}
+          onRecovered={async (nextCfg, msg) => {
+            setStorageConfig(nextCfg);
+            const bList = await loadBranchesAndOptions();
+            if (bList.length > 0) {
+              const targetId = activeBranchId && bList.some((b) => b.id === activeBranchId) ? activeBranchId : bList[0].id;
+              await loadBranchData(targetId);
+            }
+            if (msg) showToast(msg);
+          }}
+        />
+        {toast && (
+          <div
+            className={`fixed bottom-5 left-5 z-50 rounded-lg px-4 py-3 text-xs font-semibold text-white shadow-lg ${
+              toast.type === 'error' ? 'bg-red-600' : 'bg-emerald-700'
+            }`}
+          >
+            {toast.message}
+          </div>
+        )}
+      </>
     );
   }
 
@@ -694,6 +790,50 @@ function TaminNetShell() {
         </header>
 
         <main className="mx-auto w-full max-w-[1440px] flex-1 p-6">
+          {mandatoryUpdateInfo && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-xs text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
+              <div className="flex items-center gap-2.5">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
+                <span className="font-semibold leading-5">
+                  به‌روزرسانی الزامی به نسخه <span className="font-code font-bold">{mandatoryUpdateInfo.latestVersion}</span> در سرور FTP استان منتشر شده است (حداقل نسخه مجاز:{' '}
+                  <span className="font-code font-bold">{mandatoryUpdateInfo.minRequiredVersion}</span>).
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                className="rounded-lg bg-red-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-red-700 whitespace-nowrap"
+              >
+                دریافت نسخه جدید
+              </button>
+            </div>
+          )}
+
+          {branchSyncReminder && !reminderDismissed && activeTab !== 'sync' && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/35 dark:text-amber-200">
+              <div className="flex items-center gap-2.5">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span className="leading-5">{branchSyncReminder}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('sync')}
+                  className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 whitespace-nowrap"
+                >
+                  بررسی و ارسال به استان
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReminderDismissed(true)}
+                  className="rounded-lg border border-amber-300 px-2.5 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:text-amber-200 dark:hover:bg-amber-900/40"
+                >
+                  فعلاً ببند
+                </button>
+              </div>
+            </div>
+          )}
+
           {activeTab === 'dashboard' && (
             <DashboardView
               branch={activeBranch}

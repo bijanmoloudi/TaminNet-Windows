@@ -1,5 +1,5 @@
 import os from 'os';
-import { APP_VERSION, db, ensureConfigOption, seedBranchDefaults } from './database';
+import { APP_VERSION, db, ensureConfigOption, getStorageConfigInfo, seedBranchDefaults } from './database';
 import type {
   Asset,
   AssetTransfer,
@@ -277,26 +277,57 @@ export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | n
   };
 }
 
+export function computeBranchLastDataChangedAt(branchId: number): number | null {
+  const candidates: number[] = [];
+  const collectMax = (sql: string) => {
+    try {
+      const row = db.prepare(sql).get(branchId) as { ts?: number | null } | undefined;
+      const val = Number(row?.ts ?? 0);
+      if (Number.isFinite(val) && val > 1577836800000) {
+        candidates.push(val);
+      }
+    } catch {
+      // ignore missing column or table
+    }
+  };
+  collectMax('SELECT MAX(updatedAt) as ts FROM assets WHERE branchId = ?');
+  collectMax('SELECT MAX(createdAt) as ts FROM employees WHERE branchId = ?');
+  collectMax('SELECT MAX(transferDate) as ts FROM asset_transfers WHERE branchId = ?');
+  collectMax('SELECT MAX(updatedAt) as ts FROM consumables WHERE branchId = ?');
+  collectMax('SELECT MAX(issuedAt) as ts FROM consumable_issues WHERE branchId = ?');
+  collectMax('SELECT createdAt as ts FROM branches WHERE id = ?');
+  if (candidates.length === 0) return null;
+  return Math.max(...candidates);
+}
+
 export function exportFullSyncPackage(branchId?: number): TaminNetSyncPackage {
   const branchRows = branchId
     ? (db.prepare('SELECT id FROM branches WHERE id = ?').all(branchId) as Array<{ id: number }>)
     : (db.prepare('SELECT id FROM branches ORDER BY id').all() as Array<{ id: number }>);
 
   const branches: BranchBackupSnapshot[] = [];
+  let maxDataChangedAt: number | null = null;
   for (const row of branchRows) {
     const snap = exportBranchSnapshot(row.id);
     if (snap) branches.push(snap);
+    const branchTs = computeBranchLastDataChangedAt(row.id);
+    if (branchTs && (!maxDataChangedAt || branchTs > maxDataChangedAt)) {
+      maxDataChangedAt = branchTs;
+    }
   }
 
   const configOptions = db
     .prepare('SELECT category, itemGroup, optionValue FROM config_options ORDER BY category, itemGroup, optionValue')
     .all() as Array<{ category: string; itemGroup: string; optionValue: string }>;
 
+  const storageInfo = getStorageConfigInfo();
   const deviceName = os.hostname() || 'Windows-PC';
   return {
     packageType: 'TAMIN_NET_USB_SYNC',
     schemaVersion: 9,
     appVersion: APP_VERSION,
+    storageMode: storageInfo.isShared ? 'SHARED_SMB' : storageInfo.mode,
+    lastDataChangedAt: maxDataChangedAt,
     exportedAt: Date.now(),
     sourcePlatform: 'WINDOWS',
     sourceDevice: deviceName,

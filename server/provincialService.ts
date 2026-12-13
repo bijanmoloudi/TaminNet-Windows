@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
-import { APP_VERSION, db } from './database';
+import { APP_VERSION, db, getStorageConfigInfo } from './database';
 import { readStoredFtpConfig } from './ftpSyncService';
+import { computeBranchLastDataChangedAt } from './syncEngine';
 import type {
   Branch,
   ProvincialBranchStat,
@@ -96,6 +97,8 @@ export function buildProvincialOverview(
     );
 
     const syncInfo = ftpCfg.lastSyncByBranch[cleanCode];
+    const hqStorageInfo = isNativeHq ? getStorageConfigInfo() : null;
+    const computedLastChanged = computeBranchLastDataChangedAt(br.id);
 
     branchStats.push({
       branchId: br.id,
@@ -116,6 +119,10 @@ export function buildProvincialOverview(
       openTickets,
       lowStockConsumables,
       lastFtpSyncAt: syncInfo?.syncedAt ?? null,
+      lastDataChangedAt: syncInfo?.lastDataChangedAt ?? computedLastChanged,
+      storageMode:
+        syncInfo?.storageMode ||
+        (isNativeHq && hqStorageInfo ? (hqStorageInfo.isShared ? 'SHARED_SMB' : hqStorageInfo.mode) : undefined),
       appVersion: syncInfo?.appVersion || (isNativeHq ? APP_VERSION : undefined),
     });
   }
@@ -173,6 +180,7 @@ export function buildProvincialOverview(
 
   return {
     hqNativeBranchCode,
+    hqAppVersion: APP_VERSION,
     totals,
     categoryTotals,
     branches: scopedBranches,
@@ -502,18 +510,20 @@ export async function generateProvincialSummaryExcel(
     { key: 'employees', width: 11 },
     { key: 'activeNodes', width: 13 },
     { key: 'openTickets', width: 11 },
+    { key: 'storageMode', width: 13 },
     { key: 'appVersion', width: 11 },
+    { key: 'lastDataChanged', width: 16 },
     { key: 'lastSync', width: 16 },
   ];
 
-  ws.mergeCells('A1:N1');
+  ws.mergeCells('A1:P1');
   const titleCell = ws.getCell('A1');
   titleCell.value = `سازمان تأمین اجتماعی — ${scopeTitle}`;
   titleCell.font = { name: 'B Titr', size: 14, bold: true, color: { argb: 'FF003B73' } };
   titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getRow(1).height = 28;
 
-  ws.mergeCells('A2:N2');
+  ws.mergeCells('A2:P2');
   const metaCell = ws.getCell('A2');
   metaCell.value = `تاریخ تهیه گزارش: ${formatJalali(Date.now(), true)} | تعداد واحدها: ${toPersianDigits(overview.totals.branchCount)} | کل تجهیزات: ${toPersianDigits(overview.totals.totalAssets)} | کل پرسنل: ${toPersianDigits(overview.totals.totalEmployees)}`;
   metaCell.font = { name: 'B Nazanin', size: 11, bold: true, color: { argb: 'FF334155' } };
@@ -535,8 +545,10 @@ export async function generateProvincialSummaryExcel(
     'پرسنل',
     'پورت فعال',
     'تیکت باز',
+    'حالت استقرار',
     'نسخه برنامه',
-    'آخرین دریافت FTP',
+    'آخرین تغییر داده',
+    'آخرین ارسال FTP',
   ]);
   headerRow.height = 26;
   headerRow.eachCell((cell) => {
@@ -552,6 +564,12 @@ export async function generateProvincialSummaryExcel(
   });
 
   rowsToExport.forEach((b, idx) => {
+    const storageLabel =
+      b.storageMode === 'SHARED_SMB'
+        ? 'سرور ۱۶'
+        : b.storageMode === 'PORTABLE' || b.storageMode === 'APPDATA'
+        ? 'محلی'
+        : '—';
     const r = ws.addRow({
       row: toPersianDigits(idx + 1),
       code: b.branchCode,
@@ -565,12 +583,14 @@ export async function generateProvincialSummaryExcel(
       employees: b.totalEmployees,
       activeNodes: `${b.activeNodes} / ${b.totalNodes}`,
       openTickets: b.openTickets,
+      storageMode: storageLabel,
       appVersion: b.appVersion ? `v${b.appVersion}` : '—',
-      lastSync: b.lastFtpSyncAt ? formatJalali(b.lastFtpSyncAt, true) : b.isNativeHq ? 'محلی' : '—',
+      lastDataChanged: b.lastDataChangedAt ? formatJalali(b.lastDataChangedAt, true) : '—',
+      lastSync: b.lastFtpSyncAt ? formatJalali(b.lastFtpSyncAt, true) : b.isNativeHq ? 'بومی' : '—',
     });
     r.height = 22;
     r.eachCell((cell, colNumber) => {
-      const isLatin = colNumber === 2 || colNumber === 5 || colNumber === 11 || colNumber === 13;
+      const isLatin = colNumber === 2 || colNumber === 5 || colNumber === 11 || colNumber === 14;
       cell.font = { name: isLatin ? 'Calibri' : 'B Nazanin', size: isLatin ? 10 : 11 };
       cell.alignment = { horizontal: colNumber === 3 ? 'right' : 'center', vertical: 'middle' };
       if (idx % 2 === 1) {
@@ -599,7 +619,9 @@ export async function generateProvincialSummaryExcel(
     employees: overview.totals.totalEmployees,
     activeNodes: `${overview.totals.activeNodes} / ${overview.totals.totalNodes}`,
     openTickets: overview.totals.openTickets,
+    storageMode: '',
     appVersion: '',
+    lastDataChanged: '',
     lastSync: '',
   });
   sumRow.height = 25;

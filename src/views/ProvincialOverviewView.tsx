@@ -856,14 +856,37 @@ export function ProvincialOverviewView({
                     <th className="px-2.5 py-3 text-center whitespace-nowrap">پرسنل</th>
                     <th className="px-2.5 py-3 text-center whitespace-nowrap">پورت فعال</th>
                     <th className="px-2.5 py-3 text-center whitespace-nowrap">تیکت باز</th>
+                    <th className="px-2.5 py-3 text-center whitespace-nowrap">استقرار</th>
                     <th className="px-2.5 py-3 text-center whitespace-nowrap">نسخه</th>
-                    <th className="px-2.5 py-3 whitespace-nowrap">آخرین همگام‌سازی</th>
+                    <th className="px-2.5 py-3 whitespace-nowrap">آخرین تغییر داده</th>
+                    <th className="px-2.5 py-3 whitespace-nowrap">آخرین ارسال شبانه</th>
                     <th className="px-3 py-3 text-left whitespace-nowrap">عملیات</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                   {data.branches.map((b) => {
                     const isChecked = selectedSet.has(b.branchId);
+                    const nowMs = Date.now();
+                    const syncAgeHours = b.lastFtpSyncAt ? (nowMs - b.lastFtpSyncAt) / 3600_000 : null;
+                    const syncHealth: 'native' | 'fresh' | 'warn' | 'stale' = b.isNativeHq
+                      ? 'native'
+                      : syncAgeHours === null
+                        ? 'stale'
+                        : syncAgeHours <= 36
+                          ? 'fresh'
+                          : syncAgeHours <= 24 * 7
+                            ? 'warn'
+                            : 'stale';
+                    const isOutdatedVersion = (() => {
+                      if (!b.appVersion || !data.hqAppVersion) return false;
+                      const pa = b.appVersion.split('.').map((n) => parseInt(n, 10) || 0);
+                      const pb = data.hqAppVersion.split('.').map((n) => parseInt(n, 10) || 0);
+                      for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+                        if ((pa[i] || 0) < (pb[i] || 0)) return true;
+                        if ((pa[i] || 0) > (pb[i] || 0)) return false;
+                      }
+                      return false;
+                    })();
                     return (
                       <tr
                         key={b.branchId}
@@ -921,11 +944,75 @@ export function ProvincialOverviewView({
                             {toPersianDigits(b.openTickets)}
                           </span>
                         </td>
-                        <td className="font-code px-2.5 py-3 text-center text-[11px] text-slate-500 whitespace-nowrap">
-                          {b.appVersion ? `v${b.appVersion}` : '—'}
+                        <td className="px-2.5 py-3 text-center whitespace-nowrap">
+                          {b.storageMode === 'SHARED_SMB' ? (
+                            <span className="inline-flex rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300">
+                              سرور ۱۶
+                            </span>
+                          ) : b.storageMode === 'PORTABLE' || b.storageMode === 'APPDATA' ? (
+                            <span className="inline-flex rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
+                              محلی
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="font-code px-2.5 py-3 text-center text-[11px] whitespace-nowrap">
+                          {b.appVersion ? (
+                            <span
+                              title={isOutdatedVersion ? `نسخه قدیمی‌تر از نسخه فعلی اداره کل (v${data.hqAppVersion})` : 'هم‌نسخه و به‌روز'}
+                              className={
+                                isOutdatedVersion
+                                  ? 'inline-flex rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 font-bold text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300'
+                                  : 'text-slate-600 dark:text-slate-300'
+                              }
+                            >
+                              v{b.appVersion}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
                         </td>
                         <td className="px-2.5 py-3 text-[11px] text-slate-500 tabular-nums whitespace-nowrap">
-                          {b.lastFtpSyncAt ? formatJalaliDateTime(b.lastFtpSyncAt) : 'داده محلی'}
+                          {b.lastDataChangedAt ? formatJalaliDateTime(b.lastDataChangedAt) : '—'}
+                        </td>
+                        <td className="px-2.5 py-3 text-[11px] tabular-nums whitespace-nowrap">
+                          {syncHealth === 'native' ? (
+                            <span className="text-slate-500">بومی اداره کل</span>
+                          ) : b.lastFtpSyncAt ? (
+                            <span
+                              title={
+                                syncHealth === 'fresh'
+                                  ? 'ارسال شبانه منظم (کمتر از ۳۶ ساعت پیش)'
+                                  : syncHealth === 'warn'
+                                    ? 'تأخیر در ارسال شبانه (بین ۲ تا ۷ روز)'
+                                    : 'بیش از ۷ روز بدون ارسال شبانه — نیاز به بررسی سرور ۱۶ شعبه'
+                              }
+                              className={`inline-flex items-center gap-1.5 font-medium ${
+                                syncHealth === 'fresh'
+                                  ? 'text-emerald-700 dark:text-emerald-400'
+                                  : syncHealth === 'warn'
+                                    ? 'text-amber-700 dark:text-amber-400'
+                                    : 'font-bold text-red-600 dark:text-red-400'
+                              }`}
+                            >
+                              <span
+                                className={`h-2 w-2 rounded-full ${
+                                  syncHealth === 'fresh'
+                                    ? 'bg-emerald-500'
+                                    : syncHealth === 'warn'
+                                      ? 'bg-amber-500'
+                                      : 'bg-red-500'
+                                }`}
+                              />
+                              {formatJalaliDateTime(b.lastFtpSyncAt)}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-red-600 dark:text-red-400">
+                              <span className="h-2 w-2 rounded-full bg-red-500" />
+                              ارسال نشده
+                            </span>
+                          )}
                         </td>
                         <td className="px-3 py-3 text-left">
                           <button

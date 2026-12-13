@@ -258,6 +258,8 @@ export interface TaminNetSyncPackage {
   packageType: 'TAMIN_NET_USB_SYNC' | 'taminnet_sync';
   schemaVersion: 9 | 8 | 7;
   appVersion?: string;
+  storageMode?: StorageMode;
+  lastDataChangedAt?: number | null;
   exportedAt: number;
   sourcePlatform: 'WINDOWS' | 'ANDROID';
   sourceDevice: string;
@@ -385,6 +387,11 @@ export interface StorageConfigInfo {
   edition: AppEdition;
   editionLocked: boolean;
   portableDefaultDir: string;
+  configuredDataDir: string;
+  sharedOffline: boolean;
+  sharedError?: string;
+  sharedServerHost?: string;
+  platform: string;
 }
 
 export interface FtpSyncSettings {
@@ -403,7 +410,14 @@ export interface FtpSyncSettings {
   lastSyncMessage: string;
   lastSyncByBranch: Record<
     string,
-    { syncedAt: number; fileName: string; status: 'success' | 'error'; appVersion?: string }
+    {
+      syncedAt: number;
+      fileName: string;
+      status: 'success' | 'error';
+      appVersion?: string;
+      storageMode?: StorageMode;
+      lastDataChangedAt?: number | null;
+    }
   >;
 }
 
@@ -411,6 +425,8 @@ export interface AppUpdateCheckResult {
   currentVersion: string;
   edition: AppEdition;
   updateAvailable: boolean;
+  mandatoryUpdate: boolean;
+  minRequiredVersion?: string;
   latestVersion: string;
   fileName: string;
   releaseDate?: string;
@@ -455,6 +471,8 @@ export interface ProvincialBranchStat {
   openTickets: number;
   lowStockConsumables: number;
   lastFtpSyncAt: number | null;
+  lastDataChangedAt: number | null;
+  storageMode?: StorageMode;
   appVersion?: string;
 }
 
@@ -551,6 +569,7 @@ export interface ProvincialSpecStatsResult {
 
 export interface ProvincialOverviewData {
   hqNativeBranchCode: string;
+  hqAppVersion: string;
   totals: {
     branchCount: number;
     subordinateBranchCount: number;

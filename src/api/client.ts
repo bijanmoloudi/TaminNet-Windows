@@ -463,6 +463,8 @@ export const api = {
       writable: boolean;
       hasExistingDb: boolean;
       isShared: boolean;
+      needsAuth?: boolean;
+      serverHost?: string;
       error?: string;
     }>('/api/storage/test', {
       method: 'POST',
@@ -473,10 +475,42 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  reconnectStorage: () =>
+    request<StorageConfigInfo>('/api/storage/reconnect', {
+      method: 'POST',
+    }),
+  authenticateSmbShare: (payload: {
+    targetPath?: string;
+    username: string;
+    password: string;
+    rememberInWindows?: boolean;
+  }) =>
+    request<{
+      ok: boolean;
+      message: string;
+      reconnected: boolean;
+      rememberedInWindows: boolean;
+      probe: {
+        valid: boolean;
+        normalizedPath: string;
+        writable: boolean;
+        hasExistingDb: boolean;
+        isShared: boolean;
+      };
+      storage: StorageConfigInfo;
+    }>('/api/storage/smb-connect', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   getStorageHeartbeat: () =>
-    request<{ changed: boolean; lastDbMtime: number; isShared: boolean; branchCount: number }>(
-      '/api/storage/heartbeat'
-    ),
+    request<{
+      changed: boolean;
+      lastDbMtime: number;
+      isShared: boolean;
+      branchCount: number;
+      sharedOffline: boolean;
+      sharedError?: string;
+    }>('/api/storage/heartbeat'),
 
   // Provincial FTP Sync (One-Way Branch Push / HQ Pull)
   getFtpSettings: () =>

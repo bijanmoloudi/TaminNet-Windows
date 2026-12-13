@@ -87038,7 +87038,7 @@ var require_promisify = __commonJS({
         util.toFastProperties(obj2);
         return obj2;
       }
-      function promisify(callback, receiver, multiArgs) {
+      function promisify2(callback, receiver, multiArgs) {
         return makeNodePromisified(
           callback,
           receiver,
@@ -87058,7 +87058,7 @@ var require_promisify = __commonJS({
         options = Object(options);
         var receiver = options.context === void 0 ? THIS : options.context;
         var multiArgs = !!options.multiArgs;
-        var ret2 = promisify(fn, receiver, multiArgs);
+        var ret2 = promisify2(fn, receiver, multiArgs);
         util.copyDescriptors(fn, ret2, propsFilter);
         return ret2;
       };
@@ -96706,17 +96706,19 @@ __export(server_exports, {
 });
 module.exports = __toCommonJS(server_exports);
 var import_express = __toESM(require_express2(), 1);
-var import_child_process = require("child_process");
+var import_child_process2 = require("child_process");
 var import_fs3 = __toESM(require("fs"), 1);
 var import_os3 = __toESM(require("os"), 1);
 var import_path3 = __toESM(require("path"), 1);
 var import_url2 = require("url");
 
 // server/database.ts
+var import_child_process = require("child_process");
 var import_fs = __toESM(require("fs"), 1);
 var import_os = __toESM(require("os"), 1);
 var import_path = __toESM(require("path"), 1);
 var import_url = require("url");
+var import_util = require("util");
 var import_sql = __toESM(require_sql_wasm(), 1);
 
 // src/constants/branchPresets.ts
@@ -97168,6 +97170,7 @@ function resolveModelItemGroup(category, brand, subType) {
 
 // server/database.ts
 var import_meta = {};
+var execFileAsync = (0, import_util.promisify)(import_child_process.execFile);
 var CURRENT_DIR = typeof __dirname !== "undefined" ? __dirname : import_path.default.dirname((0, import_url.fileURLToPath)(import_meta.url));
 var APP_VERSION = "1.6.0";
 var dbWriteListeners = [];
@@ -97210,8 +97213,52 @@ function resolveInitialDataDir() {
   return { dataDir: initialDir, mode };
 }
 var initialStorage = resolveInitialDataDir();
+var configuredDataDir = initialStorage.dataDir;
+var configuredStorageMode = initialStorage.mode;
 var activeDataDir = initialStorage.dataDir;
 var activeStorageMode = initialStorage.mode;
+var sharedStorageBlocked = false;
+var sharedStorageError = "";
+function isSharedTarget(dirPath, mode) {
+  return mode === "SHARED_SMB" || isUncOrSharedPath(dirPath);
+}
+function extractUncParts(rawPath) {
+  const trimmed = String(rawPath || "").trim();
+  if (!trimmed || /[\0\r\n;|&`$"'<>?*]/.test(trimmed) || trimmed.includes("..")) {
+    return null;
+  }
+  const normalized = trimmed.replace(/\//g, "\\");
+  const match = normalized.match(/^\\\\([A-Za-z0-9._-]{1,120})\\([^\\/:*?"<>|\r\n]{1,120})(?:\\.*)?$/);
+  if (!match) return null;
+  const host = match[1];
+  const share = match[2];
+  return {
+    host,
+    share,
+    shareRoot: `\\\\${host}\\${share}`
+  };
+}
+function isLikelyAuthError(rawMessage) {
+  const lower = rawMessage.toLowerCase();
+  return lower.includes("eacces") || lower.includes("eperm") || lower.includes("access is denied") || lower.includes("logon failure") || lower.includes("unknown user") || lower.includes("bad password") || lower.includes("system error 5") || lower.includes("system error 86") || lower.includes("system error 1326") || lower.includes("system error 1219");
+}
+function translateStorageError(err) {
+  const raw = err instanceof Error ? err.message : String(err || "");
+  const lower = raw.toLowerCase();
+  if (lower.includes("1219") || lower.includes("multiple connections")) {
+    return "\u0648\u06CC\u0646\u062F\u0648\u0632 \u0647\u0645\u200C\u0627\u06A9\u0646\u0648\u0646 \u0628\u0627 \u06A9\u0627\u0631\u0628\u0631\u06CC \u062F\u06CC\u06AF\u0631\u06CC \u0628\u0647 \u0627\u06CC\u0646 \u0633\u0631\u0648\u0631 \u0645\u062A\u0635\u0644 \u0627\u0633\u062A (\u062E\u0637\u0627\u06CC 1219). \u067E\u0646\u062C\u0631\u0647\u200C\u0647\u0627\u06CC \u0628\u0627\u0632 \u0645\u0633\u06CC\u0631 \u0633\u0631\u0648\u0631 \u0631\u0627 \u0628\u0628\u0646\u062F\u06CC\u062F \u06CC\u0627 \u062F\u0648\u0628\u0627\u0631\u0647 \u0627\u062D\u0631\u0627\u0632 \u0647\u0648\u06CC\u062A \u06A9\u0646\u06CC\u062F.";
+  }
+  if (lower.includes("1326") || lower.includes("logon failure") || lower.includes("system error 86") || lower.includes("password is not correct")) {
+    return "\u0646\u0627\u0645 \u06A9\u0627\u0631\u0628\u0631\u06CC \u06CC\u0627 \u0631\u0645\u0632 \u0639\u0628\u0648\u0631 Active Directory \u067E\u0630\u06CC\u0631\u0641\u062A\u0647 \u0646\u0634\u062F.";
+  }
+  if (lower.includes("eacces") || lower.includes("eperm") || lower.includes("access is denied") || lower.includes("system error 5")) {
+    return "\u062F\u0633\u062A\u0631\u0633\u06CC \u0628\u0647 \u067E\u0648\u0634\u0647 \u0627\u0634\u062A\u0631\u0627\u06A9\u06CC \u0633\u0631\u0648\u0631 \u06F1\u06F6 \u0631\u062F \u0634\u062F (\u0627\u062D\u062A\u0645\u0627\u0644\u0627\u064B \u0628\u0647\u200C\u062F\u0644\u06CC\u0644 \u0627\u062A\u0635\u0627\u0644 VPN \u06CC\u0627 \u0646\u06CC\u0627\u0632 \u0628\u0647 \u0648\u0631\u0648\u062F \u0628\u0627 \u06A9\u0627\u0631\u0628\u0631\u06CC \u0645\u062C\u0627\u0632 Active Directory).";
+  }
+  if (lower.includes("enoent") || lower.includes("system error 53") || lower.includes("network path was not found") || lower.includes("system error 67")) {
+    return "\u0645\u0633\u06CC\u0631 \u067E\u0648\u0634\u0647 \u0627\u0634\u062A\u0631\u0627\u06A9\u06CC \u0631\u0648\u06CC \u0633\u0631\u0648\u0631 \u06F1\u06F6 \u062F\u0631 \u062F\u0633\u062A\u0631\u0633 \u0646\u06CC\u0633\u062A. \u0627\u062A\u0635\u0627\u0644 \u0634\u0628\u06A9\u0647\u060C \u0648\u0636\u0639\u06CC\u062A VPN \u06CC\u0627 \u0627\u062D\u0631\u0627\u0632 \u0647\u0648\u06CC\u062A \u0633\u0631\u0648\u0631 \u06F1\u06F6 \u0631\u0627 \u0628\u0631\u0631\u0633\u06CC \u06A9\u0646\u06CC\u062F.";
+  }
+  return raw || "\u062F\u0633\u062A\u0631\u0633\u06CC \u0628\u0647 \u067E\u0648\u0634\u0647 \u0627\u0634\u062A\u0631\u0627\u06A9\u06CC \u0633\u0631\u0648\u0631 \u06F1\u06F6 \u0628\u0631\u0642\u0631\u0627\u0631 \u0646\u0634\u062F.";
+}
 function getActiveDbPath() {
   return import_path.default.join(activeDataDir, "taminnet.db");
 }
@@ -97223,12 +97270,44 @@ function ensureDirExists(dirPath) {
     import_fs.default.mkdirSync(dirPath, { recursive: true });
   }
 }
+function verifyDirReadWrite(dirPath) {
+  ensureDirExists(dirPath);
+  import_fs.default.accessSync(dirPath, import_fs.default.constants.R_OK | import_fs.default.constants.W_OK);
+}
 try {
-  ensureDirExists(activeDataDir);
-} catch {
-  activeDataDir = DEFAULT_DATA_DIR;
-  activeStorageMode = "PORTABLE";
-  ensureDirExists(activeDataDir);
+  verifyDirReadWrite(activeDataDir);
+  sharedStorageBlocked = false;
+  sharedStorageError = "";
+} catch (err) {
+  if (isSharedTarget(activeDataDir, activeStorageMode)) {
+    sharedStorageBlocked = true;
+    sharedStorageError = translateStorageError(err);
+  } else {
+    activeDataDir = DEFAULT_DATA_DIR;
+    activeStorageMode = "PORTABLE";
+    configuredDataDir = DEFAULT_DATA_DIR;
+    configuredStorageMode = "PORTABLE";
+    ensureDirExists(activeDataDir);
+  }
+}
+function isSharedStorageBlocked() {
+  return sharedStorageBlocked;
+}
+function checkActiveSharedStorageHealth() {
+  if (!isSharedTarget(configuredDataDir, configuredStorageMode)) {
+    return { offline: false };
+  }
+  try {
+    verifyDirReadWrite(configuredDataDir);
+    if (sharedStorageBlocked) {
+      return { offline: true, error: sharedStorageError || "\u0627\u062A\u0635\u0627\u0644 \u0645\u062C\u062F\u062F \u0628\u0647 \u0633\u0631\u0648\u0631 \u06F1\u06F6 \u0622\u0645\u0627\u062F\u0647 \u0627\u0633\u062A." };
+    }
+    return { offline: false };
+  } catch (err) {
+    sharedStorageBlocked = true;
+    sharedStorageError = translateStorageError(err);
+    return { offline: true, error: sharedStorageError };
+  }
 }
 function getAppEdition() {
   const raw = String(process.env.TAMINNET_EDITION || "").trim().toUpperCase();
@@ -97258,6 +97337,7 @@ function validateStorageDirInput(rawPath) {
 }
 function probeStorageDirectory(rawPath) {
   let normalized = "";
+  const uncParts = extractUncParts(String(rawPath || ""));
   try {
     normalized = validateStorageDirInput(rawPath);
     ensureDirExists(normalized);
@@ -97270,16 +97350,21 @@ function probeStorageDirectory(rawPath) {
       normalizedPath: normalized,
       writable: true,
       hasExistingDb,
-      isShared: isUncOrSharedPath(normalized)
+      isShared: isUncOrSharedPath(normalized),
+      serverHost: uncParts?.host
     };
   } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : "";
+    const isShared = isUncOrSharedPath(String(rawPath || ""));
     return {
       valid: false,
       normalizedPath: normalized || String(rawPath || "").trim(),
       writable: false,
       hasExistingDb: false,
-      isShared: isUncOrSharedPath(String(rawPath || "")),
-      error: err instanceof Error ? err.message : "\u062F\u0633\u062A\u0631\u0633\u06CC \u062E\u0648\u0627\u0646\u062F\u0646 \u0648 \u0646\u0648\u0634\u062A\u0646 \u062F\u0631 \u0627\u06CC\u0646 \u067E\u0648\u0634\u0647 \u0628\u0631\u0642\u0631\u0627\u0631 \u0646\u0634\u062F."
+      isShared,
+      needsAuth: isShared && (isLikelyAuthError(rawMsg) || Boolean(uncParts)),
+      serverHost: uncParts?.host,
+      error: isShared ? translateStorageError(err) : rawMsg || "\u062F\u0633\u062A\u0631\u0633\u06CC \u062E\u0648\u0627\u0646\u062F\u0646 \u0648 \u0646\u0648\u0634\u062A\u0646 \u062F\u0631 \u0627\u06CC\u0646 \u067E\u0648\u0634\u0647 \u0628\u0631\u0642\u0631\u0627\u0631 \u0646\u0634\u062F."
     };
   }
 }
@@ -97599,12 +97684,21 @@ var db = new SqlJsAdapter();
 function getStorageConfigInfo() {
   const { edition, locked } = getAppEdition();
   const dbPath = getActiveDbPath();
+  const uncParts = extractUncParts(configuredDataDir);
   let branchCount = 0;
-  try {
-    const row = db.prepare("SELECT COUNT(*) as c FROM branches").get();
-    branchCount = Number(row?.c ?? 0);
-  } catch {
-    branchCount = 0;
+  let hasExistingDb = false;
+  if (!sharedStorageBlocked) {
+    try {
+      hasExistingDb = import_fs.default.existsSync(dbPath);
+    } catch {
+      hasExistingDb = false;
+    }
+    try {
+      const row = db.prepare("SELECT COUNT(*) as c FROM branches").get();
+      branchCount = Number(row?.c ?? 0);
+    } catch {
+      branchCount = 0;
+    }
   }
   return {
     dataDir: activeDataDir,
@@ -97612,13 +97706,140 @@ function getStorageConfigInfo() {
     configFilePath: STORAGE_CONFIG_FILE,
     mode: activeStorageMode,
     isPortable: process.env.TAMINNET_IS_PORTABLE === "1" || activeStorageMode === "PORTABLE",
-    isShared: activeStorageMode === "SHARED_SMB" || isUncOrSharedPath(activeDataDir),
-    hasExistingDb: import_fs.default.existsSync(dbPath),
+    isShared: isSharedTarget(configuredDataDir, configuredStorageMode),
+    hasExistingDb,
     branchCount,
-    lastDbMtime: db.getLastKnownMtime(),
+    lastDbMtime: sharedStorageBlocked ? 0 : db.getLastKnownMtime(),
     edition,
     editionLocked: locked,
-    portableDefaultDir: DEFAULT_DATA_DIR
+    portableDefaultDir: DEFAULT_DATA_DIR,
+    configuredDataDir,
+    sharedOffline: sharedStorageBlocked,
+    sharedError: sharedStorageBlocked ? sharedStorageError : void 0,
+    sharedServerHost: uncParts?.host,
+    platform: process.platform
+  };
+}
+async function reconnectConfiguredStorage() {
+  const probe = probeStorageDirectory(configuredDataDir);
+  if (!probe.valid || !probe.writable) {
+    sharedStorageBlocked = isSharedTarget(configuredDataDir, configuredStorageMode);
+    sharedStorageError = probe.error || "\u062F\u0633\u062A\u0631\u0633\u06CC \u0628\u0647 \u067E\u0648\u0634\u0647 \u0627\u0634\u062A\u0631\u0627\u06A9\u06CC \u0633\u0631\u0648\u0631 \u06F1\u06F6 \u0647\u0646\u0648\u0632 \u0628\u0631\u0642\u0631\u0627\u0631 \u0646\u06CC\u0633\u062A.";
+    throw new Error(sharedStorageError);
+  }
+  activeDataDir = probe.normalizedPath;
+  activeStorageMode = configuredStorageMode;
+  sharedStorageBlocked = false;
+  sharedStorageError = "";
+  await db.reopenAtCurrentPath();
+  await initDatabase();
+  return getStorageConfigInfo();
+}
+async function authenticateSmbShare(params) {
+  const rawTarget = String(params.targetPath || configuredDataDir || "").trim();
+  const targetDir = validateStorageDirInput(rawTarget);
+  const unc = extractUncParts(targetDir);
+  if (!unc) {
+    throw new Error("\u0645\u0633\u06CC\u0631 \u0634\u0628\u06A9\u0647 \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A. \u0645\u0633\u06CC\u0631 \u0628\u0627\u06CC\u062F \u0628\u0647 \u0634\u06A9\u0644 \\\\172.31.11.16\\Share\\Folder \u0648\u0627\u0631\u062F \u0634\u0648\u062F.");
+  }
+  const username = String(params.username || "").trim();
+  const password = String(params.password ?? "");
+  if (!username || username.length > 128 || /^[/\\]|[\0\r\n"\s]/.test(username)) {
+    throw new Error("\u0646\u0627\u0645 \u06A9\u0627\u0631\u0628\u0631\u06CC Active Directory \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A (\u0628\u062F\u0648\u0646 \u0641\u0627\u0635\u0644\u0647\u061B \u0645\u062B\u0644\u0627\u064B DOMAIN\\username \u06CC\u0627 username).");
+  }
+  if (!password || password.length > 256 || /[\0\r\n]/.test(password)) {
+    throw new Error("\u0631\u0645\u0632 \u0639\u0628\u0648\u0631 \u0648\u0627\u0631\u062F \u0646\u0634\u062F\u0647 \u06CC\u0627 \u0634\u0627\u0645\u0644 \u06A9\u0627\u0631\u0627\u06A9\u062A\u0631 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A.");
+  }
+  if (process.platform !== "win32") {
+    throw new Error("\u0627\u062D\u0631\u0627\u0632 \u0647\u0648\u06CC\u062A \u0645\u0633\u062A\u0642\u06CC\u0645 SMB \u0648\u06CC\u0646\u062F\u0648\u0632 \u0641\u0642\u0637 \u062F\u0631 \u0646\u0633\u062E\u0647 \u062F\u0633\u06A9\u062A\u0627\u067E \u0648\u06CC\u0646\u062F\u0648\u0632 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u06CC \u0645\u06CC\u200C\u0634\u0648\u062F.");
+  }
+  let rememberedInWindows = false;
+  if (params.rememberInWindows) {
+    try {
+      await execFileAsync(
+        "cmdkey",
+        [`/add:${unc.host}`, `/user:${username}`, `/pass:${password}`],
+        { shell: false, windowsHide: true, timeout: 1e4 }
+      );
+      rememberedInWindows = true;
+    } catch {
+      rememberedInWindows = false;
+    }
+  }
+  const runNetUse = async () => {
+    await execFileAsync(
+      "net",
+      ["use", unc.shareRoot, `/user:${username}`, password, "/persistent:no"],
+      { shell: false, windowsHide: true, timeout: 12e3 }
+    );
+  };
+  const toSafeSmbAuthError = (err) => {
+    const errObj = err;
+    const outputOnly = `${errObj?.stderr || ""} ${errObj?.stdout || ""}`.trim();
+    const translated = translateStorageError(new Error(outputOnly));
+    if (translated && translated !== outputOnly) {
+      return translated;
+    }
+    return "\u0627\u062D\u0631\u0627\u0632 \u0647\u0648\u06CC\u062A \u0628\u0647 \u0633\u0631\u0648\u0631 \u06F1\u06F6 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F. \u0646\u0627\u0645 \u06A9\u0627\u0631\u0628\u0631\u06CC \u0648 \u0631\u0645\u0632 \u0639\u0628\u0648\u0631 Active Directory \u0648 \u0627\u062A\u0635\u0627\u0644 \u0634\u0628\u06A9\u0647 \u0631\u0627 \u0628\u0631\u0631\u0633\u06CC \u06A9\u0646\u06CC\u062F.";
+  };
+  try {
+    await runNetUse();
+  } catch (err) {
+    const errObj = err;
+    const outputOnly = `${errObj?.stderr || ""} ${errObj?.stdout || ""}`;
+    if (outputOnly.includes("1219") || outputOnly.toLowerCase().includes("multiple connections")) {
+      try {
+        await execFileAsync("net", ["use", unc.shareRoot, "/delete", "/y"], {
+          shell: false,
+          windowsHide: true,
+          timeout: 6e3
+        }).catch(() => {
+        });
+        await execFileAsync("net", ["use", `\\\\${unc.host}\\IPC$`, "/delete", "/y"], {
+          shell: false,
+          windowsHide: true,
+          timeout: 6e3
+        }).catch(() => {
+        });
+        await runNetUse();
+      } catch (retryErr) {
+        throw new Error(toSafeSmbAuthError(retryErr));
+      }
+    } else {
+      throw new Error(toSafeSmbAuthError(err));
+    }
+  }
+  const probe = probeStorageDirectory(targetDir);
+  if (!probe.valid || !probe.writable) {
+    throw new Error(
+      probe.error || "\u0627\u062D\u0631\u0627\u0632 \u0647\u0648\u06CC\u062A \u0628\u0647 \u0633\u0631\u0648\u0631 \u0627\u0646\u062C\u0627\u0645 \u0634\u062F \u0627\u0645\u0627 \u0627\u06CC\u0646 \u06A9\u0627\u0631\u0628\u0631 \u062F\u0631 \u06AF\u0631\u0648\u0647 \u0645\u062C\u0627\u0632 Active Directory \u0628\u0631\u0627\u06CC \u062E\u0648\u0627\u0646\u062F\u0646 \u0648 \u0646\u0648\u0634\u062A\u0646 \u0627\u06CC\u0646 \u067E\u0648\u0634\u0647 \u0639\u0636\u0648 \u0646\u06CC\u0633\u062A."
+    );
+  }
+  let reconnected = false;
+  const normalizedConfigured = configuredDataDir.replace(/[\\/]+$/, "").toLowerCase();
+  const normalizedTarget = probe.normalizedPath.replace(/[\\/]+$/, "").toLowerCase();
+  if (sharedStorageBlocked && normalizedConfigured === normalizedTarget) {
+    activeDataDir = probe.normalizedPath;
+    activeStorageMode = configuredStorageMode;
+    sharedStorageBlocked = false;
+    sharedStorageError = "";
+    await db.reopenAtCurrentPath();
+    await initDatabase();
+    reconnected = true;
+  }
+  return {
+    ok: true,
+    message: rememberedInWindows ? "\u0627\u062D\u0631\u0627\u0632 \u0647\u0648\u06CC\u062A \u0634\u0628\u06A9\u0647 \u0627\u0646\u062C\u0627\u0645 \u0634\u062F \u0648 \u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0648\u0631\u0648\u062F \u062F\u0631 Windows Credential Manager \u0630\u062E\u06CC\u0631\u0647 \u06AF\u0631\u062F\u06CC\u062F." : "\u0627\u062D\u0631\u0627\u0632 \u0647\u0648\u06CC\u062A \u0634\u0628\u06A9\u0647 \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0627\u0646\u062C\u0627\u0645 \u0634\u062F \u0648 \u062F\u0633\u062A\u0631\u0633\u06CC \u0628\u0647 \u067E\u0648\u0634\u0647 \u0633\u0631\u0648\u0631 \u06F1\u06F6 \u0628\u0631\u0642\u0631\u0627\u0631 \u06AF\u0631\u062F\u06CC\u062F.",
+    reconnected,
+    rememberedInWindows,
+    probe: {
+      valid: probe.valid,
+      normalizedPath: probe.normalizedPath,
+      writable: probe.writable,
+      hasExistingDb: probe.hasExistingDb,
+      isShared: probe.isShared
+    },
+    storage: getStorageConfigInfo()
   };
 }
 async function switchStorageDirectory(targetDirRaw, options) {
@@ -97629,12 +97850,16 @@ async function switchStorageDirectory(targetDirRaw, options) {
   const nextDir = probe.normalizedPath;
   const prevDbPath = getActiveDbPath();
   const nextDbPath = import_path.default.join(nextDir, "taminnet.db");
-  if (options?.copyCurrentIfMissing && !import_fs.default.existsSync(nextDbPath) && import_fs.default.existsSync(prevDbPath) && import_path.default.resolve(prevDbPath) !== import_path.default.resolve(nextDbPath)) {
+  if (!sharedStorageBlocked && options?.copyCurrentIfMissing && !import_fs.default.existsSync(nextDbPath) && import_fs.default.existsSync(prevDbPath) && import_path.default.resolve(prevDbPath) !== import_path.default.resolve(nextDbPath)) {
     import_fs.default.copyFileSync(prevDbPath, nextDbPath);
   }
   const nextMode = options?.mode || (isUncOrSharedPath(nextDir) ? "SHARED_SMB" : "PORTABLE");
+  configuredDataDir = nextDir;
+  configuredStorageMode = nextMode;
   activeDataDir = nextDir;
   activeStorageMode = nextMode;
+  sharedStorageBlocked = false;
+  sharedStorageError = "";
   try {
     ensureDirExists(CONFIG_DIR);
     import_fs.default.writeFileSync(
@@ -99249,19 +99474,48 @@ function exportBranchSnapshot(branchId) {
     consumableIssues
   };
 }
+function computeBranchLastDataChangedAt(branchId) {
+  const candidates = [];
+  const collectMax = (sql) => {
+    try {
+      const row = db.prepare(sql).get(branchId);
+      const val = Number(row?.ts ?? 0);
+      if (Number.isFinite(val) && val > 15778368e5) {
+        candidates.push(val);
+      }
+    } catch {
+    }
+  };
+  collectMax("SELECT MAX(updatedAt) as ts FROM assets WHERE branchId = ?");
+  collectMax("SELECT MAX(createdAt) as ts FROM employees WHERE branchId = ?");
+  collectMax("SELECT MAX(transferDate) as ts FROM asset_transfers WHERE branchId = ?");
+  collectMax("SELECT MAX(updatedAt) as ts FROM consumables WHERE branchId = ?");
+  collectMax("SELECT MAX(issuedAt) as ts FROM consumable_issues WHERE branchId = ?");
+  collectMax("SELECT createdAt as ts FROM branches WHERE id = ?");
+  if (candidates.length === 0) return null;
+  return Math.max(...candidates);
+}
 function exportFullSyncPackage(branchId) {
   const branchRows = branchId ? db.prepare("SELECT id FROM branches WHERE id = ?").all(branchId) : db.prepare("SELECT id FROM branches ORDER BY id").all();
   const branches = [];
+  let maxDataChangedAt = null;
   for (const row of branchRows) {
     const snap = exportBranchSnapshot(row.id);
     if (snap) branches.push(snap);
+    const branchTs = computeBranchLastDataChangedAt(row.id);
+    if (branchTs && (!maxDataChangedAt || branchTs > maxDataChangedAt)) {
+      maxDataChangedAt = branchTs;
+    }
   }
   const configOptions = db.prepare("SELECT category, itemGroup, optionValue FROM config_options ORDER BY category, itemGroup, optionValue").all();
+  const storageInfo = getStorageConfigInfo();
   const deviceName = import_os2.default.hostname() || "Windows-PC";
   return {
     packageType: "TAMIN_NET_USB_SYNC",
     schemaVersion: 9,
     appVersion: APP_VERSION,
+    storageMode: storageInfo.isShared ? "SHARED_SMB" : storageInfo.mode,
+    lastDataChangedAt: maxDataChangedAt,
     exportedAt: Date.now(),
     sourcePlatform: "WINDOWS",
     sourceDevice: deviceName,
@@ -100151,6 +100405,18 @@ var FTP_META_KEY = "ftp_sync_config_json";
 var BRANCH_FILE_REGEX = /^Branch-(\d{4})\.json$/i;
 var SAFE_UPDATE_FILENAME_REGEX = /^[A-Za-z0-9._-]{3,120}\.(exe|zip)$/i;
 var DEFAULT_UPDATE_REMOTE_DIR = "/TaminNet-Updates";
+function parsePackageMeta(parsed, prev) {
+  const appVersion = typeof parsed.appVersion === "string" && parsed.appVersion.trim() ? parsed.appVersion.trim().slice(0, 24) : prev?.appVersion;
+  const rawMode = String(parsed.storageMode || "").trim().toUpperCase();
+  const storageMode = rawMode === "SHARED_SMB" || rawMode === "PORTABLE" || rawMode === "APPDATA" ? rawMode : prev?.storageMode;
+  const rawChanged = Number(parsed.lastDataChangedAt ?? 0);
+  const lastDataChangedAt = Number.isFinite(rawChanged) && rawChanged > 15778368e5 ? rawChanged : prev?.lastDataChangedAt ?? null;
+  return {
+    ...appVersion ? { appVersion } : {},
+    ...storageMode ? { storageMode } : {},
+    ...lastDataChangedAt ? { lastDataChangedAt } : {}
+  };
+}
 var DEFAULT_FTP_CONFIG = {
   host: "",
   port: 21,
@@ -100372,10 +100638,26 @@ function ingestPendingSyncInbox() {
     } catch {
       processedMap = {};
     }
+    const remoteTimesPath = import_path2.default.join(inboxDir, ".remote-times.json");
+    let remoteTimesMap = {};
+    try {
+      if (import_fs2.default.existsSync(remoteTimesPath)) {
+        const raw = JSON.parse(import_fs2.default.readFileSync(remoteTimesPath, "utf8"));
+        if (raw && typeof raw === "object") {
+          for (const [k, v] of Object.entries(raw)) {
+            const num = Number(v);
+            if (Number.isFinite(num) && num > 15778368e5) remoteTimesMap[k] = num;
+          }
+        }
+      }
+    } catch {
+      remoteTimesMap = {};
+    }
     const cfg = readStoredFtpConfig();
     const nativeCode = (cfg.hqNativeBranchCode || "").trim();
     const nextByBranch = { ...cfg.lastSyncByBranch };
     let filesProcessed = 0;
+    let timestampsRefreshed = 0;
     for (const fileName of entries) {
       const match = fileName.match(BRANCH_FILE_REGEX);
       const code = match ? match[1] : "";
@@ -100384,7 +100666,27 @@ function ingestPendingSyncInbox() {
       try {
         const buf = import_fs2.default.readFileSync(fullPath);
         const hash = import_crypto.default.createHash("sha256").update(buf).digest("hex");
-        if (processedMap[fileName] === hash) continue;
+        const remoteTs = remoteTimesMap[fileName] || 0;
+        const alreadyMerged = processedMap[fileName] === hash;
+        if (alreadyMerged) {
+          if (code && remoteTs > 0 && (!nextByBranch[code] || remoteTs > (nextByBranch[code].syncedAt || 0))) {
+            let meta2 = {};
+            try {
+              const parsedMeta = JSON.parse(buf.toString("utf8"));
+              meta2 = parsePackageMeta(parsedMeta, nextByBranch[code]);
+            } catch {
+            }
+            nextByBranch[code] = {
+              ...nextByBranch[code] || { fileName, status: "success" },
+              syncedAt: remoteTs,
+              fileName,
+              status: "success",
+              ...meta2
+            };
+            timestampsRefreshed++;
+          }
+          continue;
+        }
         const parsed = JSON.parse(buf.toString("utf8"));
         if (nativeCode && Array.isArray(parsed.branches)) {
           parsed.branches = parsed.branches.filter(
@@ -100398,25 +100700,27 @@ function ingestPendingSyncInbox() {
         mergeSyncPayload(parsed, "SMART");
         processedMap[fileName] = hash;
         filesProcessed++;
-        const pkgVersion = typeof parsed.appVersion === "string" && parsed.appVersion.trim() ? parsed.appVersion.trim().slice(0, 24) : nextByBranch[code]?.appVersion;
+        const meta = parsePackageMeta(parsed, code ? nextByBranch[code] : void 0);
         if (code) {
           nextByBranch[code] = {
-            syncedAt: Date.now(),
+            syncedAt: remoteTs > 0 ? remoteTs : Date.now(),
             fileName,
             status: "success",
-            ...pkgVersion ? { appVersion: pkgVersion } : {}
+            ...meta
           };
         }
       } catch {
       }
     }
-    if (filesProcessed > 0) {
-      writeFileAtomic(processedPath, JSON.stringify(processedMap, null, 2));
+    if (filesProcessed > 0 || timestampsRefreshed > 0) {
+      if (filesProcessed > 0) {
+        writeFileAtomic(processedPath, JSON.stringify(processedMap, null, 2));
+      }
       saveStoredFtpConfig({
         ...cfg,
         lastSyncAt: Date.now(),
         lastSyncStatus: "success",
-        lastSyncMessage: `${filesProcessed} \u0641\u0627\u06CC\u0644 \u062F\u0631\u06CC\u0627\u0641\u062A\u200C\u0634\u062F\u0647 \u062A\u0648\u0633\u0637 \u0639\u0627\u0645\u0644 \u0647\u0645\u06AF\u0627\u0645\u200C\u0633\u0627\u0632\u06CC \u0633\u0631\u0648\u0631 16 \u0628\u0647\u200C\u0635\u0648\u0631\u062A \u062E\u0648\u062F\u06A9\u0627\u0631 \u062F\u0631 \u062F\u06CC\u062A\u0627\u0628\u06CC\u0633 \u0627\u062F\u063A\u0627\u0645 \u0634\u062F.`,
+        lastSyncMessage: filesProcessed > 0 ? `${filesProcessed} \u0641\u0627\u06CC\u0644 \u062F\u0631\u06CC\u0627\u0641\u062A\u200C\u0634\u062F\u0647 \u062A\u0648\u0633\u0637 \u0639\u0627\u0645\u0644 \u0647\u0645\u06AF\u0627\u0645\u200C\u0633\u0627\u0632\u06CC \u0633\u0631\u0648\u0631 16 \u0628\u0647\u200C\u0635\u0648\u0631\u062A \u062E\u0648\u062F\u06A9\u0627\u0631 \u062F\u0631 \u062F\u06CC\u062A\u0627\u0628\u06CC\u0633 \u0627\u062F\u063A\u0627\u0645 \u0634\u062F.` : `\u062A\u0623\u06CC\u06CC\u062F \u0627\u0631\u0633\u0627\u0644 \u0634\u0628\u0627\u0646\u0647 ${timestampsRefreshed} \u0634\u0639\u0628\u0647 \u0627\u0632 \u0637\u0631\u06CC\u0642 \u0633\u0631\u0648\u0631 16 \u062B\u0628\u062A \u06AF\u0631\u062F\u06CC\u062F.`,
         lastSyncByBranch: nextByBranch
       });
     }
@@ -100583,7 +100887,14 @@ async function pushBranchToFtp(branchId) {
       lastDbMtimePushed: db.getLastKnownMtime(),
       lastSyncByBranch: {
         ...cfg.lastSyncByBranch,
-        [cleanCode]: { syncedAt, fileName, status: "success", appVersion: APP_VERSION }
+        [cleanCode]: {
+          syncedAt,
+          fileName,
+          status: "success",
+          appVersion: APP_VERSION,
+          storageMode: pkg.storageMode,
+          lastDataChangedAt: pkg.lastDataChangedAt ?? null
+        }
       }
     };
     saveStoredFtpConfig(updated);
@@ -100721,13 +101032,14 @@ async function pullBranchesFromFtp(selectedFileNames) {
           const rep = mergeSyncPayload(parsed, "SMART");
           accumulateReport(combined, rep);
           filesProcessed++;
-          const pkgVersion = typeof parsed.appVersion === "string" && parsed.appVersion.trim() ? parsed.appVersion.trim().slice(0, 24) : nextByBranch[code]?.appVersion;
+          const meta = parsePackageMeta(parsed, code ? nextByBranch[code] : void 0);
+          const remoteModifiedMs = file.modifiedAt ? file.modifiedAt.getTime() : 0;
           if (code) {
             nextByBranch[code] = {
-              syncedAt: Date.now(),
+              syncedAt: remoteModifiedMs > 15778368e5 ? remoteModifiedMs : Date.now(),
               fileName: file.name,
               status: "success",
-              ...pkgVersion ? { appVersion: pkgVersion } : {}
+              ...meta
             };
           }
         } catch (fileErr) {
@@ -100740,7 +101052,9 @@ async function pullBranchesFromFtp(selectedFileNames) {
               syncedAt: Date.now(),
               fileName: file.name,
               status: "error",
-              ...nextByBranch[code]?.appVersion ? { appVersion: nextByBranch[code].appVersion } : {}
+              ...nextByBranch[code]?.appVersion ? { appVersion: nextByBranch[code].appVersion } : {},
+              ...nextByBranch[code]?.storageMode ? { storageMode: nextByBranch[code].storageMode } : {},
+              ...nextByBranch[code]?.lastDataChangedAt ? { lastDataChangedAt: nextByBranch[code].lastDataChangedAt } : {}
             };
           }
         }
@@ -100829,10 +101143,13 @@ async function fetchRemoteUpdateManifest(cfg, edition) {
     throw new Error("\u0646\u0627\u0645 \u0641\u0627\u06CC\u0644 \u0628\u0647\u200C\u0631\u0648\u0632\u0631\u0633\u0627\u0646\u06CC \u0631\u0648\u06CC \u0633\u0631\u0648\u0631 FTP \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A (\u0641\u0642\u0637 \u0641\u0627\u06CC\u0644\u200C\u0647\u0627\u06CC .exe \u06CC\u0627 .zip \u0628\u0627 \u0646\u0627\u0645 \u0627\u0633\u062A\u0627\u0646\u062F\u0627\u0631\u062F \u0645\u062C\u0627\u0632 \u0627\u0633\u062A).");
   }
   const sha256 = typeof parsed.sha256 === "string" && /^[a-f0-9]{64}$/i.test(parsed.sha256.trim()) ? parsed.sha256.trim().toLowerCase() : "";
+  const rawMinReq = typeof parsed.minRequiredVersion === "string" ? parsed.minRequiredVersion.trim() : "";
+  const minRequiredVersion = /^\d+\.\d+(\.\d+)?$/.test(rawMinReq) ? rawMinReq : "";
   return {
     updateDir,
     manifest: {
       version: version2,
+      minRequiredVersion,
       fileName,
       releaseDate: typeof parsed.releaseDate === "string" ? parsed.releaseDate.trim() : "",
       notes: typeof parsed.notes === "string" ? parsed.notes.trim() : "",
@@ -100845,11 +101162,16 @@ async function checkFtpAppUpdate() {
   const { edition } = getAppEdition();
   const { manifest, updateDir } = await fetchRemoteUpdateManifest(cfg, edition);
   const updateAvailable = compareSemver(manifest.version, APP_VERSION) > 0;
+  const mandatoryUpdate = Boolean(
+    manifest.minRequiredVersion && compareSemver(manifest.minRequiredVersion, APP_VERSION) > 0
+  );
   return {
     currentVersion: APP_VERSION,
     edition,
     latestVersion: manifest.version,
     updateAvailable,
+    mandatoryUpdate,
+    minRequiredVersion: manifest.minRequiredVersion || void 0,
     fileName: manifest.fileName,
     releaseDate: manifest.releaseDate || "",
     notes: manifest.notes || "",
@@ -101075,6 +101397,8 @@ function buildProvincialOverview(scope = "ALL", selectedBranchIds) {
       db.prepare("SELECT COUNT(*) as c FROM consumables WHERE branchId = ? AND status = '\u0645\u0648\u062C\u0648\u062F \u062F\u0631 \u0627\u0646\u0628\u0627\u0631'").get(br.id)?.c ?? 0
     );
     const syncInfo = ftpCfg.lastSyncByBranch[cleanCode];
+    const hqStorageInfo = isNativeHq ? getStorageConfigInfo() : null;
+    const computedLastChanged = computeBranchLastDataChangedAt(br.id);
     branchStats.push({
       branchId: br.id,
       branchCode: br.branchCode,
@@ -101094,6 +101418,8 @@ function buildProvincialOverview(scope = "ALL", selectedBranchIds) {
       openTickets,
       lowStockConsumables,
       lastFtpSyncAt: syncInfo?.syncedAt ?? null,
+      lastDataChangedAt: syncInfo?.lastDataChangedAt ?? computedLastChanged,
+      storageMode: syncInfo?.storageMode || (isNativeHq && hqStorageInfo ? hqStorageInfo.isShared ? "SHARED_SMB" : hqStorageInfo.mode : void 0),
       appVersion: syncInfo?.appVersion || (isNativeHq ? APP_VERSION : void 0)
     });
   }
@@ -101143,6 +101469,7 @@ function buildProvincialOverview(scope = "ALL", selectedBranchIds) {
   );
   return {
     hqNativeBranchCode,
+    hqAppVersion: APP_VERSION,
     totals,
     categoryTotals,
     branches: scopedBranches
@@ -101388,16 +101715,18 @@ async function generateProvincialSummaryExcel(scope = "ALL", selectedBranchIds) 
     { key: "employees", width: 11 },
     { key: "activeNodes", width: 13 },
     { key: "openTickets", width: 11 },
+    { key: "storageMode", width: 13 },
     { key: "appVersion", width: 11 },
+    { key: "lastDataChanged", width: 16 },
     { key: "lastSync", width: 16 }
   ];
-  ws.mergeCells("A1:N1");
+  ws.mergeCells("A1:P1");
   const titleCell = ws.getCell("A1");
   titleCell.value = `\u0633\u0627\u0632\u0645\u0627\u0646 \u062A\u0623\u0645\u06CC\u0646 \u0627\u062C\u062A\u0645\u0627\u0639\u06CC \u2014 ${scopeTitle}`;
   titleCell.font = { name: "B Titr", size: 14, bold: true, color: { argb: "FF003B73" } };
   titleCell.alignment = { horizontal: "center", vertical: "middle" };
   ws.getRow(1).height = 28;
-  ws.mergeCells("A2:N2");
+  ws.mergeCells("A2:P2");
   const metaCell = ws.getCell("A2");
   metaCell.value = `\u062A\u0627\u0631\u06CC\u062E \u062A\u0647\u06CC\u0647 \u06AF\u0632\u0627\u0631\u0634: ${formatJalali(Date.now(), true)} | \u062A\u0639\u062F\u0627\u062F \u0648\u0627\u062D\u062F\u0647\u0627: ${toPersianDigits(overview.totals.branchCount)} | \u06A9\u0644 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A: ${toPersianDigits(overview.totals.totalAssets)} | \u06A9\u0644 \u067E\u0631\u0633\u0646\u0644: ${toPersianDigits(overview.totals.totalEmployees)}`;
   metaCell.font = { name: "B Nazanin", size: 11, bold: true, color: { argb: "FF334155" } };
@@ -101417,8 +101746,10 @@ async function generateProvincialSummaryExcel(scope = "ALL", selectedBranchIds) 
     "\u067E\u0631\u0633\u0646\u0644",
     "\u067E\u0648\u0631\u062A \u0641\u0639\u0627\u0644",
     "\u062A\u06CC\u06A9\u062A \u0628\u0627\u0632",
+    "\u062D\u0627\u0644\u062A \u0627\u0633\u062A\u0642\u0631\u0627\u0631",
     "\u0646\u0633\u062E\u0647 \u0628\u0631\u0646\u0627\u0645\u0647",
-    "\u0622\u062E\u0631\u06CC\u0646 \u062F\u0631\u06CC\u0627\u0641\u062A FTP"
+    "\u0622\u062E\u0631\u06CC\u0646 \u062A\u063A\u06CC\u06CC\u0631 \u062F\u0627\u062F\u0647",
+    "\u0622\u062E\u0631\u06CC\u0646 \u0627\u0631\u0633\u0627\u0644 FTP"
   ]);
   headerRow.height = 26;
   headerRow.eachCell((cell) => {
@@ -101433,6 +101764,7 @@ async function generateProvincialSummaryExcel(scope = "ALL", selectedBranchIds) 
     };
   });
   rowsToExport.forEach((b, idx) => {
+    const storageLabel = b.storageMode === "SHARED_SMB" ? "\u0633\u0631\u0648\u0631 \u06F1\u06F6" : b.storageMode === "PORTABLE" || b.storageMode === "APPDATA" ? "\u0645\u062D\u0644\u06CC" : "\u2014";
     const r = ws.addRow({
       row: toPersianDigits(idx + 1),
       code: b.branchCode,
@@ -101446,12 +101778,14 @@ async function generateProvincialSummaryExcel(scope = "ALL", selectedBranchIds) 
       employees: b.totalEmployees,
       activeNodes: `${b.activeNodes} / ${b.totalNodes}`,
       openTickets: b.openTickets,
+      storageMode: storageLabel,
       appVersion: b.appVersion ? `v${b.appVersion}` : "\u2014",
-      lastSync: b.lastFtpSyncAt ? formatJalali(b.lastFtpSyncAt, true) : b.isNativeHq ? "\u0645\u062D\u0644\u06CC" : "\u2014"
+      lastDataChanged: b.lastDataChangedAt ? formatJalali(b.lastDataChangedAt, true) : "\u2014",
+      lastSync: b.lastFtpSyncAt ? formatJalali(b.lastFtpSyncAt, true) : b.isNativeHq ? "\u0628\u0648\u0645\u06CC" : "\u2014"
     });
     r.height = 22;
     r.eachCell((cell, colNumber) => {
-      const isLatin = colNumber === 2 || colNumber === 5 || colNumber === 11 || colNumber === 13;
+      const isLatin = colNumber === 2 || colNumber === 5 || colNumber === 11 || colNumber === 14;
       cell.font = { name: isLatin ? "Calibri" : "B Nazanin", size: isLatin ? 10 : 11 };
       cell.alignment = { horizontal: colNumber === 3 ? "right" : "center", vertical: "middle" };
       if (idx % 2 === 1) {
@@ -101478,7 +101812,9 @@ async function generateProvincialSummaryExcel(scope = "ALL", selectedBranchIds) 
     employees: overview.totals.totalEmployees,
     activeNodes: `${overview.totals.activeNodes} / ${overview.totals.totalNodes}`,
     openTickets: overview.totals.openTickets,
+    storageMode: "",
     appVersion: "",
+    lastDataChanged: "",
     lastSync: ""
   });
   sumRow.height = 25;
@@ -103597,6 +103933,28 @@ var CURRENT_DIR2 = typeof __dirname !== "undefined" ? __dirname : import_path3.d
 var app = (0, import_express.default)();
 app.use(import_express.default.json({ limit: "25mb" }));
 app.use(import_express.default.raw({ type: "application/octet-stream", limit: "15mb" }));
+var runtimeServicesStarted = false;
+function ensureRuntimeServicesStarted() {
+  if (isSharedStorageBlocked()) return;
+  initSyncAgentBridge();
+  if (!runtimeServicesStarted) {
+    startFtpAutoSyncScheduler();
+    runtimeServicesStarted = true;
+  }
+}
+app.use("/api", (req, res, next) => {
+  if (req.path.startsWith("/storage/")) {
+    return next();
+  }
+  if (isSharedStorageBlocked()) {
+    return res.status(503).json({
+      code: "SHARED_STORAGE_OFFLINE",
+      error: "\u0627\u062A\u0635\u0627\u0644 \u0628\u0647 \u067E\u0648\u0634\u0647 \u0627\u0634\u062A\u0631\u0627\u06A9\u06CC \u0633\u0631\u0648\u0631 \u06F1\u06F6 \u0628\u0631\u0642\u0631\u0627\u0631 \u0646\u06CC\u0633\u062A. \u0644\u0637\u0641\u0627\u064B \u0627\u0628\u062A\u062F\u0627 \u0627\u062D\u0631\u0627\u0632 \u0647\u0648\u06CC\u062A \u0634\u0628\u06A9\u0647 \u06CC\u0627 \u0627\u062A\u0635\u0627\u0644 \u0633\u0631\u0648\u0631 \u0631\u0627 \u0628\u0631\u0642\u0631\u0627\u0631 \u06A9\u0646\u06CC\u062F.",
+      storage: getStorageConfigInfo()
+    });
+  }
+  return next();
+});
 var ADB_BRIDGE_PORT = 18475;
 var ADB_BRIDGE_PORTS = [18475, 8765];
 var VALID_POLICIES = /* @__PURE__ */ new Set(["SMART", "PREFER_WINDOWS", "PREFER_ANDROID"]);
@@ -105938,7 +106296,7 @@ function findAdbBinary() {
 }
 function execAdb(binary, args, timeoutMs = 8e3) {
   return new Promise((resolve) => {
-    (0, import_child_process.execFile)(binary, args, { timeout: timeoutMs, shell: false, windowsHide: true }, (err, stdout, stderr) => {
+    (0, import_child_process2.execFile)(binary, args, { timeout: timeoutMs, shell: false, windowsHide: true }, (err, stdout, stderr) => {
       const out = String(stdout ?? "");
       const errOut = String(stderr ?? "");
       if (err) {
@@ -106270,7 +106628,7 @@ app.post("/api/storage/switch", async (req, res) => {
     const mode = req.body?.mode === "SHARED_SMB" || req.body?.mode === "PORTABLE" || req.body?.mode === "APPDATA" ? req.body.mode : void 0;
     const copyCurrentIfMissing = req.body?.copyCurrentIfMissing !== false;
     const info = await switchStorageDirectory(dataDir, { mode, copyCurrentIfMissing });
-    initSyncAgentBridge();
+    ensureRuntimeServicesStarted();
     return res.json(info);
   } catch (err) {
     return res.status(400).json({
@@ -106278,14 +106636,62 @@ app.post("/api/storage/switch", async (req, res) => {
     });
   }
 });
+app.post("/api/storage/reconnect", async (_req, res) => {
+  try {
+    const info = await reconnectConfiguredStorage();
+    ensureRuntimeServicesStarted();
+    return res.json(info);
+  } catch (err) {
+    return res.status(400).json({
+      error: err instanceof Error ? err.message : "\u0627\u062A\u0635\u0627\u0644 \u0645\u062C\u062F\u062F \u0628\u0647 \u067E\u0648\u0634\u0647 \u0627\u0634\u062A\u0631\u0627\u06A9\u06CC \u0633\u0631\u0648\u0631 \u06F1\u06F6 \u0628\u0631\u0642\u0631\u0627\u0631 \u0646\u0634\u062F.",
+      storage: getStorageConfigInfo()
+    });
+  }
+});
+app.post("/api/storage/smb-connect", async (req, res) => {
+  try {
+    const targetPath = typeof req.body?.targetPath === "string" ? req.body.targetPath.trim() : void 0;
+    const username = String(req.body?.username ?? "").trim();
+    const password = String(req.body?.password ?? "");
+    const rememberInWindows = Boolean(req.body?.rememberInWindows);
+    const result = await authenticateSmbShare({
+      targetPath,
+      username,
+      password,
+      rememberInWindows
+    });
+    if (result.reconnected) {
+      ensureRuntimeServicesStarted();
+    }
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      error: err instanceof Error ? err.message : "\u0627\u062D\u0631\u0627\u0632 \u0647\u0648\u06CC\u062A \u0634\u0628\u06A9\u0647 \u0628\u0647 \u0633\u0631\u0648\u0631 \u06F1\u06F6 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F.",
+      storage: getStorageConfigInfo()
+    });
+  }
+});
 app.get("/api/storage/heartbeat", (_req, res) => {
+  const health = checkActiveSharedStorageHealth();
+  if (health.offline) {
+    const info2 = getStorageConfigInfo();
+    return res.json({
+      changed: false,
+      lastDbMtime: info2.lastDbMtime,
+      isShared: info2.isShared,
+      branchCount: info2.branchCount,
+      sharedOffline: true,
+      sharedError: health.error || info2.sharedError
+    });
+  }
   const changed = db.syncFromDiskIfChanged(true);
   const info = getStorageConfigInfo();
   res.json({
     changed,
     lastDbMtime: info.lastDbMtime,
     isShared: info.isShared,
-    branchCount: info.branchCount
+    branchCount: info.branchCount,
+    sharedOffline: false
   });
 });
 app.get("/api/ftp/settings", (_req, res) => {
@@ -106563,9 +106969,10 @@ app.use((err, req, res, next) => {
   return res.status(500).json({ error: message });
 });
 async function startServer(requestedPort) {
-  await initDatabase();
-  initSyncAgentBridge();
-  startFtpAutoSyncScheduler();
+  if (!isSharedStorageBlocked()) {
+    await initDatabase();
+    ensureRuntimeServicesStarted();
+  }
   const port = requestedPort ?? (Number(process.env.PORT) || 3e3);
   if (process.env.NODE_ENV !== "production" && process.env.TAMINNET_EMBEDDED !== "1") {
     const { createServer: createViteServer } = await import("vite");

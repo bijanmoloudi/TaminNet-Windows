@@ -31,6 +31,34 @@ interface StoredBranchSyncEntry {
   fileName: string;
   status: 'success' | 'error';
   appVersion?: string;
+  storageMode?: 'PORTABLE' | 'SHARED_SMB' | 'APPDATA';
+  lastDataChangedAt?: number | null;
+}
+
+function parsePackageMeta(parsed: Record<string, unknown>, prev?: StoredBranchSyncEntry): {
+  appVersion?: string;
+  storageMode?: 'PORTABLE' | 'SHARED_SMB' | 'APPDATA';
+  lastDataChangedAt?: number | null;
+} {
+  const appVersion =
+    typeof parsed.appVersion === 'string' && parsed.appVersion.trim()
+      ? parsed.appVersion.trim().slice(0, 24)
+      : prev?.appVersion;
+  const rawMode = String(parsed.storageMode || '').trim().toUpperCase();
+  const storageMode =
+    rawMode === 'SHARED_SMB' || rawMode === 'PORTABLE' || rawMode === 'APPDATA'
+      ? (rawMode as 'PORTABLE' | 'SHARED_SMB' | 'APPDATA')
+      : prev?.storageMode;
+  const rawChanged = Number(parsed.lastDataChangedAt ?? 0);
+  const lastDataChangedAt =
+    Number.isFinite(rawChanged) && rawChanged > 1577836800000
+      ? rawChanged
+      : prev?.lastDataChangedAt ?? null;
+  return {
+    ...(appVersion ? { appVersion } : {}),
+    ...(storageMode ? { storageMode } : {}),
+    ...(lastDataChangedAt ? { lastDataChangedAt } : {}),
+  };
 }
 
 interface StoredFtpConfig {
@@ -320,10 +348,27 @@ export function ingestPendingSyncInbox(): { filesProcessed: number } {
       processedMap = {};
     }
 
+    const remoteTimesPath = path.join(inboxDir, '.remote-times.json');
+    let remoteTimesMap: Record<string, number> = {};
+    try {
+      if (fs.existsSync(remoteTimesPath)) {
+        const raw = JSON.parse(fs.readFileSync(remoteTimesPath, 'utf8'));
+        if (raw && typeof raw === 'object') {
+          for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+            const num = Number(v);
+            if (Number.isFinite(num) && num > 1577836800000) remoteTimesMap[k] = num;
+          }
+        }
+      }
+    } catch {
+      remoteTimesMap = {};
+    }
+
     const cfg = readStoredFtpConfig();
     const nativeCode = (cfg.hqNativeBranchCode || '').trim();
     const nextByBranch = { ...cfg.lastSyncByBranch };
     let filesProcessed = 0;
+    let timestampsRefreshed = 0;
 
     for (const fileName of entries) {
       const match = fileName.match(BRANCH_FILE_REGEX);
@@ -333,7 +378,30 @@ export function ingestPendingSyncInbox(): { filesProcessed: number } {
       try {
         const buf = fs.readFileSync(fullPath);
         const hash = crypto.createHash('sha256').update(buf).digest('hex');
-        if (processedMap[fileName] === hash) continue;
+        const remoteTs = remoteTimesMap[fileName] || 0;
+        const alreadyMerged = processedMap[fileName] === hash;
+
+        if (alreadyMerged) {
+          // Even when content hash is unchanged, update syncedAt if the branch uploaded fresh nightly heartbeat
+          if (code && remoteTs > 0 && (!nextByBranch[code] || remoteTs > (nextByBranch[code].syncedAt || 0))) {
+            let meta = {};
+            try {
+              const parsedMeta = JSON.parse(buf.toString('utf8')) as Record<string, unknown>;
+              meta = parsePackageMeta(parsedMeta, nextByBranch[code]);
+            } catch {
+              // keep existing meta
+            }
+            nextByBranch[code] = {
+              ...(nextByBranch[code] || { fileName, status: 'success' as const }),
+              syncedAt: remoteTs,
+              fileName,
+              status: 'success',
+              ...meta,
+            };
+            timestampsRefreshed++;
+          }
+          continue;
+        }
 
         const parsed = JSON.parse(buf.toString('utf8')) as Record<string, unknown>;
         if (nativeCode && Array.isArray(parsed.branches)) {
@@ -349,16 +417,13 @@ export function ingestPendingSyncInbox(): { filesProcessed: number } {
         mergeSyncPayload(parsed, 'SMART');
         processedMap[fileName] = hash;
         filesProcessed++;
-        const pkgVersion =
-          typeof parsed.appVersion === 'string' && parsed.appVersion.trim()
-            ? parsed.appVersion.trim().slice(0, 24)
-            : nextByBranch[code]?.appVersion;
+        const meta = parsePackageMeta(parsed, code ? nextByBranch[code] : undefined);
         if (code) {
           nextByBranch[code] = {
-            syncedAt: Date.now(),
+            syncedAt: remoteTs > 0 ? remoteTs : Date.now(),
             fileName,
             status: 'success',
-            ...(pkgVersion ? { appVersion: pkgVersion } : {}),
+            ...meta,
           };
         }
       } catch {
@@ -366,13 +431,18 @@ export function ingestPendingSyncInbox(): { filesProcessed: number } {
       }
     }
 
-    if (filesProcessed > 0) {
-      writeFileAtomic(processedPath, JSON.stringify(processedMap, null, 2));
+    if (filesProcessed > 0 || timestampsRefreshed > 0) {
+      if (filesProcessed > 0) {
+        writeFileAtomic(processedPath, JSON.stringify(processedMap, null, 2));
+      }
       saveStoredFtpConfig({
         ...cfg,
         lastSyncAt: Date.now(),
         lastSyncStatus: 'success',
-        lastSyncMessage: `${filesProcessed} فایل دریافت‌شده توسط عامل همگام‌سازی سرور 16 به‌صورت خودکار در دیتابیس ادغام شد.`,
+        lastSyncMessage:
+          filesProcessed > 0
+            ? `${filesProcessed} فایل دریافت‌شده توسط عامل همگام‌سازی سرور 16 به‌صورت خودکار در دیتابیس ادغام شد.`
+            : `تأیید ارسال شبانه ${timestampsRefreshed} شعبه از طریق سرور 16 ثبت گردید.`,
         lastSyncByBranch: nextByBranch,
       });
     }
@@ -600,7 +670,14 @@ export async function pushBranchToFtp(branchId: number): Promise<{
       lastDbMtimePushed: db.getLastKnownMtime(),
       lastSyncByBranch: {
         ...cfg.lastSyncByBranch,
-        [cleanCode]: { syncedAt, fileName, status: 'success', appVersion: APP_VERSION },
+        [cleanCode]: {
+          syncedAt,
+          fileName,
+          status: 'success',
+          appVersion: APP_VERSION,
+          storageMode: pkg.storageMode,
+          lastDataChangedAt: pkg.lastDataChangedAt ?? null,
+        },
       },
     };
     saveStoredFtpConfig(updated);
@@ -758,16 +835,14 @@ export async function pullBranchesFromFtp(selectedFileNames?: string[]): Promise
           const rep = mergeSyncPayload(parsed, 'SMART');
           accumulateReport(combined, rep);
           filesProcessed++;
-          const pkgVersion =
-            typeof parsed.appVersion === 'string' && parsed.appVersion.trim()
-              ? parsed.appVersion.trim().slice(0, 24)
-              : nextByBranch[code]?.appVersion;
+          const meta = parsePackageMeta(parsed, code ? nextByBranch[code] : undefined);
+          const remoteModifiedMs = file.modifiedAt ? file.modifiedAt.getTime() : 0;
           if (code) {
             nextByBranch[code] = {
-              syncedAt: Date.now(),
+              syncedAt: remoteModifiedMs > 1577836800000 ? remoteModifiedMs : Date.now(),
               fileName: file.name,
               status: 'success',
-              ...(pkgVersion ? { appVersion: pkgVersion } : {}),
+              ...meta,
             };
           }
         } catch (fileErr) {
@@ -781,6 +856,8 @@ export async function pullBranchesFromFtp(selectedFileNames?: string[]): Promise
               fileName: file.name,
               status: 'error',
               ...(nextByBranch[code]?.appVersion ? { appVersion: nextByBranch[code].appVersion } : {}),
+              ...(nextByBranch[code]?.storageMode ? { storageMode: nextByBranch[code].storageMode } : {}),
+              ...(nextByBranch[code]?.lastDataChangedAt ? { lastDataChangedAt: nextByBranch[code].lastDataChangedAt } : {}),
             };
           }
         }
@@ -842,6 +919,7 @@ function compareSemver(a: string, b: string): number {
 
 interface RemoteUpdateManifest {
   version: string;
+  minRequiredVersion?: string;
   fileName: string;
   releaseDate?: string;
   notes?: string;
@@ -901,10 +979,13 @@ async function fetchRemoteUpdateManifest(
     typeof parsed.sha256 === 'string' && /^[a-f0-9]{64}$/i.test(parsed.sha256.trim())
       ? parsed.sha256.trim().toLowerCase()
       : '';
+  const rawMinReq = typeof parsed.minRequiredVersion === 'string' ? parsed.minRequiredVersion.trim() : '';
+  const minRequiredVersion = /^\d+\.\d+(\.\d+)?$/.test(rawMinReq) ? rawMinReq : '';
   return {
     updateDir,
     manifest: {
       version,
+      minRequiredVersion,
       fileName,
       releaseDate: typeof parsed.releaseDate === 'string' ? parsed.releaseDate.trim() : '',
       notes: typeof parsed.notes === 'string' ? parsed.notes.trim() : '',
@@ -918,11 +999,16 @@ export async function checkFtpAppUpdate(): Promise<AppUpdateCheckResult> {
   const { edition } = getAppEdition();
   const { manifest, updateDir } = await fetchRemoteUpdateManifest(cfg, edition);
   const updateAvailable = compareSemver(manifest.version, APP_VERSION) > 0;
+  const mandatoryUpdate = Boolean(
+    manifest.minRequiredVersion && compareSemver(manifest.minRequiredVersion, APP_VERSION) > 0
+  );
   return {
     currentVersion: APP_VERSION,
     edition,
     latestVersion: manifest.version,
     updateAvailable,
+    mandatoryUpdate,
+    minRequiredVersion: manifest.minRequiredVersion || undefined,
     fileName: manifest.fileName,
     releaseDate: manifest.releaseDate || '',
     notes: manifest.notes || '',

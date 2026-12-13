@@ -1,8 +1,12 @@
+import { execFile } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { promisify } from 'util';
 import initSqlJs, { type BindParams, type Database as SqlJsDatabase, type SqlValue } from 'sql.js';
+
+const execFileAsync = promisify(execFile);
 import {
   BRANDS_BY_CATEGORY,
   BRANDS_BY_SUBTYPE,
@@ -90,8 +94,67 @@ function resolveInitialDataDir(): { dataDir: string; mode: StorageMode } {
 }
 
 const initialStorage = resolveInitialDataDir();
+let configuredDataDir = initialStorage.dataDir;
+let configuredStorageMode: StorageMode = initialStorage.mode;
 let activeDataDir = initialStorage.dataDir;
 let activeStorageMode: StorageMode = initialStorage.mode;
+let sharedStorageBlocked = false;
+let sharedStorageError = '';
+
+function isSharedTarget(dirPath: string, mode: StorageMode): boolean {
+  return mode === 'SHARED_SMB' || isUncOrSharedPath(dirPath);
+}
+
+export function extractUncParts(rawPath: string): { host: string; share: string; shareRoot: string } | null {
+  const trimmed = String(rawPath || '').trim();
+  if (!trimmed || /[\0\r\n;|&`$"'<>?*]/.test(trimmed) || trimmed.includes('..')) {
+    return null;
+  }
+  const normalized = trimmed.replace(/\//g, '\\');
+  const match = normalized.match(/^\\\\([A-Za-z0-9._-]{1,120})\\([^\\/:*?"<>|\r\n]{1,120})(?:\\.*)?$/);
+  if (!match) return null;
+  const host = match[1];
+  const share = match[2];
+  return {
+    host,
+    share,
+    shareRoot: `\\\\${host}\\${share}`,
+  };
+}
+
+function isLikelyAuthError(rawMessage: string): boolean {
+  const lower = rawMessage.toLowerCase();
+  return (
+    lower.includes('eacces') ||
+    lower.includes('eperm') ||
+    lower.includes('access is denied') ||
+    lower.includes('logon failure') ||
+    lower.includes('unknown user') ||
+    lower.includes('bad password') ||
+    lower.includes('system error 5') ||
+    lower.includes('system error 86') ||
+    lower.includes('system error 1326') ||
+    lower.includes('system error 1219')
+  );
+}
+
+function translateStorageError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err || '');
+  const lower = raw.toLowerCase();
+  if (lower.includes('1219') || lower.includes('multiple connections')) {
+    return 'ویندوز هم‌اکنون با کاربری دیگری به این سرور متصل است (خطای 1219). پنجره‌های باز مسیر سرور را ببندید یا دوباره احراز هویت کنید.';
+  }
+  if (lower.includes('1326') || lower.includes('logon failure') || lower.includes('system error 86') || lower.includes('password is not correct')) {
+    return 'نام کاربری یا رمز عبور Active Directory پذیرفته نشد.';
+  }
+  if (lower.includes('eacces') || lower.includes('eperm') || lower.includes('access is denied') || lower.includes('system error 5')) {
+    return 'دسترسی به پوشه اشتراکی سرور ۱۶ رد شد (احتمالاً به‌دلیل اتصال VPN یا نیاز به ورود با کاربری مجاز Active Directory).';
+  }
+  if (lower.includes('enoent') || lower.includes('system error 53') || lower.includes('network path was not found') || lower.includes('system error 67')) {
+    return 'مسیر پوشه اشتراکی روی سرور ۱۶ در دسترس نیست. اتصال شبکه، وضعیت VPN یا احراز هویت سرور ۱۶ را بررسی کنید.';
+  }
+  return raw || 'دسترسی به پوشه اشتراکی سرور ۱۶ برقرار نشد.';
+}
 
 function getActiveDbPath(): string {
   return path.join(activeDataDir, 'taminnet.db');
@@ -107,13 +170,49 @@ function ensureDirExists(dirPath: string): void {
   }
 }
 
+function verifyDirReadWrite(dirPath: string): void {
+  ensureDirExists(dirPath);
+  fs.accessSync(dirPath, fs.constants.R_OK | fs.constants.W_OK);
+}
+
 try {
-  ensureDirExists(activeDataDir);
-} catch {
-  // Fallback to default local data dir if configured network share is temporarily offline on startup
-  activeDataDir = DEFAULT_DATA_DIR;
-  activeStorageMode = 'PORTABLE';
-  ensureDirExists(activeDataDir);
+  verifyDirReadWrite(activeDataDir);
+  sharedStorageBlocked = false;
+  sharedStorageError = '';
+} catch (err) {
+  if (isSharedTarget(activeDataDir, activeStorageMode)) {
+    // CRITICAL: Never silently fall back to local data/ when a shared Server 16 SMB path
+    // is configured — doing so risks split-brain edits on a local copy while VPN/AD auth is pending.
+    sharedStorageBlocked = true;
+    sharedStorageError = translateStorageError(err);
+  } else {
+    activeDataDir = DEFAULT_DATA_DIR;
+    activeStorageMode = 'PORTABLE';
+    configuredDataDir = DEFAULT_DATA_DIR;
+    configuredStorageMode = 'PORTABLE';
+    ensureDirExists(activeDataDir);
+  }
+}
+
+export function isSharedStorageBlocked(): boolean {
+  return sharedStorageBlocked;
+}
+
+export function checkActiveSharedStorageHealth(): { offline: boolean; error?: string } {
+  if (!isSharedTarget(configuredDataDir, configuredStorageMode)) {
+    return { offline: false };
+  }
+  try {
+    verifyDirReadWrite(configuredDataDir);
+    if (sharedStorageBlocked) {
+      return { offline: true, error: sharedStorageError || 'اتصال مجدد به سرور ۱۶ آماده است.' };
+    }
+    return { offline: false };
+  } catch (err) {
+    sharedStorageBlocked = true;
+    sharedStorageError = translateStorageError(err);
+    return { offline: true, error: sharedStorageError };
+  }
 }
 
 export function getAppEdition(): { edition: AppEdition; locked: boolean } {
@@ -151,9 +250,12 @@ export function probeStorageDirectory(rawPath: string): {
   writable: boolean;
   hasExistingDb: boolean;
   isShared: boolean;
+  needsAuth?: boolean;
+  serverHost?: string;
   error?: string;
 } {
   let normalized = '';
+  const uncParts = extractUncParts(String(rawPath || ''));
   try {
     normalized = validateStorageDirInput(rawPath);
     ensureDirExists(normalized);
@@ -167,15 +269,20 @@ export function probeStorageDirectory(rawPath: string): {
       writable: true,
       hasExistingDb,
       isShared: isUncOrSharedPath(normalized),
+      serverHost: uncParts?.host,
     };
   } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : '';
+    const isShared = isUncOrSharedPath(String(rawPath || ''));
     return {
       valid: false,
       normalizedPath: normalized || String(rawPath || '').trim(),
       writable: false,
       hasExistingDb: false,
-      isShared: isUncOrSharedPath(String(rawPath || '')),
-      error: err instanceof Error ? err.message : 'دسترسی خواندن و نوشتن در این پوشه برقرار نشد.',
+      isShared,
+      needsAuth: isShared && (isLikelyAuthError(rawMsg) || Boolean(uncParts)),
+      serverHost: uncParts?.host,
+      error: isShared ? translateStorageError(err) : rawMsg || 'دسترسی خواندن و نوشتن در این پوشه برقرار نشد.',
     };
   }
 }
@@ -527,12 +634,21 @@ export const db = new SqlJsAdapter();
 export function getStorageConfigInfo(): StorageConfigInfo {
   const { edition, locked } = getAppEdition();
   const dbPath = getActiveDbPath();
+  const uncParts = extractUncParts(configuredDataDir);
   let branchCount = 0;
-  try {
-    const row = db.prepare('SELECT COUNT(*) as c FROM branches').get() as { c?: number } | undefined;
-    branchCount = Number(row?.c ?? 0);
-  } catch {
-    branchCount = 0;
+  let hasExistingDb = false;
+  if (!sharedStorageBlocked) {
+    try {
+      hasExistingDb = fs.existsSync(dbPath);
+    } catch {
+      hasExistingDb = false;
+    }
+    try {
+      const row = db.prepare('SELECT COUNT(*) as c FROM branches').get() as { c?: number } | undefined;
+      branchCount = Number(row?.c ?? 0);
+    } catch {
+      branchCount = 0;
+    }
   }
   return {
     dataDir: activeDataDir,
@@ -540,13 +656,173 @@ export function getStorageConfigInfo(): StorageConfigInfo {
     configFilePath: STORAGE_CONFIG_FILE,
     mode: activeStorageMode,
     isPortable: process.env.TAMINNET_IS_PORTABLE === '1' || activeStorageMode === 'PORTABLE',
-    isShared: activeStorageMode === 'SHARED_SMB' || isUncOrSharedPath(activeDataDir),
-    hasExistingDb: fs.existsSync(dbPath),
+    isShared: isSharedTarget(configuredDataDir, configuredStorageMode),
+    hasExistingDb,
     branchCount,
-    lastDbMtime: db.getLastKnownMtime(),
+    lastDbMtime: sharedStorageBlocked ? 0 : db.getLastKnownMtime(),
     edition,
     editionLocked: locked,
     portableDefaultDir: DEFAULT_DATA_DIR,
+    configuredDataDir,
+    sharedOffline: sharedStorageBlocked,
+    sharedError: sharedStorageBlocked ? sharedStorageError : undefined,
+    sharedServerHost: uncParts?.host,
+    platform: process.platform,
+  };
+}
+
+export async function reconnectConfiguredStorage(): Promise<StorageConfigInfo> {
+  const probe = probeStorageDirectory(configuredDataDir);
+  if (!probe.valid || !probe.writable) {
+    sharedStorageBlocked = isSharedTarget(configuredDataDir, configuredStorageMode);
+    sharedStorageError = probe.error || 'دسترسی به پوشه اشتراکی سرور ۱۶ هنوز برقرار نیست.';
+    throw new Error(sharedStorageError);
+  }
+  activeDataDir = probe.normalizedPath;
+  activeStorageMode = configuredStorageMode;
+  sharedStorageBlocked = false;
+  sharedStorageError = '';
+  await db.reopenAtCurrentPath();
+  await initDatabase();
+  return getStorageConfigInfo();
+}
+
+export async function authenticateSmbShare(params: {
+  targetPath?: string;
+  username: string;
+  password: string;
+  rememberInWindows?: boolean;
+}): Promise<{
+  ok: boolean;
+  message: string;
+  reconnected: boolean;
+  rememberedInWindows: boolean;
+  probe: {
+    valid: boolean;
+    normalizedPath: string;
+    writable: boolean;
+    hasExistingDb: boolean;
+    isShared: boolean;
+  };
+  storage: StorageConfigInfo;
+}> {
+  const rawTarget = String(params.targetPath || configuredDataDir || '').trim();
+  const targetDir = validateStorageDirInput(rawTarget);
+  const unc = extractUncParts(targetDir);
+  if (!unc) {
+    throw new Error('مسیر شبکه معتبر نیست. مسیر باید به شکل \\\\172.31.11.16\\Share\\Folder وارد شود.');
+  }
+
+  const username = String(params.username || '').trim();
+  const password = String(params.password ?? '');
+  if (!username || username.length > 128 || /^[/\\]|[\0\r\n"\s]/.test(username)) {
+    throw new Error('نام کاربری Active Directory نامعتبر است (بدون فاصله؛ مثلاً DOMAIN\\username یا username).');
+  }
+  if (!password || password.length > 256 || /[\0\r\n]/.test(password)) {
+    throw new Error('رمز عبور وارد نشده یا شامل کاراکتر نامعتبر است.');
+  }
+
+  if (process.platform !== 'win32') {
+    throw new Error('احراز هویت مستقیم SMB ویندوز فقط در نسخه دسکتاپ ویندوز پشتیبانی می‌شود.');
+  }
+
+  let rememberedInWindows = false;
+  if (params.rememberInWindows) {
+    try {
+      await execFileAsync(
+        'cmdkey',
+        [`/add:${unc.host}`, `/user:${username}`, `/pass:${password}`],
+        { shell: false, windowsHide: true, timeout: 10_000 }
+      );
+      rememberedInWindows = true;
+    } catch {
+      // Non-fatal: still proceed to establish live SMB session via net use
+      rememberedInWindows = false;
+    }
+  }
+
+  const runNetUse = async () => {
+    await execFileAsync(
+      'net',
+      ['use', unc.shareRoot, `/user:${username}`, password, '/persistent:no'],
+      { shell: false, windowsHide: true, timeout: 12_000 }
+    );
+  };
+
+  const toSafeSmbAuthError = (err: unknown): string => {
+    const errObj = err as { stderr?: string; stdout?: string };
+    // Never read err.message from execFile because Node includes the command arguments there
+    const outputOnly = `${errObj?.stderr || ''} ${errObj?.stdout || ''}`.trim();
+    const translated = translateStorageError(new Error(outputOnly));
+    if (translated && translated !== outputOnly) {
+      return translated;
+    }
+    return 'احراز هویت به سرور ۱۶ ناموفق بود. نام کاربری و رمز عبور Active Directory و اتصال شبکه را بررسی کنید.';
+  };
+
+  try {
+    await runNetUse();
+  } catch (err) {
+    const errObj = err as { stderr?: string; stdout?: string };
+    const outputOnly = `${errObj?.stderr || ''} ${errObj?.stdout || ''}`;
+    // Error 1219: existing conflicting SMB session on the same host (common after VPN toggle)
+    if (outputOnly.includes('1219') || outputOnly.toLowerCase().includes('multiple connections')) {
+      try {
+        await execFileAsync('net', ['use', unc.shareRoot, '/delete', '/y'], {
+          shell: false,
+          windowsHide: true,
+          timeout: 6_000,
+        }).catch(() => {});
+        await execFileAsync('net', ['use', `\\\\${unc.host}\\IPC$`, '/delete', '/y'], {
+          shell: false,
+          windowsHide: true,
+          timeout: 6_000,
+        }).catch(() => {});
+        await runNetUse();
+      } catch (retryErr) {
+        throw new Error(toSafeSmbAuthError(retryErr));
+      }
+    } else {
+      throw new Error(toSafeSmbAuthError(err));
+    }
+  }
+
+  const probe = probeStorageDirectory(targetDir);
+  if (!probe.valid || !probe.writable) {
+    throw new Error(
+      probe.error ||
+        'احراز هویت به سرور انجام شد اما این کاربر در گروه مجاز Active Directory برای خواندن و نوشتن این پوشه عضو نیست.'
+    );
+  }
+
+  let reconnected = false;
+  const normalizedConfigured = configuredDataDir.replace(/[\\/]+$/, '').toLowerCase();
+  const normalizedTarget = probe.normalizedPath.replace(/[\\/]+$/, '').toLowerCase();
+  if (sharedStorageBlocked && normalizedConfigured === normalizedTarget) {
+    activeDataDir = probe.normalizedPath;
+    activeStorageMode = configuredStorageMode;
+    sharedStorageBlocked = false;
+    sharedStorageError = '';
+    await db.reopenAtCurrentPath();
+    await initDatabase();
+    reconnected = true;
+  }
+
+  return {
+    ok: true,
+    message: rememberedInWindows
+      ? 'احراز هویت شبکه انجام شد و اطلاعات ورود در Windows Credential Manager ذخیره گردید.'
+      : 'احراز هویت شبکه با موفقیت انجام شد و دسترسی به پوشه سرور ۱۶ برقرار گردید.',
+    reconnected,
+    rememberedInWindows,
+    probe: {
+      valid: probe.valid,
+      normalizedPath: probe.normalizedPath,
+      writable: probe.writable,
+      hasExistingDb: probe.hasExistingDb,
+      isShared: probe.isShared,
+    },
+    storage: getStorageConfigInfo(),
   };
 }
 
@@ -563,6 +839,7 @@ export async function switchStorageDirectory(
   const nextDbPath = path.join(nextDir, 'taminnet.db');
 
   if (
+    !sharedStorageBlocked &&
     options?.copyCurrentIfMissing &&
     !fs.existsSync(nextDbPath) &&
     fs.existsSync(prevDbPath) &&
@@ -574,8 +851,12 @@ export async function switchStorageDirectory(
   const nextMode: StorageMode =
     options?.mode || (isUncOrSharedPath(nextDir) ? 'SHARED_SMB' : 'PORTABLE');
 
+  configuredDataDir = nextDir;
+  configuredStorageMode = nextMode;
   activeDataDir = nextDir;
   activeStorageMode = nextMode;
+  sharedStorageBlocked = false;
+  sharedStorageError = '';
 
   try {
     ensureDirExists(CONFIG_DIR);

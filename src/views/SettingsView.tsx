@@ -7,6 +7,7 @@ import {
   Download,
   FolderOpen,
   HardDrive,
+  KeyRound,
   Monitor,
   Moon,
   Palette,
@@ -20,6 +21,7 @@ import {
   Usb,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { SmbAuthInlineForm } from '../components/SmbAuthInlineForm';
 import { TwoStepConfirmDialog } from '../components/TwoStepConfirmDialog';
 import { COLOR_THEMES, FONT_SCALES, useTheme } from '../context/ThemeContext';
 import type { AppUpdateCheckResult, Branch, StorageConfigInfo, ThemeMode } from '../types/taminnet';
@@ -58,6 +60,7 @@ export function SettingsView({
   const [testingPath, setTestingPath] = useState(false);
   const [switchingStorage, setSwitchingStorage] = useState(false);
   const [probeMsg, setProbeMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [showSmbAuth, setShowSmbAuth] = useState(false);
 
   // FTP App Update Checker & Downloader (Option 2)
   const [updateRemoteDir, setUpdateRemoteDir] = useState('/TaminNet-Updates');
@@ -113,14 +116,19 @@ export function SettingsView({
           ? 'اتصال موفق · فایل دیتابیس آماده (taminnet.db) در این پوشه شناسایی شد.'
           : 'اتصال و مجوز نوشتن در پوشه تأیید شد. دیتابیس در این مسیر ذخیره خواهد شد.';
         setProbeMsg({ ok: true, text });
+        setShowSmbAuth(false);
         onToast('دسترسی به پوشه شبکه تأیید شد.');
       } else {
         setProbeMsg({ ok: false, text: res.error || 'دسترسی به پوشه برقرار نشد.' });
+        if (res.needsAuth || res.isShared) setShowSmbAuth(true);
         onToast(res.error || 'خطا در دسترسی به پوشه', 'error');
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'خطا در بررسی پوشه';
       setProbeMsg({ ok: false, text: msg });
+      if (sharedPathInput.trim().startsWith('\\\\') || sharedPathInput.trim().startsWith('//')) {
+        setShowSmbAuth(true);
+      }
       onToast(msg, 'error');
     } finally {
       setTestingPath(false);
@@ -139,11 +147,17 @@ export function SettingsView({
         dataDir: sharedPathInput.trim(),
         copyCurrentIfMissing: copyExistingOnSwitch,
       });
+      setShowSmbAuth(false);
       onToast('مسیر دیتابیس به پوشه اشتراکی سرور 16 تغییر یافت.');
       if (onStorageSwitched) await onStorageSwitched();
       await onRefreshAll();
     } catch (err) {
-      onToast(err instanceof Error ? err.message : 'خطا در تغییر مسیر دیتابیس', 'error');
+      const msg = err instanceof Error ? err.message : 'خطا در تغییر مسیر دیتابیس';
+      setProbeMsg({ ok: false, text: msg });
+      if (sharedPathInput.trim().startsWith('\\\\') || sharedPathInput.trim().startsWith('//')) {
+        setShowSmbAuth(true);
+      }
+      onToast(msg, 'error');
     } finally {
       setSwitchingStorage(false);
     }
@@ -542,6 +556,24 @@ export function SettingsView({
             </div>
           )}
 
+          {showSmbAuth && (sharedPathInput.trim().startsWith('\\\\') || sharedPathInput.trim().startsWith('//')) && (
+            <SmbAuthInlineForm
+              targetPath={sharedPathInput.trim()}
+              compact
+              submitLabel="احراز هویت و تأیید دسترسی پوشه"
+              onAuthenticated={async (res) => {
+                setShowSmbAuth(false);
+                setProbeMsg({
+                  ok: true,
+                  text: res.hasExistingDb
+                    ? 'احراز هویت شبکه موفق · فایل دیتابیس آماده (taminnet.db) در این پوشه شناسایی شد.'
+                    : 'احراز هویت شبکه و مجوز نوشتن در پوشه تأیید شد.',
+                });
+                onToast(res.message);
+              }}
+            />
+          )}
+
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
             <button
               type="button"
@@ -550,6 +582,14 @@ export function SettingsView({
               className="btn-primary h-9 rounded-lg px-4 text-xs font-semibold disabled:opacity-60"
             >
               {switchingStorage ? 'در حال اعمال...' : 'اتصال به پوشه اشتراکی سرور 16'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSmbAuth((prev) => !prev)}
+              className="btn-secondary inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              {showSmbAuth ? 'بستن فرم احراز هویت شبکه' : 'احراز هویت شبکه (AD / VPN)'}
             </button>
             {storageConfig?.isShared && (
               <button
@@ -624,23 +664,36 @@ export function SettingsView({
         {updateCheckResult && (
           <div
             className={`rounded-xl border p-4 text-xs space-y-3 ${
-              updateCheckResult.updateAvailable
-                ? 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/25'
-                : 'border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/40'
+              updateCheckResult.mandatoryUpdate
+                ? 'border-red-300 bg-red-50/80 dark:border-red-900/60 dark:bg-red-950/30'
+                : updateCheckResult.updateAvailable
+                  ? 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/25'
+                  : 'border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/40'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-100">
+              <div className="flex flex-wrap items-center gap-2 font-bold text-slate-800 dark:text-slate-100">
                 <CheckCircle2
                   className={`h-4 w-4 ${
-                    updateCheckResult.updateAvailable ? 'text-emerald-600' : 'text-[var(--tamin-primary)]'
+                    updateCheckResult.mandatoryUpdate
+                      ? 'text-red-600'
+                      : updateCheckResult.updateAvailable
+                        ? 'text-emerald-600'
+                        : 'text-[var(--tamin-primary)]'
                   }`}
                 />
                 <span>
-                  {updateCheckResult.updateAvailable
-                    ? `نسخه جدید ${updateCheckResult.latestVersion} آماده دانلود است`
-                    : `برنامه به‌روز است (آخرین نسخه منتشرشده: ${updateCheckResult.latestVersion})`}
+                  {updateCheckResult.mandatoryUpdate
+                    ? `به‌روزرسانی الزامی به نسخه ${updateCheckResult.latestVersion} (حداقل نسخه مجاز: ${updateCheckResult.minRequiredVersion})`
+                    : updateCheckResult.updateAvailable
+                      ? `نسخه جدید ${updateCheckResult.latestVersion} آماده دانلود است`
+                      : `برنامه به‌روز است (آخرین نسخه منتشرشده: ${updateCheckResult.latestVersion})`}
                 </span>
+                {updateCheckResult.mandatoryUpdate && (
+                  <span className="rounded bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                    الزامی
+                  </span>
+                )}
               </div>
               {updateCheckResult.releaseDate && (
                 <span className="text-[11px] text-slate-500">تاریخ انتشار: {updateCheckResult.releaseDate}</span>
@@ -651,7 +704,7 @@ export function SettingsView({
               <p className="leading-6 text-slate-600 dark:text-slate-300">{updateCheckResult.notes}</p>
             )}
 
-            {updateCheckResult.updateAvailable && (
+            {(updateCheckResult.updateAvailable || updateCheckResult.mandatoryUpdate) && (
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-emerald-200/70 pt-3 dark:border-emerald-900/50">
                 <span className="font-code text-[11px] font-semibold text-slate-700 dark:text-slate-200" dir="ltr">
                   {updateCheckResult.fileName}
@@ -660,7 +713,11 @@ export function SettingsView({
                   type="button"
                   disabled={downloadingUpdate}
                   onClick={handleDownloadUpdate}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold text-white disabled:opacity-60 ${
+                    updateCheckResult.mandatoryUpdate
+                      ? 'bg-red-600 hover:bg-red-700'
+                      : 'bg-emerald-600 hover:bg-emerald-700'
+                  }`}
                 >
                   <Download className="h-3.5 w-3.5" />
                   {downloadingUpdate ? 'در حال دانلود از FTP...' : 'دانلود نسخه جدید در پوشه downloads'}
