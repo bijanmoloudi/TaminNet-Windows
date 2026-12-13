@@ -154,7 +154,7 @@ export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | n
   const locations: BranchBackupSnapshot['locations'] = rawLocations.map((l) => ({
     ...l,
     isStorage: Boolean(l.isStorage),
-    locationType: resolveLocationType(l),
+    locationType: resolveLocationType(l).toLowerCase(),
     isDefault: Boolean(l.isDefault),
   }));
 
@@ -750,6 +750,15 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
           const resolvedSecIp = preferInc
             ? (nextIsNet ? incSecIp : '')
             : chooseValue(existing.secondaryIpAddress || '', incSecIp, false);
+          const resolvedHostName = preferInc
+            ? (nextIsNet ? normalizeHostName(incAsset.hostName) : '')
+            : chooseValue(existing.hostName || '', normalizeHostName(incAsset.hostName), false);
+          const resolvedMac = preferInc
+            ? (nextIsNet ? normalizeStr(incAsset.macAddress) : '')
+            : chooseValue(existing.macAddress, normalizeStr(incAsset.macAddress), false);
+          const resolvedVoipExt = preferInc
+            ? (nextIsNet ? normalizeStr(incAsset.voipExtension) : '')
+            : chooseValue(existing.voipExtension, normalizeStr(incAsset.voipExtension), false);
 
           const merged = sanitizeAssetByCategory({
             category: chooseValue(existing.category, normalizeStr(incAsset.category), preferInc),
@@ -766,11 +775,11 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
             powerRating: chooseValue(existing.powerRating, normalizeStr(incAsset.powerRating), preferInc),
             serialNumber: chooseValue(existing.serialNumber, normalizeStr(incAsset.serialNumber), preferInc),
             networkNode: resolvedNode,
-            hostName: chooseValue(existing.hostName || '', normalizeHostName(incAsset.hostName), preferInc),
+            hostName: resolvedHostName,
             ipAddress: resolvedIp,
             secondaryIpAddress: resolvedSecIp,
-            macAddress: chooseValue(existing.macAddress, normalizeStr(incAsset.macAddress), preferInc),
-            voipExtension: chooseValue(existing.voipExtension, normalizeStr(incAsset.voipExtension), preferInc),
+            macAddress: resolvedMac,
+            voipExtension: resolvedVoipExt,
             isNetworkEnabled: nextIsNet,
             status: chooseValue(existing.status, incStatusStr, preferInc),
             currentEmployeeName: resolvedEmpName,

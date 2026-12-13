@@ -232,7 +232,13 @@ export interface BranchBackupSnapshot {
   schemaVersion: number;
   exportedAt: number;
   branch: Omit<Branch, 'id'> & { id?: number };
-  locations: Array<Omit<LocationItem, 'id' | 'branchId' | 'isStorage' | 'isDefault'> & { isStorage: number | boolean; isDefault: number | boolean }>;
+  locations: Array<
+    Omit<LocationItem, 'id' | 'branchId' | 'isStorage' | 'isDefault' | 'locationType'> & {
+      isStorage: number | boolean;
+      isDefault: number | boolean;
+      locationType?: string;
+    }
+  >;
   employees: Array<Omit<Employee, 'id' | 'branchId'>>;
   assets: Array<Omit<Asset, 'id' | 'branchId' | 'currentEmployeeId' | 'isNetworkEnabled'> & { isNetworkEnabled: number | boolean }>;
   transfers: Array<Omit<AssetTransfer, 'id' | 'branchId' | 'assetId' | 'fromEmployeeId' | 'toEmployeeId'>>;

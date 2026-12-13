@@ -99156,7 +99156,7 @@ function exportBranchSnapshot(branchId) {
   const locations = rawLocations.map((l2) => ({
     ...l2,
     isStorage: Boolean(l2.isStorage),
-    locationType: resolveLocationType(l2),
+    locationType: resolveLocationType(l2).toLowerCase(),
     isDefault: Boolean(l2.isDefault)
   }));
   const employees = db.prepare(
@@ -99634,6 +99634,9 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
           const resolvedNode = preferInc ? nextIsNet ? incNodeStr : "" : chooseValue(existing.networkNode, incNodeStr, false);
           const resolvedIp = preferInc ? nextIsNet ? incIpStr : "" : chooseValue(existing.ipAddress, incIpStr, false);
           const resolvedSecIp = preferInc ? nextIsNet ? incSecIp : "" : chooseValue(existing.secondaryIpAddress || "", incSecIp, false);
+          const resolvedHostName = preferInc ? nextIsNet ? normalizeHostName(incAsset.hostName) : "" : chooseValue(existing.hostName || "", normalizeHostName(incAsset.hostName), false);
+          const resolvedMac = preferInc ? nextIsNet ? normalizeStr(incAsset.macAddress) : "" : chooseValue(existing.macAddress, normalizeStr(incAsset.macAddress), false);
+          const resolvedVoipExt = preferInc ? nextIsNet ? normalizeStr(incAsset.voipExtension) : "" : chooseValue(existing.voipExtension, normalizeStr(incAsset.voipExtension), false);
           const merged = sanitizeAssetByCategory({
             category: chooseValue(existing.category, normalizeStr(incAsset.category), preferInc),
             computerType: chooseValue(existing.computerType, normalizeStr(incAsset.computerType), preferInc),
@@ -99649,11 +99652,11 @@ function mergeSyncPayload(rawPayload, policy = "SMART") {
             powerRating: chooseValue(existing.powerRating, normalizeStr(incAsset.powerRating), preferInc),
             serialNumber: chooseValue(existing.serialNumber, normalizeStr(incAsset.serialNumber), preferInc),
             networkNode: resolvedNode,
-            hostName: chooseValue(existing.hostName || "", normalizeHostName(incAsset.hostName), preferInc),
+            hostName: resolvedHostName,
             ipAddress: resolvedIp,
             secondaryIpAddress: resolvedSecIp,
-            macAddress: chooseValue(existing.macAddress, normalizeStr(incAsset.macAddress), preferInc),
-            voipExtension: chooseValue(existing.voipExtension, normalizeStr(incAsset.voipExtension), preferInc),
+            macAddress: resolvedMac,
+            voipExtension: resolvedVoipExt,
             isNetworkEnabled: nextIsNet,
             status: chooseValue(existing.status, incStatusStr, preferInc),
             currentEmployeeName: resolvedEmpName,
