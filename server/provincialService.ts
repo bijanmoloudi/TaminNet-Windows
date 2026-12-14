@@ -13,8 +13,19 @@ import type {
   ProvincialSpecOptions,
   ProvincialSpecStatsResult,
 } from '../src/types/taminnet';
-import { formatBranchTitle, formatIpDisplay } from '../src/utils/format';
+import { formatBranchTitle, formatIpDisplay, stripBidiControls } from '../src/utils/format';
 import { formatJalali, toPersianDigits } from '../src/utils/jalali';
+
+const PROVINCIAL_PRINT_MARGINS = {
+  left: 0.3,
+  right: 0.3,
+  top: 0.45,
+  bottom: 0.5,
+  header: 0.2,
+  footer: 0.25,
+};
+
+const PROVINCIAL_FOOTER = '&Cصفحه &P از &N&Rسامانه مدیریت اموال و شبکه تأمین‌نت';
 
 export type ProvincialScope = 'ALL' | 'SUBORDINATE';
 
@@ -493,8 +504,18 @@ export async function generateProvincialSummaryExcel(
 
   // Sheet 1: Branch Comparison Matrix
   const ws = wb.addWorksheet('تجمیع شعب استان', {
-    views: [{ rightToLeft: true, state: 'frozen', ySplit: 4 }],
-    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+    views: [{ rightToLeft: true, state: 'frozen', ySplit: 4, showGridLines: true }],
+    pageSetup: {
+      paperSize: 9,
+      orientation: 'landscape',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      horizontalCentered: true,
+      margins: PROVINCIAL_PRINT_MARGINS,
+      printTitlesRow: '1:4',
+    },
+    headerFooter: { oddFooter: PROVINCIAL_FOOTER },
   });
 
   ws.columns = [
@@ -698,8 +719,18 @@ export async function generateProvincialSpecExcel(
 
   // Sheet 1: Per-branch technical breakdown
   const ws = wb.addWorksheet('آمار فنی به تفکیک شعبه', {
-    views: [{ rightToLeft: true, state: 'frozen', ySplit: 4 }],
-    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+    views: [{ rightToLeft: true, state: 'frozen', ySplit: 4, showGridLines: true }],
+    pageSetup: {
+      paperSize: 9,
+      orientation: 'landscape',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      horizontalCentered: true,
+      margins: PROVINCIAL_PRINT_MARGINS,
+      printTitlesRow: '1:4',
+    },
+    headerFooter: { oddFooter: PROVINCIAL_FOOTER },
   });
 
   ws.columns = [
@@ -805,8 +836,18 @@ export async function generateProvincialSpecExcel(
 
   // Sheet 2: Detailed Matching Assets
   const wsItems = wb.addWorksheet('فهرست ریز تجهیزات منطبق', {
-    views: [{ rightToLeft: true, state: 'frozen', ySplit: 3 }],
-    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+    views: [{ rightToLeft: true, state: 'frozen', ySplit: 3, showGridLines: true }],
+    pageSetup: {
+      paperSize: 9,
+      orientation: 'landscape',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      horizontalCentered: true,
+      margins: PROVINCIAL_PRINT_MARGINS,
+      printTitlesRow: '1:3',
+    },
+    headerFooter: { oddFooter: PROVINCIAL_FOOTER },
   });
 
   wsItems.columns = [
@@ -875,29 +916,29 @@ export async function generateProvincialSpecExcel(
   stats.items.forEach((it, idx) => {
     const r = wsItems.addRow({
       row: toPersianDigits(idx + 1),
-      branchCode: it.branchCode,
-      branchName: formatBranchTitle(it.branchName),
-      assetCode: it.assetCode,
-      category: it.category || '—',
-      computerType: it.computerType || '—',
-      brand: it.brand || '—',
-      model: it.model || '—',
-      cpuType: it.cpuType || '—',
-      ramSize: it.ramSize || '—',
-      storageDetails: it.storageDetails || '—',
-      screenSize: it.screenSize || '—',
-      powerRating: it.powerRating || '—',
-      serialNumber: it.serialNumber || '—',
-      ipAddress: it.ipAddress ? formatIpDisplay(it.ipAddress) : '—',
-      status: it.status || '—',
-      employee: it.currentEmployeeName || '—',
-      location: it.currentLocationName || '—',
+      branchCode: stripBidiControls(it.branchCode),
+      branchName: stripBidiControls(formatBranchTitle(it.branchName)),
+      assetCode: stripBidiControls(it.assetCode),
+      category: stripBidiControls(it.category || '—'),
+      computerType: stripBidiControls(it.computerType || '—'),
+      brand: stripBidiControls(it.brand || '—'),
+      model: stripBidiControls(it.model || '—'),
+      cpuType: stripBidiControls(it.cpuType || '—'),
+      ramSize: stripBidiControls(it.ramSize || '—'),
+      storageDetails: stripBidiControls(it.storageDetails || '—'),
+      screenSize: stripBidiControls(it.screenSize || '—'),
+      powerRating: stripBidiControls(it.powerRating || '—'),
+      serialNumber: stripBidiControls(it.serialNumber || '—'),
+      ipAddress: stripBidiControls(it.ipAddress ? formatIpDisplay(it.ipAddress) : '—'),
+      status: stripBidiControls(it.status || '—'),
+      employee: stripBidiControls(it.currentEmployeeName || '—'),
+      location: stripBidiControls(it.currentLocationName || '—'),
     });
     r.height = 21;
     r.eachCell((cell, colNumber) => {
       const isLatin = [2, 4, 8, 9, 10, 11, 12, 13, 14, 15].includes(colNumber);
       cell.font = { name: isLatin ? 'Calibri' : 'B Nazanin', size: isLatin ? 9.5 : 10.5 };
-      cell.alignment = { horizontal: colNumber === 3 ? 'right' : 'center', vertical: 'middle' };
+      cell.alignment = { horizontal: colNumber === 3 ? 'right' : 'center', vertical: 'middle', wrapText: true };
       if (idx % 2 === 1) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
       }

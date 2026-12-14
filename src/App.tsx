@@ -10,6 +10,7 @@ import {
   HelpCircle,
   LayoutDashboard,
   ListChecks,
+  Loader2,
   Network,
   Package,
   PanelRightClose,
@@ -20,7 +21,7 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
-import { api } from './api/client';
+import { api, subscribeFileDownload } from './api/client';
 import { DesktopModal } from './components/DesktopModal';
 import { DesktopTour } from './components/DesktopTour';
 import { InitialSetupView } from './components/InitialSetupView';
@@ -148,11 +149,23 @@ function TaminNetShell() {
     setQuickSearchQuery('');
   }, []);
 
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
 
-  const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
+  const showToast = useCallback((message: string, type: 'success' | 'error' | 'info' = 'success') => {
     setToast({ message, type });
   }, []);
+
+  useEffect(() => {
+    return subscribeFileDownload((evt) => {
+      if (evt.phase === 'start') {
+        showToast(evt.message || `در حال آماده‌سازی و دانلود فایل ${evt.fileName}...`, 'info');
+      } else if (evt.phase === 'done') {
+        showToast(evt.message || `دانلود فایل ${evt.fileName} با موفقیت تکمیل شد.`, 'success');
+      } else if (evt.phase === 'error') {
+        showToast(evt.message || `خطا در دانلود فایل ${evt.fileName}`, 'error');
+      }
+    });
+  }, [showToast]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -167,7 +180,8 @@ function TaminNetShell() {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 4000);
+    const duration = toast.type === 'info' ? 8000 : 4500;
+    const t = setTimeout(() => setToast(null), duration);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -862,6 +876,7 @@ function TaminNetShell() {
           {activeTab === 'assets' && (
             <AssetsView
               branch={activeBranch}
+              edition={storageConfig?.edition}
               assets={assets}
               employees={employees}
               locations={locations}
@@ -1300,7 +1315,8 @@ function TaminNetShell() {
       <DesktopTour
         open={tourOpen}
         tabKey={activeTab}
-        tabLabel={NAV_ITEMS.find((n) => n.key === activeTab)?.label || 'سامانه'}
+        tabLabel={visibleNavItems.find((n) => n.key === activeTab)?.label || 'سامانه'}
+        edition={storageConfig?.edition}
         onClose={() => setTourOpen(false)}
       />
 
@@ -1308,11 +1324,22 @@ function TaminNetShell() {
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-5 left-5 z-50 rounded-lg px-4 py-3 text-xs font-semibold text-white shadow-lg ${
-            toast.type === 'error' ? 'bg-red-600' : 'bg-emerald-700'
+          className={`fixed bottom-5 left-5 z-50 flex items-center gap-2 rounded-lg px-4 py-3 text-xs font-semibold text-white shadow-lg ${
+            toast.type === 'error'
+              ? 'bg-red-600'
+              : toast.type === 'info'
+                ? 'bg-[#004F9E]'
+                : 'bg-emerald-700'
           }`}
         >
-          {toast.message}
+          {toast.type === 'info' ? (
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+          ) : toast.type === 'error' ? (
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+          ) : (
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          )}
+          <span>{toast.message}</span>
         </div>
       )}
     </div>

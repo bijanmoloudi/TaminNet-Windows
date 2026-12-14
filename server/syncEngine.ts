@@ -250,6 +250,17 @@ export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | n
     )
     .all(branchId) as NonNullable<BranchBackupSnapshot['consumableIssues']>;
 
+  let parsedExtraPrefixes: Array<{ code: string; label: string; enabled: boolean; isCustom?: boolean }> = [];
+  try {
+    const rawExtra = (branch as unknown as { extraAssetPrefixes?: string }).extraAssetPrefixes;
+    if (typeof rawExtra === 'string' && rawExtra.trim()) {
+      const parsed = JSON.parse(rawExtra);
+      if (Array.isArray(parsed)) parsedExtraPrefixes = parsed;
+    }
+  } catch {
+    parsedExtraPrefixes = [];
+  }
+
   return {
     schemaVersion: 9,
     exportedAt: Date.now(),
@@ -263,6 +274,7 @@ export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | n
       subnetPrefix: branch.subnetPrefix,
       secondarySubnetPrefix: branch.secondarySubnetPrefix || '',
       secondaryBranchCode: branch.secondaryBranchCode || '',
+      extraAssetPrefixes: parsedExtraPrefixes,
       createdAt: branch.createdAt,
     },
     locations,
@@ -479,12 +491,20 @@ export function mergeSyncPayload(
         continue;
       }
 
+      const incomingPrefixesRaw = (b as { extraAssetPrefixes?: unknown }).extraAssetPrefixes;
+      const incomingPrefixes = Array.isArray(incomingPrefixesRaw)
+        ? incomingPrefixesRaw.filter(
+            (p): p is { code: string; label: string; enabled: boolean; isCustom?: boolean } =>
+              Boolean(p && typeof p === 'object' && typeof (p as { code?: unknown }).code === 'string')
+          )
+        : [];
+
       let branchId: number;
       if (!existingBranch) {
         const res = db
           .prepare(
-            `INSERT INTO branches (branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, secondarySubnetPrefix, secondaryBranchCode, createdAt)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            `INSERT INTO branches (branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, secondarySubnetPrefix, secondaryBranchCode, extraAssetPrefixes, createdAt)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
             code,
@@ -496,6 +516,7 @@ export function mergeSyncPayload(
             normalizeStr(b.subnetPrefix) || '172.31.',
             normalizeOptionalSubnet(b.secondarySubnetPrefix),
             normalizeStr((b as { secondaryBranchCode?: string }).secondaryBranchCode),
+            JSON.stringify(incomingPrefixes),
             Number(b.createdAt) || Date.now()
           );
         branchId = Number(res.lastInsertRowid);
@@ -505,8 +526,32 @@ export function mergeSyncPayload(
         branchId = existingBranch.id;
         report.branchesMatched++;
         const preferInc = incomingAlwaysWins;
+        let existingPrefixes: Array<{ code: string; label: string; enabled: boolean; isCustom?: boolean }> = [];
+        try {
+          const rawEx = (existingBranch as unknown as { extraAssetPrefixes?: string }).extraAssetPrefixes;
+          if (typeof rawEx === 'string' && rawEx.trim()) {
+            const parsed = JSON.parse(rawEx);
+            if (Array.isArray(parsed)) existingPrefixes = parsed;
+          }
+        } catch {
+          existingPrefixes = [];
+        }
+        let mergedPrefixes = existingPrefixes;
+        if (incomingPrefixes.length > 0) {
+          if (preferInc || existingPrefixes.length === 0) {
+            mergedPrefixes = incomingPrefixes;
+          } else {
+            const byCode = new Map(existingPrefixes.map((p) => [p.code, p]));
+            for (const p of incomingPrefixes) {
+              if (!byCode.has(p.code)) {
+                byCode.set(p.code, p);
+              }
+            }
+            mergedPrefixes = Array.from(byCode.values());
+          }
+        }
         db.prepare(
-          `UPDATE branches SET branchCode = ?, branchName = ?, province = ?, city = ?, orgTitle = ?, itOfficerName = ?, subnetPrefix = ?, secondarySubnetPrefix = ?, secondaryBranchCode = ?
+          `UPDATE branches SET branchCode = ?, branchName = ?, province = ?, city = ?, orgTitle = ?, itOfficerName = ?, subnetPrefix = ?, secondarySubnetPrefix = ?, secondaryBranchCode = ?, extraAssetPrefixes = ?
            WHERE id = ?`
         ).run(
           chooseValue(existingBranch.branchCode, code, preferInc),
@@ -526,6 +571,7 @@ export function mergeSyncPayload(
             normalizeStr((b as { secondaryBranchCode?: string }).secondaryBranchCode),
             preferInc
           ),
+          JSON.stringify(mergedPrefixes),
           branchId
         );
       }

@@ -17,6 +17,13 @@ export interface AppSettings {
   fontScale: FontScaleKey;
 }
 
+export interface AssetPrefixOption {
+  code: string;
+  label: string;
+  enabled: boolean;
+  isCustom?: boolean;
+}
+
 export interface Branch {
   id: number;
   branchCode: string;
@@ -28,6 +35,7 @@ export interface Branch {
   subnetPrefix: string;
   secondarySubnetPrefix: string;
   secondaryBranchCode?: string;
+  extraAssetPrefixes?: AssetPrefixOption[];
   createdAt: number;
 }
 
@@ -607,6 +615,7 @@ export interface AssetTransferPayload {
   hostName?: string;
   voipExtension?: string;
   clearNetworkCredentials?: boolean;
+  forceReplaceNode?: boolean;
 }
 
 

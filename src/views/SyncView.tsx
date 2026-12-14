@@ -404,7 +404,7 @@ export function SyncView({
       </div>
 
       {/* Primary Section: Provincial FTP Connection & Operations (Unified 8/4 Split Panel) */}
-      <section className="surface-panel overflow-hidden rounded-xl">
+      <section className="surface-panel overflow-hidden rounded-xl" data-tour="sync-ftp">
         <div className="grid grid-cols-1 lg:grid-cols-12">
           {/* Right 8 cols: FTP Connection Settings Form */}
           <form onSubmit={handleSaveFtpSettings} className="space-y-5 p-6 lg:col-span-8">
@@ -745,7 +745,10 @@ export function SyncView({
 
       {/* Row 2: Shared Server 16 Status (5 cols) + Merge Conflict Policy (7 cols) */}
       <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
-        <section className="surface-panel flex flex-col justify-between gap-4 rounded-xl p-5 lg:col-span-5">
+        <section
+          className="surface-panel flex flex-col justify-between gap-4 rounded-xl p-5 lg:col-span-5"
+          data-tour="sync-storage"
+        >
           <div className="space-y-3">
             <div className="flex items-center gap-2.5">
               <FolderSync className="h-4.5 w-4.5 shrink-0 text-[var(--tamin-primary)]" />

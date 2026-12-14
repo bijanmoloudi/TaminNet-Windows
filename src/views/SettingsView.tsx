@@ -15,13 +15,15 @@ import {
   RotateCcw,
   ShieldAlert,
   Sun,
+  Tag,
   Trash2,
   Type,
   Upload,
   Usb,
 } from 'lucide-react';
 import { api } from '../api/client';
-import { SmbAuthInlineForm } from '../components/SmbAuthInlineForm';
+import { AssetPrefixManagerModal } from '../components/AssetPrefixManagerModal';
+import { NetworkAccessModal } from '../components/NetworkAccessModal';
 import { TwoStepConfirmDialog } from '../components/TwoStepConfirmDialog';
 import { COLOR_THEMES, FONT_SCALES, useTheme } from '../context/ThemeContext';
 import type { AppUpdateCheckResult, Branch, StorageConfigInfo, ThemeMode } from '../types/taminnet';
@@ -49,6 +51,9 @@ export function SettingsView({
 }: SettingsViewProps) {
   const { settings, setThemeMode, setColorTheme, setFontScale } = useTheme();
   const isHqEdition = storageConfig?.edition === 'HQ';
+  const server16Placeholder = isHqEdition
+    ? '\\\\172.31.0.16\\IT\\TaminNet-HQ-Data'
+    : '\\\\172.31.11.16\\IT\\TaminNet-Data';
   const portableExeName = isHqEdition
     ? 'TaminNet-HQ-Portable-1.6.0.exe'
     : 'TaminNet-Branch-Portable-1.6.0.exe';
@@ -56,6 +61,7 @@ export function SettingsView({
   const [restoring, setRestoring] = useState(false);
   const [dangerAction, setDangerAction] = useState<DangerAction>(null);
   const [executingDanger, setExecutingDanger] = useState(false);
+  const [prefixManagerOpen, setPrefixManagerOpen] = useState(false);
 
   // Storage path management (Server 16 Shared SMB vs Portable Local)
   const [sharedPathInput, setSharedPathInput] = useState(
@@ -492,7 +498,10 @@ export function SettingsView({
       {/* Row 2: Database Storage (7 cols) + FTP App Update (5 cols) */}
       <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
         {/* Database Storage Path */}
-        <section className="surface-panel flex flex-col justify-between gap-4 rounded-xl p-6 lg:col-span-7">
+        <section
+          className="surface-panel flex flex-col justify-between gap-4 rounded-xl p-6 lg:col-span-7"
+          data-tour="settings-storage"
+        >
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-4 dark:border-slate-800">
               <div className="flex items-center gap-2.5">
@@ -549,7 +558,7 @@ export function SettingsView({
                       setSharedPathInput(e.target.value);
                       setProbeMsg(null);
                     }}
-                    placeholder="\\172.31.11.16\IT\TaminNet-Data"
+                    placeholder={server16Placeholder}
                     className="input-field font-code h-[38px] min-w-[200px] flex-1 rounded-lg px-3 text-left text-xs font-semibold"
                   />
                   <button
@@ -586,24 +595,6 @@ export function SettingsView({
                   <span>{probeMsg.text}</span>
                 </div>
               )}
-
-              {showSmbAuth && (sharedPathInput.trim().startsWith('\\\\') || sharedPathInput.trim().startsWith('//')) && (
-                <SmbAuthInlineForm
-                  targetPath={sharedPathInput.trim()}
-                  compact
-                  submitLabel="احراز هویت و تأیید دسترسی پوشه"
-                  onAuthenticated={async (res) => {
-                    setShowSmbAuth(false);
-                    setProbeMsg({
-                      ok: true,
-                      text: res.hasExistingDb
-                        ? 'احراز هویت شبکه موفق · فایل دیتابیس آماده (taminnet.db) در این پوشه شناسایی شد.'
-                        : 'احراز هویت شبکه و مجوز نوشتن در پوشه تأیید شد.',
-                    });
-                    onToast(res.message);
-                  }}
-                />
-              )}
             </div>
           </div>
 
@@ -618,11 +609,11 @@ export function SettingsView({
             </button>
             <button
               type="button"
-              onClick={() => setShowSmbAuth((prev) => !prev)}
+              onClick={() => setShowSmbAuth(true)}
               className="btn-secondary inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
             >
-              <KeyRound className="h-3.5 w-3.5" />
-              {showSmbAuth ? 'بستن فرم احراز هویت' : 'احراز هویت شبکه (AD / VPN)'}
+              <KeyRound className="h-3.5 w-3.5 text-[var(--tamin-primary)]" />
+              تنظیم دسترسی پوشه شبکه (AD / VPN)
             </button>
             {storageConfig?.isShared && (
               <button
@@ -635,10 +626,32 @@ export function SettingsView({
               </button>
             )}
           </div>
+
+          <NetworkAccessModal
+            open={showSmbAuth}
+            onClose={() => setShowSmbAuth(false)}
+            targetPath={sharedPathInput.trim()}
+            edition={storageConfig?.edition}
+            onAuthenticated={(res, usedPath) => {
+              if (usedPath && usedPath !== sharedPathInput.trim()) {
+                setSharedPathInput(usedPath);
+              }
+              setProbeMsg({
+                ok: true,
+                text: res.probe.hasExistingDb
+                  ? 'دسترسی پوشه شبکه برقرار شد · فایل دیتابیس آماده (taminnet.db) در این پوشه شناسایی شد.'
+                  : 'دسترسی پوشه شبکه و مجوز نوشتن در پوشه تأیید شد.',
+              });
+              onToast(res.message);
+            }}
+          />
         </section>
 
         {/* FTP App Update Checker */}
-        <section className="surface-panel flex flex-col justify-between gap-4 rounded-xl p-6 lg:col-span-5">
+        <section
+          className="surface-panel flex flex-col justify-between gap-4 rounded-xl p-6 lg:col-span-5"
+          data-tour="settings-updates"
+        >
           <div className="space-y-4">
             <div className="flex items-start justify-between gap-2 border-b border-slate-200 pb-4 dark:border-slate-800">
               <div className="flex items-center gap-2.5">
@@ -773,7 +786,10 @@ export function SettingsView({
       {/* Row 3: Backup & Restore (5 cols) + Reset & Maintenance (7 cols) */}
       <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
         {/* Backup & Restore */}
-        <section className="surface-panel flex flex-col justify-between gap-4 rounded-xl p-6 lg:col-span-5">
+        <section
+          className="surface-panel flex flex-col justify-between gap-4 rounded-xl p-6 lg:col-span-5"
+          data-tour="settings-backup"
+        >
           <div className="space-y-4">
             <div className="flex items-center gap-2.5 border-b border-slate-200 pb-4 dark:border-slate-800">
               <DatabaseBackup className="h-5 w-5 text-[var(--tamin-secondary)]" />
@@ -827,13 +843,34 @@ export function SettingsView({
             </div>
           </div>
 
-          <p className="border-t border-slate-200/80 pt-3.5 text-[11px] leading-5 text-slate-500 dark:border-slate-800 dark:text-slate-400">
-            پیش از تعویض ویندوز یا جابجایی سیستم در حالت محلی، تهیه یک فایل پشتیبان JSON توصیه می‌شود.
-          </p>
+          <div className="space-y-2.5 border-t border-slate-200/80 pt-3.5 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setPrefixManagerOpen(true)}
+              className="btn-secondary inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg px-3.5 text-xs font-semibold"
+            >
+              <Tag className="h-3.5 w-3.5 text-[var(--tamin-primary)]" />
+              مدیریت پیشوندهای کد اموال ({toPersianDigits((activeBranch.extraAssetPrefixes || []).filter((p) => p.enabled).length)} پیشوند اضافه فعال)
+            </button>
+            <p className="text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+              پیش از تعویض ویندوز یا جابجایی سیستم در حالت محلی، تهیه یک فایل پشتیبان JSON توصیه می‌شود.
+            </p>
+          </div>
+
+          <AssetPrefixManagerModal
+            open={prefixManagerOpen}
+            onClose={() => setPrefixManagerOpen(false)}
+            branch={activeBranch}
+            edition={storageConfig?.edition}
+            onSaved={async () => {
+              await onRefreshAll();
+              onToast('فهرست پیشوندهای شماره اموال با موفقیت ذخیره شد.');
+            }}
+          />
         </section>
 
         {/* Danger Zone / Maintenance (Clean Hairline-Divided Rows, NO Nested Cards) */}
-        <section className="surface-panel rounded-xl p-6 lg:col-span-7">
+        <section className="surface-panel rounded-xl p-6 lg:col-span-7" data-tour="settings-maintenance">
           <div className="flex items-center gap-2.5 border-b border-slate-200 pb-4 dark:border-slate-800">
             <ShieldAlert className="h-5 w-5 text-red-600 dark:text-red-400" />
             <div>

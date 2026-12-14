@@ -539,3 +539,132 @@ export function sanitizeAssetByCategory<T extends Partial<Asset>>(input: T): T {
 
   return out;
 }
+
+/**
+ * Strips invisible Unicode BiDi isolate/override/mark control characters (LRI/RLI/PDI/LRM/RLM/LRE/RLE/PDF)
+ * so Microsoft Excel never renders visible dotted [LRI]/[PDI] boxes in cells.
+ */
+export function stripBidiControls(value: string | null | undefined): string {
+  return String(value ?? '')
+    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '')
+    .trim();
+}
+
+/**
+ * Strict network node occupancy role:
+ * - 'COMPUTER': Workstation/Laptop/MiniPC/AIO/ThinClient (supports max 1 pass-through VoIP phone)
+ * - 'VOIP': VoIP Phone (supports max 1 pass-through Computer)
+ * - 'EXCLUSIVE': Any other device (Scanner, Printer, Fax, Switch, Router, Server, CCTV, UPS, etc.)
+ *   requires an EXCLUSIVE patch-panel node and CANNOT share with any other device.
+ */
+export type NodeDeviceRole = 'COMPUTER' | 'VOIP' | 'EXCLUSIVE';
+
+export function classifyNodeRole(category?: string | null, subType?: string | null): NodeDeviceRole {
+  const cat = (category || '').trim();
+  const sub = (subType || '').trim();
+  if (isVoipPhoneCategory(cat, sub)) {
+    return 'VOIP';
+  }
+  if (cat === 'کامپیوتر') {
+    if (sub === 'سرور') return 'EXCLUSIVE';
+    return 'COMPUTER';
+  }
+  if (cat === 'تبلت و لپ‌تاپ' && (!sub || sub === 'لپ‌تاپ')) {
+    return 'COMPUTER';
+  }
+  return 'EXCLUSIVE';
+}
+
+export function canShareNetworkNode(roleA: NodeDeviceRole, roleB: NodeDeviceRole): boolean {
+  return (roleA === 'COMPUTER' && roleB === 'VOIP') || (roleA === 'VOIP' && roleB === 'COMPUTER');
+}
+
+export interface NodeOccupancyEvaluation {
+  state: 'FREE' | 'RESERVED' | 'SHAREABLE' | 'CONFLICT' | 'FAULTY';
+  conflictingAssets: Asset[];
+  companionAsset: Asset | null;
+  reason: string;
+}
+
+/**
+ * Evaluates whether a patch-panel node can accept an incoming asset under strict rules:
+ * - Max 1 Computer + 1 VoIP Phone on a single node (Pass-Through)
+ * - Any other device requires an exclusive node
+ * - Faulty ports cannot be assigned
+ */
+export function evaluateNodeOccupancy(
+  node: { status?: string; nodeCode?: string } | null | undefined,
+  assetsOnNode: Asset[],
+  incomingCategory?: string | null,
+  incomingSubType?: string | null,
+  excludeAssetId?: number | null
+): NodeOccupancyEvaluation {
+  if (node?.status === 'faulty') {
+    return {
+      state: 'FAULTY',
+      conflictingAssets: [],
+      companionAsset: null,
+      reason: 'این پورت به عنوان معیوب ثبت شده و قابل اتصال نیست.',
+    };
+  }
+
+  const incomingRole = classifyNodeRole(incomingCategory, incomingSubType);
+  const others = assetsOnNode.filter((a) => excludeAssetId == null || a.id !== excludeAssetId);
+
+  if (others.length === 0) {
+    if (node?.status === 'reserved') {
+      return {
+        state: 'RESERVED',
+        conflictingAssets: [],
+        companionAsset: null,
+        reason: 'پورت رزروشده (قابل تخصیص)',
+      };
+    }
+    return {
+      state: 'FREE',
+      conflictingAssets: [],
+      companionAsset: null,
+      reason: 'پورت آزاد',
+    };
+  }
+
+  const conflictingAssets: Asset[] = [];
+  let companionAsset: Asset | null = null;
+
+  for (const other of others) {
+    const otherRole = classifyNodeRole(other.category, other.computerType);
+    if (canShareNetworkNode(incomingRole, otherRole) && !companionAsset) {
+      companionAsset = other;
+    } else {
+      conflictingAssets.push(other);
+    }
+  }
+
+  if (conflictingAssets.length === 0 && companionAsset) {
+    return {
+      state: 'SHAREABLE',
+      conflictingAssets: [],
+      companionAsset,
+      reason:
+        incomingRole === 'VOIP'
+          ? 'قابل اتصال عبوری (Pass-Through) همراه با کامپیوتر'
+          : 'قابل اتصال عبوری (Pass-Through) همراه با تلفن VoIP',
+    };
+  }
+
+  const names = conflictingAssets
+    .map((a) => `${buildAssetDisplayTitle(a)} (${a.assetCode})`)
+    .join(' و ');
+  const ruleHint =
+    incomingRole === 'EXCLUSIVE'
+      ? 'این تجهیز نیاز به نود اختصاصی دارد و نمی‌تواند با تجهیز دیگری روی یک نود مشترک باشد.'
+      : 'هر نود شبکه حداکثر یک کامپیوتر و یک تلفن VoIP را به‌صورت هم‌زمان پشتیبانی می‌کند.';
+
+  return {
+    state: 'CONFLICT',
+    conflictingAssets,
+    companionAsset,
+    reason: `نود در اختیار ${names} است. ${ruleHint}`,
+  };
+}
+

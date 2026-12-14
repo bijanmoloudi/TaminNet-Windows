@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { AlertTriangle, FolderCog, HardDrive, RefreshCw, ServerOff, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, FolderCog, HardDrive, KeyRound, RefreshCw, ServerOff, ShieldAlert } from 'lucide-react';
 import { api } from '../api/client';
 import type { StorageConfigInfo } from '../types/taminnet';
-import { SmbAuthInlineForm } from './SmbAuthInlineForm';
+import { NetworkAccessModal } from './NetworkAccessModal';
 
 interface SharedStorageGuardProps {
   storageConfig: StorageConfigInfo;
@@ -15,8 +15,13 @@ export function SharedStorageGuard({ storageConfig, onRecovered }: SharedStorage
   const [showFallbackTools, setShowFallbackTools] = useState(false);
   const [newPath, setNewPath] = useState(storageConfig.configuredDataDir || storageConfig.dataDir || '');
   const [switching, setSwitching] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const configuredPath = storageConfig.configuredDataDir || storageConfig.dataDir;
+  const server16Placeholder =
+    storageConfig.edition === 'HQ'
+      ? '\\\\172.31.0.16\\IT\\TaminNet-HQ-Data'
+      : '\\\\172.31.11.16\\IT\\TaminNet-Data';
 
   const handleRetryReconnect = async () => {
     setError('');
@@ -105,26 +110,37 @@ export function SharedStorageGuard({ storageConfig, onRecovered }: SharedStorage
             </div>
           )}
 
-          {/* Primary Retry bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900/40">
-            <div className="text-xs leading-5 text-slate-600 dark:text-slate-300">
-              اگر VPN را بررسی کردید یا در Windows Explorer وارد مسیر سرور ۱۶ شده‌اید، اتصال را دوباره آزمایش کنید:
+          {/* Primary Retry + AD Network Access Modal Trigger */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3.5 dark:border-slate-800 dark:bg-slate-900/40">
+            <div className="min-w-0 flex-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
+              اگر با VPN متصل هستید یا ویندوز اجازه باز کردن پوشه سرور ۱۶ را نمی‌دهد، دسترسی پوشه شبکه را تنظیم کرده یا اتصال را مجدداً بررسی کنید:
             </div>
-            <button
-              type="button"
-              disabled={reconnecting}
-              onClick={handleRetryReconnect}
-              className="btn-secondary inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${reconnecting ? 'animate-spin' : ''}`} />
-              {reconnecting ? 'در حال بررسی...' : 'تلاش مجدد برای اتصال'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAuthModalOpen(true)}
+                className="btn-primary inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                تنظیم دسترسی پوشه شبکه (AD / VPN)
+              </button>
+              <button
+                type="button"
+                disabled={reconnecting}
+                onClick={handleRetryReconnect}
+                className="btn-secondary inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${reconnecting ? 'animate-spin' : ''}`} />
+                {reconnecting ? 'در حال بررسی...' : 'تلاش مجدد برای اتصال'}
+              </button>
+            </div>
           </div>
 
-          {/* Inline AD SMB Authentication Form */}
-          <SmbAuthInlineForm
+          <NetworkAccessModal
+            open={authModalOpen}
+            onClose={() => setAuthModalOpen(false)}
             targetPath={configuredPath}
-            serverHost={storageConfig.sharedServerHost}
+            edition={storageConfig.edition}
             onAuthenticated={async (res) => {
               await onRecovered(res.storage, res.message);
             }}
@@ -154,7 +170,7 @@ export function SharedStorageGuard({ storageConfig, onRecovered }: SharedStorage
                     dir="ltr"
                     value={newPath}
                     onChange={(e) => setNewPath(e.target.value)}
-                    placeholder="\\172.31.11.16\IT\TaminNet-Data"
+                    placeholder={server16Placeholder}
                     className="input-field font-code h-[36px] min-w-[220px] flex-1 rounded-lg px-3 text-left text-xs font-semibold"
                   />
                   <button

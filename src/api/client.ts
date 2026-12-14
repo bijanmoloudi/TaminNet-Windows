@@ -3,6 +3,7 @@ import type {
   AppSettings,
   AppUpdateCheckResult,
   Asset,
+  AssetPrefixOption,
   AssetTransfer,
   AssetTransferPayload,
   Branch,
@@ -33,6 +34,57 @@ import type {
 export interface PersistedUiSettings extends AppSettings {
   activeBranchId: number | null;
   sidebarCollapsed: boolean;
+}
+
+export class ApiRequestError extends Error {
+  status: number;
+  code?: string;
+  conflictingAssets?: Array<{
+    id: number;
+    assetCode: string;
+    title: string;
+    category: string;
+    employeeName: string;
+  }>;
+
+  constructor(
+    message: string,
+    status: number,
+    code?: string,
+    conflictingAssets?: ApiRequestError['conflictingAssets']
+  ) {
+    super(message);
+    this.name = 'ApiRequestError';
+    this.status = status;
+    this.code = code;
+    this.conflictingAssets = conflictingAssets;
+  }
+}
+
+export interface FileDownloadEvent {
+  phase: 'start' | 'done' | 'error';
+  fileName: string;
+  message?: string;
+}
+
+const downloadListeners = new Set<(event: FileDownloadEvent) => void>();
+const inFlightDownloads = new Set<string>();
+
+export function subscribeFileDownload(listener: (event: FileDownloadEvent) => void): () => void {
+  downloadListeners.add(listener);
+  return () => {
+    downloadListeners.delete(listener);
+  };
+}
+
+function emitFileDownload(event: FileDownloadEvent): void {
+  downloadListeners.forEach((fn) => {
+    try {
+      fn(event);
+    } catch {
+      // ignore listener errors
+    }
+  });
 }
 
 async function request<T>(url: string, options?: RequestInit, attempt = 0): Promise<T> {
@@ -71,68 +123,108 @@ async function request<T>(url: string, options?: RequestInit, attempt = 0): Prom
       parsed = JSON.parse(rawText);
     } catch {
       if (!resp.ok) {
-        throw new Error(`خطای سرور (${resp.status})`);
+        throw new ApiRequestError(`خطای سرور (${resp.status})`, resp.status);
       }
       throw new Error('پاسخ دریافتی از سرور ساختار معتبر JSON ندارد. لطفاً مجدداً تلاش کنید.');
     }
   }
 
   if (!resp.ok) {
-    const errObj = parsed as { error?: string } | null;
-    throw new Error(errObj?.error || `خطای سرور (${resp.status})`);
+    const errObj = parsed as {
+      error?: string;
+      code?: string;
+      conflictingAssets?: ApiRequestError['conflictingAssets'];
+    } | null;
+    throw new ApiRequestError(
+      errObj?.error || `خطای سرور (${resp.status})`,
+      resp.status,
+      errObj?.code,
+      errObj?.conflictingAssets
+    );
   }
 
   return parsed as T;
 }
 
 async function downloadFile(url: string, fallbackName: string, options?: RequestInit): Promise<void> {
-  const resp = await fetch(url, options);
-  if (!resp.ok) {
-    let msg = 'خطا در دریافت فایل';
-    try {
-      const data = await resp.json();
-      if (data?.error) msg = data.error;
-    } catch {
-      // ignore
-    }
-    throw new Error(msg);
+  const lockKey = `${options?.method || 'GET'}:${url.split('&_t=')[0].split('?_t=')[0]}:${fallbackName}`;
+  if (inFlightDownloads.has(lockKey)) {
+    emitFileDownload({
+      phase: 'start',
+      fileName: fallbackName,
+      message: 'در حال آماده‌سازی و دانلود فایل... لطفاً چند لحظه صبر کنید.',
+    });
+    return;
   }
-  const disposition = resp.headers.get('content-disposition') || '';
-  let resolvedName = fallbackName;
-  const utf8Match = disposition.match(/filename\*\s*=\s*UTF-8''([^;\r\n]+)/i);
-  if (utf8Match && utf8Match[1]) {
-    try {
-      resolvedName = decodeURIComponent(utf8Match[1].trim());
-    } catch {
-      resolvedName = fallbackName;
+  inFlightDownloads.add(lockKey);
+  emitFileDownload({
+    phase: 'start',
+    fileName: fallbackName,
+    message: 'در حال آماده‌سازی فایل برای دانلود...',
+  });
+
+  try {
+    const resp = await fetch(url, options);
+    if (!resp.ok) {
+      let msg = 'خطا در دریافت فایل';
+      try {
+        const data = await resp.json();
+        if (data?.error) msg = data.error;
+      } catch {
+        // ignore
+      }
+      throw new Error(msg);
     }
-  } else {
-    const asciiMatch = disposition.match(/filename\s*=\s*"?([^";\r\n]+)"?/i);
-    if (asciiMatch && asciiMatch[1]?.trim()) {
-      resolvedName = asciiMatch[1].trim();
+    const disposition = resp.headers.get('content-disposition') || '';
+    let resolvedName = fallbackName;
+    const utf8Match = disposition.match(/filename\*\s*=\s*UTF-8''([^;\r\n]+)/i);
+    if (utf8Match && utf8Match[1]) {
+      try {
+        resolvedName = decodeURIComponent(utf8Match[1].trim());
+      } catch {
+        resolvedName = fallbackName;
+      }
+    } else {
+      const asciiMatch = disposition.match(/filename\s*=\s*"?([^";\r\n]+)"?/i);
+      if (asciiMatch && asciiMatch[1]?.trim()) {
+        resolvedName = asciiMatch[1].trim();
+      }
     }
+    const ab = await resp.arrayBuffer();
+    const isExcel = resolvedName.toLowerCase().endsWith('.xlsx');
+    if (isExcel) {
+      const bytes = new Uint8Array(ab);
+      if (bytes.byteLength < 100 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
+        throw new Error('فایل اکسل دریافتی معتبر نیست. لطفاً مجدداً تلاش کنید.');
+      }
+    }
+    const mimeType = isExcel
+      ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      : resp.headers.get('content-type') || 'application/octet-stream';
+    const blob = new Blob([ab], { type: mimeType });
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = resolvedName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    // Keep ObjectURL alive for 5 minutes so Windows/Electron Save As dialogs never truncate or corrupt the file
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 300_000);
+    emitFileDownload({
+      phase: 'done',
+      fileName: resolvedName,
+      message: isExcel
+        ? `فایل اکسل «${resolvedName}» با موفقیت دانلود شد.`
+        : `فایل «${resolvedName}» با موفقیت دانلود شد.`,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'خطا در دانلود فایل';
+    emitFileDownload({ phase: 'error', fileName: fallbackName, message: msg });
+    throw err;
+  } finally {
+    inFlightDownloads.delete(lockKey);
   }
-  const ab = await resp.arrayBuffer();
-  const isExcel = resolvedName.toLowerCase().endsWith('.xlsx');
-  if (isExcel) {
-    const bytes = new Uint8Array(ab);
-    if (bytes.byteLength < 100 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
-      throw new Error('فایل اکسل دریافتی معتبر نیست. لطفاً مجدداً تلاش کنید.');
-    }
-  }
-  const mimeType = isExcel
-    ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    : resp.headers.get('content-type') || 'application/octet-stream';
-  const blob = new Blob([ab], { type: mimeType });
-  const objectUrl = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = objectUrl;
-  link.download = resolvedName;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  // Keep ObjectURL alive for 5 minutes so Windows/Electron Save As dialogs never truncate or corrupt the file
-  setTimeout(() => URL.revokeObjectURL(objectUrl), 300_000);
 }
 
 export const api = {
@@ -143,6 +235,11 @@ export const api = {
     request<Branch>('/api/branches', { method: 'POST', body: JSON.stringify(payload) }),
   updateBranch: (id: number, payload: Omit<Branch, 'id' | 'createdAt'>) =>
     request<Branch>(`/api/branches/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  updateBranchAssetPrefixes: (id: number, extraAssetPrefixes: AssetPrefixOption[]) =>
+    request<Branch>(`/api/branches/${id}/asset-prefixes`, {
+      method: 'PUT',
+      body: JSON.stringify({ extraAssetPrefixes }),
+    }),
   deleteBranch: (id: number) => request<{ ok: boolean }>(`/api/branches/${id}`, { method: 'DELETE' }),
 
   // Dashboard
@@ -189,9 +286,9 @@ export const api = {
 
   // Assets & Transfers
   getAssets: (branchId: number) => request<Asset[]>(`/api/assets?branchId=${branchId}`),
-  createAsset: (branchId: number, payload: Partial<Asset>) =>
+  createAsset: (branchId: number, payload: Partial<Asset> & { forceReplaceNode?: boolean }) =>
     request<Asset>('/api/assets', { method: 'POST', body: JSON.stringify({ ...payload, branchId }) }),
-  updateAsset: (id: number, payload: Partial<Asset>) =>
+  updateAsset: (id: number, payload: Partial<Asset> & { forceReplaceNode?: boolean }) =>
     request<Asset>(`/api/assets/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteAsset: (id: number) => request<{ ok: boolean }>(`/api/assets/${id}`, { method: 'DELETE' }),
   transferAsset: (id: number, payload: AssetTransferPayload) =>

@@ -142,16 +142,50 @@ function translateStorageError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err || '');
   const lower = raw.toLowerCase();
   if (lower.includes('1219') || lower.includes('multiple connections')) {
-    return 'ویندوز هم‌اکنون با کاربری دیگری به این سرور متصل است (خطای 1219). پنجره‌های باز مسیر سرور را ببندید یا دوباره احراز هویت کنید.';
+    return 'ویندوز هم‌اکنون با کاربری دیگری به این سرور متصل است (خطای 1219). پنجره‌های باز پوشه سرور را ببندید و دوباره تلاش کنید.';
   }
-  if (lower.includes('1326') || lower.includes('logon failure') || lower.includes('system error 86') || lower.includes('password is not correct')) {
-    return 'نام کاربری یا رمز عبور Active Directory پذیرفته نشد.';
+  if (lower.includes('1909') || lower.includes('locked out')) {
+    return 'حساب کاربری Active Directory قفل شده است (خطای 1909). لطفاً از راهبر شبکه برای باز کردن حساب کمک بگیرید.';
   }
-  if (lower.includes('eacces') || lower.includes('eperm') || lower.includes('access is denied') || lower.includes('system error 5')) {
-    return 'دسترسی به پوشه اشتراکی سرور ۱۶ رد شد (احتمالاً به‌دلیل اتصال VPN یا نیاز به ورود با کاربری مجاز Active Directory).';
+  if (lower.includes('1907') || lower.includes('must change')) {
+    return 'رمز عبور حساب Active Directory باید قبل از ورود تغییر داده شود (خطای 1907).';
   }
-  if (lower.includes('enoent') || lower.includes('system error 53') || lower.includes('network path was not found') || lower.includes('system error 67')) {
-    return 'مسیر پوشه اشتراکی روی سرور ۱۶ در دسترس نیست. اتصال شبکه، وضعیت VPN یا احراز هویت سرور ۱۶ را بررسی کنید.';
+  if (lower.includes('1330') || lower.includes('password has expired')) {
+    return 'اعتبار رمز عبور حساب Active Directory منقضی شده است (خطای 1330).';
+  }
+  if (lower.includes('1331') || lower.includes('account currently disabled')) {
+    return 'حساب کاربری Active Directory غیرفعال است (خطای 1331).';
+  }
+  if (
+    lower.includes('1326') ||
+    lower.includes('logon failure') ||
+    lower.includes('system error 86') ||
+    lower.includes('error 86') ||
+    lower.includes('password is not correct')
+  ) {
+    return 'نام کاربری یا رمز عبور Active Directory صحیح نیست (فرمت پیشنهادی: DOMAIN\\username).';
+  }
+  if (
+    lower.includes('eacces') ||
+    lower.includes('eperm') ||
+    lower.includes('access is denied') ||
+    lower.includes('system error 5') ||
+    lower.includes('error 5 ')
+  ) {
+    return 'دسترسی به پوشه اشتراکی سرور ۱۶ رد شد (خطای 5). عضویت کاربر در گروه مجاز Active Directory یا اتصال VPN را بررسی کنید.';
+  }
+  if (
+    lower.includes('system error 67') ||
+    lower.includes('network name cannot be found')
+  ) {
+    return 'نام پوشه اشتراکی روی سرور ۱۶ یافت نشد (خطای 67). نام Share و مسیر پوشه (مثلاً \\IT\\...) را بررسی کنید.';
+  }
+  if (
+    lower.includes('enoent') ||
+    lower.includes('system error 53') ||
+    lower.includes('network path was not found')
+  ) {
+    return 'مسیر شبکه سرور ۱۶ در دسترس نیست (خطای 53). اتصال شبکه، پینگ سرور ۱۶ و وضعیت VPN را بررسی کنید.';
   }
   return raw || 'دسترسی به پوشه اشتراکی سرور ۱۶ برقرار نشد.';
 }
@@ -232,6 +266,12 @@ export function getAppEdition(): { edition: AppEdition; locked: boolean } {
   return { edition: 'DEV', locked: false };
 }
 
+export function getEditionExampleUncPath(): string {
+  return getAppEdition().edition === 'HQ'
+    ? '\\\\172.31.0.16\\IT\\TaminNet-HQ-Data'
+    : '\\\\172.31.11.16\\IT\\TaminNet-Data';
+}
+
 export function validateStorageDirInput(rawPath: string): string {
   const trimmed = String(rawPath || '').trim();
   if (!trimmed) {
@@ -248,7 +288,7 @@ export function validateStorageDirInput(rawPath: string): string {
   const isWinDrive = /^[A-Za-z]:[\\/]/.test(trimmed);
   const isPosixAbs = trimmed.startsWith('/') && !trimmed.startsWith('//');
   if (!isUnc && !isWinDrive && !isPosixAbs) {
-    throw new Error('لطفاً مسیر کامل پوشه را وارد کنید (مثلاً \\\\172.31.11.16\\IT\\TaminNet-Data یا D:\\TaminNet\\data).');
+    throw new Error(`لطفاً مسیر کامل پوشه را وارد کنید (مثلاً ${getEditionExampleUncPath()} یا D:\\TaminNet\\data).`);
   }
   return isUnc ? trimmed.replace(/[\\/]+$/, '') : path.resolve(trimmed);
 }
@@ -719,7 +759,7 @@ export async function authenticateSmbShare(params: {
   const targetDir = validateStorageDirInput(rawTarget);
   const unc = extractUncParts(targetDir);
   if (!unc) {
-    throw new Error('مسیر شبکه معتبر نیست. مسیر باید به شکل \\\\172.31.11.16\\IT\\TaminNet-Data وارد شود.');
+    throw new Error(`مسیر شبکه معتبر نیست. مسیر باید به شکل ${getEditionExampleUncPath()} وارد شود.`);
   }
 
   const username = String(params.username || '').trim();
@@ -732,7 +772,7 @@ export async function authenticateSmbShare(params: {
   }
 
   if (process.platform !== 'win32') {
-    throw new Error('احراز هویت مستقیم SMB ویندوز فقط در نسخه دسکتاپ ویندوز پشتیبانی می‌شود.');
+    throw new Error('تنظیم دسترسی مستقیم SMB ویندوز فقط در نسخه دسکتاپ ویندوز پشتیبانی می‌شود.');
   }
 
   let rememberedInWindows = false;
@@ -750,18 +790,52 @@ export async function authenticateSmbShare(params: {
     }
   }
 
-  const runNetUse = async () => {
+  const ipcTarget = `\\\\${unc.host}\\IPC$`;
+
+  // Standard Windows `net use` argument order: net use \\server\share <password> /user:<user> /persistent:no
+  const runNetUseTarget = async (target: string) => {
     await execFileAsync(
       'net',
-      ['use', unc.shareRoot, `/user:${username}`, password, '/persistent:no'],
-      { shell: false, windowsHide: true, timeout: 12_000 }
+      ['use', target, password, `/user:${username}`, '/persistent:no'],
+      { shell: false, windowsHide: true, timeout: 15_000 }
     );
   };
 
-  const toSafeSmbAuthError = (err: unknown): string => {
+  const clearHostConnections = async () => {
+    const targets = new Set<string>([unc.shareRoot, ipcTarget]);
+    try {
+      const { stdout } = await execFileAsync('net', ['use'], {
+        shell: false,
+        windowsHide: true,
+        timeout: 6_000,
+      });
+      const hostPrefix = `\\\\${unc.host.toLowerCase()}\\`;
+      const matches = String(stdout || '').match(/\\\\[^\s]+\\[^\s]+/g) || [];
+      for (const m of matches) {
+        if (m.toLowerCase().startsWith(hostPrefix)) {
+          targets.add(m);
+        }
+      }
+    } catch {
+      // Ignore listing failure and still delete known targets
+    }
+    for (const t of targets) {
+      await execFileAsync('net', ['use', t, '/delete', '/y'], {
+        shell: false,
+        windowsHide: true,
+        timeout: 6_000,
+      }).catch(() => {});
+    }
+  };
+
+  const extractNetOutput = (err: unknown): string => {
     const errObj = err as { stderr?: string; stdout?: string };
-    // Never read err.message from execFile because Node includes the command arguments there
-    const outputOnly = `${errObj?.stderr || ''} ${errObj?.stdout || ''}`.trim();
+    // Never read err.message from execFile because Node includes the command arguments (including password)
+    return `${errObj?.stderr || ''} ${errObj?.stdout || ''}`.trim();
+  };
+
+  const toSafeSmbAuthError = (err: unknown): string => {
+    const outputOnly = extractNetOutput(err);
     const translated = translateStorageError(new Error(outputOnly));
     if (translated && translated !== outputOnly) {
       return translated;
@@ -769,27 +843,35 @@ export async function authenticateSmbShare(params: {
     return 'احراز هویت به سرور ۱۶ ناموفق بود. نام کاربری و رمز عبور Active Directory و اتصال شبکه را بررسی کنید.';
   };
 
+  const connectWithRetry = async (target: string) => {
+    try {
+      await runNetUseTarget(target);
+    } catch (err) {
+      const outputOnly = extractNetOutput(err);
+      // Error 1219: existing conflicting SMB session on the same host (very common after VPN toggle)
+      if (outputOnly.includes('1219') || outputOnly.toLowerCase().includes('multiple connections')) {
+        await clearHostConnections();
+        await runNetUseTarget(target);
+      } else {
+        throw err;
+      }
+    }
+  };
+
   try {
-    await runNetUse();
+    await connectWithRetry(unc.shareRoot);
   } catch (err) {
-    const errObj = err as { stderr?: string; stdout?: string };
-    const outputOnly = `${errObj?.stderr || ''} ${errObj?.stdout || ''}`;
-    // Error 1219: existing conflicting SMB session on the same host (common after VPN toggle)
-    if (outputOnly.includes('1219') || outputOnly.toLowerCase().includes('multiple connections')) {
+    const outputOnly = extractNetOutput(err);
+    const isShareNameOrPathErr =
+      outputOnly.includes('67') ||
+      outputOnly.includes('53') ||
+      outputOnly.toLowerCase().includes('network name cannot be found');
+    if (isShareNameOrPathErr) {
       try {
-        await execFileAsync('net', ['use', unc.shareRoot, '/delete', '/y'], {
-          shell: false,
-          windowsHide: true,
-          timeout: 6_000,
-        }).catch(() => {});
-        await execFileAsync('net', ['use', `\\\\${unc.host}\\IPC$`, '/delete', '/y'], {
-          shell: false,
-          windowsHide: true,
-          timeout: 6_000,
-        }).catch(() => {});
-        await runNetUse();
-      } catch (retryErr) {
-        throw new Error(toSafeSmbAuthError(retryErr));
+        // Fallback: authenticate IPC$ on the host, then let probeStorageDirectory verify the exact subfolder
+        await connectWithRetry(ipcTarget);
+      } catch (ipcErr) {
+        throw new Error(toSafeSmbAuthError(ipcErr));
       }
     } else {
       throw new Error(toSafeSmbAuthError(err));
@@ -1100,6 +1182,7 @@ export async function initDatabase(): Promise<void> {
       subnetPrefix TEXT NOT NULL DEFAULT '172.31.',
       secondarySubnetPrefix TEXT NOT NULL DEFAULT '',
       secondaryBranchCode TEXT NOT NULL DEFAULT '',
+      extraAssetPrefixes TEXT NOT NULL DEFAULT '[]',
       createdAt INTEGER NOT NULL
     );
 
@@ -1336,6 +1419,7 @@ export async function initDatabase(): Promise<void> {
   // Safe Schema v7 -> v8 column migrations for Dual Static IP (Merged Branches)
   ensureColumn('branches', 'secondarySubnetPrefix', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('branches', 'secondaryBranchCode', "TEXT NOT NULL DEFAULT ''");
+  ensureColumn('branches', 'extraAssetPrefixes', "TEXT NOT NULL DEFAULT '[]'");
   ensureColumn('assets', 'secondaryIpAddress', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('network_nodes', 'secondaryIpAddress', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('network_nodes', 'voipAssetId', 'INTEGER');

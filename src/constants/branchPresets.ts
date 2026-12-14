@@ -17,6 +17,29 @@ export const IP_PREFIX_PRESETS = [
   '172.31.',
 ] as const;
 
+/**
+ * Official executive unit codes of Yazd Social Security Organization (اداره کل و ۱۶ شعبه استان یزد)
+ */
+export const YAZD_ORG_BRANCH_CODES: ReadonlyArray<{ code: string; label: string }> = [
+  { code: '8670', label: 'اداره کل' },
+  { code: '6770', label: 'شعبه ۱ یزد' },
+  { code: '6870', label: 'شعبه ۲ یزد' },
+  { code: '6480', label: 'شعبه ۳ یزد' },
+  { code: '6790', label: 'شعبه ۴ یزد' },
+  { code: '6440', label: 'شعبه ۵ یزد' },
+  { code: '4810', label: 'شعبه ابرکوه' },
+  { code: '6810', label: 'شعبه ۱ اردکان' },
+  { code: '6460', label: 'شعبه ۲ اردکان' },
+  { code: '6820', label: 'شعبه اشکذر' },
+  { code: '6860', label: 'شعبه بافق' },
+  { code: '6450', label: 'شعبه بهاباد' },
+  { code: '6840', label: 'شعبه تفت' },
+  { code: '6540', label: 'شعبه خاتم' },
+  { code: '6490', label: 'شعبه زارچ' },
+  { code: '6850', label: 'شعبه مهریز' },
+  { code: '6780', label: 'شعبه میبد' },
+] as const;
+
 export const FLOOR_PRESETS = [
   'همکف',
   'طبقه اول',

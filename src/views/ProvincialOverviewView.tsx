@@ -319,7 +319,7 @@ export function ProvincialOverviewView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2" data-tour="provincial-controls">
           {/* Scope Segmented Control */}
           <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 dark:border-slate-800 dark:bg-slate-900">
             {SCOPE_OPTIONS.map((opt) => (
@@ -394,7 +394,7 @@ export function ProvincialOverviewView({
       )}
 
       {/* Unified Executive KPI Bar (Single clean hairline-divided surface) */}
-      <section className="surface-panel overflow-hidden rounded-xl">
+      <section className="surface-panel overflow-hidden rounded-xl" data-tour="provincial-kpis">
         <div className="grid grid-cols-2 divide-y divide-slate-200/80 sm:grid-cols-3 lg:grid-cols-6 lg:divide-x lg:divide-y-0 lg:divide-x-reverse dark:divide-slate-800">
           <div className="p-4">
             <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
@@ -461,7 +461,7 @@ export function ProvincialOverviewView({
       </section>
 
       {/* Primary Focus: Full-Width Provincial Comparison & Health Table */}
-      <section className="surface-panel overflow-hidden rounded-xl">
+      <section className="surface-panel overflow-hidden rounded-xl" data-tour="provincial-table">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
           <div>
             <h3 className="text-base font-bold">جدول مقایسه‌ای اداره کل و شعب استان</h3>
@@ -700,7 +700,7 @@ export function ProvincialOverviewView({
       </section>
 
       {/* Analytical Workbench: Tabbed Technical Stats / Global Search (8 cols) + Category Breakdown (4 cols) */}
-      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12" data-tour="provincial-workbench">
         {/* Right 8 cols: Unified Tabbed Analysis & Search Workbench */}
         <section className="surface-panel flex flex-col rounded-xl p-5 lg:col-span-8">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800">

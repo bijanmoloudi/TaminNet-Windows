@@ -28,11 +28,13 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { AssetIcon } from '../components/AssetIcon';
+import { AssetPrefixManagerModal, buildLockedAssetPrefixes } from '../components/AssetPrefixManagerModal';
 import { ComboInput } from '../components/ComboInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DesktopModal } from '../components/DesktopModal';
 import { EmployeePickerModal } from '../components/EmployeePickerModal';
 import { FilterSelect } from '../components/FilterSelect';
+import { NodePicker } from '../components/NodePicker';
 import { RowActionMenu } from '../components/RowActionMenu';
 import {
   BRANDS_BY_CATEGORY,
@@ -46,6 +48,7 @@ import {
 import {
   ASSET_CATEGORIES,
   ASSET_STATUSES,
+  type AppEdition,
   type Asset,
   type AssetTransfer,
   type AssetTransferPayload,
@@ -65,6 +68,7 @@ import {
   composeDhcpIp,
   composeIpAddress,
   defaultIpModeForAsset,
+  evaluateNodeOccupancy,
   extractDhcpOptionalIp,
   extractLastOctet,
   formatBranchTitle,
@@ -82,12 +86,12 @@ import {
   resolveBranchItOfficer,
   supportsDualIp,
   supportsHostName,
-  supportsVoipPassThrough,
 } from '../utils/format';
 import { formatJalali, toEnglishDigits, toPersianDigits } from '../utils/jalali';
 
 interface AssetsViewProps {
   branch: Branch;
+  edition?: AppEdition;
   assets: Asset[];
   employees: Employee[];
   locations: LocationItem[];
@@ -148,6 +152,7 @@ function mergeUniqueCaseInsensitive(...lists: Array<readonly string[]>): string[
 
 export function AssetsView({
   branch,
+  edition,
   assets,
   employees,
   locations,
@@ -229,6 +234,9 @@ export function AssetsView({
   const [fullSecondaryIpMode, setFullSecondaryIpMode] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formStep, setFormStep] = useState<1 | 2 | 3 | 4>(1);
+  const [forceReplaceNode, setForceReplaceNode] = useState(false);
+  const [transferForceReplaceNode, setTransferForceReplaceNode] = useState(false);
+  const [prefixManagerOpen, setPrefixManagerOpen] = useState(false);
   const tagSuffixInputRef = useRef<HTMLInputElement | null>(null);
 
   const [empPickerTarget, setEmpPickerTarget] = useState<'form' | 'transfer' | null>(null);
@@ -504,6 +512,7 @@ export function AssetsView({
     setFullIpMode(false);
     setSecondaryLastOctet('');
     setFullSecondaryIpMode(false);
+    setForceReplaceNode(false);
     setFormStep(1);
     setFormOpen(true);
   };
@@ -527,6 +536,7 @@ export function AssetsView({
       Boolean(secIp) && (!secondarySubnetPrefix || !secIp.startsWith(secondarySubnetPrefix));
     setFullSecondaryIpMode(hasCustomSecPrefix);
     setSecondaryLastOctet(extractLastOctet(secIp, secondarySubnetPrefix));
+    setForceReplaceNode(false);
     setFormStep(1);
     setFormOpen(true);
   };
@@ -569,6 +579,7 @@ export function AssetsView({
     setFullIpMode(false);
     setSecondaryLastOctet('');
     setFullSecondaryIpMode(false);
+    setForceReplaceNode(false);
     setFormStep(1);
     setFormOpen(true);
     onToast(
@@ -602,6 +613,7 @@ export function AssetsView({
     setFullIpMode(false);
     setSecondaryLastOctet('');
     setFullSecondaryIpMode(false);
+    setForceReplaceNode(false);
     setFormStep(1);
     setFormOpen(true);
     onToast(`فرم ثبت تجهیز جدید با تحویل‌گیرنده «${empName}» آماده شد.`);
@@ -659,6 +671,29 @@ export function AssetsView({
         onToast('تجهیزی که به نود شبکه متصل است حتماً باید دارای همکار تحویل‌گیرنده باشد.', 'error');
         return;
       }
+      const targetNodeObj = nodes.find((n) => n.nodeCode.trim().toUpperCase() === targetNodeCode);
+      const assetsOnTarget = assets.filter((a) => (a.networkNode || '').trim().toUpperCase() === targetNodeCode);
+      const occ = evaluateNodeOccupancy(
+        targetNodeObj,
+        assetsOnTarget,
+        form.category || 'کامپیوتر',
+        form.computerType || '',
+        editingId
+      );
+      if (occ.state === 'FAULTY') {
+        setFormStep(3);
+        onToast(occ.reason || `نود ${targetNodeCode} معیوب ثبت شده و امکان اتصال تجهیز به آن وجود ندارد.`, 'error');
+        return;
+      }
+      if (occ.state === 'CONFLICT' && !forceReplaceNode) {
+        setFormStep(3);
+        onToast(
+          occ.reason ||
+            `نود ${targetNodeCode} قبلاً اشغال شده است. نود دیگری انتخاب کنید یا تیک جایگزینی تجهیز قبلی را بزنید.`,
+          'error'
+        );
+        return;
+      }
     }
 
     setSaving(true);
@@ -683,7 +718,7 @@ export function AssetsView({
       const hostName =
         effectiveIsNetworkEnabled && supportsHostName(cat, sub) ? normalizeHostName(form.hostName) : '';
 
-      const payload: Partial<Asset> = {
+      const payload: Partial<Asset> & { forceReplaceNode?: boolean } = {
         ...form,
         isNetworkEnabled: effectiveIsNetworkEnabled,
         hasAssetTag: effectiveHasTag,
@@ -691,7 +726,8 @@ export function AssetsView({
         hostName,
         ipAddress,
         secondaryIpAddress,
-        networkNode: effectiveIsNetworkEnabled ? (form.networkNode || '').trim().toUpperCase() : '',
+        networkNode: targetNodeCode,
+        forceReplaceNode: Boolean(targetNodeCode && forceReplaceNode),
       };
       if (editingId) {
         await api.updateAsset(editingId, payload);
@@ -704,6 +740,7 @@ export function AssetsView({
             : 'تجهیز جدید با موفقیت ثبت شد.'
         );
       }
+      setForceReplaceNode(false);
       setFormOpen(false);
       await onRefresh();
     } catch (err) {
@@ -733,6 +770,7 @@ export function AssetsView({
       : defaultIpModeForAsset(asset.category, Boolean(secondarySubnetPrefix), asset.computerType);
     const resolvedIp = dhcp ? extractDhcpOptionalIp(asset.ipAddress) : asset.ipAddress || '';
     const initialStatus = 'فعال - تحویل';
+    setTransferForceReplaceNode(false);
     setTransferAsset(asset);
     setTransferForm({
       toEmployeeId: asset.currentEmployeeId,
@@ -752,40 +790,39 @@ export function AssetsView({
     });
   };
 
-  const transferSelectableNodes = useMemo(() => {
-    if (!transferAsset) return [];
-    const assetIsVoip = isVoipPhoneCategory(transferAsset.category, transferAsset.computerType);
-    return nodes
-      .filter((n) => {
-        if (transferAsset.networkNode && n.nodeCode.toLowerCase() === transferAsset.networkNode.toLowerCase()) {
-          return false;
-        }
-        const isFreeOrReserved = !n.connectedAssetId && (n.status === 'idle' || n.status === 'reserved');
-        if (isFreeOrReserved) return true;
-        if (assetIsVoip && n.connectedAssetId) {
-          const hostAsset = assets.find((a) => a.id === n.connectedAssetId);
-          if (
-            hostAsset &&
-            supportsVoipPassThrough(hostAsset.category) &&
-            (!n.voipAssetId || n.voipAssetId === transferAsset.id)
-          ) {
-            return true;
-          }
-        }
-        return false;
-      })
-      .sort((a, b) => a.nodeCode.localeCompare(b.nodeCode, 'en', { numeric: true }));
-  }, [transferAsset, nodes, assets]);
-
   const handleConfirmTransfer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!transferAsset) return;
     const isStorageDest = transferForm.status === 'موجود در انبار' || transferForm.status === 'اسقاطی';
     const isNetworked = transferAsset.isNetworkEnabled === 1;
+    const targetMoveNode = transferForm.newNetworkNode.trim().toUpperCase();
 
-    if (isNetworked && !isStorageDest && transferForm.nodeAction === 'MOVE' && !transferForm.newNetworkNode.trim()) {
-      onToast('برای انتقال به نود جدید، انتخاب شماره نود شبکه الزامی است.', 'error');
-      return;
+    if (isNetworked && !isStorageDest && transferForm.nodeAction === 'MOVE') {
+      if (!targetMoveNode) {
+        onToast('برای انتقال به نود جدید، انتخاب شماره نود شبکه الزامی است.', 'error');
+        return;
+      }
+      const targetNodeObj = nodes.find((n) => n.nodeCode.trim().toUpperCase() === targetMoveNode);
+      const assetsOnTarget = assets.filter((a) => (a.networkNode || '').trim().toUpperCase() === targetMoveNode);
+      const occ = evaluateNodeOccupancy(
+        targetNodeObj,
+        assetsOnTarget,
+        transferAsset.category,
+        transferAsset.computerType || '',
+        transferAsset.id
+      );
+      if (occ.state === 'FAULTY') {
+        onToast(occ.reason || `نود ${targetMoveNode} معیوب ثبت شده و امکان اتصال به آن وجود ندارد.`, 'error');
+        return;
+      }
+      if (occ.state === 'CONFLICT' && !transferForceReplaceNode) {
+        onToast(
+          occ.reason ||
+            `نود ${targetMoveNode} اشغال است. نود آزاد انتخاب کنید یا تیک جایگزینی تجهیز قبلی را بزنید.`,
+          'error'
+        );
+        return;
+      }
     }
 
     const composedIp =
@@ -804,7 +841,10 @@ export function AssetsView({
         ? {
             updateNetworkFields: true,
             nodeAction: isStorageDest ? 'RELEASE' : transferForm.nodeAction,
-            newNetworkNode: !isStorageDest && transferForm.nodeAction === 'MOVE' ? transferForm.newNetworkNode : '',
+            newNetworkNode: !isStorageDest && transferForm.nodeAction === 'MOVE' ? targetMoveNode : '',
+            forceReplaceNode: Boolean(
+              !isStorageDest && transferForm.nodeAction === 'MOVE' && transferForceReplaceNode
+            ),
             ipAddress: isStorageDest && transferForm.clearNetworkOnStorage ? '' : composedIp,
             secondaryIpAddress:
               isStorageDest && transferForm.clearNetworkOnStorage
@@ -833,6 +873,7 @@ export function AssetsView({
     try {
       await api.transferAsset(transferAsset.id, payload);
       onToast('انتقال تجهیز و تنظیمات شبکه با موفقیت ثبت شد.');
+      setTransferForceReplaceNode(false);
       setTransferAsset(null);
       await onRefresh();
     } catch (err) {
@@ -1729,9 +1770,14 @@ export function AssetsView({
                           prefixSuggestions.push({ code: clean, label });
                         }
                       };
-                      addSuggestion(branch.branchCode, 'شعبه اصلی');
-                      addSuggestion(branch.secondaryBranchCode, 'شعبه ادغامی');
-                      addSuggestion('8670', 'اداره کل');
+                      for (const lockedItem of buildLockedAssetPrefixes(branch, edition)) {
+                        addSuggestion(lockedItem.code, lockedItem.label);
+                      }
+                      for (const extra of branch.extraAssetPrefixes || []) {
+                        if (extra.enabled) {
+                          addSuggestion(extra.code, extra.label);
+                        }
+                      }
 
                       const toggleUnlabeled = (isUnlabeled: boolean) => {
                         setForm((prev) => {
@@ -1875,34 +1921,44 @@ export function AssetsView({
                           </div>
 
                           {/* Right-Aligned Prefix Suggestions */}
-                          {!isUnlabeled && prefixSuggestions.length > 0 && (
-                            <div className="flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-2.5 dark:border-slate-800/70">
-                              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                                پیشوند پیشنهادی:
-                              </span>
-                              {prefixSuggestions.map((item) => {
-                                const selected = tagPrefix === item.code;
-                                return (
-                                  <button
-                                    key={item.code}
-                                    type="button"
-                                    onClick={() => {
-                                      updateTagParts(item.code, tagSuffix);
-                                      tagSuffixInputRef.current?.focus();
-                                    }}
-                                    className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${
-                                      selected
-                                        ? 'border-[var(--tamin-primary)] bg-white text-[var(--tamin-primary)] shadow-2xs dark:bg-slate-950'
-                                        : 'border-slate-200 bg-white/70 text-slate-600 hover:border-slate-300 hover:bg-white dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:bg-slate-800'
-                                    }`}
-                                  >
-                                    <span className="font-code font-bold" dir="ltr">
-                                      {item.code}
-                                    </span>
-                                    <span className="text-[10px] opacity-80">{item.label}</span>
-                                  </button>
-                                );
-                              })}
+                          {!isUnlabeled && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5 dark:border-slate-800/70">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                  پیشوند پیشنهادی:
+                                </span>
+                                {prefixSuggestions.map((item) => {
+                                  const selected = tagPrefix === item.code;
+                                  return (
+                                    <button
+                                      key={item.code}
+                                      type="button"
+                                      onClick={() => {
+                                        updateTagParts(item.code, tagSuffix);
+                                        tagSuffixInputRef.current?.focus();
+                                      }}
+                                      className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                                        selected
+                                          ? 'border-[var(--tamin-primary)] bg-white text-[var(--tamin-primary)] shadow-2xs dark:bg-slate-950'
+                                          : 'border-slate-200 bg-white/70 text-slate-600 hover:border-slate-300 hover:bg-white dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:bg-slate-800'
+                                      }`}
+                                    >
+                                      <span className="font-code font-bold" dir="ltr">
+                                        {item.code}
+                                      </span>
+                                      <span className="text-[10px] opacity-80">{item.label}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setPrefixManagerOpen(true)}
+                                className="inline-flex h-7 items-center gap-1 rounded-md border border-dashed border-slate-300 bg-white/70 px-2.5 text-[11px] font-semibold text-slate-600 transition-colors hover:border-[var(--tamin-primary)] hover:text-[var(--tamin-primary)] dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-300 whitespace-nowrap"
+                              >
+                                <SlidersHorizontal className="h-3 w-3" />
+                                مدیریت پیشوندها
+                              </button>
                             </div>
                           )}
                         </div>
@@ -2398,43 +2454,15 @@ export function AssetsView({
                     ) : (
                       (() => {
                         const currentCat = form.category || 'کامپیوتر';
-                        const isCurrentVoip = isVoipPhoneCategory(currentCat, form.computerType);
-                        const isCurrentPassThrough = supportsVoipPassThrough(currentCat);
-                        const assetByIdMap = new Map(assets.map((a) => [a.id, a]));
-                        const selectedNodeObj = form.networkNode
-                          ? nodes.find((n) => n.nodeCode.toUpperCase() === (form.networkNode || '').trim().toUpperCase())
-                          : undefined;
-                        const sharedCompanionNote = (() => {
-                          if (!selectedNodeObj || selectedNodeObj.status !== 'active') return '';
-                          if (
-                            isCurrentPassThrough &&
-                            selectedNodeObj.voipAssetId &&
-                            selectedNodeObj.voipAssetId !== editingId
-                          ) {
-                            return `اتصال عبوری (Pass-Through): این نود به صورت مشترک با تلفن VoIP${
-                              selectedNodeObj.voipExtension ? ` (داخلی ${selectedNodeObj.voipExtension})` : ''
-                            } تنظیم می‌شود.`;
-                          }
-                          if (
-                            isCurrentVoip &&
-                            selectedNodeObj.connectedAssetId &&
-                            selectedNodeObj.connectedAssetId !== editingId
-                          ) {
-                            const linked = assetByIdMap.get(selectedNodeObj.connectedAssetId);
-                            if (linked && supportsVoipPassThrough(linked.category)) {
-                              return `اتصال عبوری (Pass-Through): این تلفن به صورت مشترک روی نود ${selectedNodeObj.nodeCode} همراه با «${selectedNodeObj.connectedDeviceTitle || linked.assetCode}» تنظیم می‌شود.`;
-                            }
-                          }
-                          return '';
-                        })();
-
                         const canHaveHostName = supportsHostName(currentCat, form.computerType || '');
 
                         const renderNodeSelect = () => (
-                          <select
+                          <NodePicker
+                            nodes={nodes}
+                            assets={assets}
                             value={form.networkNode || ''}
-                            onChange={(e) => {
-                              const nextNode = e.target.value;
+                            onChange={(nextNode) => {
+                              setForceReplaceNode(false);
                               setForm((prev) => ({
                                 ...prev,
                                 networkNode: nextNode,
@@ -2444,44 +2472,12 @@ export function AssetsView({
                                     : prev.status,
                               }));
                             }}
-                            className="input-field font-persian h-10 w-full rounded-lg px-3 text-sm"
-                          >
-                            <option value="">— انتخاب نود —</option>
-                            {nodes.map((n) => {
-                              const linked = n.connectedAssetId ? assetByIdMap.get(n.connectedAssetId) : undefined;
-                              const isVoipOnly = Boolean(n.voipAssetId && n.connectedAssetId === n.voipAssetId);
-                              const isPcOnly = Boolean(
-                                linked && supportsVoipPassThrough(linked.category) && !n.voipAssetId
-                              );
-                              const hasBoth = Boolean(
-                                n.voipAssetId && n.connectedAssetId && n.voipAssetId !== n.connectedAssetId
-                              );
-                              let labelStatus =
-                                n.status === 'idle'
-                                  ? 'آزاد'
-                                  : n.status === 'faulty'
-                                    ? 'معیوب'
-                                    : n.status === 'reserved'
-                                      ? 'رزرو'
-                                      : 'فعال';
-                              if (n.status === 'active') {
-                                if (isCurrentPassThrough && isVoipOnly) {
-                                  labelStatus = `تلفن VoIP${n.voipExtension ? ` ${n.voipExtension}` : ''} · قابل اتصال عبوری`;
-                                } else if (isCurrentVoip && isPcOnly) {
-                                  labelStatus = `${n.connectedDeviceTitle || 'کامپیوتر'} · قابل اتصال عبوری`;
-                                } else if (hasBoth) {
-                                  labelStatus = `فعال · ${n.connectedDeviceTitle} + تلفن ${n.voipExtension || 'VoIP'}`;
-                                } else if (n.connectedDeviceTitle) {
-                                  labelStatus = `فعال · ${n.connectedDeviceTitle}`;
-                                }
-                              }
-                              return (
-                                <option key={n.id} value={n.nodeCode}>
-                                  {n.nodeCode} ({labelStatus})
-                                </option>
-                              );
-                            })}
-                          </select>
+                            category={currentCat}
+                            subType={form.computerType || ''}
+                            excludeAssetId={editingId}
+                            forceReplace={forceReplaceNode}
+                            onForceReplaceChange={setForceReplaceNode}
+                          />
                         );
 
                         return (
@@ -2569,7 +2565,7 @@ export function AssetsView({
 
                             {ipMode === 'DHCP' ? (
                               <div className="space-y-2">
-                                <div className="grid grid-cols-1 items-end gap-5 sm:grid-cols-2">
+                                <div className="grid grid-cols-1 items-start gap-5 sm:grid-cols-2">
                                   <div>
                                     <div className="mb-2 flex h-5 items-center justify-between gap-2">
                                       <label className="text-xs font-semibold leading-none text-slate-700 dark:text-slate-200">
@@ -2638,7 +2634,7 @@ export function AssetsView({
                               </div>
                             ) : (
                               <div
-                                className={`grid grid-cols-1 items-end gap-5 ${showSecondaryIp ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}
+                                className={`grid grid-cols-1 items-start gap-5 ${showSecondaryIp ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}
                               >
                                 <div>
                                   <div className="mb-2 flex h-5 items-center justify-between gap-2">
@@ -2759,12 +2755,6 @@ export function AssetsView({
                                   </div>
                                   {renderNodeSelect()}
                                 </div>
-                              </div>
-                            )}
-
-                            {sharedCompanionNote && (
-                              <div className="rounded-lg border border-sky-200/80 bg-sky-50/70 px-3.5 py-2.5 text-xs text-sky-900 dark:border-sky-800/60 dark:bg-sky-950/30 dark:text-sky-200">
-                                {sharedCompanionNote}
                               </div>
                             )}
                           </div>
@@ -3140,13 +3130,14 @@ export function AssetsView({
                                 key={opt.value}
                                 type="button"
                                 disabled={opt.disabled}
-                                onClick={() =>
+                                onClick={() => {
+                                  setTransferForceReplaceNode(false);
                                   setTransferForm((prev) => ({
                                     ...prev,
                                     nodeAction: opt.value,
                                     newNetworkNode: opt.value === 'MOVE' ? prev.newNetworkNode : '',
-                                  }))
-                                }
+                                  }));
+                                }}
                                 className={`rounded-lg border px-2.5 py-2 text-right transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                                   active
                                     ? 'border-[var(--tamin-primary)] bg-[var(--tamin-primary-soft)] text-[var(--tamin-primary)]'
@@ -3166,26 +3157,22 @@ export function AssetsView({
                           <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
                             انتخاب نود شبکه مقصد <span className="text-red-600">*</span>
                           </label>
-                          <select
+                          <NodePicker
+                            nodes={nodes}
+                            assets={assets}
                             value={transferForm.newNetworkNode}
-                            onChange={(e) => setTransferForm((prev) => ({ ...prev, newNetworkNode: e.target.value }))}
-                            className="input-field font-persian h-[38px] w-full rounded-lg px-3 text-sm"
+                            onChange={(nextNode) => {
+                              setTransferForceReplaceNode(false);
+                              setTransferForm((prev) => ({ ...prev, newNetworkNode: nextNode }));
+                            }}
+                            category={transferAsset.category}
+                            subType={transferAsset.computerType || ''}
+                            excludeAssetId={transferAsset.id}
+                            forceReplace={transferForceReplaceNode}
+                            onForceReplaceChange={setTransferForceReplaceNode}
+                            placeholder="انتخاب پورت آزاد، عبوری یا جایگزینی..."
                             required
-                          >
-                            <option value="">— انتخاب پورت آزاد یا عبوری —</option>
-                            {transferSelectableNodes.map((n) => {
-                              const isPassThroughCandidate = Boolean(n.connectedAssetId);
-                              return (
-                                <option key={n.id} value={n.nodeCode}>
-                                  {n.nodeCode}
-                                  {n.rackLocation ? ` (${n.rackLocation})` : ''}
-                                  {isPassThroughCandidate
-                                    ? ` · عبوری از کامپیوتر (${n.connectedDeviceTitle || 'فعال'})`
-                                    : ` · ${n.status}`}
-                                </option>
-                              );
-                            })}
-                          </select>
+                          />
                         </div>
                       )}
 
@@ -3933,6 +3920,18 @@ export function AssetsView({
         loading={saving}
         onConfirm={handleDeleteAsset}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      {/* Configurable Asset Tag Prefixes Modal */}
+      <AssetPrefixManagerModal
+        open={prefixManagerOpen}
+        onClose={() => setPrefixManagerOpen(false)}
+        branch={branch}
+        edition={edition}
+        onSaved={async () => {
+          await onRefresh();
+          onToast('فهرست پیشوندهای شماره اموال با موفقیت ذخیره شد.');
+        }}
       />
     </div>
   );

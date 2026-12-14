@@ -67,6 +67,7 @@ import {
 } from './server/excelService';
 import type {
   Asset,
+  AssetPrefixOption,
   Branch,
   ConfigOption,
   Consumable,
@@ -80,7 +81,10 @@ import type {
 } from './src/types/taminnet';
 import {
   buildAssetDisplayTitle,
+  canShareNetworkNode,
+  classifyNodeRole,
   DHCP_IP_VALUE,
+  evaluateNodeOccupancy,
   generateNextUnlabeledAssetCode,
   isDhcpIp,
   isNonPersonnelLocation,
@@ -95,7 +99,6 @@ import {
   sanitizeAssetByCategory,
   supportsDualIp,
   supportsHostName,
-  supportsVoipPassThrough,
 } from './src/utils/format';
 import { toEnglishDigits } from './src/utils/jalali';
 import { sortJobRoleNamesByUnit } from './src/utils/jobRoles';
@@ -177,9 +180,46 @@ function getBranchIdParam(req: Request, res: Response): number | null {
 // ---------------------------------------------------------------------------
 // 1. Branches
 // ---------------------------------------------------------------------------
+function sanitizeExtraAssetPrefixes(raw: unknown): AssetPrefixOption[] {
+  let list: unknown = raw;
+  if (typeof raw === 'string') {
+    try {
+      list = JSON.parse(raw);
+    } catch {
+      list = [];
+    }
+  }
+  if (!Array.isArray(list)) return [];
+  const seen = new Set<string>();
+  const out: AssetPrefixOption[] = [];
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as { code?: unknown; label?: unknown; enabled?: unknown; isCustom?: unknown };
+    const code = normalizeBranchCode(String(rec.code ?? ''));
+    if (code.length !== 4 || seen.has(code)) continue;
+    seen.add(code);
+    const label = String(rec.label ?? '').trim() || `کد ${code}`;
+    out.push({
+      code,
+      label,
+      enabled: rec.enabled !== false,
+      ...(rec.isCustom ? { isCustom: true } : {}),
+    });
+  }
+  return out;
+}
+
+function normalizeBranchRow(row: unknown): Branch {
+  const r = row as Omit<Branch, 'extraAssetPrefixes'> & { extraAssetPrefixes?: string | AssetPrefixOption[] };
+  return {
+    ...r,
+    extraAssetPrefixes: sanitizeExtraAssetPrefixes(r.extraAssetPrefixes),
+  };
+}
+
 app.get('/api/branches', (_req, res) => {
   const rows = db.prepare('SELECT * FROM branches ORDER BY id ASC').all();
-  res.json(rows);
+  res.json(rows.map(normalizeBranchRow));
 });
 
 app.post('/api/branches/bootstrap-hq', (_req, res) => {
@@ -189,7 +229,7 @@ app.post('/api/branches/bootstrap-hq', (_req, res) => {
   }
   const branch = ensureHqNativeBranchExists();
   initSyncAgentBridge();
-  return res.status(201).json(branch);
+  return res.status(201).json(normalizeBranchRow(branch));
 });
 
 app.post('/api/branches', (req, res) => {
@@ -219,14 +259,15 @@ app.post('/api/branches', (req, res) => {
   if (secondarySubnetPrefix && secondaryBranchCode && secondaryBranchCode.length !== 4) {
     return res.status(400).json({ error: 'کد شعبه ادغامی باید دقیقاً ۴ رقم عددی باشد.' });
   }
+  const extraAssetPrefixes = sanitizeExtraAssetPrefixes(req.body?.extraAssetPrefixes);
   const seedStandardLocations = req.body?.seedStandardLocations !== false;
   const createdAt = Date.now();
 
   const tx = db.transaction(() => {
     const info = db
       .prepare(
-        `INSERT INTO branches (branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, secondarySubnetPrefix, secondaryBranchCode, createdAt)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO branches (branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, secondarySubnetPrefix, secondaryBranchCode, extraAssetPrefixes, createdAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         branchCode,
@@ -238,6 +279,7 @@ app.post('/api/branches', (req, res) => {
         subnetPrefix,
         secondarySubnetPrefix,
         secondaryBranchCode,
+        JSON.stringify(extraAssetPrefixes),
         createdAt
       );
     const branchId = Number(info.lastInsertRowid);
@@ -248,7 +290,7 @@ app.post('/api/branches', (req, res) => {
 
   const branchId = tx();
   const created = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId);
-  res.status(201).json(created);
+  res.status(201).json(normalizeBranchRow(created));
 });
 
 app.put('/api/branches/:id', (req, res) => {
@@ -271,22 +313,52 @@ app.put('/api/branches/:id', (req, res) => {
   if (secondarySubnetPrefix && secondaryBranchCode && secondaryBranchCode.length !== 4) {
     return res.status(400).json({ error: 'کد شعبه ادغامی باید دقیقاً ۴ رقم عددی باشد.' });
   }
-  db.prepare(
-    `UPDATE branches SET branchCode=?, branchName=?, province=?, city=?, orgTitle=?, itOfficerName=?, subnetPrefix=?, secondarySubnetPrefix=?, secondaryBranchCode=? WHERE id=?`
-  ).run(
-    branchCode,
-    branchName,
-    String(req.body?.province ?? '').trim() || 'یزد',
-    String(req.body?.city ?? '').trim(),
-    String(req.body?.orgTitle ?? '').trim() || 'سازمان تأمین اجتماعی',
-    String(req.body?.itOfficerName ?? '').trim(),
-    normalizeSubnetPrefix(String(req.body?.subnetPrefix ?? '')),
-    secondarySubnetPrefix,
-    secondaryBranchCode,
-    id
-  );
+  if (req.body?.extraAssetPrefixes !== undefined) {
+    const cleanPrefixes = sanitizeExtraAssetPrefixes(req.body.extraAssetPrefixes);
+    db.prepare(
+      `UPDATE branches SET branchCode=?, branchName=?, province=?, city=?, orgTitle=?, itOfficerName=?, subnetPrefix=?, secondarySubnetPrefix=?, secondaryBranchCode=?, extraAssetPrefixes=? WHERE id=?`
+    ).run(
+      branchCode,
+      branchName,
+      String(req.body?.province ?? '').trim() || 'یزد',
+      String(req.body?.city ?? '').trim(),
+      String(req.body?.orgTitle ?? '').trim() || 'سازمان تأمین اجتماعی',
+      String(req.body?.itOfficerName ?? '').trim(),
+      normalizeSubnetPrefix(String(req.body?.subnetPrefix ?? '')),
+      secondarySubnetPrefix,
+      secondaryBranchCode,
+      JSON.stringify(cleanPrefixes),
+      id
+    );
+  } else {
+    db.prepare(
+      `UPDATE branches SET branchCode=?, branchName=?, province=?, city=?, orgTitle=?, itOfficerName=?, subnetPrefix=?, secondarySubnetPrefix=?, secondaryBranchCode=? WHERE id=?`
+    ).run(
+      branchCode,
+      branchName,
+      String(req.body?.province ?? '').trim() || 'یزد',
+      String(req.body?.city ?? '').trim(),
+      String(req.body?.orgTitle ?? '').trim() || 'سازمان تأمین اجتماعی',
+      String(req.body?.itOfficerName ?? '').trim(),
+      normalizeSubnetPrefix(String(req.body?.subnetPrefix ?? '')),
+      secondarySubnetPrefix,
+      secondaryBranchCode,
+      id
+    );
+  }
   const updated = db.prepare('SELECT * FROM branches WHERE id = ?').get(id);
-  res.json(updated);
+  res.json(normalizeBranchRow(updated));
+});
+
+app.put('/api/branches/:id/asset-prefixes', (req, res) => {
+  const id = parsePositiveInt(req.params.id);
+  if (!id) return res.status(400).json({ error: 'شناسه شعبه معتبر نیست.' });
+  const existing = db.prepare('SELECT id FROM branches WHERE id = ?').get(id);
+  if (!existing) return res.status(404).json({ error: 'شعبه یافت نشد.' });
+  const cleanPrefixes = sanitizeExtraAssetPrefixes(req.body?.extraAssetPrefixes);
+  db.prepare('UPDATE branches SET extraAssetPrefixes = ? WHERE id = ?').run(JSON.stringify(cleanPrefixes), id);
+  const updated = db.prepare('SELECT * FROM branches WHERE id = ?').get(id);
+  res.json(normalizeBranchRow(updated));
 });
 
 app.delete('/api/branches/:id', (req, res) => {
@@ -838,10 +910,17 @@ function reconcileNetworkNode(branchId: number, rawNodeCode: string): void {
       .all(branchId, nodeCode) as unknown[]
   ).map(normalizeAssetRow);
 
-  const voipAsset = nodeAssets.find((a) => isVoipPhoneCategory(a.category, a.computerType));
-  const dataAsset = nodeAssets.find((a) => !isVoipPhoneCategory(a.category, a.computerType));
+  const voipAsset = nodeAssets.find((a) => classifyNodeRole(a.category, a.computerType) === 'VOIP');
+  const dataAsset = nodeAssets.find((a) => classifyNodeRole(a.category, a.computerType) !== 'VOIP');
 
-  if (dataAsset && voipAsset && supportsVoipPassThrough(dataAsset.category)) {
+  if (
+    dataAsset &&
+    voipAsset &&
+    canShareNetworkNode(
+      classifyNodeRole(dataAsset.category, dataAsset.computerType),
+      classifyNodeRole(voipAsset.category, voipAsset.computerType)
+    )
+  ) {
     const locUser =
       [dataAsset.currentEmployeeName, dataAsset.currentLocationName].filter(Boolean).join(' | ') ||
       [voipAsset.currentEmployeeName, voipAsset.currentLocationName].filter(Boolean).join(' | ');
@@ -929,6 +1008,80 @@ function reconcileNetworkNode(branchId: number, rawNodeCode: string): void {
   }
 }
 
+function checkNodeOccupancyConflict(
+  branchId: number,
+  rawNodeCode: string,
+  category: string,
+  subType: string,
+  excludeAssetId?: number
+): {
+  code: 'NODE_FAULTY' | 'NODE_OCCUPIED';
+  error: string;
+  conflictingAssets: Array<{
+    id: number;
+    assetCode: string;
+    title: string;
+    category: string;
+    employeeName: string;
+  }>;
+} | null {
+  const nodeCode = rawNodeCode.trim().toUpperCase();
+  if (!nodeCode) return null;
+
+  const nodeRow = db
+    .prepare('SELECT * FROM network_nodes WHERE branchId=? AND UPPER(nodeCode)=?')
+    .get(branchId, nodeCode) as NetworkNode | undefined;
+
+  const existingOnNode = (
+    db
+      .prepare(
+        excludeAssetId
+          ? 'SELECT * FROM assets WHERE branchId=? AND UPPER(TRIM(networkNode))=? AND id != ?'
+          : 'SELECT * FROM assets WHERE branchId=? AND UPPER(TRIM(networkNode))=?'
+      )
+      .all(...(excludeAssetId ? [branchId, nodeCode, excludeAssetId] : [branchId, nodeCode])) as unknown[]
+  ).map(normalizeAssetRow);
+
+  const evaluation = evaluateNodeOccupancy(
+    nodeRow,
+    existingOnNode,
+    category,
+    subType,
+    excludeAssetId
+  );
+
+  if (evaluation.state === 'FAULTY') {
+    return {
+      code: 'NODE_FAULTY',
+      error: `نود شبکه ${nodeCode} در وضعیت «معیوب» ثبت شده است و امکان اتصال تجهیز به آن وجود ندارد.`,
+      conflictingAssets: [],
+    };
+  }
+
+  if (evaluation.state === 'CONFLICT') {
+    const conflictingAssets = evaluation.conflictingAssets.map((a) => ({
+      id: a.id,
+      assetCode: a.assetCode,
+      title: buildAssetDisplayTitle(a),
+      category: a.computerType ? `${a.category} (${a.computerType})` : a.category,
+      employeeName: a.currentEmployeeName || a.currentLocationName || '',
+    }));
+    const first = conflictingAssets[0];
+    const summary = first
+      ? `${first.title}${first.assetCode ? ` (${first.assetCode})` : ''}${first.employeeName ? ` — ${first.employeeName}` : ''}`
+      : 'تجهیز دیگر';
+    return {
+      code: 'NODE_OCCUPIED',
+      error:
+        evaluation.reason ||
+        `نود ${nodeCode} هم‌اکنون توسط «${summary}» اشغال شده است. هر نود حداکثر یک کامپیوتر و یک تلفن VoIP را به‌صورت هم‌زمان پشتیبانی می‌کند و سایر تجهیزات نیازمند نود اختصاصی هستند.`,
+      conflictingAssets,
+    };
+  }
+
+  return null;
+}
+
 function syncNodeWithAsset(branchId: number, asset: Asset, prevNodeCode = ''): void {
   const nextCode = asset.networkNode.trim().toUpperCase();
   const prevCode = prevNodeCode.trim().toUpperCase();
@@ -948,20 +1101,18 @@ function syncNodeWithAsset(branchId: number, asset: Asset, prevNodeCode = ''): v
   }
 
   if (nextCode) {
-    // Enforce clean Voice+Data slot rules on target node:
-    // - VoIP Phone coexists ONLY with PC/Laptop (supportsVoipPassThrough)
-    // - PC/Laptop coexists ONLY with VoIP Phone
-    // - Printers / Network devices occupy the node exclusively
+    // Enforce strict Voice+Data slot rules on target node:
+    // - ONLY (1 Computer + 1 VoIP Phone) can coexist on a single node via pass-through.
+    // - Any other device (scanner, printer, fax, switch, server, UPS, etc.) requires an exclusive node.
     const existingOnTarget = (
       db
         .prepare('SELECT * FROM assets WHERE branchId=? AND UPPER(TRIM(networkNode))=? AND id != ?')
         .all(branchId, nextCode, asset.id) as unknown[]
     ).map(normalizeAssetRow);
 
+    const incomingRole = classifyNodeRole(asset.category, asset.computerType);
     for (const other of existingOnTarget) {
-      const canShare =
-        (isVoipPhoneCategory(asset.category, asset.computerType) && supportsVoipPassThrough(other.category)) ||
-        (supportsVoipPassThrough(asset.category) && isVoipPhoneCategory(other.category, other.computerType));
+      const canShare = canShareNetworkNode(incomingRole, classifyNodeRole(other.category, other.computerType));
       if (!canShare) {
         db.prepare("UPDATE assets SET networkNode='', updatedAt=? WHERE id=?").run(nowTs, other.id);
       }
@@ -1056,6 +1207,12 @@ app.post('/api/assets', (req, res) => {
     }
     if (statusVal === 'موجود در انبار' || statusVal === 'اسقاطی') {
       return res.status(400).json({ error: 'تجهیز موجود در انبار یا اسقاطی نمی‌تواند به نود شبکه متصل باشد.' });
+    }
+    const nodeConflict = checkNodeOccupancyConflict(branchId, networkNodeVal, catVal, subVal);
+    if (nodeConflict) {
+      if (nodeConflict.code === 'NODE_FAULTY' || !req.body?.forceReplaceNode) {
+        return res.status(409).json(nodeConflict);
+      }
     }
   }
 
@@ -1186,6 +1343,12 @@ app.put('/api/assets/:id', (req, res) => {
     }
     if (statusVal === 'موجود در انبار' || statusVal === 'اسقاطی') {
       return res.status(400).json({ error: 'تجهیز موجود در انبار یا اسقاطی نمی‌تواند به نود شبکه متصل باشد.' });
+    }
+    const nodeConflict = checkNodeOccupancyConflict(prev.branchId, networkNodeVal, catVal, subVal, id);
+    if (nodeConflict) {
+      if (nodeConflict.code === 'NODE_FAULTY' || !req.body?.forceReplaceNode) {
+        return res.status(409).json(nodeConflict);
+      }
     }
   }
 
@@ -1323,6 +1486,18 @@ app.post('/api/assets/:id/transfer', (req, res) => {
     }
     if (!toEmployeeId && !toEmployeeName && !isRepairTransfer) {
       return res.status(400).json({ error: 'تجهیز متصل به نود شبکه باید دارای همکار تحویل‌گیرنده باشد.' });
+    }
+    const nodeConflict = checkNodeOccupancyConflict(
+      asset.branchId,
+      nextNetworkNode,
+      asset.category,
+      asset.computerType || '',
+      asset.id
+    );
+    if (nodeConflict) {
+      if (nodeConflict.code === 'NODE_FAULTY' || !req.body?.forceReplaceNode) {
+        return res.status(409).json(nodeConflict);
+      }
     }
   }
 
@@ -1887,10 +2062,10 @@ app.put('/api/network-nodes/:id', (req, res) => {
   }
 
   // If the primary connected asset IS a VoIP phone itself, mirror it into voipAsset
-  if (connectedAsset && isVoipPhoneCategory(connectedAsset.category, connectedAsset.computerType)) {
+  if (connectedAsset && classifyNodeRole(connectedAsset.category, connectedAsset.computerType) === 'VOIP') {
     voipAsset = connectedAsset;
-  } else if (connectedAsset && !supportsVoipPassThrough(connectedAsset.category)) {
-    // Printers / Switches / Routers are direct-only and cannot share with a pass-through VoIP phone
+  } else if (connectedAsset && classifyNodeRole(connectedAsset.category, connectedAsset.computerType) !== 'COMPUTER') {
+    // Only Computers can share a node with a pass-through VoIP phone; Scanners/Printers/Servers/Network devices are exclusive
     voipAsset = undefined;
   }
 

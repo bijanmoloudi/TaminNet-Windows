@@ -12,10 +12,11 @@ import type {
 import { formatJalali, formatJalaliDateTime, toEnglishDigits, toPersianDigits } from '../src/utils/jalali';
 import {
   buildAssetDisplayTitle,
-  buildAssetSpecSummary,
+  formatBranchTitle,
   formatDualIpPair,
   formatIpDisplay,
   isUnlabeledAsset,
+  stripBidiControls,
   supportsDualIp,
 } from '../src/utils/format';
 
@@ -77,7 +78,7 @@ function applyBidiCellContent(
   persianFont: Partial<ExcelJS.Font>,
   latinFont: Partial<ExcelJS.Font>
 ): 'rtl' | 'ltr' {
-  const text = String(rawText ?? '');
+  const text = stripBidiControls(String(rawText ?? ''));
   const hasPersian = PERSIAN_CHAR_RE.test(text);
   const hasLatin = LATIN_CHAR_RE.test(text);
 
@@ -128,22 +129,69 @@ function applyBidiCellContent(
 function extractCellPlainText(value: ExcelJS.CellValue): string {
   if (value === null || value === undefined) return '';
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-    return String(value);
+    return stripBidiControls(String(value));
   }
   if (typeof value === 'object' && 'richText' in value && Array.isArray(value.richText)) {
-    return value.richText.map((r) => r.text || '').join('');
+    return stripBidiControls(value.richText.map((r) => r.text || '').join(''));
   }
   if (typeof value === 'object' && 'text' in value) {
-    return String((value as { text?: unknown }).text ?? '');
+    return stripBidiControls(String((value as { text?: unknown }).text ?? ''));
   }
-  return String(value);
+  return stripBidiControls(String(value));
+}
+
+/**
+ * Builds a clean, print-ready technical specification line for Excel exports:
+ * - Zero BiDi control characters (prevents [LRI]/[PDI] boxes in Excel)
+ * - No redundant motherboard (already in column G for Case) or serialNumber (already in column H)
+ * - English digits for technical specs (Gen 3, 8GB, 240GB SSD)
+ * - Clean dot separator (' · ') with no leading separators
+ */
+function buildExcelAssetSpecs(a: Asset, includeMotherboard = false): string {
+  const parts: string[] = [];
+  const cpuText = [a.cpuType, a.cpuSeries].map((s) => toEnglishDigits(stripBidiControls(s || '')).trim()).filter(Boolean).join(' ');
+  if (cpuText) parts.push(cpuText);
+
+  const ramText = toEnglishDigits(stripBidiControls(a.ramSize || '')).trim();
+  if (ramText) parts.push(ramText.toUpperCase().includes('RAM') ? ramText : `RAM ${ramText}`);
+
+  const storageText = toEnglishDigits(stripBidiControls(a.storageDetails || '')).trim();
+  if (storageText) parts.push(storageText);
+
+  const screenText = toEnglishDigits(stripBidiControls(a.screenSize || '')).trim();
+  if (screenText) parts.push(screenText);
+
+  const powerText = toEnglishDigits(stripBidiControls(a.powerRating || '')).trim();
+  if (powerText) parts.push(powerText);
+
+  if (includeMotherboard) {
+    const mbText = toEnglishDigits(stripBidiControls(a.motherboard || '')).trim();
+    if (mbText) parts.push(`MB ${mbText}`);
+  }
+
+  return parts.join(' · ');
+}
+
+function isHqBranch(branch: Branch): boolean {
+  const code = toEnglishDigits(String(branch.branchCode || '')).trim();
+  return code === '8670' || String(branch.branchName || '').includes('اداره کل');
+}
+
+function formatExcelBranchHeader(reportTitle: string, branch: Branch): string {
+  const hq = isHqBranch(branch);
+  const cleanTitle = hq ? reportTitle.replace(/\s*شعبه$/u, '').trim() : reportTitle;
+  const unitName = formatBranchTitle(branch.branchName || (hq ? 'اداره کل' : 'شعبه'));
+  const codeLabel = hq
+    ? `کد ${toPersianDigits(branch.branchCode || '—')}`
+    : `کد شعبه ${toPersianDigits(branch.branchCode || '—')}`;
+  return `${cleanTitle} | ${unitName} | ${codeLabel}`;
 }
 
 /**
  * Estimates wrapped line count across all cells in a row based on actual column widths
- * and sets a generous dynamic row height so multi-line specs/models never clip vertically.
+ * and sets a crisp, print-friendly row height without bloated blank vertical margins.
  */
-function autoFitRowHeight(row: ExcelJS.Row, minHeight = 27): void {
+function autoFitRowHeight(row: ExcelJS.Row, minHeight = 21): void {
   const ws = row.worksheet;
   let maxLines = 1;
 
@@ -151,8 +199,7 @@ function autoFitRowHeight(row: ExcelJS.Row, minHeight = 27): void {
     const text = extractCellPlainText(cell.value).trim();
     if (!text || text === '—') return;
     const colWidth = Number(ws.getColumn(colNumber)?.width || 16);
-    // Conservative chars-per-line factor so bold/B Nazanin/Calibri text never overflows vertically
-    const charsPerLine = Math.max(7, Math.floor((colWidth - 2.2) * 0.82));
+    const charsPerLine = Math.max(9, Math.floor(colWidth * 1.12));
     const paragraphs = text.split(/\r?\n/);
     let totalLines = 0;
     for (const para of paragraphs) {
@@ -164,7 +211,7 @@ function autoFitRowHeight(row: ExcelJS.Row, minHeight = 27): void {
     }
   });
 
-  row.height = Math.max(minHeight, Math.min(150, maxLines * 18 + 10));
+  row.height = Math.max(minHeight, Math.min(72, Math.round(maxLines * 14.5 + 7)));
 }
 
 
@@ -282,7 +329,7 @@ function initOfficialLandscapeSheet(
 
   const ws = wb.addWorksheet(sheetName, {
     views: [{ rightToLeft: true, state: 'frozen', ySplit: headerRowIndex, showGridLines: true }],
-    properties: { defaultRowHeight: 26 },
+    properties: { defaultRowHeight: 22 },
     pageSetup: {
       paperSize: 9, // A4
       orientation: 'landscape',
@@ -306,47 +353,49 @@ function initOfficialLandscapeSheet(
   // Row 1: Organization Title (B Titr)
   ws.mergeCells(`A1:${lastCol}1`);
   const c1 = ws.getCell('A1');
-  c1.value = branch.orgTitle || 'سازمان تأمین اجتماعی';
-  c1.font = fontTitle(16, 'FF053D70');
+  c1.value = stripBidiControls(branch.orgTitle || 'سازمان تأمین اجتماعی');
+  c1.font = fontTitle(14, 'FF053D70');
   c1.alignment = { horizontal: 'center', vertical: 'middle', readingOrder: 'rtl' };
-  ws.getRow(1).height = 34;
+  ws.getRow(1).height = 28;
 
-  // Row 2: Report Title + Branch (B Titr)
+  // Row 2: Report Title + Branch/HQ (B Titr)
   ws.mergeCells(`A2:${lastCol}2`);
   const c2 = ws.getCell('A2');
-  c2.value = `${reportTitle} | ${branch.branchName} | کد شعبه ${toPersianDigits(branch.branchCode || '—')}`;
-  c2.font = fontTitle(13, 'FF0F172A');
+  c2.value = stripBidiControls(formatExcelBranchHeader(reportTitle, branch));
+  c2.font = fontTitle(11.5, 'FF0F172A');
   c2.alignment = { horizontal: 'center', vertical: 'middle', readingOrder: 'rtl' };
-  ws.getRow(2).height = 28;
+  ws.getRow(2).height = 24;
 
   // Row 3: Branch Metadata (B Nazanin)
   ws.mergeCells(`A3:${lastCol}3`);
   const c3 = ws.getCell('A3');
-  c3.value = [
-    branch.itOfficerName ? `مسئول فناوری اطلاعات: ${branch.itOfficerName}` : '',
-    `تاریخ گزارش: ${formatJalali(Date.now(), true)}`,
-    extraSubtitle,
-  ]
-    .filter(Boolean)
-    .join('  |  ');
-  c3.font = fontBody(11.5, { bold: true, colorArgb: 'FF334155' });
+  c3.value = stripBidiControls(
+    [
+      branch.itOfficerName ? `مسئول فناوری اطلاعات: ${branch.itOfficerName}` : '',
+      `تاریخ گزارش: ${formatJalali(Date.now(), true)}`,
+      extraSubtitle,
+    ]
+      .filter(Boolean)
+      .join('  |  ')
+  );
+  c3.font = fontBody(10.5, { bold: true, colorArgb: 'FF334155' });
   c3.fill = SUBHEADER_FILL;
   c3.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true, readingOrder: 'rtl' };
   c3.border = BORDER_THIN;
-  ws.getRow(3).height = 25;
+  ws.getRow(3).height = 22;
 
-  ws.getRow(4).height = 8;
+  ws.getRow(4).height = 6;
 
   // Row 5: Table Headers (B Titr for Persian + Calibri Bold for English terms like IP / VoIP / Hostname)
   const hRow = ws.getRow(headerRowIndex);
-  hRow.height = 34;
+  hRow.height = 26;
   columns.forEach((col, i) => {
     const cell = hRow.getCell(i + 1);
     applyBidiCellContent(
       cell,
       col.header,
-      fontTitle(10.5, 'FFFFFFFF'),
-      fontLatin(10, { bold: true, colorArgb: 'FFFFFFFF' })
+      fontTitle(9.5, 'FFFFFFFF'),
+      fontLatin(9, { bold: true, colorArgb: 'FFFFFFFF' })
     );
     cell.fill = HEADER_FILL;
     cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true, readingOrder: 'rtl' };
@@ -362,8 +411,8 @@ function styleDataRow(
   codeColIndexes: number[],
   statusColIndexes: number[]
 ): void {
-  const bodyFont = fontBody(12, { colorArgb: 'FF0F172A' });
-  const latinBodyFont = fontLatin(10.5, { colorArgb: 'FF0F172A' });
+  const bodyFont = fontBody(10.5, { colorArgb: 'FF0F172A' });
+  const latinBodyFont = fontLatin(9.5, { colorArgb: 'FF0F172A' });
 
   row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
     cell.border = BORDER_THIN;
@@ -379,7 +428,7 @@ function styleDataRow(
       const stStyle = getStatusStyle(rawStr.trim());
       if (stStyle) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: stStyle.fill } };
-        cell.font = fontBody(12, { bold: true, colorArgb: stStyle.color });
+        cell.font = fontBody(10.5, { bold: true, colorArgb: stStyle.color });
         cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true, readingOrder: 'rtl' };
       } else {
         cell.font = bodyFont;
@@ -394,11 +443,12 @@ function styleDataRow(
         applyBidiCellContent(
           cell,
           rawStr,
-          fontBody(11.5, { bold: true, colorArgb: 'FF0F172A' }),
-          fontCode(10, { bold: true, colorArgb: 'FF0F172A' })
+          fontBody(10, { bold: true, colorArgb: 'FF0F172A' }),
+          fontCode(9.5, { bold: true, colorArgb: 'FF0F172A' })
         );
       } else {
-        cell.font = fontCode(10, { bold: true, colorArgb: 'FF0F172A' });
+        cell.value = rawStr;
+        cell.font = fontCode(9.5, { bold: true, colorArgb: 'FF0F172A' });
       }
       cell.alignment = {
         horizontal: 'center',
@@ -411,14 +461,14 @@ function styleDataRow(
 
     const readingOrder = applyBidiCellContent(cell, rawStr, bodyFont, latinBodyFont);
     cell.alignment = {
-      horizontal: colNumber === 1 ? 'center' : readingOrder === 'ltr' ? 'center' : 'right',
+      horizontal: 'center',
       vertical: 'middle',
       wrapText: true,
       readingOrder,
     };
   });
 
-  autoFitRowHeight(row, 27);
+  autoFitRowHeight(row, 21);
 }
 
 // ---------------------------------------------------------------------------
@@ -492,8 +542,8 @@ export async function generateAssetsReportBuffer(
 
   const { ws } = initOfficialLandscapeSheet(
     wb,
-    'تجهیزات شعبه',
-    'گزارش جامع تجهیزات و اموال فناوری اطلاعات شعبه',
+    isHqBranch(branch) ? 'تجهیزات اداره کل' : 'تجهیزات شعبه',
+    isHqBranch(branch) ? 'گزارش جامع تجهیزات و اموال فناوری اطلاعات' : 'گزارش جامع تجهیزات و اموال فناوری اطلاعات شعبه',
     branch,
     columns,
     assetsSummaryNote
@@ -512,7 +562,7 @@ export async function generateAssetsReportBuffer(
       brandOrCase: (isCase ? a.caseName : a.brand) || '—',
       modelOrBoard: (isCase ? a.motherboard : a.model) || '—',
       serialNumber: a.serialNumber || '—',
-      specs: buildAssetSpecSummary(a) || '—',
+      specs: buildExcelAssetSpecs(a, !isCase) || '—',
       currentLocationName: a.currentLocationName || '—',
       currentEmployeeName: a.currentEmployeeName || '—',
       networkNode: a.networkNode || '—',
@@ -587,17 +637,17 @@ export async function generateHandoverReceiptBuffer(
   // Official Org Header (B Titr)
   ws.mergeCells('A1:I1');
   const r1 = ws.getCell('A1');
-  r1.value = branch.orgTitle || 'سازمان تأمین اجتماعی';
-  r1.font = fontTitle(16, 'FF053D70');
+  r1.value = stripBidiControls(branch.orgTitle || 'سازمان تأمین اجتماعی');
+  r1.font = fontTitle(14, 'FF053D70');
   r1.alignment = { horizontal: 'center', vertical: 'middle', readingOrder: 'rtl' };
-  ws.getRow(1).height = 34;
+  ws.getRow(1).height = 28;
 
   ws.mergeCells('A2:I2');
   const r2 = ws.getCell('A2');
-  r2.value = `صورتجلسه تحویل تجهیزات و اموال فناوری اطلاعات | ${branch.branchName} | کد شعبه ${toPersianDigits(branch.branchCode || '—')}`;
-  r2.font = fontTitle(13, 'FF0F172A');
+  r2.value = stripBidiControls(formatExcelBranchHeader('صورتجلسه تحویل تجهیزات و اموال فناوری اطلاعات', branch));
+  r2.font = fontTitle(11.5, 'FF0F172A');
   r2.alignment = { horizontal: 'center', vertical: 'middle', readingOrder: 'rtl' };
-  ws.getRow(2).height = 28;
+  ws.getRow(2).height = 24;
 
   ws.mergeCells('A3:E3');
   ws.getCell('A3').value = `تاریخ تنظیم: ${formatJalali(Date.now(), true)}`;
@@ -685,7 +735,7 @@ export async function generateHandoverReceiptBuffer(
           .join(' | ')
       : buildAssetDisplayTitle(asset);
 
-    const specs = buildAssetSpecSummary(asset) || '—';
+    const specs = buildExcelAssetSpecs(asset, !isCase) || '—';
     const ipPair = supportsDualIp(asset.category, asset.computerType)
       ? formatDualIpPair(asset.ipAddress, asset.secondaryIpAddress)
       : (asset.ipAddress || '').trim();
@@ -703,8 +753,8 @@ export async function generateHandoverReceiptBuffer(
       asset.status || 'فعال - تحویل',
     ];
 
-    const bodyFont = fontBody(12, { colorArgb: 'FF0F172A' });
-    const latinBodyFont = fontLatin(10.5, { colorArgb: 'FF0F172A' });
+    const bodyFont = fontBody(10.5, { colorArgb: 'FF0F172A' });
+    const latinBodyFont = fontLatin(9.5, { colorArgb: 'FF0F172A' });
 
     vals.forEach((v, i) => {
       const cell = row.getCell(i + 1);
@@ -715,11 +765,11 @@ export async function generateHandoverReceiptBuffer(
         cell.fill = ZEBRA_FILL;
       }
       if (isStatusCol) {
-        cell.value = v;
+        cell.value = stripBidiControls(v);
         const stStyle = getStatusStyle(String(v).trim());
         if (stStyle) {
           cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: stStyle.fill } };
-          cell.font = fontBody(12, { bold: true, colorArgb: stStyle.color });
+          cell.font = fontBody(10.5, { bold: true, colorArgb: stStyle.color });
         } else {
           cell.font = bodyFont;
         }
@@ -730,21 +780,21 @@ export async function generateHandoverReceiptBuffer(
         const order = applyBidiCellContent(
           cell,
           v,
-          fontBody(11, { bold: true, colorArgb: 'FF0F172A' }),
-          fontCode(10, { bold: true, colorArgb: 'FF0F172A' })
+          fontBody(10, { bold: true, colorArgb: 'FF0F172A' }),
+          fontCode(9.5, { bold: true, colorArgb: 'FF0F172A' })
         );
         cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true, readingOrder: order };
         return;
       }
       const order = applyBidiCellContent(cell, v, bodyFont, latinBodyFont);
       cell.alignment = {
-        horizontal: i === 0 ? 'center' : order === 'ltr' ? 'center' : 'right',
+        horizontal: 'center',
         vertical: 'middle',
         wrapText: true,
         readingOrder: order,
       };
     });
-    autoFitRowHeight(row, 30);
+    autoFitRowHeight(row, 22);
     currentRow++;
   });
 
@@ -1413,8 +1463,8 @@ export async function generateBranchReportBuffer(
 
   const { ws: wsAssets } = initOfficialLandscapeSheet(
     wb,
-    'تجهیزات شعبه',
-    'گزارش جامع تجهیزات و اموال فناوری اطلاعات شعبه',
+    isHqBranch(branch) ? 'تجهیزات اداره کل' : 'تجهیزات شعبه',
+    isHqBranch(branch) ? 'گزارش جامع تجهیزات و اموال فناوری اطلاعات' : 'گزارش جامع تجهیزات و اموال فناوری اطلاعات شعبه',
     branch,
     assetColumns,
     branchAssetsSummary
@@ -1432,7 +1482,7 @@ export async function generateBranchReportBuffer(
       brandOrCase: (isCase ? a.caseName : a.brand) || '—',
       modelOrBoard: (isCase ? a.motherboard : a.model) || '—',
       serialNumber: a.serialNumber || '—',
-      specs: buildAssetSpecSummary(a) || '—',
+      specs: buildExcelAssetSpecs(a, !isCase) || '—',
       currentLocationName: a.currentLocationName || '—',
       currentEmployeeName: a.currentEmployeeName || '—',
       networkNode: a.networkNode || '—',

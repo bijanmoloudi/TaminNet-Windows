@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowRight, CheckCircle2, FolderOpen, HardDrive, KeyRound, Network, Shield, Upload } from 'lucide-react';
 import { api } from '../api/client';
 import { ComboInput } from './ComboInput';
-import { SmbAuthInlineForm } from './SmbAuthInlineForm';
+import { NetworkAccessModal } from './NetworkAccessModal';
 import { IP_PREFIX_PRESETS } from '../constants/branchPresets';
 import type { Branch, StorageConfigInfo } from '../types/taminnet';
 import { normalizeBranchCode, normalizeSubnetPrefix } from '../utils/format';
@@ -58,6 +58,9 @@ export function InitialSetupView({
   }, [storageConfig, sharedPath]);
 
   const isHqEdition = storageConfig?.edition === 'HQ';
+  const server16Placeholder = isHqEdition
+    ? '\\\\172.31.0.16\\IT\\TaminNet-HQ-Data'
+    : '\\\\172.31.11.16\\IT\\TaminNet-Data';
 
   const editionLabel =
     isHqEdition
@@ -70,7 +73,7 @@ export function InitialSetupView({
     setError('');
     setProbeResult(null);
     if (!sharedPath.trim()) {
-      setError('لطفاً مسیر پوشه اشتراکی روی سرور 16 را وارد کنید (مثلاً \\\\172.31.11.16\\IT\\TaminNet-Data).');
+      setError(`لطفاً مسیر پوشه اشتراکی روی سرور ۱۶ را وارد کنید (مثلاً ${server16Placeholder}).`);
       return;
     }
     setTestingPath(true);
@@ -385,7 +388,7 @@ export function InitialSetupView({
                         setSharedPath(e.target.value);
                         setProbeResult(null);
                       }}
-                      placeholder="\\172.31.11.16\IT\TaminNet-Data"
+                      placeholder={server16Placeholder}
                       className="input-field font-code h-[38px] min-w-[220px] flex-1 rounded-lg px-3 text-left text-xs font-semibold"
                     />
                     <button
@@ -422,32 +425,14 @@ export function InitialSetupView({
                   </div>
                 )}
 
-                {showSmbAuth && (sharedPath.trim().startsWith('\\\\') || sharedPath.trim().startsWith('//')) && (
-                  <SmbAuthInlineForm
-                    targetPath={sharedPath.trim()}
-                    serverHost={probeResult?.serverHost}
-                    compact
-                    submitLabel="احراز هویت و بررسی مجدد پوشه"
-                    onAuthenticated={async (res) => {
-                      setError('');
-                      setShowSmbAuth(false);
-                      setProbeResult({
-                        valid: true,
-                        writable: true,
-                        hasExistingDb: res.hasExistingDb,
-                      });
-                    }}
-                  />
-                )}
-
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-3 dark:border-slate-800">
                   <button
                     type="button"
-                    onClick={() => setShowSmbAuth((prev) => !prev)}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--tamin-primary)] hover:underline"
+                    onClick={() => setShowSmbAuth(true)}
+                    className="btn-secondary inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
                   >
-                    <KeyRound className="h-3.5 w-3.5" />
-                    {showSmbAuth ? 'بستن فرم احراز هویت شبکه' : 'ورود با کاربری Active Directory (در صورت اتصال VPN)'}
+                    <KeyRound className="h-3.5 w-3.5 text-[var(--tamin-primary)]" />
+                    تنظیم دسترسی پوشه شبکه (AD / VPN)
                   </button>
                   <button
                     type="button"
@@ -462,6 +447,24 @@ export function InitialSetupView({
                         : 'اتصال به پوشه اشتراکی و ادامه'}
                   </button>
                 </div>
+
+                <NetworkAccessModal
+                  open={showSmbAuth}
+                  onClose={() => setShowSmbAuth(false)}
+                  targetPath={sharedPath.trim()}
+                  edition={storageConfig?.edition}
+                  onAuthenticated={(res, usedPath) => {
+                    setError('');
+                    if (usedPath && usedPath !== sharedPath.trim()) {
+                      setSharedPath(usedPath);
+                    }
+                    setProbeResult({
+                      valid: true,
+                      writable: true,
+                      hasExistingDb: res.probe.hasExistingDb,
+                    });
+                  }}
+                />
               </div>
             ) : (
               <div className="surface-subtle space-y-3 rounded-xl p-4">
