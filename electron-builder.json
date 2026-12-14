@@ -5,10 +5,15 @@
   "directories": {
     "output": "release"
   },
+  "extraMetadata": {
+    "main": "dist-server/electron-main.cjs"
+  },
   "files": [
     "dist/**/*",
     "dist-server/**/*",
     "electron/**/*",
+    "!electron/main.cjs",
+    "!electron/edition.json",
     "package.json"
   ],
   "asarUnpack": [

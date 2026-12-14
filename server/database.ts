@@ -215,7 +215,16 @@ export function checkActiveSharedStorageHealth(): { offline: boolean; error?: st
   }
 }
 
+declare const __TAMINNET_BUILD_EDITION__: string | undefined;
+
 export function getAppEdition(): { edition: AppEdition; locked: boolean } {
+  const baked =
+    typeof __TAMINNET_BUILD_EDITION__ === 'string'
+      ? __TAMINNET_BUILD_EDITION__.trim().toUpperCase()
+      : '';
+  if (baked === 'BRANCH') return { edition: 'BRANCH', locked: true };
+  if (baked === 'HQ') return { edition: 'HQ', locked: true };
+
   const raw = String(process.env.TAMINNET_EDITION || '').trim().toUpperCase();
   const locked = process.env.TAMINNET_EDITION_LOCKED === '1';
   if (raw === 'BRANCH') return { edition: 'BRANCH', locked: true };
@@ -710,7 +719,7 @@ export async function authenticateSmbShare(params: {
   const targetDir = validateStorageDirInput(rawTarget);
   const unc = extractUncParts(targetDir);
   if (!unc) {
-    throw new Error('مسیر شبکه معتبر نیست. مسیر باید به شکل \\\\172.31.11.16\\Share\\Folder وارد شود.');
+    throw new Error('مسیر شبکه معتبر نیست. مسیر باید به شکل \\\\172.31.11.16\\IT\\TaminNet-Data وارد شود.');
   }
 
   const username = String(params.username || '').trim();

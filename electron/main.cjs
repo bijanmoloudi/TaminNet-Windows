@@ -3,63 +3,84 @@
  * Supports:
  * - True Portable Mode (data folder next to Portable EXE when PORTABLE_EXECUTABLE_DIR is present)
  * - Shared SMB Folder Mode (via taminnet-storage.json next to executable or in %APPDATA%)
- * - Build-locked Edition Separation (BRANCH vs HQ via electron/edition.json)
+ * - Compile-time locked Edition Separation (BRANCH vs HQ baked via __TAMINNET_BUILD_EDITION__)
+ * - Production hardening: DevTools disabled, menu removed, debugger flags blocked
  */
-const { app, BrowserWindow, dialog, nativeImage } = require('electron');
+const { app, BrowserWindow, Menu, dialog, nativeImage } = require('electron');
 const fs = require('fs');
 const path = require('path');
+
+// Block remote debugging / inspector flags in packaged production builds
+if (app.isPackaged) {
+  const blockedFlagPrefixes = [
+    '--inspect',
+    '--inspect-brk',
+    '--inspect-port',
+    '--remote-debugging-port',
+    '--remote-debugging-pipe',
+  ];
+  const hasDebugFlag = process.argv.some((arg) => {
+    const lower = String(arg || '').toLowerCase();
+    return blockedFlagPrefixes.some((p) => lower === p || lower.startsWith(p + '='));
+  });
+  if (hasDebugFlag) {
+    app.exit(0);
+  }
+}
 
 if (process.platform === 'win32') {
   app.setAppUserModelId('ir.tamin.taminnet.desktop');
 }
 
+function resolveAppRoot() {
+  try {
+    return app.getAppPath();
+  } catch {
+    return path.resolve(__dirname, '..');
+  }
+}
+
 function resolveAppIconPath() {
-  const unpackedDir = __dirname.replace('app.asar', 'app.asar.unpacked');
+  const appRoot = resolveAppRoot();
+  const unpackedRoot = appRoot.replace('app.asar', 'app.asar.unpacked');
   const candidates =
     process.platform === 'win32'
       ? [
           path.join(process.resourcesPath || '', 'icon.ico'),
-          path.join(unpackedDir, 'icon.ico'),
-          path.join(__dirname, 'icon.ico'),
+          path.join(unpackedRoot, 'electron', 'icon.ico'),
+          path.join(appRoot, 'electron', 'icon.ico'),
           path.join(process.resourcesPath || '', 'icon.png'),
-          path.join(unpackedDir, 'icon.png'),
-          path.join(__dirname, 'icon.png'),
+          path.join(unpackedRoot, 'electron', 'icon.png'),
+          path.join(appRoot, 'electron', 'icon.png'),
         ]
       : [
           path.join(process.resourcesPath || '', 'icon.png'),
-          path.join(unpackedDir, 'icon.png'),
-          path.join(__dirname, 'icon.png'),
+          path.join(unpackedRoot, 'electron', 'icon.png'),
+          path.join(appRoot, 'electron', 'icon.png'),
         ];
 
   for (const p of candidates) {
     if (p && fs.existsSync(p)) return p;
   }
-  return path.join(__dirname, 'icon.ico');
+  return path.join(appRoot, 'electron', 'icon.ico');
 }
 
 function resolveBuildEdition() {
-  const unpackedDir = __dirname.replace('app.asar', 'app.asar.unpacked');
-  const candidates = [
-    path.join(process.resourcesPath || '', 'edition.json'),
-    path.join(unpackedDir, 'edition.json'),
-    path.join(__dirname, 'edition.json'),
-  ];
-  for (const p of candidates) {
-    if (p && fs.existsSync(p)) {
-      try {
-        const parsed = JSON.parse(fs.readFileSync(p, 'utf8'));
-        const ed = String(parsed.edition || '').trim().toUpperCase();
-        if (ed === 'BRANCH' || ed === 'HQ') {
-          return { edition: ed, locked: Boolean(parsed.locked !== false) };
-        }
-      } catch {
-        // ignore invalid edition file
-      }
-    }
+  // Primary: compile-time locked edition baked into the minified bundle by build-server.mjs
+  const baked =
+    typeof __TAMINNET_BUILD_EDITION__ === 'string'
+      ? __TAMINNET_BUILD_EDITION__.trim().toUpperCase()
+      : '';
+  if (baked === 'BRANCH' || baked === 'HQ') {
+    return { edition: baked, locked: true };
   }
-  const envEd = String(process.env.TAMINNET_EDITION || '').trim().toUpperCase();
-  if (envEd === 'BRANCH' || envEd === 'HQ') {
-    return { edition: envEd, locked: true };
+
+  // Fallback for unpackaged dev runs only
+  if (!app.isPackaged) {
+    const envEd = String(process.env.TAMINNET_EDITION || '').trim().toUpperCase();
+    if (envEd === 'BRANCH' || envEd === 'HQ') {
+      return { edition: envEd, locked: true };
+    }
   }
   return { edition: 'DEV', locked: false };
 }
@@ -121,6 +142,7 @@ let mainWindow = null;
 async function runHeadlessWorkerFromElectron() {
   const { isPortable, configDir, defaultDataDir } = resolveStoragePaths();
   const { edition, locked } = resolveBuildEdition();
+  const appRoot = resolveAppRoot();
 
   const forcedDataDir = parseCliFlagValue('--data-dir') || '';
   const effectiveDataDir = forcedDataDir || defaultDataDir;
@@ -170,7 +192,7 @@ async function runHeadlessWorkerFromElectron() {
   }
   process.env.TAMINNET_EDITION = locked ? edition : requestedMode === 'hq' ? 'HQ' : 'BRANCH';
   process.env.TAMINNET_EDITION_LOCKED = locked ? '1' : '0';
-  process.env.TAMINNET_DIST_DIR = path.join(__dirname, '..', 'dist');
+  process.env.TAMINNET_DIST_DIR = path.join(appRoot, 'dist');
 
   appendWorkerLog(
     logFile,
@@ -179,7 +201,7 @@ async function runHeadlessWorkerFromElectron() {
   );
 
   try {
-    const serverModule = require(path.join(__dirname, '..', 'dist-server', 'server.cjs'));
+    const serverModule = require(path.join(appRoot, 'dist-server', 'server.cjs'));
     await serverModule.runSyncWorker(requestedMode);
     appendWorkerLog(logFile, 'INFO', `Silent FTP sync worker completed successfully (mode=${requestedMode}).`);
     app.exit(0);
@@ -209,8 +231,13 @@ if (isHeadlessSyncWorker) {
   }
 
   async function bootDesktopApp() {
+    if (app.isPackaged) {
+      Menu.setApplicationMenu(null);
+    }
+
     const { isPortable, configDir, defaultDataDir } = resolveStoragePaths();
     const { edition, locked } = resolveBuildEdition();
+    const appRoot = resolveAppRoot();
 
     process.env.NODE_ENV = 'production';
     process.env.TAMINNET_EMBEDDED = '1';
@@ -220,10 +247,10 @@ if (isHeadlessSyncWorker) {
     process.env.TAMINNET_DATA_DIR = defaultDataDir;
     process.env.TAMINNET_EDITION = edition;
     process.env.TAMINNET_EDITION_LOCKED = locked ? '1' : '0';
-    process.env.TAMINNET_DIST_DIR = path.join(__dirname, '..', 'dist');
+    process.env.TAMINNET_DIST_DIR = path.join(appRoot, 'dist');
 
     try {
-      const serverModule = require(path.join(__dirname, '..', 'dist-server', 'server.cjs'));
+      const serverModule = require(path.join(appRoot, 'dist-server', 'server.cjs'));
       const { port } = await serverModule.startServer(0);
 
       const iconPath = resolveAppIconPath();
@@ -255,10 +282,32 @@ if (isHeadlessSyncWorker) {
         webPreferences: {
           contextIsolation: true,
           nodeIntegration: false,
+          devTools: !app.isPackaged,
         },
       });
 
+      mainWindow.setMenuBarVisibility(false);
       mainWindow.setIcon(windowIcon);
+
+      if (app.isPackaged) {
+        mainWindow.webContents.on('before-input-event', (event, input) => {
+          const key = String(input.key || '').toLowerCase();
+          const ctrlOrMeta = Boolean(input.control || input.meta);
+          if (
+            key === 'f12' ||
+            (ctrlOrMeta && input.shift && (key === 'i' || key === 'j' || key === 'c')) ||
+            (ctrlOrMeta && key === 'u')
+          ) {
+            event.preventDefault();
+          }
+        });
+
+        mainWindow.webContents.on('devtools-opened', () => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.closeDevTools();
+          }
+        });
+      }
 
       mainWindow.once('ready-to-show', () => {
         if (!mainWindow) return;
