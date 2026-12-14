@@ -557,7 +557,7 @@ function TaminNetShell() {
   const handleDownloadBranchExcel = async () => {
     try {
       await api.downloadBranchReport(activeBranch.id, activeBranch.branchCode);
-      showToast('گزارش جامع اکسل شعبه دانلود شد.');
+      showToast(isHqEdition ? 'گزارش جامع اکسل اداره کل دانلود شد.' : 'گزارش جامع اکسل شعبه دانلود شد.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'خطا در تهیه گزارش اکسل', 'error');
     }
@@ -712,6 +712,7 @@ function TaminNetShell() {
             <span className="text-slate-300 dark:text-slate-600">/</span>
             <span className="truncate text-xs font-medium text-slate-500 dark:text-slate-400">
               {formatBranchTitle(activeBranch.branchName)}
+              {branches.length <= 1 ? ` (${toPersianDigits(activeBranch.branchCode)})` : ''}
             </span>
           </div>
 
@@ -761,27 +762,29 @@ function TaminNetShell() {
               <span className="hidden lg:inline">راهنمای صفحه</span>
             </button>
 
-            <select
-              id="header-branch-switcher"
-              data-tour="header-branch"
-              aria-label="شعبه فعال"
-              value={activeBranch.id}
-              onChange={(e) => handleSwitchBranch(Number(e.target.value))}
-              className="input-field h-9 max-w-[220px] rounded-lg px-3 text-xs font-semibold"
-            >
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {formatBranchTitle(b.branchName)} ({toPersianDigits(b.branchCode)})
-                </option>
-              ))}
-            </select>
+            {branches.length > 1 && (
+              <select
+                id="header-branch-switcher"
+                data-tour="header-branch"
+                aria-label="واحد فعال"
+                value={activeBranch.id}
+                onChange={(e) => handleSwitchBranch(Number(e.target.value))}
+                className="input-field h-9 max-w-[220px] rounded-lg px-3 text-xs font-semibold"
+              >
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {formatBranchTitle(b.branchName)} ({toPersianDigits(b.branchCode)})
+                  </option>
+                ))}
+              </select>
+            )}
 
             <button
               type="button"
               data-tour="header-excel"
               onClick={handleDownloadBranchExcel}
               className="btn-secondary inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold whitespace-nowrap shrink-0"
-              title="گزارش جامع اکسل شعبه"
+              title={isHqEdition ? 'گزارش جامع اکسل اداره کل' : 'گزارش جامع اکسل شعبه'}
             >
               <FileSpreadsheet className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
               <span className="hidden sm:inline">گزارش جامع اکسل</span>
@@ -826,9 +829,9 @@ function TaminNetShell() {
                 <button
                   type="button"
                   onClick={() => setReminderDismissed(true)}
-                  className="rounded-lg border border-amber-300 px-2.5 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:text-amber-200 dark:hover:bg-amber-900/40"
+                  className="rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:text-amber-200 dark:hover:bg-amber-900/40 whitespace-nowrap"
                 >
-                  فعلاً ببند
+                  بعداً بررسی می‌کنم
                 </button>
               </div>
             </div>
@@ -1002,7 +1005,7 @@ function TaminNetShell() {
             </div>
           ) : globalSearchResults.total === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-              هیچ موردی مطابق با «{quickSearchQuery.trim()}» در این شعبه یافت نشد.
+              هیچ موردی مطابق با «{quickSearchQuery.trim()}» در {isHqEdition ? 'اداره کل' : 'این شعبه'} یافت نشد.
             </div>
           ) : (
             <div className="max-h-[420px] space-y-4 overflow-y-auto pl-1">

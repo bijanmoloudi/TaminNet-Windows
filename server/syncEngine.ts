@@ -338,14 +338,33 @@ export function exportFullSyncPackage(branchId?: number): TaminNetSyncPackage {
   };
 }
 
+export interface SyncMergeOptions {
+  /**
+   * In BRANCH edition, once this database already contains its own branch,
+   * skip any incoming branch snapshots that do not match an existing branch.
+   * This lets a single IT officer carry multiple branches on one phone while
+   * syncing safely with each branch's isolated Server 16 database.
+   */
+  restrictToExistingBranches?: boolean;
+}
+
 /**
  * Deterministic Smart Merge supporting both TaminNetSyncPackage (multi-branch)
  * and BranchBackupSnapshot (single-branch).
  */
-export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMART'): SyncMergeReport {
-  const report: Required<Omit<SyncMergeReport, 'branchesProcessed' | 'branchesAdded' | 'nodesAdded'>> = {
+export function mergeSyncPayload(
+  rawPayload: unknown,
+  policy: SyncPolicy = 'SMART',
+  options?: SyncMergeOptions
+): SyncMergeReport {
+  const skippedBranchCodes: string[] = [];
+  const report: Required<
+    Omit<SyncMergeReport, 'branchesProcessed' | 'branchesAdded' | 'nodesAdded' | 'skippedBranchCodes'>
+  > & { skippedBranchCodes: string[] } = {
     branchesMatched: 0,
     branchesCreated: 0,
+    branchesSkipped: 0,
+    skippedBranchCodes,
     locationsAdded: 0,
     employeesAdded: 0,
     employeesUpdated: 0,
@@ -389,16 +408,54 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
   const incomingAlwaysWins = policy === 'PREFER_ANDROID';
   const localAlwaysWins = policy === 'PREFER_WINDOWS';
 
+  const findExistingBranch = (code: string, name: string): Branch | undefined => {
+    let existingBranch: Branch | undefined;
+    if (code) {
+      existingBranch = db.prepare('SELECT * FROM branches WHERE branchCode = ?').get(code) as Branch | undefined;
+      if (!existingBranch) {
+        const allBranches = db.prepare('SELECT * FROM branches').all() as Branch[];
+        existingBranch = allBranches.find((br) => toEnglishDigits(normalizeStr(br.branchCode)) === code);
+      }
+    }
+    if (!existingBranch && name) {
+      existingBranch = db.prepare('SELECT * FROM branches WHERE TRIM(branchName) = ?').get(name) as Branch | undefined;
+      if (!existingBranch) {
+        const strippedInc = stripBranchPrefix(name);
+        const allBranches = db.prepare('SELECT * FROM branches').all() as Branch[];
+        existingBranch = allBranches.find((br) => stripBranchPrefix(br.branchName) === strippedInc);
+      }
+    }
+    return existingBranch;
+  };
+
   const tx = db.transaction(() => {
+    const existingBranchCount =
+      (db.prepare('SELECT COUNT(*) as c FROM branches').get() as { c?: number } | undefined)?.c ?? 0;
+    const restrictToExisting = Boolean(options?.restrictToExistingBranches && existingBranchCount > 0);
+
+    // Pre-check whether at least one snapshot will be accepted before merging global config options
+    const hasAnyAcceptedSnapshot =
+      !restrictToExisting ||
+      snapshots.length === 0 ||
+      snapshots.some((snap) => {
+        if (!snap || !snap.branch) return false;
+        const code = toEnglishDigits(normalizeStr(snap.branch.branchCode));
+        const name = collapseSpaces(snap.branch.branchName);
+        if (!name && !code) return false;
+        return Boolean(findExistingBranch(code, name));
+      });
+
     // 1. Merge config options without duplicates (normalizing GENERAL/عمومی -> ALL & MODEL pipe spacing)
-    for (const opt of incomingOptions) {
-      if (opt && opt.category && opt.optionValue) {
-        const cleanCat = normalizeStr(opt.category);
-        const cleanGroup = normalizeSyncConfigGroup(cleanCat, normalizeStr(opt.itemGroup || 'ALL'));
-        const rawVal = normalizeStr(opt.optionValue);
-        const cleanVal = cleanCat === 'ASSET_CATEGORY' && rawVal === 'تجهیزات شبکه' ? 'شبکه' : rawVal;
-        if (ensureConfigOption(cleanCat, cleanGroup, cleanVal)) {
-          report.optionsAdded++;
+    if (hasAnyAcceptedSnapshot) {
+      for (const opt of incomingOptions) {
+        if (opt && opt.category && opt.optionValue) {
+          const cleanCat = normalizeStr(opt.category);
+          const cleanGroup = normalizeSyncConfigGroup(cleanCat, normalizeStr(opt.itemGroup || 'ALL'));
+          const rawVal = normalizeStr(opt.optionValue);
+          const cleanVal = cleanCat === 'ASSET_CATEGORY' && rawVal === 'تجهیزات شبکه' ? 'شبکه' : rawVal;
+          if (ensureConfigOption(cleanCat, cleanGroup, cleanVal)) {
+            report.optionsAdded++;
+          }
         }
       }
     }
@@ -411,21 +468,15 @@ export function mergeSyncPayload(rawPayload: unknown, policy: SyncPolicy = 'SMAR
       const name = collapseSpaces(b.branchName);
       if (!name && !code) continue;
 
-      let existingBranch: Branch | undefined;
-      if (code) {
-        existingBranch = db.prepare('SELECT * FROM branches WHERE branchCode = ?').get(code) as Branch | undefined;
-        if (!existingBranch) {
-          const allBranches = db.prepare('SELECT * FROM branches').all() as Branch[];
-          existingBranch = allBranches.find((br) => toEnglishDigits(normalizeStr(br.branchCode)) === code);
+      const existingBranch = findExistingBranch(code, name);
+
+      if (!existingBranch && restrictToExisting) {
+        report.branchesSkipped++;
+        const label = code || name;
+        if (label && !skippedBranchCodes.includes(label)) {
+          skippedBranchCodes.push(label);
         }
-      }
-      if (!existingBranch && name) {
-        existingBranch = db.prepare('SELECT * FROM branches WHERE TRIM(branchName) = ?').get(name) as Branch | undefined;
-        if (!existingBranch) {
-          const strippedInc = stripBranchPrefix(name);
-          const allBranches = db.prepare('SELECT * FROM branches').all() as Branch[];
-          existingBranch = allBranches.find((br) => stripBranchPrefix(br.branchName) === strippedInc);
-        }
+        continue;
       }
 
       let branchId: number;

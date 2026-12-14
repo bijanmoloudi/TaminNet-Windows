@@ -61,9 +61,9 @@ export function InitialSetupView({
 
   const editionLabel =
     isHqEdition
-      ? 'فناوری اطلاعات اداره کل (تجمیعی استان)'
+      ? 'فناوری اطلاعات اداره کل'
       : storageConfig?.edition === 'BRANCH'
-      ? 'فناوری اطلاعات شعبه (ارسال یک‌طرفه)'
+      ? 'فناوری اطلاعات شعبه'
       : 'نسخه توسعه و آزمایش';
 
   const handleTestSharedFolder = async () => {
@@ -250,11 +250,11 @@ export function InitialSetupView({
 
         {/* Step Indicator */}
         {!isHqEdition && (
-          <div className="mt-4 flex items-center gap-2 text-xs">
+          <div className="mt-5 flex items-center justify-center gap-2.5 text-xs">
             <span
-              className={`rounded-md px-2.5 py-1 font-semibold ${
+              className={`rounded-lg px-3 py-1.5 font-semibold ${
                 step === 'storage'
-                  ? 'bg-[var(--tamin-primary)] text-white'
+                  ? 'bg-[var(--tamin-primary)] text-white shadow-xs'
                   : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
               }`}
             >
@@ -262,9 +262,9 @@ export function InitialSetupView({
             </span>
             <span className="text-slate-400">←</span>
             <span
-              className={`rounded-md px-2.5 py-1 font-semibold ${
+              className={`rounded-lg px-3 py-1.5 font-semibold ${
                 step === 'branch'
-                  ? 'bg-[var(--tamin-primary)] text-white'
+                  ? 'bg-[var(--tamin-primary)] text-white shadow-xs'
                   : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
               }`}
             >
@@ -274,16 +274,32 @@ export function InitialSetupView({
         )}
 
         {isHqEdition && (
-          <div className="mt-4 rounded-xl border border-[var(--tamin-primary)]/25 bg-[var(--tamin-primary-soft)] px-4 py-3 text-xs leading-6 text-slate-700 dark:text-slate-200">
+          <div className="mt-4 rounded-xl border border-[var(--tamin-primary)]/20 bg-[var(--tamin-primary-soft)] px-4 py-3 text-xs leading-6 text-slate-700 dark:text-slate-200">
             <div className="font-bold text-[var(--tamin-primary)]">
               پیکربندی خودکار فناوری اطلاعات اداره کل
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
-              <span>نام: <strong>اداره کل</strong></span>
-              <span>کد: <strong className="font-code">{toPersianDigits('8670')}</strong></span>
-              <span>شهرستان: <strong>یزد</strong></span>
-              <span>سازمان: <strong>سازمان تأمین اجتماعی</strong></span>
-              <span>رنج شبکه: <strong className="font-code" dir="ltr">172.31.0</strong></span>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
+              <span className="text-slate-600 dark:text-slate-300">
+                نام: <strong className="font-bold text-slate-900 dark:text-white">اداره کل</strong>
+              </span>
+              <span className="text-slate-600 dark:text-slate-300">
+                کد:{' '}
+                <strong className="font-persian font-bold text-slate-900 tabular-nums dark:text-white">
+                  {toPersianDigits('8670')}
+                </strong>
+              </span>
+              <span className="text-slate-600 dark:text-slate-300">
+                شهرستان: <strong className="font-bold text-slate-900 dark:text-white">یزد</strong>
+              </span>
+              <span className="text-slate-600 dark:text-slate-300">
+                سازمان: <strong className="font-bold text-slate-900 dark:text-white">سازمان تأمین اجتماعی</strong>
+              </span>
+              <span className="text-slate-600 dark:text-slate-300">
+                رنج شبکه:{' '}
+                <strong className="font-code font-bold text-slate-900 dark:text-white" dir="ltr">
+                  172.31.0
+                </strong>
+              </span>
             </div>
           </div>
         )}
@@ -297,7 +313,15 @@ export function InitialSetupView({
         {step === 'storage' ? (
           <div className="mt-5 space-y-5">
             <p className="text-xs leading-6 text-slate-600 dark:text-slate-300">
-              پیش از شروع، محل نگهداری فایل دیتابیس (<span className="font-code">taminnet.db</span>) را انتخاب کنید. اگر چند کارشناس فناوری در شعبه یا اداره کل به صورت هم‌زمان کار می‌کنند، «حالت تیمی (سرور 16)» را انتخاب نمایید.
+              {isHqEdition ? (
+                <>
+                  پیش از شروع، محل نگهداری فایل دیتابیس (<span className="font-code">taminnet.db</span>) را انتخاب کنید. اگر چند کارشناس فناوری اطلاعات در اداره کل به‌صورت هم‌زمان کار می‌کنند، «حالت تیمی (سرور ۱۶)» را انتخاب نمایید.
+                </>
+              ) : (
+                <>
+                  پیش از شروع، محل نگهداری فایل دیتابیس (<span className="font-code">taminnet.db</span>) را انتخاب کنید. اگر چند کارشناس فناوری اطلاعات در شعبه به‌صورت هم‌زمان کار می‌کنند، «حالت تیمی (سرور ۱۶)» را انتخاب نمایید.
+                </>
+              )}
             </p>
 
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -315,10 +339,12 @@ export function InitialSetupView({
               >
                 <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
                   <Network className="h-4 w-4 text-[var(--tamin-primary)]" />
-                  حالت تیمی · پوشه اشتراکی (سرور 16)
+                  حالت تیمی · پوشه اشتراکی (سرور ۱۶)
                 </div>
                 <p className="mt-1.5 text-xs leading-5 text-slate-600 dark:text-slate-300">
-                  مناسب کار هم‌زمان چند کارشناس IT بدون نصب برنامه روی سرور. اگر همکار اول قبلاً شعبه را ساخته باشد، مستقیماً وارد همان اطلاعات می‌شوید.
+                  {isHqEdition
+                    ? 'مناسب کار هم‌زمان چند کارشناس فناوری اطلاعات اداره کل بدون نصب برنامه روی سرور. اگر همکار اول قبلاً سامانه را راه‌اندازی کرده باشد، مستقیماً وارد همان اطلاعات می‌شوید.'
+                    : 'مناسب کار هم‌زمان چند کارشناس فناوری اطلاعات شعبه بدون نصب برنامه روی سرور. اگر همکار اول قبلاً شعبه را ثبت کرده باشد، مستقیماً وارد همان اطلاعات می‌شوید.'}
                 </p>
               </button>
 
@@ -383,10 +409,14 @@ export function InitialSetupView({
                     <div>
                       {probeResult.hasExistingDb ? (
                         <span>
-                          دیتابیس آماده (<span className="font-code">taminnet.db</span>) در این پوشه شناسایی شد! با کلیک بر «اتصال به پوشه اشتراکی» مستقیماً وارد اطلاعات شعبه می‌شوید.
+                          دیتابیس آماده (<span className="font-code">taminnet.db</span>) در این پوشه شناسایی شد. با کلیک بر دکمه اتصال، مستقیماً وارد اطلاعات{' '}
+                          {isHqEdition ? 'اداره کل' : 'شعبه'} می‌شوید.
                         </span>
                       ) : (
-                        <span>دسترسی خواندن و نوشتن تأیید شد. دیتابیس جدید در این پوشه ساخته می‌شود و وارد مرحله ثبت شعبه می‌شوید.</span>
+                        <span>
+                          دسترسی خواندن و نوشتن تأیید شد. دیتابیس جدید در این پوشه ساخته می‌شود و وارد{' '}
+                          {isHqEdition ? 'سامانه اداره کل' : 'مرحله ثبت شعبه'} می‌شوید.
+                        </span>
                       )}
                     </div>
                   </div>

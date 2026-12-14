@@ -272,6 +272,8 @@ export interface TaminNetSyncPackage {
 export interface SyncMergeReport {
   branchesMatched?: number;
   branchesCreated?: number;
+  branchesSkipped?: number;
+  skippedBranchCodes?: string[];
   branchesProcessed?: number;
   branchesAdded?: number;
   locationsAdded: number;

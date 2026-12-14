@@ -3107,8 +3107,11 @@ app.get(['/api/sync/export', '/api/v1/export'], (req, res) => {
 
 app.post(['/api/sync/merge', '/api/v1/sync'], (req, res) => {
   const policy = normalizeSyncPolicy(req.query.policy);
+  const { edition } = getAppEdition();
   try {
-    const report = mergeSyncPayload(req.body, policy);
+    const report = mergeSyncPayload(req.body, policy, {
+      restrictToExistingBranches: edition === 'BRANCH',
+    });
     const mergedPackage = req.path === '/api/v1/sync' ? exportFullSyncPackage() : undefined;
     res.json({ status: 'ok', policy, report, ...(mergedPackage ? { data: mergedPackage } : {}) });
   } catch (err) {
@@ -3465,8 +3468,11 @@ app.post('/api/sync/adb/full-sync', async (req, res) => {
     }
 
     let windowsReport;
+    const { edition } = getAppEdition();
     try {
-      windowsReport = mergeSyncPayload(androidPkg, policy);
+      windowsReport = mergeSyncPayload(androidPkg, policy, {
+        restrictToExistingBranches: edition === 'BRANCH',
+      });
     } catch (mergeErr) {
       return res.status(400).json({
         error: mergeErr instanceof Error ? `خطا در ادغام داده‌های گوشی در ویندوز: ${mergeErr.message}` : 'خطا در ادغام داده‌های گوشی در ویندوز.',

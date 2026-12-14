@@ -228,13 +228,15 @@ export function ComboInput({
                   <button
                     key={opt}
                     type="button"
-                    dir="rtl"
+                    dir={optIsLtr ? 'ltr' : 'rtl'}
                     onMouseDown={(e) => {
                       e.preventDefault();
                       selectValue(opt);
                     }}
                     onMouseEnter={() => setHighlightIndex(idx)}
-                    className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-right text-xs transition-colors ${
+                    className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-xs transition-colors ${
+                      optIsLtr ? 'text-left' : 'text-right'
+                    } ${
                       highlighted
                         ? 'bg-[var(--tamin-primary-soft)] font-semibold text-[var(--tamin-primary)]'
                         : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800/70'
