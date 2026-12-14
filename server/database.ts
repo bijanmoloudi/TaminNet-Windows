@@ -5,6 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { promisify } from 'util';
 import initSqlJs, { type BindParams, type Database as SqlJsDatabase, type SqlValue } from 'sql.js';
+import { decodeDatabaseBuffer, encryptDatabaseBuffer } from './dbCrypto';
 
 const execFileAsync = promisify(execFile);
 import {
@@ -385,6 +386,8 @@ class SqlJsAdapter {
     return this.sqlModule;
   }
 
+  private loadedFromLegacyPlain = false;
+
   private loadFromDiskSync(): void {
     if (!this.sqlModule) {
       throw new Error('SQL.js module not loaded.');
@@ -400,14 +403,43 @@ class SqlJsAdapter {
     if (fs.existsSync(dbPath)) {
       const fileData = fs.readFileSync(dbPath);
       const stat = fs.statSync(dbPath);
-      this.raw = new this.sqlModule.Database(fileData);
-      this.lastKnownMtimeMs = stat.mtimeMs;
+      try {
+        const { sqliteBytes, wasLegacyPlain } = decodeDatabaseBuffer(fileData);
+        this.raw = new this.sqlModule.Database(sqliteBytes);
+        this.loadedFromLegacyPlain = wasLegacyPlain;
+        this.lastKnownMtimeMs = stat.mtimeMs;
+      } catch (primaryErr) {
+        const bakPath = `${dbPath}.bak`;
+        if (fs.existsSync(bakPath)) {
+          try {
+            const bakData = fs.readFileSync(bakPath);
+            const { sqliteBytes, wasLegacyPlain } = decodeDatabaseBuffer(bakData);
+            this.raw = new this.sqlModule.Database(sqliteBytes);
+            this.loadedFromLegacyPlain = wasLegacyPlain;
+            try {
+              fs.copyFileSync(bakPath, dbPath);
+            } catch {
+              // Best-effort heal
+            }
+            this.lastKnownMtimeMs = fs.statSync(dbPath).mtimeMs;
+          } catch {
+            throw primaryErr;
+          }
+        } else {
+          throw primaryErr;
+        }
+      }
     } else {
       this.raw = new this.sqlModule.Database();
+      this.loadedFromLegacyPlain = false;
       this.lastKnownMtimeMs = 0;
     }
     this.raw.run('PRAGMA foreign_keys = ON;');
     this.lastStatCheckAt = Date.now();
+  }
+
+  needsProtectionUpgrade(): boolean {
+    return this.loadedFromLegacyPlain;
   }
 
   async open(): Promise<void> {
@@ -524,14 +556,39 @@ class SqlJsAdapter {
   private persistUnlocked(): void {
     const raw = this.ensureRaw();
     const dbPath = getActiveDbPath();
-    const data = Buffer.from(raw.export());
+    const bakPath = `${dbPath}.bak`;
+    const plainBytes = Buffer.from(raw.export());
+    const protectedData = encryptDatabaseBuffer(plainBytes);
     const tmpPath = `${dbPath}.${process.pid}.${Date.now()}.tmp`;
     try {
-      fs.writeFileSync(tmpPath, data);
+      const fd = fs.openSync(tmpPath, 'w');
+      try {
+        fs.writeFileSync(fd, protectedData);
+        try {
+          fs.fsyncSync(fd);
+        } catch {
+          // Some SMB shares do not support fsync; atomic rename still protects integrity
+        }
+      } finally {
+        fs.closeSync(fd);
+      }
+
+      // Maintain a rolling last-known-good encrypted backup alongside taminnet.db
+      // Never copy a legacy unencrypted file into .bak during first-time protection upgrade
+      if (fs.existsSync(dbPath) && !this.loadedFromLegacyPlain) {
+        try {
+          fs.copyFileSync(dbPath, bakPath);
+        } catch {
+          // Best-effort rolling backup; never fail primary save
+        }
+      }
+
       fs.renameSync(tmpPath, dbPath);
+      this.loadedFromLegacyPlain = false;
     } catch {
       try {
-        fs.writeFileSync(dbPath, data);
+        fs.writeFileSync(dbPath, protectedData);
+        this.loadedFromLegacyPlain = false;
       } finally {
         try {
           if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
@@ -1143,6 +1200,9 @@ export function backupDatabaseBeforeUpgrade(tag: string): string | null {
 
 export async function initDatabase(): Promise<void> {
   await db.open();
+  if (db.needsProtectionUpgrade()) {
+    db.persist();
+  }
   try {
     const hasMeta = db
       .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='app_meta'")

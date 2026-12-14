@@ -4,8 +4,10 @@ import path from 'path';
 
 const rawEdition = String(process.env.TAMINNET_BUILD_EDITION || '').trim().toUpperCase();
 const bakedEdition = rawEdition === 'BRANCH' || rawEdition === 'HQ' ? rawEdition : '';
+const bakedDbKey = String(process.env.TAMINNET_DB_KEY || '').trim();
 const defineMap = {
   __TAMINNET_BUILD_EDITION__: JSON.stringify(bakedEdition),
+  __TAMINNET_DB_KEY__: JSON.stringify(bakedDbKey),
 };
 
 // 1. Build minified embedded Express + SQLite server bundle (no sourcemaps)
