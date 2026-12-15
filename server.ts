@@ -266,8 +266,8 @@ app.post('/api/branches', (req, res) => {
   const tx = db.transaction(() => {
     const info = db
       .prepare(
-        `INSERT INTO branches (branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, secondarySubnetPrefix, secondaryBranchCode, extraAssetPrefixes, createdAt)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO branches (branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, secondarySubnetPrefix, secondaryBranchCode, extraAssetPrefixes, createdAt, updatedAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         branchCode,
@@ -280,6 +280,7 @@ app.post('/api/branches', (req, res) => {
         secondarySubnetPrefix,
         secondaryBranchCode,
         JSON.stringify(extraAssetPrefixes),
+        createdAt,
         createdAt
       );
     const branchId = Number(info.lastInsertRowid);
@@ -313,10 +314,11 @@ app.put('/api/branches/:id', (req, res) => {
   if (secondarySubnetPrefix && secondaryBranchCode && secondaryBranchCode.length !== 4) {
     return res.status(400).json({ error: 'کد شعبه ادغامی باید دقیقاً ۴ رقم عددی باشد.' });
   }
+  const now = Date.now();
   if (req.body?.extraAssetPrefixes !== undefined) {
     const cleanPrefixes = sanitizeExtraAssetPrefixes(req.body.extraAssetPrefixes);
     db.prepare(
-      `UPDATE branches SET branchCode=?, branchName=?, province=?, city=?, orgTitle=?, itOfficerName=?, subnetPrefix=?, secondarySubnetPrefix=?, secondaryBranchCode=?, extraAssetPrefixes=? WHERE id=?`
+      `UPDATE branches SET branchCode=?, branchName=?, province=?, city=?, orgTitle=?, itOfficerName=?, subnetPrefix=?, secondarySubnetPrefix=?, secondaryBranchCode=?, extraAssetPrefixes=?, updatedAt=? WHERE id=?`
     ).run(
       branchCode,
       branchName,
@@ -328,11 +330,12 @@ app.put('/api/branches/:id', (req, res) => {
       secondarySubnetPrefix,
       secondaryBranchCode,
       JSON.stringify(cleanPrefixes),
+      now,
       id
     );
   } else {
     db.prepare(
-      `UPDATE branches SET branchCode=?, branchName=?, province=?, city=?, orgTitle=?, itOfficerName=?, subnetPrefix=?, secondarySubnetPrefix=?, secondaryBranchCode=? WHERE id=?`
+      `UPDATE branches SET branchCode=?, branchName=?, province=?, city=?, orgTitle=?, itOfficerName=?, subnetPrefix=?, secondarySubnetPrefix=?, secondaryBranchCode=?, updatedAt=? WHERE id=?`
     ).run(
       branchCode,
       branchName,
@@ -343,6 +346,7 @@ app.put('/api/branches/:id', (req, res) => {
       normalizeSubnetPrefix(String(req.body?.subnetPrefix ?? '')),
       secondarySubnetPrefix,
       secondaryBranchCode,
+      now,
       id
     );
   }
@@ -356,7 +360,11 @@ app.put('/api/branches/:id/asset-prefixes', (req, res) => {
   const existing = db.prepare('SELECT id FROM branches WHERE id = ?').get(id);
   if (!existing) return res.status(404).json({ error: 'شعبه یافت نشد.' });
   const cleanPrefixes = sanitizeExtraAssetPrefixes(req.body?.extraAssetPrefixes);
-  db.prepare('UPDATE branches SET extraAssetPrefixes = ? WHERE id = ?').run(JSON.stringify(cleanPrefixes), id);
+  db.prepare('UPDATE branches SET extraAssetPrefixes = ?, updatedAt = ? WHERE id = ?').run(
+    JSON.stringify(cleanPrefixes),
+    Date.now(),
+    id
+  );
   const updated = db.prepare('SELECT * FROM branches WHERE id = ?').get(id);
   res.json(normalizeBranchRow(updated));
 });

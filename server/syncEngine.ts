@@ -276,6 +276,7 @@ export function exportBranchSnapshot(branchId: number): BranchBackupSnapshot | n
       secondaryBranchCode: branch.secondaryBranchCode || '',
       extraAssetPrefixes: parsedExtraPrefixes,
       createdAt: branch.createdAt,
+      updatedAt: Number(branch.updatedAt) || Number(branch.createdAt) || Date.now(),
     },
     locations,
     employees,
@@ -308,6 +309,7 @@ export function computeBranchLastDataChangedAt(branchId: number): number | null 
   collectMax('SELECT MAX(updatedAt) as ts FROM consumables WHERE branchId = ?');
   collectMax('SELECT MAX(issuedAt) as ts FROM consumable_issues WHERE branchId = ?');
   collectMax('SELECT createdAt as ts FROM branches WHERE id = ?');
+  collectMax('SELECT updatedAt as ts FROM branches WHERE id = ?');
   if (candidates.length === 0) return null;
   return Math.max(...candidates);
 }
@@ -491,20 +493,39 @@ export function mergeSyncPayload(
         continue;
       }
 
+      const normalizePrefixItem = (
+        raw: unknown
+      ): { code: string; label: string; enabled: boolean; isCustom?: boolean } | null => {
+        if (!raw || typeof raw !== 'object') return null;
+        const obj = raw as { code?: unknown; label?: unknown; enabled?: unknown; isCustom?: unknown };
+        const digits = toEnglishDigits(String(obj.code ?? '')).replace(/\D/g, '');
+        if (digits.length !== 4) return null;
+        const label = normalizeStr(String(obj.label ?? '')) || `کد ${digits}`;
+        const enabled = obj.enabled !== false && obj.enabled !== 0 && obj.enabled !== 'false';
+        const out: { code: string; label: string; enabled: boolean; isCustom?: boolean } = {
+          code: digits,
+          label,
+          enabled,
+        };
+        if (obj.isCustom) out.isCustom = true;
+        return out;
+      };
+
       const incomingPrefixesRaw = (b as { extraAssetPrefixes?: unknown }).extraAssetPrefixes;
       const incomingPrefixes = Array.isArray(incomingPrefixesRaw)
-        ? incomingPrefixesRaw.filter(
-            (p): p is { code: string; label: string; enabled: boolean; isCustom?: boolean } =>
-              Boolean(p && typeof p === 'object' && typeof (p as { code?: unknown }).code === 'string')
-          )
+        ? incomingPrefixesRaw
+            .map(normalizePrefixItem)
+            .filter((p): p is { code: string; label: string; enabled: boolean; isCustom?: boolean } => p !== null)
         : [];
+      const incomingCreatedAt = Number(b.createdAt) || Date.now();
+      const incomingUpdatedAt = Number((b as { updatedAt?: unknown }).updatedAt) || incomingCreatedAt;
 
       let branchId: number;
       if (!existingBranch) {
         const res = db
           .prepare(
-            `INSERT INTO branches (branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, secondarySubnetPrefix, secondaryBranchCode, extraAssetPrefixes, createdAt)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            `INSERT INTO branches (branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, secondarySubnetPrefix, secondaryBranchCode, extraAssetPrefixes, createdAt, updatedAt)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
             code,
@@ -517,7 +538,8 @@ export function mergeSyncPayload(
             normalizeOptionalSubnet(b.secondarySubnetPrefix),
             normalizeStr((b as { secondaryBranchCode?: string }).secondaryBranchCode),
             JSON.stringify(incomingPrefixes),
-            Number(b.createdAt) || Date.now()
+            incomingCreatedAt,
+            incomingUpdatedAt
           );
         branchId = Number(res.lastInsertRowid);
         seedBranchDefaults(branchId);
@@ -526,35 +548,54 @@ export function mergeSyncPayload(
         branchId = existingBranch.id;
         report.branchesMatched++;
         const preferInc = incomingAlwaysWins;
+        const localUpdatedAt = Number(existingBranch.updatedAt) || Number(existingBranch.createdAt) || 0;
+        const nextBranchCode = chooseValue(existingBranch.branchCode, code, preferInc);
+        const nextSecondaryBranchCode = chooseValue(
+          existingBranch.secondaryBranchCode || '',
+          normalizeStr((b as { secondaryBranchCode?: string }).secondaryBranchCode),
+          preferInc
+        );
+        const lockedCodes = new Set<string>(['8670']);
+        const normPrimary = toEnglishDigits(nextBranchCode).replace(/\D/g, '');
+        if (normPrimary.length === 4) lockedCodes.add(normPrimary);
+        const normSecondary = toEnglishDigits(nextSecondaryBranchCode).replace(/\D/g, '');
+        if (normSecondary.length === 4) lockedCodes.add(normSecondary);
+
         let existingPrefixes: Array<{ code: string; label: string; enabled: boolean; isCustom?: boolean }> = [];
         try {
           const rawEx = (existingBranch as unknown as { extraAssetPrefixes?: string }).extraAssetPrefixes;
           if (typeof rawEx === 'string' && rawEx.trim()) {
             const parsed = JSON.parse(rawEx);
-            if (Array.isArray(parsed)) existingPrefixes = parsed;
+            if (Array.isArray(parsed)) {
+              existingPrefixes = parsed
+                .map(normalizePrefixItem)
+                .filter(
+                  (p): p is { code: string; label: string; enabled: boolean; isCustom?: boolean } =>
+                    p !== null && !lockedCodes.has(p.code)
+                );
+            }
           }
         } catch {
           existingPrefixes = [];
         }
-        let mergedPrefixes = existingPrefixes;
-        if (incomingPrefixes.length > 0) {
-          if (preferInc || existingPrefixes.length === 0) {
-            mergedPrefixes = incomingPrefixes;
-          } else {
-            const byCode = new Map(existingPrefixes.map((p) => [p.code, p]));
-            for (const p of incomingPrefixes) {
-              if (!byCode.has(p.code)) {
-                byCode.set(p.code, p);
-              }
-            }
-            mergedPrefixes = Array.from(byCode.values());
-          }
+        const cleanIncomingPrefixes = incomingPrefixes.filter((p) => !lockedCodes.has(p.code));
+        const incomingPrefixesNewer = incomingAlwaysWins || (!localAlwaysWins && incomingUpdatedAt > localUpdatedAt);
+        const mergedByCode = new Map<string, { code: string; label: string; enabled: boolean; isCustom?: boolean }>();
+        if (incomingPrefixesNewer) {
+          for (const p of existingPrefixes) mergedByCode.set(p.code, p);
+          for (const p of cleanIncomingPrefixes) mergedByCode.set(p.code, p);
+        } else {
+          for (const p of cleanIncomingPrefixes) mergedByCode.set(p.code, p);
+          for (const p of existingPrefixes) mergedByCode.set(p.code, p);
         }
+        const mergedPrefixes = Array.from(mergedByCode.values());
+        const nextBranchUpdatedAt = Math.max(localUpdatedAt, incomingUpdatedAt) || Date.now();
+
         db.prepare(
-          `UPDATE branches SET branchCode = ?, branchName = ?, province = ?, city = ?, orgTitle = ?, itOfficerName = ?, subnetPrefix = ?, secondarySubnetPrefix = ?, secondaryBranchCode = ?, extraAssetPrefixes = ?
+          `UPDATE branches SET branchCode = ?, branchName = ?, province = ?, city = ?, orgTitle = ?, itOfficerName = ?, subnetPrefix = ?, secondarySubnetPrefix = ?, secondaryBranchCode = ?, extraAssetPrefixes = ?, updatedAt = ?
            WHERE id = ?`
         ).run(
-          chooseValue(existingBranch.branchCode, code, preferInc),
+          nextBranchCode,
           chooseValue(existingBranch.branchName, name, preferInc),
           chooseValue(existingBranch.province, normalizeStr(b.province), preferInc),
           chooseValue(existingBranch.city, normalizeStr(b.city), preferInc),
@@ -566,12 +607,9 @@ export function mergeSyncPayload(
             normalizeOptionalSubnet(b.secondarySubnetPrefix),
             preferInc
           ),
-          chooseValue(
-            existingBranch.secondaryBranchCode || '',
-            normalizeStr((b as { secondaryBranchCode?: string }).secondaryBranchCode),
-            preferInc
-          ),
+          nextSecondaryBranchCode,
           JSON.stringify(mergedPrefixes),
+          nextBranchUpdatedAt,
           branchId
         );
       }

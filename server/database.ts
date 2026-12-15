@@ -1243,7 +1243,8 @@ export async function initDatabase(): Promise<void> {
       secondarySubnetPrefix TEXT NOT NULL DEFAULT '',
       secondaryBranchCode TEXT NOT NULL DEFAULT '',
       extraAssetPrefixes TEXT NOT NULL DEFAULT '[]',
-      createdAt INTEGER NOT NULL
+      createdAt INTEGER NOT NULL,
+      updatedAt INTEGER NOT NULL DEFAULT 0
     );
 
     CREATE TABLE IF NOT EXISTS employees (
@@ -1480,6 +1481,8 @@ export async function initDatabase(): Promise<void> {
   ensureColumn('branches', 'secondarySubnetPrefix', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('branches', 'secondaryBranchCode', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('branches', 'extraAssetPrefixes', "TEXT NOT NULL DEFAULT '[]'");
+  ensureColumn('branches', 'updatedAt', 'INTEGER NOT NULL DEFAULT 0');
+  db.prepare('UPDATE branches SET updatedAt = createdAt WHERE updatedAt IS NULL OR updatedAt = 0').run();
   ensureColumn('assets', 'secondaryIpAddress', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('network_nodes', 'secondaryIpAddress', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('network_nodes', 'voipAssetId', 'INTEGER');
@@ -2156,10 +2159,10 @@ export function ensureHqNativeBranchExists(): { id: number; branchCode: string; 
   const now = Date.now();
   const info = db
     .prepare(
-      `INSERT INTO branches (branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, secondarySubnetPrefix, secondaryBranchCode, createdAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO branches (branchCode, branchName, province, city, orgTitle, itOfficerName, subnetPrefix, secondarySubnetPrefix, secondaryBranchCode, createdAt, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-    .run('8670', 'اداره کل', 'یزد', 'یزد', 'سازمان تأمین اجتماعی', '', '172.31.0.', '', '', now);
+    .run('8670', 'اداره کل', 'یزد', 'یزد', 'سازمان تأمین اجتماعی', '', '172.31.0.', '', '', now, now);
   const branchId = Number(info.lastInsertRowid);
   seedBranchDefaults(branchId, true);
   return { id: branchId, branchCode: '8670', branchName: 'اداره کل', created: true };

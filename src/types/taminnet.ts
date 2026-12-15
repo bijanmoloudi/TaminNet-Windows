@@ -37,6 +37,7 @@ export interface Branch {
   secondaryBranchCode?: string;
   extraAssetPrefixes?: AssetPrefixOption[];
   createdAt: number;
+  updatedAt?: number;
 }
 
 export interface Employee {
